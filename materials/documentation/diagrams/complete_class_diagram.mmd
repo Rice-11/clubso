@@ -1,0 +1,720 @@
+classDiagram
+    direction TB
+
+    %% ===========================================
+    %% CORE DOMAIN (4 classes)
+    %% ===========================================
+
+    class University {
+        +UUID id
+        +String name
+        +String abbreviatedName
+        +String emailDomain
+        +String logoUrl
+        +Boolean isActive
+        +DateTime createdAt
+        +getActiveClubs() List
+        +getStudentCount() Integer
+    }
+
+    class Profile {
+        +UUID id
+        +UUID universityId
+        +String email
+        +String firstName
+        +String lastNamea
+        +String avatarUrl
+        +Boolean isActive
+        +Boolean isAdmin
+        +DateTime createdAt
+        +getFullName() String
+        +deactivate() void
+    }
+
+    class Student {
+        +UUID id
+        +UUID profileId
+        +String faculty
+        +String programme
+        +Integer intakeYear
+        +Integer currentYear
+        +Integer currentSem
+        +String qrCode
+        +DateTime createdAt
+        +generateDigitalId() String
+        +getClubMemberships() List
+        +getUpcomingEvents() List
+        +getEarnedBadges() List
+        +isLonewolf() Boolean
+        +canRegisterForEvent() Boolean
+        +canApplyToClub() Boolean
+    }
+
+    class SystemSettings {
+        +UUID id
+        +UUID universityId
+        +Boolean isEmergency
+        +String emergencyMessage
+        +DateTime emergencyActivatedAt
+        +Integer healthScoreThreshold
+        +activateEmergency() void
+        +deactivateEmergency() void
+        +isEmergencyActive() Boolean
+        +cancelTodaysEvents() void
+    }
+
+    %% ===========================================
+    %% CLUB DOMAIN (5 classes)
+    %% ===========================================
+
+    class Club {
+        +UUID id
+        +UUID universityId
+        +UUID clubCategoryId
+        +String name
+        +String description
+        +String clubImageUrl
+        +String clubBackgroundUrl
+        +Integer eventCount
+        +Integer memberCount
+        +Boolean isClub
+        +ClubStatus clubStatus
+        +Float healthScore
+        +DateTime createdAt
+        +getPresident() ClubMembership
+        +getCommittee() List
+        +getMembers() List
+        +calculateHealthScore() Float
+        +suspend() void
+        +activate() void
+    }
+
+    class ClubMembership {
+        +UUID id
+        +UUID clubId
+        +UUID studentId
+        +MembershipRole role
+        +DateTime joinedAt
+        +DateTime removedAt
+        +isLeader() Boolean
+        +isPresident() Boolean
+        +promote() void
+        +demote() void
+        +remove() void
+    }
+
+    class ClubApplication {
+        +UUID id
+        +UUID clubId
+        +UUID studentId
+        +String motivation
+        +String contribution
+        +SkillTag skillTags
+        +String portfolioUrl
+        +Integer commitmentLevel
+        +String prefDepartment
+        +String declineReason
+        +ApplicationStatus status
+        +approve() void
+        +reject() void
+        +studentAccept() ClubMembership
+        +studentReject() void
+        +isExpired() Boolean
+    }
+
+    class ClubDocument {
+        +UUID id
+        +UUID clubId
+        +UUID documentTypeId
+        +String name
+        +String fileUrl
+        +DateTime uploadedAt
+        +download() FileStream
+        +delete() void
+    }
+
+    class LeadershipTransfer {
+        +UUID id
+        +UUID clubId
+        +UUID currentPresidentId
+        +UUID newPresidentId
+        +TransferStatus status
+        +DateTime requestedAt
+        +approve() void
+        +reject() void
+    }
+
+    %% ===========================================
+    %% EVENT DOMAIN (4 classes)
+    %% ===========================================
+
+    class Event {
+        +UUID id
+        +UUID clubId
+        +UUID eventCategoryId
+        +UUID venueId
+        +String title
+        +String description
+        +String imageUrl
+        +EventType eventType
+        +DateTime startTime
+        +DateTime endTime
+        +Integer capacity
+        +Integer registeredCount
+        +Integer waitlistSize
+        +EventStatus status
+        +Boolean requiresCheckIn
+        +publish() void
+        +approve() void
+        +reject() void
+        +cancel() void
+        +delay() void
+        +complete() void
+        +registerStudent() EventRegistration
+        +checkInStudent() void
+        +markPresence() void
+        +isAtCapacity() Boolean
+        +enableMomentBucket() MomentBucket
+    }
+
+    class EventRegistration {
+        +UUID id
+        +UUID eventId
+        +UUID studentId
+        +RegistrationStatus status
+        +DateTime registeredAt
+        +Integer waitlistPosition
+        +DateTime checkedInAt
+        +checkIn() void
+        +cancel() void
+        +leave() void
+        +promoteFromWaitlist() void
+        +isAttended() Boolean
+        +isWaitlisted() Boolean
+    }
+
+    class Venue {
+        +UUID id
+        +UUID universityId
+        +UUID venueTypeId
+        +String name
+        +Integer capacity
+        +String location
+        +Boolean isActive
+        +getAvailableSlots() List
+        +isAvailable() Boolean
+        +getBookings() List
+    }
+
+    class VenueBooking {
+        +UUID id
+        +UUID venueId
+        +UUID eventId
+        +BookingStatus status
+        +DateTime startTime
+        +DateTime endTime
+        +approve() void
+        +reject() void
+        +hasConflict() Boolean
+    }
+
+    %% ===========================================
+    %% SOCIAL DOMAIN (4 classes)
+    %% ===========================================
+
+    class Post {
+        +UUID id
+        +UUID clubId
+        +UUID postTypeId
+        +String caption
+        +String imageUrl
+        +PostVisibility visibility
+        +Boolean isPinned
+        +DateTime pinnedUntil
+        +Boolean isUniversityPost
+        +DateTime createdAt
+        +pin() void
+        +unpin() void
+        +delete() void
+        +getComments() List
+        +isAnnouncement() Boolean
+        +canBeSeenBy() Boolean
+        +canBePinned() Boolean
+    }
+
+    class PostComment {
+        +UUID id
+        +UUID postId
+        +UUID studentId
+        +String content
+        +Boolean isFlaggedByML
+        +ModerationStatus moderationStatus
+        +Boolean isHidden
+        +Integer reportCount
+        +DateTime createdAt
+        +flagAsHarmful() void
+        +hide() void
+        +delete() void
+        +canBePosted() Boolean
+    }
+
+    class MomentBucket {
+        +UUID id
+        +UUID eventId
+        +Boolean isEnabled
+        +DateTime publicAccessEndsAt
+        +Boolean isArchived
+        +DateTime createdAt
+        +getPhotos() List
+        +addPhoto() MomentPhoto
+        +deletePhoto() void
+        +archive() void
+        +isPubliclyAccessible() Boolean
+        +canUpload() Boolean
+    }
+
+    class MomentPhoto {
+        +UUID id
+        +UUID momentBucketId
+        +UUID uploadedById
+        +String photoUrl
+        +String caption
+        +DateTime uploadedAt
+        +delete() void
+    }
+
+    %% ===========================================
+    %% GAMIFICATION DOMAIN (2 classes)
+    %% ===========================================
+
+    class Badge {
+        +UUID id
+        +UUID badgeTypeId
+        +String name
+        +String description
+        +String iconUrl
+        +Boolean isCountBased
+        +Integer threshold
+    }
+
+    class EarnedBadge {
+        +UUID id
+        +UUID studentId
+        +UUID badgeId
+        +Integer count
+        +DateTime earnedAt
+        +BadgeSourceType sourceType
+        +UUID sourceId
+        +incrementCount() void
+    }
+
+    %% ===========================================
+    %% ADMIN DOMAIN (5 classes)
+    %% ===========================================
+
+    class Notification {
+        +UUID id
+        +NotificationType type
+        +String title
+        +String body
+        +JSON data
+        +DateTime createdAt
+        +send() void
+    }
+
+    class NotificationRecipient {
+        +UUID id
+        +UUID notificationId
+        +UUID profileId
+        +Boolean isRead
+        +DateTime readAt
+        +DateTime sentAt
+        +markAsRead() void
+    }
+
+    class Report {
+        +UUID id
+        +UUID reporterId
+        +ReportTargetType targetType
+        +UUID targetId
+        +String reason
+        +ReportStatus status
+        +ReportAction actionTaken
+        +DateTime createdAt
+        +review() void
+        +dismiss() void
+    }
+
+    class ActivityLog {
+        +UUID id
+        +ActorType actorType
+        +UUID actorId
+        +ActionType action
+        +String targetType
+        +UUID targetId
+        +JSON metadata
+        +DateTime createdAt
+        +getActivityFor() List
+    }
+
+    class ClubHealthReport {
+        +UUID id
+        +UUID clubId
+        +DateTime calculatedAt
+        +Integer eventCountMonth
+        +Integer activeMemberCount
+        +Integer totalMemberCount
+        +Integer postCountMonth
+        +Integer healthScore
+        +HealthStatus status
+        +Integer previousScore
+        +calculateScore() Integer
+        +isAtRisk() Boolean
+        +isGhostClub() Boolean
+        +getTrend() Trend
+    }
+
+    %% ===========================================
+    %% LOOKUP TABLES (6 classes)
+    %% ===========================================
+
+    class ClubCategory {
+        +UUID id
+        +String name
+        +String description
+        +String iconUrl
+    }
+
+    class EventCategory {
+        +UUID id
+        +String name
+        +String description
+        +String iconUrl
+    }
+
+    class BadgeType {
+        +UUID id
+        +String name
+        +String description
+        +String iconUrl
+    }
+
+    class VenueType {
+        +UUID id
+        +String name
+        +String description
+    }
+
+    class DocumentType {
+        +UUID id
+        +String name
+        +String description
+    }
+
+    class PostType {
+        +UUID id
+        +String name
+        +String description
+    }
+
+    %% ===========================================
+    %% AI ASSISTANT (2 classes - Local Storage)
+    %% ===========================================
+
+    class ChatSession {
+        +UUID id
+        +UUID studentId
+        +DateTime createdAt
+        +List messages
+        +JSON context
+        +sendMessage() ChatMessage
+        +getMessages() List
+        +refreshContext() void
+        +clearSession() void
+    }
+
+    class ChatMessage {
+        +UUID id
+        +UUID sessionId
+        +MessageRole role
+        +String content
+        +JSON metadata
+        +DateTime createdAt
+        +containsAction() Boolean
+    }
+
+    %% ===========================================
+    %% SERVICE CLASSES (2 classes)
+    %% ===========================================
+
+    class ReportGenerator {
+        +generateClubActivityReport() PDF
+        +generateUniversityReport() PDF
+        +generateStudentParticipationReport() PDF
+        +generateHealthScoreReport() PDF
+        +exportToCsv() CSV
+        +getParticipationSummary() ParticipationSummary
+    }
+
+    class ParticipationSummary {
+        +UUID studentId
+        +Integer clubsJoined
+        +Integer eventsAttended
+        +Integer volunteerHours
+        +Integer badgesEarned
+        +Badge topBadge
+        +List activeClubs
+        +toJSON() JSON
+        +toPDF() PDF
+    }
+
+    %% ===========================================
+    %% ENUMERATIONS (20 enums)
+    %% ===========================================
+
+    class ClubStatus {
+        <<enumeration>>
+        pending
+        active
+        suspended
+        dissolved
+    }
+
+    class MembershipRole {
+        <<enumeration>>
+        member
+        committee
+        secretary
+        treasurer
+        vice_president
+        president
+    }
+
+    class SkillTag {
+        <<enumeration>>
+        leadership
+        communication
+        design
+        photography
+        videography
+        writing
+        social_media
+        event_planning
+        finance
+        marketing
+        technical
+        sports
+        music
+        art
+        public_speaking
+    }
+
+    class ApplicationStatus {
+        <<enumeration>>
+        pending
+        approved_pending_student
+        accepted
+        rejected_by_leader
+        rejected_by_student
+        expired
+    }
+
+    class TransferStatus {
+        <<enumeration>>
+        pending
+        approved
+        rejected
+    }
+
+    class EventType {
+        <<enumeration>>
+        event
+        volunteer
+    }
+
+    class EventStatus {
+        <<enumeration>>
+        draft
+        pending_approval
+        approved
+        published
+        delayed
+        cancelled
+        completed
+    }
+
+    class RegistrationStatus {
+        <<enumeration>>
+        registered
+        waitlisted
+        attended
+        cancelled
+        no_show
+    }
+
+    class BookingStatus {
+        <<enumeration>>
+        pending
+        approved
+        rejected
+        cancelled
+    }
+
+    class PostVisibility {
+        <<enumeration>>
+        public
+        members_only
+    }
+
+    class ModerationStatus {
+        <<enumeration>>
+        clean
+        flagged_by_ml
+        pending_review
+        reviewed_acceptable
+        reviewed_hidden
+        reviewed_warning_issued
+        user_suspended
+    }
+
+    class BadgeSourceType {
+        <<enumeration>>
+        event
+        committee
+        club
+        system
+    }
+
+    class NotificationType {
+        <<enumeration>>
+        application_approved
+        application_rejected
+        event_cancelled
+        event_delayed
+        event_reminder
+        waitlist_promotion
+        badge_earned
+        announcement_posted
+        emergency_alert
+    }
+
+    class ReportTargetType {
+        <<enumeration>>
+        post
+        comment
+    }
+
+    class ReportStatus {
+        <<enumeration>>
+        pending
+        reviewed
+        dismissed
+    }
+
+    class ReportAction {
+        <<enumeration>>
+        content_hidden
+        content_deleted
+        warning_issued
+        user_suspended
+        acceptable
+        mishandled
+    }
+
+    class ActorType {
+        <<enumeration>>
+        student
+        leader
+        admin
+        system
+    }
+
+    class ActionType {
+        <<enumeration>>
+        created
+        updated
+        deleted
+        approved
+        rejected
+        suspended
+        activated
+        checked_in
+        badge_awarded
+        emergency_activated
+        emergency_deactivated
+        report_reviewed
+    }
+
+    class HealthStatus {
+        <<enumeration>>
+        healthy
+        at_risk
+        ghost
+    }
+
+    class MessageRole {
+        <<enumeration>>
+        user
+        assistant
+    }
+
+    %% ===========================================
+    %% RELATIONSHIPS (Classes only - no enum links)
+    %% ===========================================
+
+    %% Core Domain relationships
+    University "1" --> "*" Profile : has
+    University "1" --> "*" Club : has
+    University "1" --> "*" Venue : has
+    University "1" --> "1" SystemSettings : has
+    Profile "1" --> "0..1" Student : verifies
+
+    %% Club Domain relationships
+    Club "*" --> "1" ClubCategory : categorizedBy
+    Club "1" --> "*" ClubMembership : has
+    Club "1" --> "*" ClubApplication : receives
+    Club "1" --> "*" ClubDocument : stores
+    Club "1" --> "*" Event : hosts
+    Club "1" --> "*" Post : publishes
+    Club "1" --> "*" ClubHealthReport : tracked
+    ClubMembership "*" --> "1" Student : involves
+    ClubApplication "*" --> "1" Student : submittedBy
+    ClubDocument "*" --> "1" DocumentType : typed
+    LeadershipTransfer "*" --> "1" Club : for
+    LeadershipTransfer "*" --> "1" Student : fromPresident
+    LeadershipTransfer "*" --> "1" Student : toPresident
+
+    %% Event Domain relationships
+    Event "*" --> "1" EventCategory : categorizedBy
+    Event "*" --> "0..1" Venue : bookedAt
+    Event "1" --> "*" EventRegistration : has
+    Event "1" --> "0..1" MomentBucket : has
+    EventRegistration "*" --> "1" Student : by
+    VenueBooking "*" --> "1" Venue : for
+    VenueBooking "*" --> "1" Event : for
+    Venue "*" --> "1" VenueType : typed
+
+    %% Social Domain relationships
+    Post "*" --> "1" PostType : typed
+    Post "1" --> "*" PostComment : has
+    PostComment "*" --> "1" Student : by
+    MomentBucket "1" --> "*" MomentPhoto : contains
+    MomentPhoto "*" --> "1" Student : uploadedBy
+
+    %% Gamification Domain relationships
+    Badge "*" --> "1" BadgeType : typed
+    EarnedBadge "*" --> "1" Student : earnedBy
+    EarnedBadge "*" --> "1" Badge : is
+
+    %% Admin Domain relationships
+    Notification "1" --> "*" NotificationRecipient : sentTo
+    NotificationRecipient "*" --> "1" Profile : for
+    Report "*" --> "1" Profile : reportedBy
+    ActivityLog "*" --> "1" Profile : actor
+
+    %% AI Assistant relationships
+    ChatSession "1" --> "*" ChatMessage : contains
+    ChatSession "*" --> "1" Student : for
+
+    %% Service relationships
+    ReportGenerator --> ParticipationSummary : generates

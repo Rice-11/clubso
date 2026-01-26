@@ -1,0 +1,587 @@
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+
+Club Management System
+<CLUBSO> : <Management Side>
+ABSTRACT
+This project proposes CLUBSO, a comprehensive co-curricular management ecosystem designed to
+digitize and streamline the governance of student societies. The primary problem addressed is the
+significant administrative burden faced by university staff due to manual paperwork, the lack of
+data-driven oversight leading to resource wastage on "ghost clubs," and the latency in
+communication during campus emergencies. The proposed solution is a dual-interface system
+consisting of a Mobile Application for student engagement and a dedicated Web-Based
+Administration Dashboard for management oversight. Key features include an offline AI-powered
+content moderation system to ensure online safety, an algorithmic "Health Score" engine to
+monitor club activity, and a real-time venue conflict detection system to prevent scheduling errors.
+The system will be developed using the Flutter framework for cross-platform compatibility and
+Supabase for secure, scalable database management.
+PROBLEM
+1. Administration Operational Bottlenecks.Many educational institutions still rely on traditional,
+manual systems to manage the “sea” of student clubs a university may have. Key operations such
+as reviewing registration of a new club to validating and approving event proposals, are often done
+through old-fashioned and hard to trace physical forms, spreadsheets, and chains of email links.
+Research indicates that this heavy reliance on manual workflows might lead to a significant
+"information lag," where critical updates fail to reach stakeholders in time, directly hindering
+organizational efficiency (Parchment, 2024). The lack of a centralized digital dashboard means that
+simple administrative tasks, such as membership tracking or event approvals, become
+labor-intensive and error-prone, consuming valuable staff time that could be better spent on
+student engagement (Kinobi, 2024).
+2. Absence of Data-Driven Oversight and "Ghost Clubs". Some of Malaysia’s University
+administrators currently lack a real-time mechanism to verify society activity or measure actual
+student participation. Without automated analytics, institutions risk "Resource Misallocation,"
+where budgets and venue slots are approved for dormant entities often referred to as "ghost
+clubs" due to a lack of concrete activity data (Cambridge Spark, 2023). Studies in higher education
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+administration highlight that data-driven decision-making is essential to identify at-risk programs
+and ensure that university resources are invested in high-engagement activities rather than
+inactive organizations (Classe365, 2024).
+3. Latency in Crisis Response and System Integrity. Educational institutions face risks ranging from
+physical emergencies (e.g., haze, fire, pandemics) to digital security threats (e.g., cyber-breaches
+or misinformation attacks). In such critical moments, reliance on passive communication channels
+like email is inadequate; administrators need immediate control to halt operations. Currently,
+there is no centralized "Circuit Breaker" to instantly suspend student activities or lock down the
+platform during a crisis. Industry standards for campus resilience emphasize the need for
+rapid-response protocols that can instantly verify safety and prevent liability, whether the threat is
+physical or digital (Global Alerts, 2025). Furthermore, as engagement moves online, proactive
+moderation is essential to protect the community from toxic behavior or coordinated spam attacks
+before they escalate (New Media Services, 2024).
+
+SOLUTION
+1. Administration Operational Bottlenecks.Many educational institutions still rely on traditional,
+manual systems to manage the “sea” of student clubs a university may have. Key operations such
+as reviewing registration of a new club to validating and approving event proposals, are often done
+through old-fashioned and hard to trace physical forms, spreadsheets, and chains of email links.
+Research indicates that this heavy reliance on manual workflows might lead to a significant
+"information lag," where critical updates fail to reach stakeholders in time, directly hindering
+organizational efficiency (Parchment, 2024). The lack of a centralized digital dashboard means that
+simple administrative tasks, such as membership tracking or event approvals, become
+labor-intensive and error-prone, consuming valuable staff time that could be better spent on
+student engagement (Kinobi, 2024).
+2. Absence of Data-Driven Oversight and "Ghost Clubs". Some of Malaysia’s University
+administrators currently lack a real-time mechanism to verify society activity or measure actual
+student participation. Without automated analytics, institutions risk "Resource Misallocation,"
+where budgets and venue slots are approved for dormant entities often referred to as "ghost
+clubs" due to a lack of concrete activity data (Cambridge Spark, 2023). Studies in higher education
+administration highlight that data-driven decision-making is essential to identify at-risk programs
+and ensure that university resources are invested in high-engagement activities rather than
+inactive organizations (Classe365, 2024).
+3. Latency in Crisis Response and System Integrity. Educational institutions face risks ranging from
+physical emergencies (e.g., haze, fire, pandemics) to digital security threats (e.g., cyber-breaches
+or misinformation attacks). In such critical moments, reliance on passive communication channels
+like email is inadequate; administrators need immediate control to halt operations. Currently,
+there is no centralized "Circuit Breaker" to instantly suspend student activities or lock down the
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+platform during a crisis. Industry standards for campus resilience emphasize the need for
+rapid-response protocols that can instantly verify safety and prevent liability, whether the threat is
+physical or digital (Global Alerts, 2025). Furthermore, as engagement moves online, proactive
+moderation is essential to protect the community from toxic behavior or coordinated spam attacks
+before they escalate (New Media Services, 2024).
+The expected outcome is a transparent, efficient, and safer campus community that aligns with UN
+SDG 16 (Peace, Justice, and Strong Institutions) and SDG 3 (Good Health and Well-being).
+Furthermore, the system’s modular SaaS architecture offers high commercial potential for
+adoption by other educational institutions facing similar governance challenges.
+TARGET MARKET
+Stakeholders
+Students, club committees, and university management are the target demographic of our
+application, being involved in the activities of clubs and societies.
+1. Students
+-
+
+Primary users of the application allow the users to engage in co-curricular activities and
+build the culture and the community of the university.
+
+-
+
+How it is utilised
+- Discover clubs and societies that match their interest through conversing with the
+AI chat provided, not limiting the users to a few pre-determined answers.
+-
+
+Managing their activities with their participation through using offline-first wallets
+to ensure that tickets still can be used even in crowded areas, with the QR code for
+specific events participants could take photos for those events and store them into
+“Event Moments”, allowing club leaders and event managers to see the photos.
+
+-
+
+Stay informed about all upcoming events, meetings, and announcements via a
+centralized calendar and automated push notifications.
+
+2. Club Committees
+-
+
+Students who hold leadership positions (e.g., President, Secretary, Treasurer) within a
+specific club. They are responsible for managing their club's operations, recruiting
+members, and organizing events.
+
+-
+
+How it is utilised
+- Manage the club's official profile and Memory Vault, ensuring digital assets
+survive leadership changes.
+-
+
+Efficiently process and manage all incoming membership applications through a
+management dashboard.
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+-
+
+Create and publish events and announcements that are instantly visible to their
+members or the wider student community.
+
+-
+
+Maintain an accurate and up-to-date digital list of all their club members.
+
+-
+
+Communicate important updates to their members through targeted
+announcements.
+
+3. University Administration
+-
+
+Staff members, typically from the Student Affairs who are responsible for overseeing and
+regulating all official student clubs and societies.
+
+-
+
+How it is utilised
+- Oversee the entire club ecosystem, with the authority to approve the creation of
+new clubs, manage the status of existing clubs, and ensure all content is compliant
+with university policies.
+-
+
+Assign and manage user roles, specifically promoting students to the "Club
+Leader" role to grant them administrative rights over their respective club profiles.
+
+-
+
+Analytics Dashboard to gain valuable, data-driven insights into student
+engagement, club popularity trends, and overall participation rates.
+
+COMPETITION / CONTRIBUTION
+Currently, students and university administrators who manage club activities rely on a limited
+and often inefficient set of options:
+1. Manual & Traditional Systems (The Status Quo):
+●
+●
+
+Description: This is the most common method in many institutions, relying on physical
+application forms, notice boards for announcements, and word-of-mouth for discovery.
+Limitations:
+○ Highly inefficient and time-consuming for both students and staff.
+○ Prone to data loss and human error.
+○ Information is often outdated and inaccessible remotely, creating a barrier to
+entry for students.
+
+2. Generic Social Media Platforms (e.g., Facebook Groups, Discord, Instagram):
+●
+●
+
+Description: Individual clubs often create their own separate online communities on
+public social media platforms to post updates and engage with members.
+Limitations:
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+○
+○
+○
+
+Decentralized: There is no single source of truth. A student must actively seek out
+and join dozens of different groups to stay informed.
+Lacks Administrative Oversight: The university has no way to manage, verify, or
+get analytics from these unofficial channels.
+Ineffective for Discovery: These platforms are poor for discovering new clubs, as
+they are not organized in a central, searchable directory.
+
+3. Enterprise Student Engagement Platforms (e.g., CampusGroups, Presence, OrgSync):
+●
+
+●
+
+Description: These are large-scale, professional software solutions that universities can
+purchase. They often bundle club management with other campus services like event
+ticketing and student government tools.
+Limitations:
+○ Can be overly complex and may have a steep learning curve for the average
+student user.
+○ Often lack a focus on deep personalization; their discovery tools are typically
+limited to basic search and filter functions.
+○ May not be mobile-first in their design, leading to a clunky user experience on
+phones.
+
+Uniqueness and Advantages of Clubso
+ClubSo is uniquely positioned to address the gaps left by these existing solutions by focusing on
+personalization, intelligence, and a seamless user experience.
+
+Feature
+
+Clubso
+
+Existing Systems
+
+Personalized
+Discovery
+
+Conversational Recommendation
+Engine: LLM-powered assistant that
+provides context-aware club
+suggestions based on natural
+language conversations.
+
+Typically limited to a passive,
+searchable directory. Lacks
+proactive, personalized
+recommendations.
+
+Centralization
+
+Numbers of different official
+channels to ensure that information
+provided is reliable and trusted.
+
+Information is fragmented across
+disparate social media groups
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+
+(Facebook/WhatsApp) and physical
+notice boards.
+
+Administrative
+Insight
+
+Automated "Ghost Club" Detector
+and Engagement Heatmaps provide
+real-time, algorithmic oversight of
+society health.
+
+Manual systems offer zero analytics.
+Administrators rely on guesswork to
+identify dormant clubs.
+
+Verified Digital
+Engagement
+
+Proof-of-Presence: Uses Dynamic
+QR Codes and Registration checks to
+verify and unlock exclusive content
+(Moments Bucket) only for actual
+attendees.
+
+Manual Attendance Sheets: Paper
+lists passed around the room, prone
+to cheating (signing for friends) and
+offer no immediate digital reward.
+
+User Experience
+
+CLUBSO features a dual-platform
+design tailored to specific user
+behaviors. Students access a Mobile
+Application optimized for on-the-go
+tasks like scanning QR codes and
+checking event status, while
+administrators utilize a Web-Based
+Dashboard designed for detailed
+management and oversight on a
+desktop screen
+
+Often involves clunky paper forms,
+disparate social media UIs, or
+complex, desktop-oriented
+enterprise software.
+
+The system is inspired by TARUMT's current manual system,but CLUBSO is built as a multi-tenant
+SaaS (Software as a Service) platform. Its modular architecture allows it to be easily licensed and
+deployed to other educational institutions facing similar governance challenges, offering high
+commercial potential.
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+
+MILESTONES
+Proposed Development Model / Research Method : Agile SDLC Methodology
+Agile Methodology allows for a flexible working style and allows changes to be made without
+severe consequence. It helps centralise the focus on one component at a time during the
+development process. This process also allows for early testing, so that the risk of a crucial
+functionality not being able to be developed in time can be avoided.
+Phase
+
+Activities
+
+1. Requirement Gathering & Analysis
+
+- Conduct initial meetings with the supervisor
+to finalize the management scope.
+- Identify and document key administrative
+features: Role-Based Access Control (RBAC),
+Offline AI Content Moderation, Club Health
+Scoring Algorithm, Venue Conflict Engine, and
+System Reporting.
+- Define security protocols for sensitive data
+(Student Real Names/IDs).
+
+2. Planning & System Design
+
+- Define the system architecture (Web-based
+Admin Dashboard vs. Mobile Student App
+interaction).
+
+- Design the Database Schema
+(Supabase/PostgreSQL) with a focus on
+relational integrity for club memberships and
+event bookings.
+
+- Create low-fidelity wireframes and
+high-fidelity mockups for the Admin
+Dashboard UI.
+
+- Finalize the technology stack (Flutter Web,
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+
+Supabase).
+
+3. Development
+
+Divide the development process into logical,
+feature-oriented sprints (example):
+Sprint 1: Core Infrastructure & Security
+- Implement Secure Admin Login and
+Role-Based Access Control (Super Admin vs.
+Moderator).
+- Build the "Club Registry" (CRUD operations
+for creating and approving clubs).
+
+Sprint 2: Operational Logic & Events
+- Develop the Event Proposal Review Interface.
+- Implement the Venue Conflict Engine (logic
+to detect and block overlapping bookings).
+- Build the "Global Kill-Switch" functionality for
+emergency event cancellation.
+
+Sprint 3: Intelligence & Automation
+- Integrate TensorFlow Lite for Offline AI
+Content Moderation (auto-hiding toxic posts).
+- Implement the Club Health Scoring
+Algorithm and visualize the data on the
+"Performance Dashboard" (identifying "Ghost
+Clubs").
+
+Sprint 4: Reporting & Configuration
+- Build the System Reporting Module (PDF/CSV
+export of semester activity).
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+
+- Implement the Strategic Communication
+tools (Sticky Posts & Featured Banners).
+
+4. Testing & Evaluation
+
+- Unit Tests: Test the specific logic for the
+Health Score calculation and Venue Conflict
+detection.
+- Integration Tests: Ensure the Admin
+Dashboard correctly syncs data with the
+Student App via Supabase.
+- Performance Testing: Verify the speed of the
+AI moderation model on standard hardware.
+- User Acceptance Tests (UAT): Validate the
+administrative workflow with the supervisor.
+
+5. Deployment
+- Deploy the Management Dashboard to a web
+hosting environment (e.g., Vercel or Supabase
+Edge) for supervisor access.
+- Configure the production database security
+rules (Row Level Security) to prevent
+unauthorized access.
+
+6. Evaluation & Feedback Gather feedback
+from supervisor
+
+- Formally present the working Management
+Dashboard to the supervisor.
+- Gather feedback on the usability of the
+moderation tools and data visualization.
+- Make iterative improvements and fix bugs
+based on the feedback.
+
+7. Documentation - Write final report
+
+- Write the complete final project report.
+- Compile artifacts: Entity Relationship
+Diagrams (ERD), Model accuracy reports,
+System Architecture diagrams, and final UI
+screenshots of the dashboard.
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+Project Schedule:
+ACTIVITIES
+Fill in Form 1
+Form 2 - Proposal
+Submission
+Form 3
+Chapter 1 Introduction
+
+Chapter 2 Research
+Background
+
+Chapter 3 Methodology
+and Requirements
+Analysis
+Chapter 4 System Design
+
+Draft FYP Report
+
+Final FYP Report
+Final System Testing
+
+System Preview
+
+EXPECTED OUTCOME
+Understanding the project's
+scope, objectives, and plan.
+
+COMPLETION DATE
+8/8/2025
+
+A finalized introduction chapter
+detailing the project's
+background, problem statement,
+and objectives.
+A comprehensive literature
+review of existing solutions,
+competing technologies, and
+relevant research.
+Detailed functional and
+non-functional requirements,
+and a finalized project
+methodology (Agile).
+Complete system architecture
+diagrams, database schema, and
+UI/UX wireframes for all
+components.
+A complete draft of the final year
+project report submitted to the
+supervisor for feedback and
+review.
+The final, polished FYP report
+submitted for grading.
+A thoroughly tested and stable
+application, with documented
+results from unit, integration,
+and user acceptance testing
+(UAT).
+A demonstrable prototype
+(Minimum Viable Product)
+showcasing the core
+functionalities, such as the AI
+chatbox.
+
+24/8/2025
+
+14/9/2025
+
+28/9/2025
+
+16/11/2025
+
+7/12/2025
+
+14/12/2025
+21/2/2026
+
+22/3/2026
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+REFERENCES
+1. Academic & Industry Articles (Supporting the Problem Statement)
+Spark, C. (2023, April 20). 7 Benefits of Data Analytics in Higher Education.
+Cambridgespark.com; Cambridge Spark.
+https://www.cambridgespark.com/blog/7-benefits-of-data-analytics-in-higher-educatio
+n
+How to Use Data Analytics to Improve Student Performance? (2024, November 19).
+Classe365.com.
+https://www.classe365.com/blog/how-to-use-data-analytics-to-improve-student-perfor
+mance/
+GBLnew. (2025, October 25). Why Every School Needs a Reliable Mass Notification System Global Alerts - Delivering Global mobile Broadcast Alerting Service. Global Alerts Delivering Global Mobile Broadcast Alerting Service -.
+https://www.globalalertscorp.com/why-every-school-needs-a-reliable-mass-notification
+-system/
+Joshua. (2025). All-in-one Solution to Simplify Campus-Wide Workflow. Kinobi.
+https://app.kinobi.ai/blog/student-life-management-to-navigate-university-clubs
+How Automated Moderation is Addressing Online Challenges. (2024, March). New Media
+Services.
+https://newmediaservices.com.au/how-automated-moderation-is-addressing-online-ch
+allenges/
+Staff, P. (2024, September 3). How Manual Record Management Is Hurting Your School.
+Parchment.
+https://www.parchment.com/blog/how-manual-record-management-is-hurting-your-sc
+hool/
+
+2. Existing Platforms & Competitors (For Competition Analysis)
+●
+
+●
+
+CampusGroups. (2024). The All-In-One Platform for Campus Engagement. Retrieved from
+https://www.campusgroups.com/
+○ Purpose: Official website of a major enterprise-level competitor. Use this to analyze
+their features and position Clubso as a more modern, user-friendly, and
+personalized alternative.
+Presence. (2024). The Modern Student Engagement Platform. Retrieved from
+https://www.presence.io/
+
+BMCS 3403 PROJECT 1
+FORM 2 : PROPOSAL
+○
+
+●
+
+Purpose: Another key competitor in the student engagement software market.
+Their website provides a good overview of the standard features expected in this
+space.
+Anthology. (2024). Anthology Engage (formerly OrgSync). Retrieved from
+https://www.anthology.com/products/student-success-engagement/anthology-engage
+○ Purpose: One of the oldest and most well-known platforms in this category.
+Referencing them shows you have done thorough research on the established
+market leaders.
+
+3. Technology & Framework Documentation (Justifying the Tech Stack)
+●
+
+●
+
+●
+
+Google. (2024). Flutter - Build apps for any screen. Retrieved from https://flutter.dev/
+○ Purpose: The official source for the Flutter framework. This reference justifies your
+choice of a cross-platform solution for mobile and web development.
+Lewis, P., et al. (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP
+Tasks. arXiv preprint arXiv:2005.11401.
+○ Purpose: This is the original academic paper that introduced the RAG
+(Retrieval-Augmented Generation) concept. Citing this shows a deep technical
+understanding of the AI Chatbot feature you are proposing. It's a very impressive
+reference to include.
+OpenAI. (2024). GPT-4 API Documentation. Retrieved from
+https://platform.openai.com/docs/models/gpt-4
+○ Purpose: The documentation for the Large Language Model you would likely use
+for the AI Chatbot and potentially other features. This demonstrates your plan for
+practical implementation.
+
+
