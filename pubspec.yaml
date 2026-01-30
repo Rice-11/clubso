@@ -1,5 +1,5 @@
 name: fnypj_clubso
-description: "A new Flutter project."
+description: "CLUBSO - University Club Management System"
 publish_to: 'none'
 version: 0.1.0
 
@@ -9,6 +9,25 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  
+  # State Management
+  flutter_riverpod: ^3.2.0
+  
+  # Routing
+  go_router: ^17.0.1
+  
+  # Backend
+  supabase_flutter: ^2.12.0
+  
+  # UI Utilities
+  flutter_animate: ^4.5.2
+  cached_network_image: ^3.4.1
+  
+  # Utils
+  intl: ^0.20.2                   # Date/number formatting
+  url_launcher: ^6.3.1            # Open URLs
+  shared_preferences: ^2.5.3      # Local storage
+  connectivity_plus: ^6.1.4       # Network status
 
 dev_dependencies:
   flutter_test:
@@ -17,3 +36,25 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: font/Pretendard-Thin.otf
+          weight: 100
+        - asset: font/Pretendard-ExtraLight.otf
+          weight: 200
+        - asset: font/Pretendard-Light.otf
+          weight: 300
+        - asset: font/Pretendard-Regular.otf
+          weight: 400
+        - asset: font/Pretendard-Medium.otf
+          weight: 500
+        - asset: font/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: font/Pretendard-Bold.otf
+          weight: 700
+        - asset: font/Pretendard-ExtraBold.otf
+          weight: 800
+        - asset: font/Pretendard-Black.otf
+          weight: 900

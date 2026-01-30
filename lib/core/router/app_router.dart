@@ -1,0 +1,299 @@
+/// GoRouter configuration for CLUBSO.
+///
+/// Defines the app's navigation structure for both mobile and admin.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'route_names.dart';
+
+/// The main router provider.
+///
+/// Usage in app.dart:
+/// ```dart
+/// final router = ref.watch(routerProvider);
+/// return MaterialApp.router(routerConfig: router);
+/// ```
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: RoutePaths.home,
+    debugLogDiagnostics: true, // Set to false in production
+    // Redirect logic for authentication
+    redirect: (context, state) {
+      // TODO: Implement auth check
+      // final isLoggedIn = ref.read(authStateProvider);
+      // final isAuthRoute = state.matchedLocation.startsWith('/login') ||
+      //     state.matchedLocation.startsWith('/register');
+
+      // if (!isLoggedIn && !isAuthRoute) {
+      //   return RoutePaths.login;
+      // }
+      // if (isLoggedIn && isAuthRoute) {
+      //   return RoutePaths.home;
+      // }
+
+      return null; // No redirect
+    },
+
+    // Error page
+    errorBuilder: (context, state) => _ErrorScreen(error: state.error),
+
+    routes: [
+      // ============================================================
+      // Authentication Routes
+      // ============================================================
+      GoRoute(
+        path: RoutePaths.login,
+        name: RouteNames.login,
+        builder: (context, state) => const _PlaceholderScreen(title: 'Login'),
+      ),
+      GoRoute(
+        path: RoutePaths.register,
+        name: RouteNames.register,
+        builder: (context, state) =>
+            const _PlaceholderScreen(title: 'Register'),
+      ),
+      GoRoute(
+        path: RoutePaths.verifyOtp,
+        name: RouteNames.verifyOtp,
+        builder: (context, state) =>
+            const _PlaceholderScreen(title: 'Verify OTP'),
+      ),
+
+      // ============================================================
+      // Mobile App Routes (with Bottom Navigation Shell)
+      // ============================================================
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return _MobileShell(navigationShell: navigationShell);
+        },
+        branches: [
+          // Feed Tab
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RoutePaths.home,
+                name: RouteNames.feed,
+                builder: (context, state) =>
+                    const _PlaceholderScreen(title: 'Feed'),
+              ),
+            ],
+          ),
+          // Discover Tab
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RoutePaths.discover,
+                name: RouteNames.discover,
+                builder: (context, state) =>
+                    const _PlaceholderScreen(title: 'Discover'),
+              ),
+            ],
+          ),
+          // Profile Tab
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RoutePaths.profile,
+                name: RouteNames.profile,
+                builder: (context, state) =>
+                    const _PlaceholderScreen(title: 'Profile'),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    name: RouteNames.editProfile,
+                    builder: (context, state) =>
+                        const _PlaceholderScreen(title: 'Edit Profile'),
+                  ),
+                  GoRoute(
+                    path: 'settings',
+                    name: RouteNames.settings,
+                    builder: (context, state) =>
+                        const _PlaceholderScreen(title: 'Settings'),
+                  ),
+                  GoRoute(
+                    path: 'badges',
+                    name: RouteNames.myBadges,
+                    builder: (context, state) =>
+                        const _PlaceholderScreen(title: 'My Badges'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      // ============================================================
+      // Detail Routes (outside shell)
+      // ============================================================
+      GoRoute(
+        path: RoutePaths.clubDetail,
+        name: RouteNames.clubDetail,
+        builder: (context, state) {
+          final clubId = state.pathParameters['id']!;
+          return _PlaceholderScreen(title: 'Club: $clubId');
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.eventDetail,
+        name: RouteNames.eventDetail,
+        builder: (context, state) {
+          final eventId = state.pathParameters['id']!;
+          return _PlaceholderScreen(title: 'Event: $eventId');
+        },
+      ),
+
+      // ============================================================
+      // Admin Routes
+      // ============================================================
+      GoRoute(
+        path: RoutePaths.adminDashboard,
+        name: RouteNames.adminDashboard,
+        builder: (context, state) =>
+            const _PlaceholderScreen(title: 'Admin Dashboard'),
+        routes: [
+          GoRoute(
+            path: 'clubs',
+            name: RouteNames.adminClubs,
+            builder: (context, state) =>
+                const _PlaceholderScreen(title: 'Admin: Clubs'),
+          ),
+          GoRoute(
+            path: 'events',
+            name: RouteNames.adminEvents,
+            builder: (context, state) =>
+                const _PlaceholderScreen(title: 'Admin: Events'),
+          ),
+          GoRoute(
+            path: 'users',
+            name: RouteNames.adminUsers,
+            builder: (context, state) =>
+                const _PlaceholderScreen(title: 'Admin: Users'),
+          ),
+        ],
+      ),
+    ],
+  );
+});
+
+// ============================================================
+// Placeholder Widgets (Replace with actual screens)
+// ============================================================
+
+/// Mobile app shell with bottom navigation.
+class _MobileShell extends StatelessWidget {
+  const _MobileShell({required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (index) {
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          );
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Feed',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore),
+            label: 'Discover',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Placeholder screen for routes not yet implemented.
+class _PlaceholderScreen extends StatelessWidget {
+  const _PlaceholderScreen({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.construction,
+              size: 64,
+              color: theme.colorScheme.primary.withValues(alpha: 0.5),
+            ),
+            const SizedBox(height: 16),
+            Text(title, style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Text(
+              'Screen not yet implemented',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Error screen for navigation errors.
+class _ErrorScreen extends StatelessWidget {
+  const _ErrorScreen({this.error});
+
+  final Exception? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Error')),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 64, color: theme.colorScheme.error),
+            const SizedBox(height: 16),
+            Text('Page not found', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            if (error != null)
+              Text(
+                error.toString(),
+                style: theme.textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () => context.go(RoutePaths.home),
+              child: const Text('Go Home'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

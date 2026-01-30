@@ -1,0 +1,143 @@
+/// Authentication repository for CLUBSO.
+///
+/// Handles all Supabase auth operations. Used by both mobile and admin.
+library;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/errors/errors.dart' as app_errors;
+import '../../../../core/services/services.dart';
+
+/// Repository for authentication operations.
+///
+/// This is a skeleton - methods will be implemented as features are built.
+/// Both mobile and admin apps use this for auth.
+class AuthRepository {
+  AuthRepository._();
+
+  static final AuthRepository instance = AuthRepository._();
+
+  /// Supabase auth client.
+  GoTrueClient get _auth => SupabaseService.auth;
+
+  /// Currently signed-in user.
+  User? get currentUser => _auth.currentUser;
+
+  /// Whether a user is signed in.
+  bool get isAuthenticated => currentUser != null;
+
+  /// Stream of auth state changes.
+  Stream<AuthState> get authStateChanges => _auth.onAuthStateChange;
+
+  // ============================================================
+  // Sign In
+  // ============================================================
+
+  /// Signs in with email and password.
+  ///
+  /// Throws [app_errors.AuthException] on failure.
+  Future<User> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+
+      if (response.user == null) {
+        throw app_errors.AuthException.invalidCredentials();
+      }
+
+      return response.user!;
+    } on AuthException catch (e) {
+      throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  // ============================================================
+  // Sign Up
+  // ============================================================
+
+  /// Signs up with email and password.
+  ///
+  /// Sends a verification OTP to the email.
+  /// Throws [app_errors.AuthException] on failure.
+  Future<User> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _auth.signUp(email: email, password: password);
+
+      if (response.user == null) {
+        throw const app_errors.AuthException('Failed to create account');
+      }
+
+      return response.user!;
+    } on AuthException catch (e) {
+      throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  // ============================================================
+  // OTP Verification
+  // ============================================================
+
+  /// Verifies an email OTP.
+  ///
+  /// Throws [app_errors.AuthException] on failure.
+  Future<User> verifyOtp({
+    required String email,
+    required String token,
+    required OtpType type,
+  }) async {
+    try {
+      final response = await _auth.verifyOTP(
+        email: email,
+        token: token,
+        type: type,
+      );
+
+      if (response.user == null) {
+        throw app_errors.AuthException.invalidOtp();
+      }
+
+      return response.user!;
+    } on AuthException catch (e) {
+      throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  /// Resends the email OTP.
+  Future<void> resendOtp({required String email, required OtpType type}) async {
+    try {
+      await _auth.resend(email: email, type: type);
+    } on AuthException catch (e) {
+      throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  // ============================================================
+  // Password Reset
+  // ============================================================
+
+  /// Sends a password reset email.
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.resetPasswordForEmail(email);
+    } on AuthException catch (e) {
+      throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  // ============================================================
+  // Sign Out
+  // ============================================================
+
+  /// Signs out the current user.
+  Future<void> signOut() async {
+    await _auth.signOut();
+  }
+}
