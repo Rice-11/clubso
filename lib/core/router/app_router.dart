@@ -3,6 +3,7 @@
 /// Defines the app's navigation structure for both mobile and admin.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,21 +21,33 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: RoutePaths.home,
     debugLogDiagnostics: true, // Set to false in production
-    // Redirect logic for authentication
+    // ============================================================
+    // Platform-Based Route Enforcement
+    // ============================================================
+    // Web = Admin only (students use mobile app)
+    // Mobile = Students only (admins use web)
+    //
+    // kIsWeb cannot be faked by users - it's determined at compile time.
+    // This prevents web users from accessing /login by editing the URL.
     redirect: (context, state) {
-      // TODO: Implement auth check
-      // final isLoggedIn = ref.read(authStateProvider);
-      // final isAuthRoute = state.matchedLocation.startsWith('/login') ||
-      //     state.matchedLocation.startsWith('/register');
+      final path = state.matchedLocation;
+      final isAdminRoute = path.startsWith('/admin');
 
-      // if (!isLoggedIn && !isAuthRoute) {
-      //   return RoutePaths.login;
-      // }
-      // if (isLoggedIn && isAuthRoute) {
-      //   return RoutePaths.home;
-      // }
+      // WEB: Force all routes to /admin/*
+      if (kIsWeb && !isAdminRoute) {
+        return RoutePaths.adminDashboard;
+      }
 
-      return null; // No redirect
+      // MOBILE: Block /admin/* routes
+      if (!kIsWeb && isAdminRoute) {
+        return RoutePaths.home;
+      }
+
+      // TODO: Add auth check here later
+      // final isLoggedIn = ref.read(isAuthenticatedProvider);
+      // if (!isLoggedIn) return kIsWeb ? '/admin/login' : '/login';
+
+      return null;
     },
 
     // Error page
