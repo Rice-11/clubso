@@ -76,6 +76,8 @@ draft → pending_approval → approved → published → [delayed] → complete
 | **Trigger** | User taps on an event card |
 | **UI Elements** | Event banner, Description, Club info, Date/Time, Venue, Capacity, Register button |
 
+> **Offline Support**: Registered events are cached locally so students can view details without internet connection.
+
 #### Displayed Information
 | Section | Visibility |
 |---------|------------|
@@ -83,8 +85,8 @@ draft → pending_approval → approved → published → [delayed] → complete
 | Club hosting | Public (tap to view club) |
 | Venue/Location | Public |
 | Registered count / Capacity | Public |
-| Participant list | **Registered users only** |
-| MomentBucket photos | **During + after event** (limited time) |
+| Participant list | **Toggleable** - Student chooses to show/hide themselves |
+| MomentBucket photos | **During + 24 hours after event** |
 
 ---
 
@@ -118,7 +120,7 @@ draft → pending_approval → approved → published → [delayed] → complete
 |-----------|---------|
 | Already registered | "You are already registered for this event." |
 | Registration closed | "Registration for this event has closed." |
-| Time conflict | "This event conflicts with [Other Event]. Would you like to register anyway?" |
+| Time conflict | "This event conflicts with X other event(s). Register anyway?" |
 
 #### Business Rules
 - `[E1]` Time conflicts show **warning** but don't block registration.
@@ -149,7 +151,7 @@ draft → pending_approval → approved → published → [delayed] → complete
 
 | Item | Description |
 |------|-------------|
-| **Trigger** | User taps "Cancel" on a registered event |
+| **Trigger** | User taps "Cancel" on a registered OR waitlisted event |
 | **UI Elements** | Confirmation dialog |
 
 #### Flow
@@ -186,8 +188,18 @@ draft → pending_approval → approved → published → [delayed] → complete
 ```
 
 #### Business Rules
-- `[E6]` QR is the student's Digital ID (same QR, not event-specific).
-- `[E7]` Check-in only available during event window (+/- buffer).
+- `[E6]` QR uses **CLUBSO signature prefix** (`clubso://student/{id}`) to validate authenticity.
+- `[E7]` Check-in only available during event window (+/- 30 min buffer).
+
+> ⚠️ **Impersonation Policy**: Students found using another student's QR code will face severe disciplinary action.
+
+#### Check-In Dispute Flow
+```
+1. Student receives check-in notification
+2. If NOT them → Tap "I didn't attend this"
+3. Report sent to club leaders + admin
+4. Check-in flagged for review
+```
 
 ---
 
@@ -206,7 +218,8 @@ draft → pending_approval → approved → published → [delayed] → complete
 
 ## 3. Leader Functionalities
 
-> **Who can manage events?** Leaders (committee+) of the hosting club
+> **Who can manage events?** Leaders (committee+) of the hosting club  
+> **Note**: University Management can also create events via Admin Portal (out of scope for mobile app).
 
 ### 3.1 Create Event
 
@@ -223,8 +236,18 @@ draft → pending_approval → approved → published → [delayed] → complete
 | 3. Schedule | Start Date/Time, End Date/Time, Registration Deadline |
 | 4. Capacity | Max Capacity, Min Capacity (optional) |
 | 5. Venue | Select specific venue OR request venue type |
-| 6. Options | Enable MomentBucket (only if check-in enabled), Require Check-in |
-| 7. Review | Preview and Submit |
+| 6. **Event Agenda** | Breakdown of activities with time allocations |
+| 7. Options | Enable MomentBucket (only if check-in enabled), Require Check-in |
+| 8. Review | Preview and Submit |
+
+#### Event Agenda Example
+```
+0:00-0:10  - Ice Breaking & Introduction
+0:10-0:50  - Split into groups, topic discussion
+0:50-1:00  - Break
+1:00-1:40  - Group debate session
+1:40-2:00  - Wrap up & closing remarks
+```
 
 #### Flow
 ```
@@ -278,11 +301,16 @@ draft → pending_approval → approved → published → [delayed] → complete
 #### Flow
 ```
 1. Leader enters new date/time
-2. Optionally enters reason
-3. Event status → "delayed"
-4. All registered students notified
-5. Students can cancel without penalty
+2. Enters reason (required)
+3. Request sent to Management for verification
+4. Management approves/rejects delay
+5. If approved → Event status → "delayed"
+6. All registered students notified
+7. Students can cancel without penalty
 ```
+
+#### Business Rules
+- `[E13]` Delay requires **Management verification** before taking effect.
 
 ---
 
