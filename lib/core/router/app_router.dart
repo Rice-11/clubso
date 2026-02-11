@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
+import 'package:clubso/features/admin/dashboard/screens/dashboard_shell.dart';
 
 /// The main router provider.
 ///
@@ -165,8 +166,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.adminDashboard,
         name: RouteNames.adminDashboard,
-        builder: (context, state) =>
-            const _PlaceholderScreen(title: 'Admin Dashboard'),
+        builder: (context, state) => const DashboardShell(),
         routes: [
           GoRoute(
             path: 'clubs',

@@ -1,4 +1,4 @@
-name: fnypj_clubso
+name: clubso
 description: "CLUBSO - University Club Management System"
 publish_to: 'none'
 version: 0.1.0
@@ -22,12 +22,17 @@ dependencies:
   # UI Utilities
   flutter_animate: ^4.5.2
   cached_network_image: ^3.4.1
+  file_picker: ^8.3.7
   
   # Utils
   intl: ^0.20.2                   # Date/number formatting
   url_launcher: ^6.3.1            # Open URLs
   shared_preferences: ^2.5.3      # Local storage
   connectivity_plus: ^6.1.4       # Network status
+
+  # Edge AI / ML
+  tflite_flutter: ^0.12.1          # TFLite inference
+  image: ^4.5.3                    # Image pre-processing
 
 dev_dependencies:
   flutter_test:
@@ -36,6 +41,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/ml_models/
   
   fonts:
     - family: Pretendard
