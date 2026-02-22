@@ -13,6 +13,7 @@ enum DashboardDestination {
   safetyCenter('Safety Center', 'Safety Center'),
   clubHealth('Club Health', 'Club Health Monitor'),
   auditLogs('Audit Logs', 'System Audit Logs'),
+  analytics('Analytics', 'Analytics & Reporting'),
   moderatorTest('Moderator', 'Content Moderator Testbench');
 
   const DashboardDestination(this.label, this.title);

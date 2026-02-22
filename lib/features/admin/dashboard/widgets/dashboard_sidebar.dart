@@ -65,6 +65,11 @@ class DashboardSidebar extends ConsumerWidget {
           label: Text('Audit Logs'),
         ),
         NavigationRailDestination(
+          icon: Icon(Icons.analytics_outlined),
+          selectedIcon: Icon(Icons.analytics),
+          label: Text('Analytics'),
+        ),
+        NavigationRailDestination(
           icon: Icon(Icons.smart_toy_outlined),
           selectedIcon: Icon(Icons.smart_toy),
           label: Text('Moderator'),

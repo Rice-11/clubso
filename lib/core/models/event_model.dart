@@ -20,8 +20,11 @@ class EventModel {
   /// Event title.
   final String title;
 
-  /// Venue ID for conflict detection.
-  final String venueId;
+  /// Venue ID for conflict detection (nullable if no venue assigned).
+  final String? venueId;
+
+  /// Club ID for club-event association.
+  final String? clubId;
 
   /// Event start time.
   final DateTime startTime;
@@ -35,20 +38,29 @@ class EventModel {
   EventModel({
     required this.id,
     required this.title,
-    required this.venueId,
+    this.venueId,
+    this.clubId,
     required this.startTime,
     required this.endTime,
     required this.status,
   });
 
   /// Create EventModel from JSON map.
+  ///
+  /// All fields use defensive null handling because the Supabase schema
+  /// may contain NULL values for columns the app treats as required.
   factory EventModel.fromJson(Map<String, dynamic> json) {
     return EventModel(
       id: json['id'] as String,
-      title: json['title'] as String,
-      venueId: json['venue_id'] as String,
-      startTime: DateTime.parse(json['start_time'] as String),
-      endTime: DateTime.parse(json['end_time'] as String),
+      title: (json['title'] as String?) ?? 'Untitled Event',
+      venueId: json['venue_id'] as String?,
+      clubId: json['club_id'] as String?,
+      startTime: json['start_time'] != null
+          ? DateTime.parse(json['start_time'] as String)
+          : DateTime.now(),
+      endTime: json['end_time'] != null
+          ? DateTime.parse(json['end_time'] as String)
+          : DateTime.now(),
       status: (json['status'] as String?) ?? 'pending',
     );
   }
@@ -59,6 +71,7 @@ class EventModel {
       'id': id,
       'title': title,
       'venue_id': venueId,
+      'club_id': clubId,
       'start_time': startTime.toIso8601String(),
       'end_time': endTime.toIso8601String(),
       'status': status,

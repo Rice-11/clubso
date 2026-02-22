@@ -24,6 +24,11 @@ dependencies:
   cached_network_image: ^3.4.1
   file_picker: ^8.3.7
   
+  # Analytics & Reporting
+  fl_chart: ^0.70.2
+  pdf: ^3.11.2
+  printing: ^5.13.5
+  
   # Utils
   intl: ^0.20.2                   # Date/number formatting
   url_launcher: ^6.3.1            # Open URLs

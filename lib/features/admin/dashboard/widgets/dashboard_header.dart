@@ -1,12 +1,13 @@
 /// Dashboard Header Component.
 ///
-/// Displays page title, emergency kill-switch, and admin badge.
+/// Displays page title, notification bell, emergency kill-switch, and admin badge.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clubso/core/controllers/navigation_controller.dart';
+import '../providers/notification_providers.dart';
 
 /// Header for the admin dashboard with emergency lockdown.
 class DashboardHeader extends ConsumerWidget {
@@ -130,6 +131,39 @@ class DashboardHeader extends ConsumerWidget {
     );
   }
 
+  Widget _buildNotificationBell(BuildContext context, WidgetRef ref) {
+    final asyncCount = ref.watch(unreadNotificationCountProvider);
+    final colorScheme = Theme.of(context).colorScheme;
+
+    final count = asyncCount.when(
+      data: (c) => c,
+      loading: () => 0,
+      error: (_, _) => 0,
+    );
+
+    return IconButton(
+      onPressed: () {
+        // TODO: Open notification panel
+      },
+      tooltip: 'Notifications',
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text(
+          count > 99 ? '99+' : '$count',
+          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: colorScheme.error,
+        child: Icon(
+          count > 0
+              ? Icons.notifications_active_rounded
+              : Icons.notifications_outlined,
+          color: count > 0 ? colorScheme.error : colorScheme.onSurfaceVariant,
+          size: 24,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final navigationState = ref.watch(dashboardNavigationProvider);
@@ -207,8 +241,12 @@ class DashboardHeader extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(width: 16),
 
-          const SizedBox(width: 24),
+          // Notification Bell
+          _buildNotificationBell(context, ref),
+
+          const SizedBox(width: 16),
 
           // Admin Badge
           Container(

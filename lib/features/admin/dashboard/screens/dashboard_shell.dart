@@ -17,6 +17,7 @@ import 'safety_center_screen.dart';
 import 'club_health_screen.dart';
 import 'audit_logs_screen.dart';
 import 'moderator_test_screen.dart';
+import 'package:clubso/features/admin/analytics/screens/analytics_screen.dart';
 
 /// Main dashboard shell with sidebar navigation.
 class DashboardShell extends ConsumerWidget {
@@ -66,6 +67,8 @@ class DashboardShell extends ConsumerWidget {
         return const ClubHealthScreen();
       case DashboardDestination.auditLogs:
         return const AuditLogsScreen();
+      case DashboardDestination.analytics:
+        return const AnalyticsScreen();
       case DashboardDestination.moderatorTest:
         return const ModeratorTestScreen();
     }

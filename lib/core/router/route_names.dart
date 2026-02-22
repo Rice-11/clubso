@@ -27,6 +27,9 @@ abstract final class RouteNames {
   /// Forgot password.
   static const String forgotPassword = 'forgot-password';
 
+  /// System maintenance / emergency lockdown.
+  static const String maintenance = 'maintenance';
+
   // ============================================================
   // Mobile App - Main Navigation
   // ============================================================
@@ -117,6 +120,7 @@ abstract final class RoutePaths {
   static const String register = '/register';
   static const String verifyOtp = '/verify-otp';
   static const String forgotPassword = '/forgot-password';
+  static const String maintenance = '/maintenance';
 
   // Mobile - Shell
   static const String home = '/';

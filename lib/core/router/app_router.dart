@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
+import 'package:clubso/core/services/governance_service.dart';
 import 'package:clubso/features/admin/dashboard/screens/dashboard_shell.dart';
+import 'package:clubso/features/shared/auth/screens/maintenance_screen.dart';
 
 /// The main router provider.
 ///
@@ -33,9 +35,22 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final path = state.matchedLocation;
       final isAdminRoute = path.startsWith('/admin');
+      final isMaintenancePath = path == RoutePaths.maintenance;
+
+      // ── Emergency Kill-Switch Redirect ──────────────
+      // Admin routes are IMMUNE — Super Admin must remain functional.
+      // Students are forced to /maintenance when is_emergency is true.
+      final systemStatus = GovernanceService.instance.currentStatus;
+      if (systemStatus.isEmergency && !isAdminRoute && !isMaintenancePath) {
+        return RoutePaths.maintenance;
+      }
+      // If emergency is over and user is on /maintenance, send them home
+      if (!systemStatus.isEmergency && isMaintenancePath) {
+        return RoutePaths.home;
+      }
 
       // WEB: Force all routes to /admin/*
-      if (kIsWeb && !isAdminRoute) {
+      if (kIsWeb && !isAdminRoute && !isMaintenancePath) {
         return RoutePaths.adminDashboard;
       }
 
@@ -56,8 +71,17 @@ final routerProvider = Provider<GoRouter>((ref) {
 
     routes: [
       // ============================================================
-      // Authentication Routes
+      // System Route
       // ============================================================
+      GoRoute(
+        path: RoutePaths.maintenance,
+        name: RouteNames.maintenance,
+        builder: (context, state) {
+          final reason = GovernanceService.instance.currentStatus.reason;
+          return MaintenanceScreen(reason: reason);
+        },
+      ),
+
       GoRoute(
         path: RoutePaths.login,
         name: RouteNames.login,

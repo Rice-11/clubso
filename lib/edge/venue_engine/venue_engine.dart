@@ -55,11 +55,17 @@ class ConflictEngine {
     EventModel requested,
     List<EventModel> existingEvents,
   ) {
+    // If the requested event has no venue, no venue-based conflicts are possible
+    if (requested.venueId == null) {
+      return ConflictResult.noConflict();
+    }
+
     // Filter to only active events in the same venue
     final activeEventsInVenue = existingEvents
         .where(
           (event) =>
               event.isActive &&
+              event.venueId != null &&
               event.venueId == requested.venueId &&
               event.id != requested.id, // Exclude the requested event itself
         )

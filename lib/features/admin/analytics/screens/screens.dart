@@ -1,1 +1,4 @@
-// analytics screens barrel file
+/// Analytics screens barrel export.
+library;
+
+export 'analytics_screen.dart';
