@@ -28,7 +28,7 @@ class NotificationRepository {
             '''
             *,
             notification:notification(
-              id, type, title, body, reference_id, reference_type, created_at
+              id, type, title, content, reference_id, reference_type, created_at
             )
             ''',
           )
@@ -116,7 +116,7 @@ class NotificationRepository {
           .insert({
             'type': type.value,
             'title': title,
-            'body': body,
+            'content': body,
             'reference_id': referenceId,
             'reference_type': referenceType,
           })

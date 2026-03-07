@@ -1,6 +1,7 @@
 library;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -94,6 +95,15 @@ class EventDetailScreen extends ConsumerWidget {
                     icon: const Icon(Icons.people_outlined),
                     onPressed: () => context.pushNamed(
                       RouteNames.eventRegistrations,
+                      pathParameters: {'id': eventId},
+                    ),
+                  ),
+                if (kDebugMode && isLeader && event.eventType == EventType.event)
+                  IconButton(
+                    icon: const Icon(Icons.qr_code_scanner, color: Colors.amber),
+                    tooltip: 'DEV: Open scanner',
+                    onPressed: () => context.pushNamed(
+                      RouteNames.eventCheckIn,
                       pathParameters: {'id': eventId},
                     ),
                   ),

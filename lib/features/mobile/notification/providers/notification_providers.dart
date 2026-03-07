@@ -64,29 +64,31 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   }
 
   Future<void> markAsRead(String recipientId) async {
+    // Optimistic update — update UI immediately, sync DB in background.
+    state = state.copyWith(
+      notifications: state.notifications.map((n) {
+        if (n.id == recipientId) return n.copyWith(isRead: true);
+        return n;
+      }).toList(),
+    );
     try {
       await _repo.markAsRead(recipientId);
-      state = state.copyWith(
-        notifications: state.notifications.map((n) {
-          if (n.id == recipientId) return n.copyWith(isRead: true);
-          return n;
-        }).toList(),
-      );
     } on AppException catch (_) {
-      // Non-critical; don't surface error to user
+      // Non-critical; UI already updated
     }
   }
 
   Future<void> markAllAsRead(String profileId) async {
+    // Optimistic update — update UI immediately, sync DB in background.
+    state = state.copyWith(
+      notifications: state.notifications
+          .map((n) => n.copyWith(isRead: true))
+          .toList(),
+    );
     try {
       await _repo.markAllAsRead(profileId);
-      state = state.copyWith(
-        notifications: state.notifications
-            .map((n) => n.copyWith(isRead: true))
-            .toList(),
-      );
-    } on AppException catch (e) {
-      state = state.copyWith(errorMessage: e.message);
+    } on AppException catch (_) {
+      // Non-critical; UI already updated
     }
   }
 }

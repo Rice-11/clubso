@@ -46,3 +46,7 @@ app.*.map.json
 
 # Environment secrets
 .env
+
+# Agent / tooling configs (developer-specific)
+.mcp.json
+.claude/

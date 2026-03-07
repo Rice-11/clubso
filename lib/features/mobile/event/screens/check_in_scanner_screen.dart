@@ -1,10 +1,13 @@
 library;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../../core/dev_tools_bar.dart';
 import '../../../../core/theme/theme.dart';
 import '../models/event_model.dart';
+import '../models/event_registration_model.dart';
 import '../repositories/event_repository.dart';
 
 class CheckInScannerScreen extends StatefulWidget {
@@ -95,6 +98,35 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
       appBar: AppBar(
         title: const Text('Scan Check-Ins'),
         actions: [
+          if (kDebugMode)
+            IconButton(
+              icon: const Icon(Icons.notifications_active_outlined,
+                  color: Colors.amber),
+              tooltip: 'DEV: Send notification',
+              onPressed: () => showModalBottomSheet(
+                context: context,
+                shape: const RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.vertical(top: Radius.circular(20)),
+                ),
+                builder: (_) => const DevNotificationSheet(),
+              ),
+            ),
+          if (kDebugMode)
+            IconButton(
+              icon: const Icon(Icons.list_alt, color: Colors.amber),
+              tooltip: 'DEV: Pick attendee',
+              onPressed: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                shape: const RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.vertical(top: Radius.circular(20)),
+                ),
+                builder: (_) =>
+                    DevCheckInSheet(initialEventId: widget.eventId),
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.flash_on),
             onPressed: () => _controller.toggleTorch(),

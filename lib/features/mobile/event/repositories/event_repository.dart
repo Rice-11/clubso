@@ -265,6 +265,18 @@ class EventRepository {
     }
   }
 
+  /// DEV ONLY: Force check-in bypassing the time window restriction.
+  Future<void> devForceCheckIn(String registrationId) async {
+    try {
+      await _client.from(Tables.eventRegistrations).update({
+        'status': 'attended',
+        'checked_in_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', registrationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   /// Manually marks presence for a volunteer event (leader/volunteer action).
   Future<void> markPresence({
     required String registrationId,
