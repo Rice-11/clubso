@@ -1,0 +1,684 @@
+/// Event repository for CLUBSO mobile app.
+library;
+
+import 'dart:io';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/supabase_constants.dart';
+import '../../../../core/errors/errors.dart';
+import '../../../../core/services/supabase_service.dart';
+import '../models/event_model.dart';
+import '../models/event_registration_model.dart';
+import '../models/venue_model.dart';
+
+/// Repository for all event-related Supabase operations.
+class EventRepository {
+  EventRepository._();
+  static final EventRepository instance = EventRepository._();
+
+  SupabaseClient get _client => SupabaseService.client;
+
+  // ─────────────────────────────────────────
+  // Discovery
+  // ─────────────────────────────────────────
+
+  /// Returns published events for [universityId].
+  ///
+  /// Optionally filter by [clubId] or [eventType].
+  Future<List<EventModel>> getEvents({
+    required String universityId,
+    String? clubId,
+    EventType? eventType,
+    bool upcomingOnly = true,
+  }) async {
+    try {
+      var query = _client
+          .from(Tables.event)
+          .select(
+            '''
+            *,
+            club:club(id, name, logo_url)
+            ''',
+          )
+          .eq('university_id', universityId)
+          .eq('status', 'published');
+
+      if (clubId != null) query = query.eq('club_id', clubId);
+      if (eventType != null) query = query.eq('event_type', eventType.value);
+      if (upcomingOnly) {
+        query = query.gte(
+            'start_time', DateTime.now().toUtc().toIso8601String());
+      }
+
+      final data = await query.order('start_time');
+      return (data as List).map((e) => EventModel.fromJson(e)).toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns a single event by [eventId].
+  Future<EventModel> getEvent(String eventId) async {
+    try {
+      final data = await _client
+          .from(Tables.event)
+          .select(
+            '''
+            *,
+            club:club(id, name, logo_url)
+            ''',
+          )
+          .eq('id', eventId)
+          .single();
+
+      return EventModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST116') throw NotFoundException.event(eventId);
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns events created by clubs where [profileId] is a leader.
+  Future<List<EventModel>> getClubEvents(String clubId) async {
+    try {
+      final data = await _client
+          .from(Tables.event)
+          .select()
+          .eq('club_id', clubId)
+          .order('created_at', ascending: false);
+
+      return (data as List).map((e) => EventModel.fromJson(e)).toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // My Events (registered)
+  // ─────────────────────────────────────────
+
+  /// Returns events the student [profileId] has registered for.
+  Future<List<EventRegistrationModel>> getMyRegistrations(
+      String profileId) async {
+    try {
+      final data = await _client
+          .from(Tables.eventRegistrations)
+          .select(
+            '''
+            *,
+            event:event(
+              id, title, start_time, end_time, status, event_type,
+              venue_name, is_online, image_url,
+              club:club(id, name, logo_url)
+            )
+            ''',
+          )
+          .eq('profile_id', profileId)
+          .neq('status', 'cancelled')
+          .order('registered_at', ascending: false);
+
+      return (data as List)
+          .map((e) => EventRegistrationModel.fromJson(e))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns the registration for [profileId] in [eventId], or null.
+  Future<EventRegistrationModel?> getMyRegistration({
+    required String eventId,
+    required String profileId,
+  }) async {
+    try {
+      final data = await _client
+          .from(Tables.eventRegistrations)
+          .select()
+          .eq('event_id', eventId)
+          .eq('profile_id', profileId)
+          .maybeSingle();
+
+      if (data == null) return null;
+      return EventRegistrationModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Registration
+  // ─────────────────────────────────────────
+
+  /// Registers [profileId] for [eventId].
+  ///
+  /// Adds to waitlist if event is at capacity.
+  Future<EventRegistrationModel> registerForEvent({
+    required String eventId,
+    required String profileId,
+  }) async {
+    final event = await getEvent(eventId);
+
+    if (event.status != EventStatus.published) {
+      throw BusinessRuleException.registrationClosed();
+    }
+
+    // Check existing registration
+    final existing =
+        await getMyRegistration(eventId: eventId, profileId: profileId);
+    if (existing != null && existing.status != RegistrationStatus.cancelled) {
+      throw BusinessRuleException('You are already registered for this event');
+    }
+
+    final isAtCapacity = event.registeredCount >= event.capacity;
+
+    // Look up the student row ID (UUID) for this profile
+    String? studentUuid;
+    try {
+      final studentRow = await _client
+          .from(Tables.student)
+          .select('id')
+          .eq('profile_id', profileId)
+          .maybeSingle();
+      studentUuid = studentRow?['id'] as String?;
+    } on PostgrestException {
+      // Non-fatal — student_id will just be null
+    }
+
+    // Compute waitlist position if needed
+    int? waitlistPosition;
+    if (isAtCapacity) {
+      final countResult = await _client
+          .from(Tables.eventRegistrations)
+          .select('id')
+          .eq('event_id', eventId)
+          .eq('status', 'waitlisted')
+          .count();
+      waitlistPosition = countResult.count + 1;
+    }
+
+    try {
+      final data = await _client
+          .from(Tables.eventRegistrations)
+          .insert({
+            'event_id': eventId,
+            'profile_id': profileId,
+            if (studentUuid != null) 'student_id': studentUuid,
+            'status': isAtCapacity ? 'waitlisted' : 'registered',
+            'registered_at': DateTime.now().toUtc().toIso8601String(),
+            if (waitlistPosition != null) 'waitlist_position': waitlistPosition,
+          })
+          .select()
+          .single();
+
+      return EventRegistrationModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Cancels the registration with [registrationId].
+  Future<void> cancelRegistration(String registrationId) async {
+    try {
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({'status': 'cancelled'})
+          .eq('id', registrationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Check-in (QR scan)
+  // ─────────────────────────────────────────
+
+  /// Records check-in for [registrationId].
+  ///
+  /// Validates the check-in window ([AppConstants.checkInBufferBefore] /
+  /// [AppConstants.checkInBufferAfter] minutes around event start).
+  Future<void> checkIn({
+    required String registrationId,
+    required DateTime eventStart,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final windowStart = eventStart
+        .subtract(Duration(minutes: AppConstants.checkInBufferBefore));
+    final windowEnd =
+        eventStart.add(Duration(minutes: AppConstants.checkInBufferAfter));
+
+    if (now.isBefore(windowStart) || now.isAfter(windowEnd)) {
+      throw BusinessRuleException(
+        'Check-in is only available ${AppConstants.checkInBufferBefore} minutes '
+        'before and ${AppConstants.checkInBufferAfter} minutes after the event starts.',
+      );
+    }
+
+    try {
+      await _client.from(Tables.eventRegistrations).update({
+        'status': 'attended',
+        'checked_in_at': now.toIso8601String(),
+      }).eq('id', registrationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Manually marks presence for a volunteer event (leader/volunteer action).
+  Future<void> markPresence({
+    required String registrationId,
+  }) async {
+    try {
+      await _client.from(Tables.eventRegistrations).update({
+        'status': 'attended',
+        'checked_in_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', registrationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Event registrations list (leader)
+  // ─────────────────────────────────────────
+
+  /// Returns all registrations for [eventId] (leader view).
+  Future<List<EventRegistrationModel>> getEventRegistrations(
+      String eventId) async {
+    try {
+      final data = await _client
+          .from(Tables.eventRegistrations)
+          .select(
+            '''
+            *,
+            profile:profile(id, full_name, avatar_url, email),
+            student:student(student_id_number, faculty)
+            ''',
+          )
+          .eq('event_id', eventId)
+          .order('registered_at');
+
+      return (data as List)
+          .map((e) => EventRegistrationModel.fromJson(e))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Create / Edit event
+  // ─────────────────────────────────────────
+
+  // ─────────────────────────────────────────
+  // Venues
+  // ─────────────────────────────────────────
+
+  /// Returns all available venues for [universityId].
+  Future<List<VenueModel>> getVenues(String universityId) async {
+    try {
+      final data = await _client
+          .from(Tables.venues)
+          .select()
+          .eq('uni_id', universityId)
+          .eq('is_available', true)
+          .order('building')
+          .order('name');
+      return (data as List).map((v) => VenueModel.fromJson(v)).toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns the titles of events that conflict with [venueId] during
+  /// [startTime]–[endTime] (with a 15-minute buffer on each side).
+  Future<List<String>> getVenueConflictTitles({
+    required String venueId,
+    required DateTime startTime,
+    required DateTime endTime,
+  }) async {
+    const bufferMins = 15;
+    final bufStart = startTime.toUtc()
+        .subtract(const Duration(minutes: bufferMins));
+    final bufEnd =
+        endTime.toUtc().add(const Duration(minutes: bufferMins));
+    try {
+      final data = await _client
+          .from(Tables.event)
+          .select('title')
+          .eq('venue_id', venueId)
+          .inFilter('status',
+              ['pending_approval', 'approved', 'published', 'delayed'])
+          .lt('start_time', bufEnd.toIso8601String())
+          .gt('end_time', bufStart.toIso8601String());
+      return (data as List).map((e) => e['title'] as String).toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Create / Edit event
+  // ─────────────────────────────────────────
+
+  /// Creates a new event in draft status.
+  Future<EventModel> createEvent({
+    required String clubId,
+    required String createdById,
+    required String universityId,
+    required String title,
+    required String description,
+    required DateTime startTime,
+    required DateTime endTime,
+    EventType eventType = EventType.event,
+    String? venueId,
+    String? venueName,
+    bool isOnline = false,
+    String? onlineLink,
+    int? capacity,
+    bool requiresCheckIn = true,
+  }) async {
+    try {
+      final data = await _client
+          .from(Tables.event)
+          .insert({
+            if (clubId.isNotEmpty) 'club_id': clubId,
+            'created_by_id': createdById,
+            'university_id': universityId,
+            'title': title,
+            'description': description,
+            'status': EventStatus.draft.value,
+            'event_type': eventType.value,
+            'start_time': startTime.toUtc().toIso8601String(),
+            'end_time': endTime.toUtc().toIso8601String(),
+            'venue_id': venueId,
+            'venue_name': venueName,
+            'is_online': isOnline,
+            'online_link': onlineLink,
+            'capacity': capacity,
+            'requires_check_in': requiresCheckIn,
+          })
+          .select()
+          .single();
+
+      return EventModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Submits a draft event for admin approval (sets status to pendingApproval).
+  Future<void> submitForApproval(String eventId) async {
+    try {
+      await _client
+          .from(Tables.event)
+          .update({'status': EventStatus.pendingApproval.value})
+          .eq('id', eventId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Publishes an approved event (sets status to published).
+  Future<void> publishEvent(String eventId) async {
+    try {
+      await _client
+          .from(Tables.event)
+          .update({'status': EventStatus.published.value})
+          .eq('id', eventId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Updates event details. Only valid for draft/approved events.
+  Future<EventModel> updateEvent({
+    required String eventId,
+    String? title,
+    String? description,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? venueId,
+    String? venueName,
+    bool? isOnline,
+    String? onlineLink,
+    int? capacity,
+    String? imageUrl,
+  }) async {
+    try {
+      final updates = <String, dynamic>{
+        if (title != null) 'title': title,
+        if (description != null) 'description': description,
+        if (startTime != null)
+          'start_time': startTime.toUtc().toIso8601String(),
+        if (endTime != null) 'end_time': endTime.toUtc().toIso8601String(),
+        if (venueId != null) 'venue_id': venueId,
+        if (venueName != null) 'venue_name': venueName,
+        if (isOnline != null) 'is_online': isOnline,
+        if (onlineLink != null) 'online_link': onlineLink,
+        if (capacity != null) 'capacity': capacity,
+        if (imageUrl != null) 'image_url': imageUrl,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+
+      final data = await _client
+          .from(Tables.event)
+          .update(updates)
+          .eq('id', eventId)
+          .select()
+          .single();
+
+      return EventModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Event lifecycle (leader)
+  // ─────────────────────────────────────────
+
+  /// Declares a delay for an event.
+  ///
+  /// Sets status back to [EventStatus.pendingApproval] so the admin must
+  /// re-approve the updated schedule before it goes live again. The delay
+  /// data (minutes + reason) is stored immediately so the admin queue can
+  /// show context. Once the admin approves, status returns to [EventStatus.approved]
+  /// and the event displays with a "Delayed" badge in the club's Event Management screen.
+  Future<void> delayEvent({
+    required String eventId,
+    required int delayMinutes,
+    required String reason,
+  }) async {
+    try {
+      await _client.from(Tables.event).update({
+        'status': EventStatus.pendingApproval.value,
+        'delay_minutes': delayMinutes,
+        'delay_reason': reason,
+      }).eq('id', eventId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Cancels an event.
+  Future<void> cancelEvent(String eventId) async {
+    try {
+      await _client
+          .from(Tables.event)
+          .update({'status': EventStatus.cancelled.value})
+          .eq('id', eventId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Event image upload
+  // ─────────────────────────────────────────
+
+  /// Uploads an event banner image and updates the event row.
+  Future<String> uploadEventImage({
+    required String eventId,
+    required File file,
+  }) async {
+    try {
+      final ext = file.path.split('.').last;
+      final path = '$eventId/banner.$ext';
+
+      await SupabaseService.storage
+          .from(AppConstants.eventImagesBucket)
+          .upload(path, file, fileOptions: const FileOptions(upsert: true));
+
+      final url = SupabaseService.storage
+          .from(AppConstants.eventImagesBucket)
+          .getPublicUrl(path);
+
+      await _client
+          .from(Tables.event)
+          .update({'image_url': url})
+          .eq('id', eventId);
+
+      return url;
+    } on StorageException catch (e) {
+      throw NetworkException.serverError(e.message);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Moment Bucket
+  // ─────────────────────────────────────────
+
+  /// Returns the moment bucket for [eventId], or null if not created.
+  Future<Map<String, dynamic>?> getMomentBucket(String eventId) async {
+    try {
+      return await _client
+          .from(Tables.momentBucket)
+          .select(
+            '''
+            *,
+            photos:moment_photos(
+              *,
+              uploader:profile!uploaded_by_id(id, full_name, avatar_url)
+            )
+            ''',
+          )
+          .eq('event_id', eventId)
+          .maybeSingle();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Enables or disables a moment bucket.
+  Future<void> toggleMomentBucket(String bucketId, bool isEnabled) async {
+    try {
+      await _client
+          .from(Tables.momentBucket)
+          .update({'is_enabled': isEnabled})
+          .eq('id', bucketId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Creates a moment bucket for [eventId].
+  Future<void> createMomentBucket({
+    required String eventId,
+    required String createdById,
+  }) async {
+    try {
+      await _client.from(Tables.momentBucket).insert({
+        'event_id': eventId,
+        'created_by_id': createdById,
+        'is_enabled': true,
+      });
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Uploads a photo to a moment bucket.
+  Future<void> uploadMoment({
+    required String momentBucketId,
+    required String uploadedById,
+    required File file,
+  }) async {
+    try {
+      final ext = file.path.split('.').last;
+      final path =
+          '$momentBucketId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+      await SupabaseService.storage
+          .from(AppConstants.momentsBucket)
+          .upload(path, file);
+
+      final url = SupabaseService.storage
+          .from(AppConstants.momentsBucket)
+          .getPublicUrl(path);
+
+      await _client.from(Tables.momentPhotos).insert({
+        'moment_bucket_id': momentBucketId,
+        'uploaded_by_id': uploadedById,
+        'photo_url': url,
+        'is_approved': true,
+      });
+    } on StorageException catch (e) {
+      throw NetworkException.serverError(e.message);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns how many photos [uploadedById] has in [momentBucketId].
+  Future<int> getUserMomentCount({
+    required String momentBucketId,
+    required String uploadedById,
+  }) async {
+    try {
+      final result = await _client
+          .from(Tables.momentPhotos)
+          .select('id')
+          .eq('moment_bucket_id', momentBucketId)
+          .eq('uploaded_by_id', uploadedById)
+          .count();
+      return result.count;
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Deletes a moment photo by [photoId].
+  ///
+  /// Removes the row from [Tables.momentPhotos] and attempts to delete
+  /// the file from Storage using the path derived from [photoUrl].
+  Future<void> deleteMoment({
+    required String photoId,
+    required String photoUrl,
+  }) async {
+    // Derive the storage path from the public URL.
+    // URL format: .../storage/v1/object/public/moments/<path>
+    final marker = '/${AppConstants.momentsBucket}/';
+    final storagePath = photoUrl.contains(marker)
+        ? photoUrl.split(marker).last
+        : null;
+
+    try {
+      await _client.from(Tables.momentPhotos).delete().eq('id', photoId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+
+    // Best-effort storage cleanup — non-fatal if it fails.
+    if (storagePath != null) {
+      try {
+        await SupabaseService.storage
+            .from(AppConstants.momentsBucket)
+            .remove([storagePath]);
+      } catch (_) {}
+    }
+  }
+}

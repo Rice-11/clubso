@@ -1,0 +1,398 @@
+/// Event state management for CLUBSO mobile app.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/errors/errors.dart';
+import '../../social/models/moment_bucket_model.dart';
+import '../models/event_model.dart';
+import '../models/event_registration_model.dart';
+import '../models/venue_model.dart';
+import '../repositories/event_repository.dart';
+
+// ─────────────────────────────────────────
+// Discover events
+// ─────────────────────────────────────────
+
+class DiscoverEventsState {
+  const DiscoverEventsState({
+    this.events = const [],
+    this.isLoading = false,
+    this.errorMessage,
+    this.selectedType,
+  });
+
+  final List<EventModel> events;
+  final bool isLoading;
+  final String? errorMessage;
+  final EventType? selectedType;
+
+  List<EventModel> get filtered {
+    if (selectedType == null) return events;
+    return events.where((e) => e.eventType == selectedType).toList();
+  }
+
+  DiscoverEventsState copyWith({
+    List<EventModel>? events,
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+    EventType? selectedType,
+    bool clearType = false,
+  }) {
+    return DiscoverEventsState(
+      events: events ?? this.events,
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      selectedType: clearType ? null : (selectedType ?? this.selectedType),
+    );
+  }
+}
+
+final discoverEventsProvider =
+    NotifierProvider<DiscoverEventsNotifier, DiscoverEventsState>(
+  DiscoverEventsNotifier.new,
+);
+
+class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
+  EventRepository get _repo => EventRepository.instance;
+
+  @override
+  DiscoverEventsState build() => const DiscoverEventsState();
+
+  Future<void> load(String universityId) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final events =
+          await _repo.getEvents(universityId: universityId, upcomingOnly: true);
+      state = state.copyWith(isLoading: false, events: events);
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+    }
+  }
+
+  void filterByType(EventType? type) {
+    if (type == null) {
+      state = state.copyWith(clearType: true);
+    } else {
+      state = state.copyWith(selectedType: type);
+    }
+  }
+}
+
+// ─────────────────────────────────────────
+// Event detail
+// ─────────────────────────────────────────
+
+final eventDetailProvider =
+    FutureProvider.family<EventModel, String>((ref, eventId) {
+  return EventRepository.instance.getEvent(eventId);
+});
+
+// ─────────────────────────────────────────
+// My events (registered)
+// ─────────────────────────────────────────
+
+final myEventsProvider =
+    FutureProvider.family<List<EventRegistrationModel>, String>(
+  (ref, profileId) =>
+      EventRepository.instance.getMyRegistrations(profileId),
+);
+
+// ─────────────────────────────────────────
+// Club events (leader view)
+// ─────────────────────────────────────────
+
+final clubEventsProvider =
+    FutureProvider.family<List<EventModel>, String>((ref, clubId) {
+  return EventRepository.instance.getClubEvents(clubId);
+});
+
+// ─────────────────────────────────────────
+// My registration for a specific event
+// ─────────────────────────────────────────
+
+final myRegistrationProvider = FutureProvider.family<EventRegistrationModel?,
+    ({String eventId, String profileId})>((ref, args) {
+  return EventRepository.instance.getMyRegistration(
+    eventId: args.eventId,
+    profileId: args.profileId,
+  );
+});
+
+// ─────────────────────────────────────────
+// Event registration action
+// ─────────────────────────────────────────
+
+class EventRegisterState {
+  const EventRegisterState({
+    this.registration,
+    this.isLoading = false,
+    this.errorMessage,
+  });
+
+  final EventRegistrationModel? registration;
+  final bool isLoading;
+  final String? errorMessage;
+
+  EventRegisterState copyWith({
+    EventRegistrationModel? registration,
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return EventRegisterState(
+      registration: registration ?? this.registration,
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+}
+
+final eventRegisterProvider =
+    NotifierProvider<EventRegisterNotifier, EventRegisterState>(
+  EventRegisterNotifier.new,
+);
+
+class EventRegisterNotifier extends Notifier<EventRegisterState> {
+  EventRepository get _repo => EventRepository.instance;
+
+  @override
+  EventRegisterState build() => const EventRegisterState();
+
+  Future<bool> register({
+    required String eventId,
+    required String profileId,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final reg =
+          await _repo.registerForEvent(eventId: eventId, profileId: profileId);
+      state = state.copyWith(isLoading: false, registration: reg);
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+
+  Future<bool> cancel(String registrationId) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _repo.cancelRegistration(registrationId);
+      state = state.copyWith(isLoading: false, registration: null);
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+}
+
+// ─────────────────────────────────────────
+// Moment bucket
+// ─────────────────────────────────────────
+
+final momentBucketProvider =
+    FutureProvider.family<MomentBucketModel?, String>((ref, eventId) async {
+  final raw = await EventRepository.instance.getMomentBucket(eventId);
+  if (raw == null) return null;
+  return MomentBucketModel.fromJson(raw);
+});
+
+// ─────────────────────────────────────────
+// Event registrations list (leader)
+// ─────────────────────────────────────────
+
+final eventRegistrationsProvider =
+    FutureProvider.family<List<EventRegistrationModel>, String>(
+  (ref, eventId) => EventRepository.instance.getEventRegistrations(eventId),
+);
+
+// ─────────────────────────────────────────
+// Venues for a university
+// ─────────────────────────────────────────
+
+final venuesProvider =
+    FutureProvider.family<List<VenueModel>, String>((ref, universityId) {
+  return EventRepository.instance.getVenues(universityId);
+});
+
+// ─────────────────────────────────────────
+// Create / Edit event
+// ─────────────────────────────────────────
+
+class CreateEventState {
+  const CreateEventState({
+    this.isLoading = false,
+    this.errorMessage,
+    this.createdEvent,
+  });
+
+  final bool isLoading;
+  final String? errorMessage;
+  final EventModel? createdEvent;
+
+  CreateEventState copyWith({
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+    EventModel? createdEvent,
+  }) {
+    return CreateEventState(
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      createdEvent: createdEvent ?? this.createdEvent,
+    );
+  }
+}
+
+final createEventProvider =
+    NotifierProvider<CreateEventNotifier, CreateEventState>(
+  CreateEventNotifier.new,
+);
+
+class CreateEventNotifier extends Notifier<CreateEventState> {
+  EventRepository get _repo => EventRepository.instance;
+
+  @override
+  CreateEventState build() => const CreateEventState();
+
+  Future<EventModel?> create({
+    required String clubId,
+    required String createdById,
+    required String universityId,
+    required String title,
+    required String description,
+    required DateTime startTime,
+    required DateTime endTime,
+    EventType eventType = EventType.event,
+    String? venueId,
+    String? venueName,
+    bool isOnline = false,
+    String? onlineLink,
+    int? capacity,
+    bool requiresCheckIn = true,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final event = await _repo.createEvent(
+        clubId: clubId,
+        createdById: createdById,
+        universityId: universityId,
+        title: title,
+        description: description,
+        startTime: startTime,
+        endTime: endTime,
+        eventType: eventType,
+        venueId: venueId,
+        venueName: venueName,
+        isOnline: isOnline,
+        onlineLink: onlineLink,
+        capacity: capacity,
+        requiresCheckIn: requiresCheckIn,
+      );
+      state = state.copyWith(isLoading: false, createdEvent: event);
+      return event;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return null;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return null;
+    }
+  }
+
+  Future<bool> submitForApproval(String eventId) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _repo.submitForApproval(eventId);
+      state = state.copyWith(isLoading: false);
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+
+  Future<bool> publishEvent(String eventId) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _repo.publishEvent(eventId);
+      state = state.copyWith(isLoading: false);
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+}
+
+// ─────────────────────────────────────────
+// Delay / Cancel event (leader)
+// ─────────────────────────────────────────
+
+class EventActionState {
+  const EventActionState({
+    this.isLoading = false,
+    this.errorMessage,
+  });
+
+  final bool isLoading;
+  final String? errorMessage;
+
+  EventActionState copyWith({
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return EventActionState(
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+}
+
+final eventActionProvider =
+    NotifierProvider<EventActionNotifier, EventActionState>(
+  EventActionNotifier.new,
+);
+
+class EventActionNotifier extends Notifier<EventActionState> {
+  EventRepository get _repo => EventRepository.instance;
+
+  @override
+  EventActionState build() => const EventActionState();
+
+  Future<bool> delay({
+    required String eventId,
+    required int delayMinutes,
+    String? reason,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _repo.delayEvent(
+        eventId: eventId,
+        delayMinutes: delayMinutes,
+        reason: reason ?? '',
+      );
+      state = state.copyWith(isLoading: false);
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+
+  Future<bool> cancel(String eventId) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _repo.cancelEvent(eventId);
+      state = state.copyWith(isLoading: false);
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+}

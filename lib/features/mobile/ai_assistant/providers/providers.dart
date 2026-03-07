@@ -1,1 +1,1 @@
-// ai_assistant providers barrel file
+export 'chat_provider.dart';

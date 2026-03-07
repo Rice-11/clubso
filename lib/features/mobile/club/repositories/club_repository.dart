@@ -1,0 +1,609 @@
+/// Club repository for CLUBSO mobile app.
+library;
+
+import 'dart:io';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/supabase_constants.dart';
+import '../../../../core/errors/errors.dart';
+import '../../../../core/services/supabase_service.dart';
+import '../models/club_application_model.dart';
+import '../models/club_membership_model.dart';
+import '../models/club_model.dart';
+
+/// Repository for all club-related Supabase operations.
+class ClubRepository {
+  ClubRepository._();
+  static final ClubRepository instance = ClubRepository._();
+
+  SupabaseClient get _client => SupabaseService.client;
+
+  // ─────────────────────────────────────────
+  // Discovery
+  // ─────────────────────────────────────────
+
+  /// Returns all active clubs for [universityId].
+  ///
+  /// Optionally filter by [category] or [searchQuery].
+  Future<List<ClubModel>> getClubs({
+    required String universityId,
+    String? category,
+    String? searchQuery,
+  }) async {
+    try {
+      var query = _client
+          .from(Tables.club)
+          .select()
+          .eq('university_id', universityId)
+          .eq('status', 'active');
+
+      if (category != null) {
+        query = query.eq('category', category);
+      }
+
+      final data = await query.order('name');
+
+      var clubs = (data as List).map((e) => ClubModel.fromJson(e)).toList();
+
+      if (searchQuery != null && searchQuery.isNotEmpty) {
+        final q = searchQuery.toLowerCase();
+        clubs = clubs
+            .where((c) =>
+                c.name.toLowerCase().contains(q) ||
+                c.description.toLowerCase().contains(q))
+            .toList();
+      }
+
+      return clubs;
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns a single club by [clubId].
+  Future<ClubModel> getClub(String clubId) async {
+    try {
+      final data = await _client
+          .from(Tables.club)
+          .select()
+          .eq('id', clubId)
+          .single();
+
+      return ClubModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST116') throw NotFoundException.club(clubId);
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Membership
+  // ─────────────────────────────────────────
+
+  /// Returns memberships for [profileId] (the student's clubs).
+  Future<List<ClubMembershipModel>> getMyMemberships(String profileId) async {
+    try {
+      final data = await _client
+          .from(Tables.clubMemberships)
+          .select(
+            '''
+            *,
+            club:club(id, name, logo_url, category, status)
+            ''',
+          )
+          .eq('profile_id', profileId)
+          .eq('status', 'active')
+          .order('joined_at', ascending: false);
+
+      return (data as List)
+          .map((e) => ClubMembershipModel.fromJson(e))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns membership for [profileId] in [clubId], or null if not a member.
+  Future<ClubMembershipModel?> getMembership({
+    required String clubId,
+    required String profileId,
+  }) async {
+    try {
+      final data = await _client
+          .from(Tables.clubMemberships)
+          .select()
+          .eq('club_id', clubId)
+          .eq('profile_id', profileId)
+          .eq('status', 'active')
+          .maybeSingle();
+
+      if (data == null) return null;
+      return ClubMembershipModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns all active members for [clubId].
+  Future<List<ClubMembershipModel>> getMembers(String clubId) async {
+    try {
+      final data = await _client
+          .from(Tables.clubMemberships)
+          .select(
+            '''
+            *,
+            profile:profile(id, full_name, avatar_url, email)
+            ''',
+          )
+          .eq('club_id', clubId)
+          .eq('status', 'active')
+          .order('role')
+          .order('joined_at');
+
+      return (data as List)
+          .map((e) => ClubMembershipModel.fromJson(e))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Promotes or demotes a member's role in a club.
+  Future<void> updateMemberRole({
+    required String membershipId,
+    required MembershipRole newRole,
+  }) async {
+    try {
+      await _client
+          .from(Tables.clubMemberships)
+          .update({'role': newRole.value})
+          .eq('id', membershipId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Removes (bans) a member from a club.
+  Future<void> removeMember(String membershipId) async {
+    try {
+      await _client
+          .from(Tables.clubMemberships)
+          .update({'status': 'banned'})
+          .eq('id', membershipId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Applications
+  // ─────────────────────────────────────────
+
+  /// Submits an application for [profileId] to join [clubId].
+  ///
+  /// Enforces [AppConstants.maxClubsPerStudent] business rule.
+  Future<ClubApplicationModel> applyToClub({
+    required String clubId,
+    required String profileId,
+    String? reason,
+    List<String>? skillTags,
+    String? portfolioUrl,
+  }) async {
+    // Check existing membership count
+    final memberships = await getMyMemberships(profileId);
+    if (memberships.length >= AppConstants.maxClubsPerStudent) {
+      throw BusinessRuleException.maxClubsReached(
+          AppConstants.maxClubsPerStudent);
+    }
+
+    // Check for duplicate pending application
+    try {
+      final existing = await _client
+          .from(Tables.clubApplication)
+          .select()
+          .eq('club_id', clubId)
+          .eq('profile_id', profileId)
+          .eq('status', 'pending')
+          .maybeSingle();
+
+      if (existing != null) {
+        throw BusinessRuleException.duplicateApplication();
+      }
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+
+    // Check already a member
+    final membership = await getMembership(
+      clubId: clubId,
+      profileId: profileId,
+    );
+    if (membership != null) throw BusinessRuleException.alreadyMember();
+
+    final expiresAt = DateTime.now()
+        .add(Duration(days: AppConstants.applicationExpiryDays))
+        .toIso8601String();
+
+    try {
+      // DB requires student_id (FK → student.id); profile_id added for queries
+      final studentData = await _client
+          .from(Tables.student)
+          .select('id')
+          .eq('profile_id', profileId)
+          .single();
+      final studentId = studentData['id'] as String;
+
+      final data = await _client
+          .from(Tables.clubApplication)
+          .insert({
+            'club_id': clubId,
+            'student_id': studentId,
+            'profile_id': profileId,
+            'status': 'pending',
+            'reason': reason,
+            'skill_tags': skillTags,
+            'portfolio_url': portfolioUrl,
+            'expires_at': expiresAt,
+          })
+          .select()
+          .single();
+
+      return ClubApplicationModel.fromJson(data);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns all applications submitted by [profileId].
+  Future<List<ClubApplicationModel>> getMyApplications(
+      String profileId) async {
+    try {
+      final data = await _client
+          .from(Tables.clubApplication)
+          .select(
+            '''
+            *,
+            club:club(id, name, logo_url, category)
+            ''',
+          )
+          .eq('profile_id', profileId)
+          .order('created_at', ascending: false);
+
+      return (data as List)
+          .map((e) => ClubApplicationModel.fromJson(e))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns pending applications for [clubId] (leader view).
+  Future<List<ClubApplicationModel>> getPendingApplications(
+      String clubId) async {
+    try {
+      final data = await _client
+          .from(Tables.clubApplication)
+          .select(
+            '''
+            *,
+            profile:profile!profile_id(id, full_name, avatar_url, email)
+            ''',
+          )
+          .eq('club_id', clubId)
+          .eq('status', 'pending')
+          .order('created_at');
+
+      return (data as List)
+          .map((e) => ClubApplicationModel.fromJson(e))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Leader approves or rejects an application.
+  ///
+  /// On approval, creates a membership row automatically.
+  Future<void> reviewApplication({
+    required String applicationId,
+    required bool approved,
+    String? rejectionReason,
+  }) async {
+    try {
+      final newStatus = approved ? 'approved_pending_student' : 'rejected_by_leader';
+
+      await _client.from(Tables.clubApplication).update({
+        'status': newStatus,
+        'rejection_reason': rejectionReason,
+        'reviewed_at': DateTime.now().toIso8601String(),
+      }).eq('id', applicationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Student accepts an approved application (creates membership).
+  Future<void> acceptApplication(String applicationId) async {
+    try {
+      // Fetch the application to get club/profile IDs
+      final appData = await _client
+          .from(Tables.clubApplication)
+          .select()
+          .eq('id', applicationId)
+          .single();
+
+      final clubId = appData['club_id'] as String;
+      final profileId = appData['profile_id'] as String;
+
+      // Look up student.id (required FK on club_memberships)
+      final studentData = await _client
+          .from(Tables.student)
+          .select('id')
+          .eq('profile_id', profileId)
+          .single();
+      final studentId = studentData['id'] as String;
+
+      // Create membership with both student_id (required FK) and profile_id (for queries)
+      await _client.from(Tables.clubMemberships).insert({
+        'club_id': clubId,
+        'student_id': studentId,
+        'profile_id': profileId,
+        'role': 'member',
+        'status': 'active',
+      });
+
+      // Update application status
+      await _client
+          .from(Tables.clubApplication)
+          .update({'status': 'accepted'})
+          .eq('id', applicationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Student declines an approved application.
+  Future<void> declineApplication(String applicationId) async {
+    try {
+      await _client
+          .from(Tables.clubApplication)
+          .update({'status': 'rejected_by_student'})
+          .eq('id', applicationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Documents
+  // ─────────────────────────────────────────
+
+  /// Returns all documents for [clubId].
+  Future<List<Map<String, dynamic>>> getDocuments(String clubId) async {
+    try {
+      final data = await _client
+          .from(Tables.clubDocuments)
+          .select()
+          .eq('club_id', clubId)
+          .order('created_at', ascending: false);
+
+      return (data as List).cast<Map<String, dynamic>>();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Uploads a club document and records it in the DB.
+  Future<void> uploadDocument({
+    required String clubId,
+    required String uploadedById,
+    required File file,
+    required String documentType,
+    required String title,
+  }) async {
+    final sizeInMB = await file.length() / (1024 * 1024);
+    if (sizeInMB > AppConstants.maxDocumentSizeMB) {
+      throw ValidationException(
+        'Document must be smaller than ${AppConstants.maxDocumentSizeMB}MB',
+      );
+    }
+
+    try {
+      final ext = file.path.split('.').last;
+      final path =
+          '$clubId/$documentType/${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+      await SupabaseService.storage
+          .from(AppConstants.documentsBucket)
+          .upload(path, file);
+
+      final url = SupabaseService.storage
+          .from(AppConstants.documentsBucket)
+          .getPublicUrl(path);
+
+      await _client.from(Tables.clubDocuments).insert({
+        'club_id': clubId,
+        'uploaded_by': uploadedById,
+        'document_type': documentType,
+        'file_name': title,
+        'file_url': url,
+        'file_size_mb': sizeInMB,
+      });
+    } on StorageException catch (e) {
+      throw NetworkException.serverError(e.message);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Application helpers
+  // ─────────────────────────────────────────
+
+  /// Returns the most recent active application (pending or
+  /// approved_pending_student) for [profileId] to [clubId], or null.
+  Future<ClubApplicationModel?> getApplicationForClub({
+    required String clubId,
+    required String profileId,
+  }) async {
+    try {
+      final data = await _client
+          .from(Tables.clubApplication)
+          .select('*, club:club(id, name, logo_url, category)')
+          .eq('club_id', clubId)
+          .eq('profile_id', profileId)
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+
+      if (data == null) return null;
+      final app = ClubApplicationModel.fromJson(data);
+      return app.effectiveStatus.isActive ? app : null;
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Permanently removes a pending application (student-initiated cancel).
+  Future<void> cancelApplication(String applicationId) async {
+    try {
+      await _client
+          .from(Tables.clubApplication)
+          .delete()
+          .eq('id', applicationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Leadership transfer
+  // ─────────────────────────────────────────
+
+  // ─────────────────────────────────────────
+  // DEBUG helpers (only called from kDebugMode paths)
+  // ─────────────────────────────────────────
+
+  /// Creates or updates membership so [profileId] has [role] in [clubId].
+  Future<void> debugGrantRole({
+    required String clubId,
+    required String profileId,
+    required MembershipRole role,
+  }) async {
+    try {
+      final existing = await _client
+          .from(Tables.clubMemberships)
+          .select('id')
+          .eq('club_id', clubId)
+          .eq('profile_id', profileId)
+          .maybeSingle();
+
+      if (existing != null) {
+        await _client
+            .from(Tables.clubMemberships)
+            .update({'role': role.value, 'status': 'active'})
+            .eq('id', existing['id'] as String);
+      } else {
+        // Look up student.id (required FK on club_memberships)
+        final studentData = await _client
+            .from(Tables.student)
+            .select('id')
+            .eq('profile_id', profileId)
+            .single();
+        final studentId = studentData['id'] as String;
+
+        await _client.from(Tables.clubMemberships).insert({
+          'club_id': clubId,
+          'student_id': studentId,
+          'profile_id': profileId,
+          'role': role.value,
+          'status': 'active',
+        });
+      }
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Removes all memberships for [profileId] in [clubId].
+  Future<void> debugRemoveMembership({
+    required String clubId,
+    required String profileId,
+  }) async {
+    try {
+      await _client
+          .from(Tables.clubMemberships)
+          .delete()
+          .eq('club_id', clubId)
+          .eq('profile_id', profileId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Club profile editing
+  // ─────────────────────────────────────────
+
+  /// Uploads a logo or banner image for [clubId] and returns the public URL.
+  Future<String> uploadClubImage({
+    required String clubId,
+    required File file,
+    required String type, // 'logo' or 'banner'
+  }) async {
+    try {
+      final ext = file.path.split('.').last.toLowerCase();
+      final path = '$clubId/$type/${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+      await SupabaseService.storage
+          .from(AppConstants.clubImagesBucket)
+          .upload(path, file, fileOptions: const FileOptions(upsert: true));
+
+      return SupabaseService.storage
+          .from(AppConstants.clubImagesBucket)
+          .getPublicUrl(path);
+    } on StorageException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Updates editable club fields (description, logo_url, banner_url).
+  Future<void> updateClubInfo({
+    required String clubId,
+    String? description,
+    String? logoUrl,
+    String? bannerUrl,
+  }) async {
+    final updates = <String, dynamic>{
+      if (description != null) 'description': description,
+      if (logoUrl != null) 'logo_url': logoUrl,
+      if (bannerUrl != null) 'banner_url': bannerUrl,
+    };
+    if (updates.isEmpty) return;
+    try {
+      await _client.from(Tables.club).update(updates).eq('id', clubId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Creates a leadership transfer request.
+  Future<void> initiateLeadershipTransfer({
+    required String clubId,
+    required String fromProfileId,
+    required String toProfileId,
+  }) async {
+    try {
+      await _client.from(Tables.leadershipTransfer).insert({
+        'club_id': clubId,
+        'from_profile_id': fromProfileId,
+        'to_profile_id': toProfileId,
+        'status': 'pending',
+      });
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+}

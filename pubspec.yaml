@@ -34,6 +34,17 @@ dependencies:
   url_launcher: ^6.3.1            # Open URLs
   shared_preferences: ^2.5.3      # Local storage
   connectivity_plus: ^6.1.4       # Network status
+  uuid: ^4.5.1                    # UUID generation (chat sessions)
+  http: ^1.2.2                    # HTTP client (AI assistant)
+
+  # Media
+  image_picker: ^1.1.2            # Photo picker (moment bucket)
+  qr_flutter: ^4.1.0              # QR code display (digital ID)
+  screen_brightness: ^1.0.0       # Screen brightness (digital ID)
+  mobile_scanner: ^7.2.0          # QR code scanner (event check-in)
+
+  # Markdown
+  flutter_markdown: ^0.7.6        # Markdown rendering (AI chat)
 
   # Edge AI / ML
   tflite_flutter: ^0.12.1          # TFLite inference

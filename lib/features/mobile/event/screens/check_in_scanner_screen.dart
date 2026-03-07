@@ -1,0 +1,202 @@
+library;
+
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../../../core/theme/theme.dart';
+import '../models/event_model.dart';
+import '../repositories/event_repository.dart';
+
+class CheckInScannerScreen extends StatefulWidget {
+  const CheckInScannerScreen({super.key, required this.eventId});
+
+  final String eventId;
+
+  @override
+  State<CheckInScannerScreen> createState() => _CheckInScannerScreenState();
+}
+
+class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
+  final MobileScannerController _controller = MobileScannerController();
+
+  EventModel? _event;
+  bool _isProcessing = false;
+  String? _overlayMessage;
+  bool _overlaySuccess = false;
+
+  @override
+  void initState() {
+    super.initState();
+    EventRepository.instance.getEvent(widget.eventId).then((e) {
+      if (mounted) setState(() => _event = e);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_isProcessing || _event == null) return;
+
+    final raw = capture.barcodes.firstOrNull?.rawValue ?? '';
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.scheme != 'clubso' || uri.host != 'student') {
+      _showOverlay(false, 'Invalid QR code');
+      return;
+    }
+    final scannedId = uri.pathSegments.firstOrNull;
+    if (scannedId == null || scannedId.isEmpty) {
+      _showOverlay(false, 'Invalid QR code');
+      return;
+    }
+
+    setState(() => _isProcessing = true);
+
+    try {
+      final reg = await EventRepository.instance.getMyRegistration(
+        eventId: widget.eventId,
+        profileId: scannedId,
+      );
+      if (reg == null) {
+        _showOverlay(false, 'Not registered for this event');
+        return;
+      }
+      if (reg.hasCheckedIn) {
+        _showOverlay(false, 'Already checked in');
+        return;
+      }
+      await EventRepository.instance.checkIn(
+        registrationId: reg.id,
+        eventStart: _event!.startTime,
+      );
+      _showOverlay(true, 'Checked in!');
+    } catch (e) {
+      _showOverlay(false, 'Check-in failed');
+    }
+  }
+
+  void _showOverlay(bool success, String message) {
+    setState(() {
+      _overlaySuccess = success;
+      _overlayMessage = message;
+      _isProcessing = false;
+    });
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _overlayMessage = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Scan Check-Ins'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.flash_on),
+            onPressed: () => _controller.toggleTorch(),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(
+            controller: _controller,
+            onDetect: _onDetect,
+          ),
+          // Scan frame
+          Center(
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.brand, width: 3),
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+          ),
+          // Instruction label
+          Positioned(
+            bottom: 80,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Point at student\'s Digital ID QR',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+          // Processing spinner
+          if (_isProcessing)
+            Container(
+              color: Colors.black54,
+              child: const Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
+            ),
+          // Result overlay
+          if (_overlayMessage != null)
+            Center(
+              child: _ResultOverlay(
+                success: _overlaySuccess,
+                message: _overlayMessage!,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ResultOverlay extends StatelessWidget {
+  const _ResultOverlay({required this.success, required this.message});
+
+  final bool success;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = success ? AppColors.brand : AppColors.danger;
+    final icon = success ? Icons.check_circle : Icons.error_outline;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(blurRadius: 12, color: Colors.black26)],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: success ? AppColors.black : AppColors.white, size: 28),
+          const SizedBox(width: 12),
+          Text(
+            message,
+            style: TextStyle(
+              color: success ? AppColors.black : AppColors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

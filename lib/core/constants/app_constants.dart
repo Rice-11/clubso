@@ -51,6 +51,10 @@ abstract final class AppConstants {
   // Event Settings
   // ============================================================
 
+  /// Maximum photos a student can upload per event MomentBucket.
+  /// Reference: social_spec.md - S7
+  static const int maxPhotosPerUserPerEvent = 2;
+
   /// Check-in buffer time before event (minutes).
   /// Reference: event_management_spec.md - Check-in Buffer
   static const int checkInBufferBefore = 30;

@@ -1,1 +1,1 @@
-// profile repositories barrel file
+export 'profile_repository.dart';

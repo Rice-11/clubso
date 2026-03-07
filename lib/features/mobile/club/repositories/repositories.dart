@@ -1,1 +1,1 @@
-// club repositories barrel file
+export 'club_repository.dart';

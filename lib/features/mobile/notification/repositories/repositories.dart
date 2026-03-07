@@ -1,1 +1,1 @@
-// notification repositories barrel file
+export 'notification_repository.dart';

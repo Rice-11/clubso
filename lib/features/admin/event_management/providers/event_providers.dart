@@ -20,7 +20,7 @@ import '../../../../edge/venue_engine/venue_engine.dart';
 final pendingEventsProvider = FutureProvider<List<EventModel>>((ref) async {
   final response = await SupabaseService.from(
     Tables.event,
-  ).select().eq('status', 'pending').order('start_time', ascending: true);
+  ).select().eq('status', 'pending_approval').order('start_time', ascending: true);
 
   return (response as List).map((json) => EventModel.fromJson(json)).toList();
 });

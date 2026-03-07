@@ -1,1 +1,1 @@
-// notification widgets barrel file
+// Notification widgets

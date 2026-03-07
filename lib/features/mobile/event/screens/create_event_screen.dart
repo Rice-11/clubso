@@ -1,0 +1,839 @@
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../models/event_model.dart';
+import '../models/venue_model.dart';
+import '../providers/providers.dart';
+import '../repositories/event_repository.dart';
+import '../../profile/providers/profile_provider.dart';
+
+class CreateEventScreen extends ConsumerStatefulWidget {
+  const CreateEventScreen({super.key, required this.clubId});
+
+  final String clubId;
+
+  @override
+  ConsumerState<CreateEventScreen> createState() => _CreateEventScreenState();
+}
+
+class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
+  final _titleController = TextEditingController();
+  final _descController = TextEditingController();
+  final _capacityController = TextEditingController(text: '50');
+  final _customVenueController = TextEditingController();
+
+  EventType _type = EventType.event;
+  DateTime? _startTime;
+  DateTime? _endTime;
+
+  VenueModel? _selectedVenue;
+  bool _useCustomVenue = false;
+  bool _isOnline = false;
+
+  // Conflict check
+  bool _checkingConflicts = false;
+  List<String> _conflictTitles = [];
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descController.dispose();
+    _capacityController.dispose();
+    _customVenueController.dispose();
+    super.dispose();
+  }
+
+  bool get _isValid =>
+      _titleController.text.trim().isNotEmpty &&
+      _startTime != null &&
+      _endTime != null &&
+      _endTime!.isAfter(_startTime!);
+
+  String? get _effectiveVenueName {
+    if (_isOnline) return null;
+    if (_useCustomVenue) {
+      final t = _customVenueController.text.trim();
+      return t.isEmpty ? null : t;
+    }
+    return _selectedVenue?.name;
+  }
+
+  String? get _effectiveVenueId =>
+      (!_isOnline && !_useCustomVenue) ? _selectedVenue?.id : null;
+
+  // ── Date / time pickers ────────────────────────────────────────────────────
+
+  Future<void> _pickDateTime({required bool isStart}) async {
+    final now = DateTime.now();
+    // For end time, default to start date so same-day events don't require
+    // re-selecting the date.
+    final initialDate = isStart
+        ? now.add(const Duration(days: 1))
+        : (_startTime?.toLocal() ?? now.add(const Duration(days: 1)));
+
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+
+    // For end time, suggest one hour after start on the same date.
+    final defaultTime = isStart
+        ? TimeOfDay.now()
+        : (_startTime != null
+            ? TimeOfDay.fromDateTime(
+                _startTime!.add(const Duration(hours: 1)))
+            : TimeOfDay.now());
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: defaultTime,
+    );
+    if (time == null || !mounted) return;
+
+    final dt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    setState(() {
+      if (isStart) {
+        _startTime = dt;
+        // Reset end time if it's now before the new start.
+        if (_endTime != null && !_endTime!.isAfter(dt)) _endTime = null;
+      } else {
+        _endTime = dt;
+      }
+    });
+
+    // Re-check conflicts when times change.
+    if (_effectiveVenueId != null) _checkConflicts();
+  }
+
+  // ── Venue picker ───────────────────────────────────────────────────────────
+
+  Future<void> _openVenuePicker() async {
+    final profile = ref.read(profileProvider).profile;
+    if (profile == null) return;
+
+    final result = await showModalBottomSheet<_VenuePickResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _VenuePickerSheet(universityId: profile.universityId),
+    );
+    if (result == null || !mounted) return;
+
+    setState(() {
+      if (result.isOnline) {
+        _isOnline = true;
+        _useCustomVenue = false;
+        _selectedVenue = null;
+      } else if (result.isCustom) {
+        _isOnline = false;
+        _useCustomVenue = true;
+        _selectedVenue = null;
+      } else {
+        _isOnline = false;
+        _useCustomVenue = false;
+        _selectedVenue = result.venue;
+      }
+      _conflictTitles = [];
+    });
+
+    if (_effectiveVenueId != null) _checkConflicts();
+  }
+
+  // ── Venue conflict check ───────────────────────────────────────────────────
+
+  Future<void> _checkConflicts() async {
+    final venueId = _effectiveVenueId;
+    if (venueId == null || _startTime == null || _endTime == null) return;
+
+    setState(() {
+      _checkingConflicts = true;
+      _conflictTitles = [];
+    });
+    try {
+      final titles = await EventRepository.instance.getVenueConflictTitles(
+        venueId: venueId,
+        startTime: _startTime!,
+        endTime: _endTime!,
+      );
+      if (mounted) setState(() => _conflictTitles = titles);
+    } catch (_) {
+      // Non-fatal — just hide the check indicator.
+    } finally {
+      if (mounted) setState(() => _checkingConflicts = false);
+    }
+  }
+
+  // ── Submit ─────────────────────────────────────────────────────────────────
+
+  Future<void> _submit() async {
+    if (!_isValid) return;
+    final profile = ref.read(profileProvider).profile;
+    if (profile == null) {
+      AppToast.showError(context, 'Profile not loaded. Please try again.');
+      return;
+    }
+    if (profile.universityId.isEmpty) {
+      AppToast.showError(
+          context, 'University not detected. Please log out and back in.');
+      return;
+    }
+    final capacity = int.tryParse(_capacityController.text.trim()) ?? 50;
+
+    final event = await ref.read(createEventProvider.notifier).create(
+          clubId: widget.clubId,
+          createdById: profile.profileId,
+          universityId: profile.universityId,
+          title: _titleController.text.trim(),
+          description: _descController.text.trim(),
+          eventType: _type,
+          startTime: _startTime!,
+          endTime: _endTime!,
+          venueId: _effectiveVenueId,
+          venueName: _effectiveVenueName,
+          isOnline: _isOnline,
+          capacity: capacity,
+        );
+
+    if (event != null && mounted) {
+      AppToast.showSuccess(
+          context, 'Event created! Submit for approval when ready.');
+      context.pop();
+    }
+  }
+
+  // ── Build ──────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(createEventProvider);
+    final theme = Theme.of(context);
+
+    ref.listen(createEventProvider, (prev, next) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
+        AppToast.showError(context, next.errorMessage!);
+      }
+    });
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create Event')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Event type ──────────────────────────────────────────
+            SegmentedButton<EventType>(
+              segments: const [
+                ButtonSegment(
+                    value: EventType.event,
+                    label: Text('Event'),
+                    icon: Icon(Icons.event)),
+                ButtonSegment(
+                    value: EventType.volunteer,
+                    label: Text('Volunteer'),
+                    icon: Icon(Icons.volunteer_activism)),
+              ],
+              selected: {_type},
+              onSelectionChanged: (s) => setState(() => _type = s.first),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Title ────────────────────────────────────────────────
+            _Label('Title *'),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _titleController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Event title',
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Description ──────────────────────────────────────────
+            _Label('Description'),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _descController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'What is this event about?',
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Start time ───────────────────────────────────────────
+            _Label('Start Date & Time *'),
+            const SizedBox(height: 6),
+            _DateTimeTile(
+              value: _startTime,
+              hint: 'Select start date & time',
+              onTap: () => _pickDateTime(isStart: true),
+            ),
+            const SizedBox(height: 16),
+
+            // ── End time ─────────────────────────────────────────────
+            _Label('End Date & Time *'),
+            const SizedBox(height: 6),
+            _DateTimeTile(
+              value: _endTime,
+              hint: 'Select end date & time',
+              onTap: () => _pickDateTime(isStart: false),
+              note: _startTime != null
+                  ? 'Defaults to same date as start'
+                  : null,
+            ),
+            if (_startTime != null &&
+                _endTime != null &&
+                !_endTime!.isAfter(_startTime!))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('End time must be after start time',
+                    style: TextStyle(
+                        fontSize: 12, color: theme.colorScheme.error)),
+              ),
+            const SizedBox(height: 16),
+
+            // ── Venue picker ─────────────────────────────────────────
+            _Label('Venue'),
+            const SizedBox(height: 6),
+            _VenueTile(
+              selectedVenue: _selectedVenue,
+              isOnline: _isOnline,
+              isCustom: _useCustomVenue,
+              customController: _customVenueController,
+              onTap: _openVenuePicker,
+              onCustomChanged: (_) => setState(() {}),
+            ),
+
+            // ── Conflict warning ─────────────────────────────────────
+            if (_checkingConflicts)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  SizedBox(width: 8),
+                  Text('Checking for conflicts…',
+                      style:
+                          TextStyle(fontSize: 12, color: AppColors.greyDark)),
+                ]),
+              ),
+            if (!_checkingConflicts && _conflictTitles.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: AppColors.warning.withValues(alpha: 0.4)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Icon(Icons.warning_amber_rounded,
+                          size: 16, color: AppColors.warning),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Venue conflict${_conflictTitles.length > 1 ? 's' : ''} detected',
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.warning),
+                      ),
+                    ]),
+                    const SizedBox(height: 4),
+                    ..._conflictTitles.map((t) => Text(
+                          '• $t',
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.warning),
+                        )),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'The admin will be notified. You can still create this event.',
+                      style: TextStyle(fontSize: 11, color: AppColors.greyDark),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 16),
+
+            // ── Capacity ─────────────────────────────────────────────
+            _Label('Capacity *'),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _capacityController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.people_outline),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+
+            const SizedBox(height: 32),
+
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _isValid && !state.isLoading ? _submit : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.brand,
+                  foregroundColor: AppColors.black,
+                  disabledBackgroundColor: AppColors.grey,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: state.isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Create Event',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Internal widgets ──────────────────────────────────────────────────────────
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    return Text(text,
+        style: Theme.of(context)
+            .textTheme
+            .labelLarge
+            ?.copyWith(fontWeight: FontWeight.bold));
+  }
+}
+
+class _DateTimeTile extends StatelessWidget {
+  const _DateTimeTile({
+    required this.value,
+    required this.hint,
+    required this.onTap,
+    this.note,
+  });
+
+  final DateTime? value;
+  final String hint;
+  final VoidCallback onTap;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.grey),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.calendar_today_outlined,
+                size: 18, color: AppColors.greyDark),
+            const SizedBox(width: 8),
+            Expanded(
+              child: value != null
+                  ? Text(
+                      DateFormat('EEE, d MMM yyyy · HH:mm').format(value!),
+                      style: const TextStyle(color: AppColors.black),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(hint,
+                            style: const TextStyle(color: AppColors.greyDark)),
+                        if (note != null)
+                          Text(note!,
+                              style: const TextStyle(
+                                  fontSize: 11, color: AppColors.greyDark)),
+                      ],
+                    ),
+            ),
+            const Icon(Icons.chevron_right, size: 16, color: AppColors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VenueTile extends StatelessWidget {
+  const _VenueTile({
+    required this.selectedVenue,
+    required this.isOnline,
+    required this.isCustom,
+    required this.customController,
+    required this.onTap,
+    required this.onCustomChanged,
+  });
+
+  final VenueModel? selectedVenue;
+  final bool isOnline;
+  final bool isCustom;
+  final TextEditingController customController;
+  final VoidCallback onTap;
+  final ValueChanged<String> onCustomChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isCustom) {
+      return TextField(
+        controller: customController,
+        onChanged: onCustomChanged,
+        decoration: InputDecoration(
+          hintText: 'Enter custom venue name',
+          prefixIcon: const Icon(Icons.location_on_outlined),
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.close, size: 18),
+            onPressed: onTap, // re-opens picker to switch
+            tooltip: 'Change venue',
+          ),
+          border:
+              OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
+
+    final label = isOnline
+        ? 'Online / Remote'
+        : selectedVenue?.displayName ?? 'Select a venue';
+    final sublabel = isOnline
+        ? null
+        : selectedVenue?.locationInfo;
+    final icon = isOnline ? Icons.videocam_outlined : Icons.location_on_outlined;
+    final hasValue = isOnline || selectedVenue != null;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.grey),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(icon,
+                size: 18,
+                color: hasValue ? AppColors.brandDark : AppColors.greyDark),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                        color: hasValue ? AppColors.black : AppColors.greyDark),
+                  ),
+                  if (sublabel != null && sublabel.isNotEmpty)
+                    Text(sublabel,
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.greyDark)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 16, color: AppColors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Venue picker result ───────────────────────────────────────────────────────
+
+class _VenuePickResult {
+  const _VenuePickResult.venue(this.venue)
+      : isOnline = false,
+        isCustom = false;
+  const _VenuePickResult.online()
+      : venue = null,
+        isOnline = true,
+        isCustom = false;
+  const _VenuePickResult.custom()
+      : venue = null,
+        isOnline = false,
+        isCustom = true;
+
+  final VenueModel? venue;
+  final bool isOnline;
+  final bool isCustom;
+}
+
+// ── Venue picker bottom sheet ─────────────────────────────────────────────────
+
+class _VenuePickerSheet extends ConsumerStatefulWidget {
+  const _VenuePickerSheet({required this.universityId});
+  final String universityId;
+
+  @override
+  ConsumerState<_VenuePickerSheet> createState() => _VenuePickerSheetState();
+}
+
+class _VenuePickerSheetState extends ConsumerState<_VenuePickerSheet> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final venuesAsync = ref.watch(venuesProvider(widget.universityId));
+    final theme = Theme.of(context);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.4,
+      maxChildSize: 0.93,
+      builder: (_, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          children: [
+            // Handle
+            Container(
+              margin: const EdgeInsets.only(top: 10, bottom: 8),
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.grey,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text('Select Venue',
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 8),
+            // Search
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (v) => setState(() => _query = v.toLowerCase()),
+                decoration: InputDecoration(
+                  hintText: 'Search venues…',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: venuesAsync.when(
+                loading: () => const Center(
+                    child:
+                        CircularProgressIndicator(color: AppColors.brand)),
+                error: (e, _) => Center(
+                    child: Text('Could not load venues',
+                        style: theme.textTheme.bodyMedium)),
+                data: (venues) {
+                  final filtered = _query.isEmpty
+                      ? venues
+                      : venues
+                          .where((v) =>
+                              v.name.toLowerCase().contains(_query) ||
+                              (v.building?.toLowerCase().contains(_query) ??
+                                  false) ||
+                              (v.room?.toLowerCase().contains(_query) ??
+                                  false))
+                          .toList();
+
+                  return ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: [
+                      // Special options
+                      _SpecialVenueTile(
+                        icon: Icons.videocam_outlined,
+                        label: 'Online / Remote',
+                        subtitle: 'Virtual meeting link',
+                        onTap: () => Navigator.pop(
+                            context, const _VenuePickResult.online()),
+                      ),
+                      _SpecialVenueTile(
+                        icon: Icons.edit_location_alt_outlined,
+                        label: 'Custom / Outdoor',
+                        subtitle: 'Enter venue name manually',
+                        onTap: () => Navigator.pop(
+                            context, const _VenuePickResult.custom()),
+                      ),
+                      if (filtered.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(
+                            child: Text('No venues found',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: AppColors.greyDark)),
+                          ),
+                        )
+                      else ...[
+                        const Divider(height: 16),
+                        // Group by building
+                        ..._buildGroupedVenues(context, filtered),
+                      ],
+                      const SizedBox(height: 16),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildGroupedVenues(BuildContext context, List<VenueModel> venues) {
+    // Group by building
+    final groups = <String, List<VenueModel>>{};
+    for (final v in venues) {
+      final key = v.building ?? 'Other';
+      groups.putIfAbsent(key, () => []).add(v);
+    }
+
+    final widgets = <Widget>[];
+    for (final entry in groups.entries) {
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+          child: Text(entry.key,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppColors.greyDark,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  )),
+        ),
+      );
+      for (final venue in entry.value) {
+        widgets.add(_VenueListTile(
+          venue: venue,
+          onTap: () => Navigator.pop(
+              context, _VenuePickResult.venue(venue)),
+        ));
+      }
+    }
+    return widgets;
+  }
+}
+
+class _SpecialVenueTile extends StatelessWidget {
+  const _SpecialVenueTile({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: AppColors.brandLight,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: AppColors.brandDark, size: 20),
+      ),
+      title: Text(label,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle,
+          style: const TextStyle(fontSize: 12, color: AppColors.greyDark)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      onTap: onTap,
+    );
+  }
+}
+
+class _VenueListTile extends StatelessWidget {
+  const _VenueListTile({required this.venue, required this.onTap});
+  final VenueModel venue;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: AppColors.grey.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Icon(Icons.meeting_room_outlined,
+            color: AppColors.greyDark, size: 20),
+      ),
+      title: Text(venue.name,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w500)),
+      subtitle: Text(
+        [
+          if (venue.room != null) venue.room!,
+          if (venue.capacity != null) 'Cap. ${venue.capacity}',
+          if (venue.facility != null) venue.facility!,
+        ].join(' · '),
+        style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      onTap: onTap,
+    );
+  }
+}

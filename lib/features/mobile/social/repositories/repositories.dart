@@ -1,1 +1,1 @@
-// social repositories barrel file
+export 'social_repository.dart';

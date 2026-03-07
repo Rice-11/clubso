@@ -1,1 +1,1 @@
-// profile models barrel file
+export 'user_profile_model.dart';

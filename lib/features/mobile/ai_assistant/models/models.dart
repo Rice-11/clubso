@@ -1,1 +1,1 @@
-// ai_assistant models barrel file
+export 'chat_models.dart';

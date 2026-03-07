@@ -1,1 +1,1 @@
-// event widgets barrel file
+// Event widgets

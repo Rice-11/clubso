@@ -1,1 +1,1 @@
-// notification models barrel file
+export 'notification_model.dart';

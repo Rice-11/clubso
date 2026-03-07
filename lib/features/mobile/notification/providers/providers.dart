@@ -1,1 +1,1 @@
-// notification providers barrel file
+export 'notification_providers.dart';

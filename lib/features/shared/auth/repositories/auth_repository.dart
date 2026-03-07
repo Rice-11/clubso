@@ -133,6 +133,53 @@ class AuthRepository {
   }
 
   // ============================================================
+  // OTP Sign-In (passwordless / 2FA / password recovery)
+  // ============================================================
+
+  /// Sends a one-time password to [email].
+  ///
+  /// Set [shouldCreateUser] to false for 2FA / password recovery flows
+  /// where the account must already exist (OWASP: avoids account enumeration
+  /// side-channel via error differences).
+  Future<void> signInWithOtp({
+    required String email,
+    bool shouldCreateUser = true,
+  }) async {
+    try {
+      await _auth.signInWithOtp(
+        email: email,
+        shouldCreateUser: shouldCreateUser,
+      );
+    } on AuthException catch (e) {
+      throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  // ============================================================
+  // Update User (password / metadata)
+  // ============================================================
+
+  /// Updates the current user's password and/or user metadata.
+  ///
+  /// Used by the reset-password flow to set a new password and clear the
+  /// `pending_password_reset` metadata flag in one call.
+  Future<void> updateUser({
+    String? password,
+    Map<String, dynamic>? data,
+  }) async {
+    try {
+      await _auth.updateUser(
+        UserAttributes(
+          password: password,
+          data: data,
+        ),
+      );
+    } on AuthException catch (e) {
+      throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  // ============================================================
   // Sign Out
   // ============================================================
 

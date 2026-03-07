@@ -1,1 +1,1 @@
-// club widgets barrel file
+// Club widgets

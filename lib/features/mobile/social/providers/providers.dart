@@ -1,1 +1,1 @@
-// social providers barrel file
+export 'social_providers.dart';

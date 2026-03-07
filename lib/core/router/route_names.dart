@@ -43,6 +43,9 @@ abstract final class RouteNames {
   /// Discovery tab.
   static const String discover = 'discover';
 
+  /// Discover search screen.
+  static const String discoverSearch = 'discover-search';
+
   /// Profile tab.
   static const String profile = 'profile';
 
@@ -59,6 +62,30 @@ abstract final class RouteNames {
   /// Club members list.
   static const String clubMembers = 'club-members';
 
+  /// Club dashboard (leader view).
+  static const String clubDashboard = 'club-dashboard';
+
+  /// Club documents screen.
+  static const String clubDocuments = 'club-documents';
+
+  /// My clubs list.
+  static const String myClubs = 'my-clubs';
+
+  /// My applications list.
+  static const String myApplications = 'my-applications';
+
+  /// Leader view of pending applications.
+  static const String leaderApplications = 'leader-applications';
+
+  /// Leadership transfer screen.
+  static const String leadershipTransfer = 'leadership-transfer';
+
+  /// Comment moderation screen (leader).
+  static const String commentModeration = 'comment-moderation';
+
+  /// Club events list (leader view).
+  static const String clubEvents = 'club-events';
+
   // ============================================================
   // Mobile App - Event
   // ============================================================
@@ -71,6 +98,34 @@ abstract final class RouteNames {
 
   /// QR check-in screen.
   static const String eventCheckIn = 'event-check-in';
+
+  /// Create/edit event screen.
+  static const String createEvent = 'create-event';
+
+  /// Event registrations list (leader).
+  static const String eventRegistrations = 'event-registrations';
+
+  /// Event delay screen.
+  static const String eventDelay = 'event-delay';
+
+  /// Presence marking screen (volunteer events).
+  static const String presenceMarking = 'presence-marking';
+
+  /// My registered events.
+  static const String myEvents = 'my-events';
+
+  /// Moment bucket (shared photo album).
+  static const String momentBucket = 'moment-bucket';
+
+  // ============================================================
+  // Mobile App - Social
+  // ============================================================
+
+  /// Post detail screen.
+  static const String postDetail = 'post-detail';
+
+  /// Create post screen.
+  static const String createPost = 'create-post';
 
   // ============================================================
   // Mobile App - Profile
@@ -87,6 +142,32 @@ abstract final class RouteNames {
 
   /// Digital ID.
   static const String digitalId = 'digital-id';
+
+  /// Change password.
+  static const String changePassword = 'change-password';
+
+  /// Notification preferences.
+  static const String notificationPrefs = 'notification-prefs';
+
+  /// Participation summary / co-curricular portfolio.
+  static const String participationSummary = 'participation-summary';
+
+  /// Public profile of another student.
+  static const String publicProfile = 'public-profile';
+
+  // ============================================================
+  // Mobile App - Notifications
+  // ============================================================
+
+  /// Notification centre.
+  static const String notifications = 'notifications';
+
+  // ============================================================
+  // Mobile App - AI Assistant
+  // ============================================================
+
+  /// AI assistant chat screen.
+  static const String aiAssistant = 'ai-assistant';
 
   // ============================================================
   // Admin Dashboard
@@ -126,23 +207,52 @@ abstract final class RoutePaths {
   static const String home = '/';
   static const String feed = '/feed';
   static const String discover = '/discover';
+  static const String discoverSearch = '/discover/search';
   static const String profile = '/profile';
 
   // Mobile - Club
   static const String clubDetail = '/club/:id';
   static const String clubApply = '/club/:id/apply';
   static const String clubMembers = '/club/:id/members';
+  static const String clubDashboard = '/club/:id/dashboard';
+  static const String clubDocuments = '/club/:id/documents';
+  static const String myClubs = '/my-clubs';
+  static const String myApplications = '/my-applications';
+  static const String leaderApplications = '/club/:id/applications';
+  static const String leadershipTransfer = '/club/:id/transfer';
+  static const String commentModeration = '/club/:id/moderation';
+  static const String clubEvents = '/club/:id/events';
 
   // Mobile - Event
   static const String eventDetail = '/event/:id';
   static const String eventRegister = '/event/:id/register';
   static const String eventCheckIn = '/event/:id/check-in';
+  static const String createEvent = '/event/create';
+  static const String eventRegistrations = '/event/:id/registrations';
+  static const String eventDelay = '/event/:id/delay';
+  static const String presenceMarking = '/event/:id/presence';
+  static const String myEvents = '/my-events';
+  static const String momentBucket = '/event/:id/moments';
+
+  // Mobile - Social
+  static const String postDetail = '/post/:id';
+  static const String createPost = '/post/create';
 
   // Mobile - Profile subroutes
   static const String editProfile = '/profile/edit';
   static const String settings = '/profile/settings';
   static const String myBadges = '/profile/badges';
   static const String digitalId = '/profile/digital-id';
+  static const String changePassword = '/profile/change-password';
+  static const String notificationPrefs = '/profile/notification-prefs';
+  static const String participationSummary = '/profile/participation';
+  static const String publicProfile = '/profile/:id/view';
+
+  // Mobile - Notifications
+  static const String notifications = '/notifications';
+
+  // Mobile - AI Assistant
+  static const String aiAssistant = '/ai-assistant';
 
   // Admin
   static const String adminDashboard = '/admin';

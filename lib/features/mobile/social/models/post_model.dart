@@ -1,0 +1,241 @@
+import 'package:flutter/foundation.dart';
+
+enum PostType {
+  announcement,
+  update,
+  gallery,
+  poll;
+
+  static PostType fromString(String value) => switch (value) {
+        'announcement' => announcement,
+        'update' => update,
+        'gallery' => gallery,
+        'poll' => poll,
+        _ => update,
+      };
+
+  String get value => switch (this) {
+        announcement => 'announcement',
+        update => 'update',
+        gallery => 'gallery',
+        poll => 'poll',
+      };
+
+  String get displayLabel => switch (this) {
+        announcement => 'Announcement',
+        update => 'Update',
+        gallery => 'Gallery',
+        poll => 'Poll',
+      };
+}
+
+enum PostVisibility {
+  public,
+  membersOnly;
+
+  static PostVisibility fromString(String value) => switch (value) {
+        'public' => public,
+        'members_only' => membersOnly,
+        _ => public,
+      };
+
+  String get value => switch (this) {
+        public => 'public',
+        membersOnly => 'members_only',
+      };
+}
+
+/// Moderation state — maps to the DB enum values: pending, approved, flagged, rejected.
+enum ModerationStatus {
+  /// Passed all checks — visible. DB: 'approved'
+  clean,
+
+  /// Flagged by on-device TFLite model — pending human review. DB: 'flagged'
+  flaggedByMl,
+
+  /// Awaiting admin review. DB: 'pending'
+  pendingReview,
+
+  /// Admin reviewed and found acceptable — visible. DB: 'approved'
+  reviewedAcceptable,
+
+  /// Admin reviewed and hid the content. DB: 'rejected'
+  reviewedHidden,
+
+  /// Admin reviewed and issued a warning. DB: 'flagged'
+  reviewedWarningIssued,
+
+  /// Author suspended from commenting. DB: 'rejected'
+  userSuspendedFromCommenting;
+
+  /// Parses both the old code values and actual DB enum values.
+  static ModerationStatus fromString(String value) => switch (value) {
+        'approved' || 'clean' || 'reviewed_acceptable' || 'reviewed_warning_issued' => clean,
+        'flagged' || 'flagged_by_ml' => flaggedByMl,
+        'pending' || 'pending_review' => pendingReview,
+        'rejected' || 'reviewed_hidden' || 'user_suspended_from_commenting' => reviewedHidden,
+        _ => clean,
+      };
+
+  /// Returns the actual DB enum value.
+  String get value => switch (this) {
+        clean => 'approved',
+        flaggedByMl => 'flagged',
+        pendingReview => 'pending',
+        reviewedAcceptable => 'approved',
+        reviewedHidden => 'rejected',
+        reviewedWarningIssued => 'flagged',
+        userSuspendedFromCommenting => 'rejected',
+      };
+
+  bool get isVisible =>
+      this == clean || this == reviewedAcceptable || this == reviewedWarningIssued;
+
+  bool get isHidden => this == reviewedHidden || this == userSuspendedFromCommenting;
+
+  bool get needsReview => this == flaggedByMl || this == pendingReview;
+}
+
+@immutable
+class PostModel {
+  const PostModel({
+    required this.id,
+    required this.clubId,
+    required this.postedById,
+    required this.postType,
+    required this.caption,
+    this.imageUrl,
+    this.visibility = PostVisibility.public,
+    this.moderationStatus = ModerationStatus.clean,
+    this.isPinned = false,
+    this.pinnedUntil,
+    this.likeCount = 0,
+    this.commentCount = 0,
+    required this.createdAt,
+    this.updatedAt,
+    // Joined
+    this.clubName,
+    this.clubLogoUrl,
+    this.posterName,
+    this.posterAvatarUrl,
+  });
+
+  final String id;
+  final String clubId;
+  final String postedById;
+  final PostType postType;
+  final String caption;
+  final String? imageUrl;
+  final PostVisibility visibility;
+  final ModerationStatus moderationStatus;
+  final bool isPinned;
+  final DateTime? pinnedUntil;
+  final int likeCount;
+  final int commentCount;
+  final DateTime createdAt;
+  final DateTime? updatedAt;
+
+  // Joined
+  final String? clubName;
+  final String? clubLogoUrl;
+  final String? posterName;
+  final String? posterAvatarUrl;
+
+  bool get isVisible => moderationStatus.isVisible;
+
+  factory PostModel.fromJson(Map<String, dynamic> json) {
+    final club = json['club'] as Map<String, dynamic>?;
+    // DB join alias is 'author' (FK: posts_by_id → profile.id)
+    final author = json['author'] as Map<String, dynamic>?;
+
+    return PostModel(
+      id: json['id'] as String,
+      clubId: json['club_id'] as String,
+      // DB column is posts_by_id (not posted_by_id)
+      postedById: json['posts_by_id'] as String? ?? json['posted_by_id'] as String? ?? '',
+      postType: PostType.fromString(json['post_type'] as String? ?? 'update'),
+      // DB uses title (NOT NULL) + optional content; map title as caption
+      caption: json['title'] as String? ?? json['content'] as String? ?? json['caption'] as String? ?? '',
+      // DB column is post_image_url (not image_url)
+      imageUrl: json['post_image_url'] as String? ?? json['image_url'] as String?,
+      // DB uses is_private boolean (not visibility string)
+      visibility: (json['is_private'] as bool? ?? false)
+          ? PostVisibility.membersOnly
+          : PostVisibility.fromString(json['visibility'] as String? ?? 'public'),
+      moderationStatus: ModerationStatus.fromString(
+          json['moderation_status'] as String? ?? 'approved'),
+      isPinned: json['is_pinned'] as bool? ?? false,
+      pinnedUntil: null, // not in DB
+      likeCount: 0,      // not in DB
+      commentCount: 0,   // not in DB
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: null,   // not in DB
+      clubName: json['club_name'] as String? ?? club?['name'] as String?,
+      clubLogoUrl:
+          json['club_logo_url'] as String? ?? club?['logo_url'] as String?,
+      posterName:
+          json['poster_name'] as String? ?? author?['full_name'] as String?,
+      posterAvatarUrl: json['poster_avatar_url'] as String? ??
+          author?['avatar_url'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'club_id': clubId,
+        'posted_by_id': postedById,
+        'post_type': postType.value,
+        'caption': caption,
+        'image_url': imageUrl,
+        'visibility': visibility.value,
+        'moderation_status': moderationStatus.value,
+        'is_pinned': isPinned,
+        'pinned_until': pinnedUntil?.toIso8601String(),
+        'like_count': likeCount,
+        'comment_count': commentCount,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt?.toIso8601String(),
+      };
+
+  PostModel copyWith({
+    String? id,
+    String? clubId,
+    String? postedById,
+    PostType? postType,
+    String? caption,
+    String? imageUrl,
+    PostVisibility? visibility,
+    ModerationStatus? moderationStatus,
+    bool? isPinned,
+    DateTime? pinnedUntil,
+    int? likeCount,
+    int? commentCount,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? clubName,
+    String? clubLogoUrl,
+    String? posterName,
+    String? posterAvatarUrl,
+  }) {
+    return PostModel(
+      id: id ?? this.id,
+      clubId: clubId ?? this.clubId,
+      postedById: postedById ?? this.postedById,
+      postType: postType ?? this.postType,
+      caption: caption ?? this.caption,
+      imageUrl: imageUrl ?? this.imageUrl,
+      visibility: visibility ?? this.visibility,
+      moderationStatus: moderationStatus ?? this.moderationStatus,
+      isPinned: isPinned ?? this.isPinned,
+      pinnedUntil: pinnedUntil ?? this.pinnedUntil,
+      likeCount: likeCount ?? this.likeCount,
+      commentCount: commentCount ?? this.commentCount,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      clubName: clubName ?? this.clubName,
+      clubLogoUrl: clubLogoUrl ?? this.clubLogoUrl,
+      posterName: posterName ?? this.posterName,
+      posterAvatarUrl: posterAvatarUrl ?? this.posterAvatarUrl,
+    );
+  }
+}

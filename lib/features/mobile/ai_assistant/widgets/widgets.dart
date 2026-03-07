@@ -1,1 +1,2 @@
-// ai_assistant widgets barrel file
+export 'chat_bubble.dart';
+export 'recommendation_card.dart';

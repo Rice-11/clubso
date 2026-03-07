@@ -1,1 +1,1 @@
-// club providers barrel file
+export 'club_providers.dart';

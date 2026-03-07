@@ -1,1 +1,1 @@
-// event repositories barrel file
+export 'event_repository.dart';

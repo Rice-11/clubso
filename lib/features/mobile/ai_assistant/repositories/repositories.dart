@@ -1,1 +1,1 @@
-// ai_assistant repositories barrel file
+export 'chat_repository.dart';

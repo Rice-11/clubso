@@ -1,1 +1,1 @@
-// notification screens barrel file
+export 'notification_center_screen.dart';

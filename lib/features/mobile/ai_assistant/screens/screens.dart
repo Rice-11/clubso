@@ -1,1 +1,1 @@
-// ai_assistant screens barrel file
+export 'ai_assistant_screen.dart';

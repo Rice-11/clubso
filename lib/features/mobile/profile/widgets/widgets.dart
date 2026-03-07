@@ -1,1 +1,1 @@
-// profile widgets barrel file
+// Profile widgets
