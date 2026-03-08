@@ -8,6 +8,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/errors/errors.dart' as app_errors;
 import '../../../../core/services/services.dart';
 
+/// Result of checking an email's registration status.
+class RegistrationStatus {
+  const RegistrationStatus({required this.exists, required this.complete});
+
+  /// Whether an auth user with this email exists at all.
+  final bool exists;
+
+  /// Whether that user has finished the registration wizard
+  /// (i.e., `registration_complete = true` in auth metadata).
+  final bool complete;
+}
+
 /// Repository for authentication operations.
 ///
 /// This is a skeleton - methods will be implemented as features are built.
@@ -129,6 +141,32 @@ class AuthRepository {
       await _auth.resetPasswordForEmail(email);
     } on AuthException catch (e) {
       throw app_errors.AuthException(e.message, originalError: e);
+    }
+  }
+
+  // ============================================================
+  // Registration status check
+  // ============================================================
+
+  /// Checks whether [email] already has an auth account and whether that
+  /// account has finished the registration wizard.
+  ///
+  /// Calls the `check_registration_status` Postgres RPC (SECURITY DEFINER)
+  /// which can read `auth.users` server-side without exposing sensitive data.
+  Future<RegistrationStatus> checkRegistrationStatus(String email) async {
+    try {
+      final result = await SupabaseService.client.rpc(
+        'check_registration_status',
+        params: {'p_email': email},
+      ) as Map<String, dynamic>;
+      return RegistrationStatus(
+        exists: result['exists'] as bool? ?? false,
+        complete: result['complete'] as bool? ?? false,
+      );
+    } catch (e) {
+      // If the RPC fails for any reason, treat as unknown new user so the
+      // normal signup path is used (safe default).
+      return const RegistrationStatus(exists: false, complete: false);
     }
   }
 

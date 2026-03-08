@@ -99,12 +99,17 @@ class UserProfileModel {
 
     final universityMap = student?['university'] as Map<String, dynamic>?;
 
-    // Auto-calculate year/semester from student enrolment date.
+    // Prefer the stored academic_year / semester columns that the student
+    // entered during registration. Fall back to auto-calculation from the
+    // enrolment date for legacy rows that pre-date the wizard.
+    final storedYear = student?['academic_year'] as int?;
+    final storedSem = student?['semester'] as int?;
+
     final enrolledAt = student?['created_at'] != null
         ? DateTime.tryParse(student!['created_at'] as String)
         : null;
-    final year = enrolledAt != null ? _calcYear(enrolledAt) : null;
-    final sem = enrolledAt != null ? _calcSem(enrolledAt) : null;
+    final calcYear = enrolledAt != null ? _calcYear(enrolledAt) : null;
+    final calcSem = enrolledAt != null ? _calcSem(enrolledAt) : null;
 
     return UserProfileModel(
       profileId: json['id'] as String,
@@ -120,8 +125,8 @@ class UserProfileModel {
       universityName: universityMap?['name'] as String?,
       faculty: student?['faculty'] as String?,
       programme: student?['program'] as String?,
-      yearOfStudy: year,
-      semester: sem,
+      yearOfStudy: storedYear ?? calcYear,
+      semester: storedSem ?? calcSem,
       portfolioUrl: student?['portfolio_url'] as String?,
       interests: (json['interests'] as List<dynamic>?)
               ?.map((e) => e as String)

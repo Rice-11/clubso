@@ -34,9 +34,21 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 
   bool get _isValid =>
       _currentPasswordController.text.isNotEmpty &&
-      _newPasswordController.text.length >= 8 &&
+      _passwordError == null &&
       _newPasswordController.text == _confirmController.text &&
       _newPasswordController.text != _currentPasswordController.text;
+
+  String? get _passwordError {
+    final p = _newPasswordController.text;
+    if (p.length < 8) return 'At least 8 characters';
+    if (!RegExp(r'[A-Z]').hasMatch(p)) return 'Need an uppercase letter';
+    if (!RegExp(r'[a-z]').hasMatch(p)) return 'Need a lowercase letter';
+    if (!RegExp(r'[0-9]').hasMatch(p)) return 'Need a digit';
+    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\\/~`]').hasMatch(p)) {
+      return 'Need a special character';
+    }
+    return null;
+  }
 
   Future<void> _submit() async {
     if (!_isValid) return;

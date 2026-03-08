@@ -16,6 +16,7 @@ import 'package:clubso/core/services/supabase_service.dart';
 import 'package:clubso/features/admin/dashboard/screens/dashboard_shell.dart';
 import 'package:clubso/features/shared/auth/screens/maintenance_screen.dart';
 import 'package:clubso/features/shared/auth/screens/student_login_screen.dart';
+import 'package:clubso/features/shared/auth/screens/registration_screen.dart';
 import 'package:clubso/features/shared/auth/screens/forgot_password_screen.dart';
 import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
 import 'package:clubso/features/shared/auth/screens/two_factor_screen.dart';
@@ -67,9 +68,13 @@ import 'package:clubso/features/mobile/badges/screens/my_badges_screen.dart';
 // Mobile - Notifications
 import 'package:clubso/features/mobile/notification/screens/notification_center_screen.dart';
 import 'package:clubso/features/mobile/notification/providers/notification_providers.dart';
+import 'package:clubso/features/mobile/notification/repositories/notification_repository.dart';
 
 // Mobile - AI Assistant
 import 'package:clubso/features/mobile/ai_assistant/screens/ai_assistant_screen.dart';
+
+// UI Catalog (debug only)
+import 'package:clubso/features/ui_catalog/ui_catalog_screen.dart';
 
 // ============================================================
 // Auth refresh notifier — triggers GoRouter re-evaluation when
@@ -122,10 +127,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       final path = state.matchedLocation;
       final isAdminRoute = path.startsWith('/admin');
       final isMaintenancePath = path == RoutePaths.maintenance;
-      final isAuthPath = path == RoutePaths.login ||
+      final isAuthPath =
+          path == RoutePaths.login ||
           path == RoutePaths.register ||
           path == RoutePaths.verifyOtp ||
-          path == RoutePaths.forgotPassword;
+          path == RoutePaths.forgotPassword ||
+          path == RoutePaths.uiCatalog;
 
       // Emergency kill-switch — admins are immune
       final systemStatus = GovernanceService.instance.currentStatus;
@@ -164,9 +171,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (!isLoggedIn && !isAuthPath && !isMaintenancePath) {
           return RoutePaths.login;
         }
-        // Already logged in and fully authenticated — don't stay on auth pages.
-        if (isLoggedIn && (isAuthPath || isVerifyOtpPath)) {
-          return RoutePaths.home;
+
+        if (isLoggedIn) {
+          // Registration is complete if the metadata flag is set OR the profile
+          // already has a student record (fallback for accounts created before
+          // the wizard was implemented).
+          final meta = SupabaseService.currentUser?.userMetadata;
+          final metaComplete = meta?['registration_complete'] == true;
+          final profileComplete =
+              ref.read(profileProvider).profile?.universityId.isNotEmpty ==
+              true;
+          final isRegistered = metaComplete || profileComplete;
+
+          // Incomplete registration — send to /register (unless already there).
+          if (!isRegistered && path != RoutePaths.register && !isMaintenancePath) {
+            return RoutePaths.register;
+          }
+
+          // Fully registered — don't stay on auth or verify-otp pages.
+          if (isRegistered && (isAuthPath || isVerifyOtpPath)) {
+            return RoutePaths.home;
+          }
         }
       }
 
@@ -199,8 +224,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.register,
         name: RouteNames.register,
-        builder: (context, state) =>
-            const _PlaceholderScreen(title: 'Register'),
+        builder: (context, state) => const RegistrationScreen(),
       ),
       GoRoute(
         path: RoutePaths.verifyOtp,
@@ -214,6 +238,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.forgotPassword,
         name: RouteNames.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.uiCatalog,
+        name: RouteNames.uiCatalog,
+        builder: (context, state) => const UiCatalogScreen(),
       ),
 
       // ======================================================
@@ -285,8 +314,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.myBadges,
         name: RouteNames.myBadges,
         builder: (context, state) {
-          final profileId =
-              ref.read(profileProvider).profile?.profileId ?? '';
+          final profileId = ref.read(profileProvider).profile?.profileId ?? '';
           return MyBadgesScreen(profileId: profileId);
         },
       ),
@@ -330,8 +358,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.notifications,
         name: RouteNames.notifications,
         builder: (context, state) {
-          final profileId =
-              ref.read(profileProvider).profile?.profileId ?? '';
+          final profileId = ref.read(profileProvider).profile?.profileId ?? '';
           return NotificationCenterScreen(profileId: profileId);
         },
       ),
@@ -451,8 +478,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.createEvent,
         name: RouteNames.createEvent,
         builder: (context, state) {
-          final clubId =
-              state.uri.queryParameters['clubId'] ?? '';
+          final clubId = state.uri.queryParameters['clubId'] ?? '';
           return CreateEventScreen(clubId: clubId);
         },
       ),
@@ -505,8 +531,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               return MomentBucketScreen(
                 eventId: eventId,
                 eventTitle: state.uri.queryParameters['title'] ?? '',
-                profileId:
-                    ref.read(profileProvider).profile?.profileId ?? '',
+                profileId: ref.read(profileProvider).profile?.profileId ?? '',
                 isLeader: extra?['isLeader'] as bool? ?? false,
                 isCheckedIn: extra?['isCheckedIn'] as bool? ?? false,
                 eventEndTime: extra?['eventEndTime'] != null
@@ -596,12 +621,13 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
   @override
   void initState() {
     super.initState();
-    // Load notifications immediately if the profile is already available
-    // (e.g. app reopened with an active session).
+    // Load notifications and check event reminders on app start.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final profile = ref.read(profileProvider).profile;
       if (profile != null) {
         ref.read(notificationsProvider.notifier).load(profile.profileId);
+        NotificationRepository.instance
+            .checkAndSendEventReminders(profile.profileId);
       }
     });
   }
@@ -613,6 +639,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       if (next.profile != null &&
           prev?.profile?.profileId != next.profile?.profileId) {
         ref.read(notificationsProvider.notifier).load(next.profile!.profileId);
+        NotificationRepository.instance
+            .checkAndSendEventReminders(next.profile!.profileId);
       }
     });
 
@@ -643,10 +671,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       ],
     );
 
-    return Scaffold(
-      body: widget.navigationShell,
-      bottomNavigationBar: navBar,
-    );
+    return Scaffold(body: widget.navigationShell, bottomNavigationBar: navBar);
   }
 }
 

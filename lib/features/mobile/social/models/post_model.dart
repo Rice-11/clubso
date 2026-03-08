@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 enum PostType {
@@ -97,6 +99,20 @@ enum ModerationStatus {
 }
 
 @immutable
+class PollOption {
+  const PollOption({required this.text, this.votes = 0});
+
+  final String text;
+  final int votes;
+
+  factory PollOption.fromJson(Map<String, dynamic> json) => PollOption(
+        text: json['text'] as String? ?? '',
+        votes: json['votes'] as int? ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {'text': text, 'votes': votes};
+}
+
 class PostModel {
   const PostModel({
     required this.id,
@@ -105,6 +121,8 @@ class PostModel {
     required this.postType,
     required this.caption,
     this.imageUrl,
+    this.galleryUrls = const [],
+    this.pollOptions = const [],
     this.visibility = PostVisibility.public,
     this.moderationStatus = ModerationStatus.clean,
     this.isPinned = false,
@@ -126,6 +144,10 @@ class PostModel {
   final PostType postType;
   final String caption;
   final String? imageUrl;
+  /// Additional image URLs for gallery posts (parsed from content JSON).
+  final List<String> galleryUrls;
+  /// Poll options for poll posts (parsed from content JSON).
+  final List<PollOption> pollOptions;
   final PostVisibility visibility;
   final ModerationStatus moderationStatus;
   final bool isPinned;
@@ -148,16 +170,42 @@ class PostModel {
     // DB join alias is 'author' (FK: posts_by_id → profile.id)
     final author = json['author'] as Map<String, dynamic>?;
 
+    final postType = PostType.fromString(json['post_type'] as String? ?? 'update');
+
+    // Parse structured content for gallery/poll types
+    final rawContent = json['content'] as String?;
+    List<String> galleryUrls = const [];
+    List<PollOption> pollOptions = const [];
+    if (rawContent != null && rawContent.isNotEmpty) {
+      try {
+        final parsed = jsonDecode(rawContent);
+        if (parsed is Map<String, dynamic>) {
+          if (postType == PostType.gallery && parsed['images'] is List) {
+            galleryUrls = (parsed['images'] as List).cast<String>();
+          }
+          if (postType == PostType.poll && parsed['options'] is List) {
+            pollOptions = (parsed['options'] as List)
+                .map((e) => PollOption.fromJson(e as Map<String, dynamic>))
+                .toList();
+          }
+        }
+      } catch (_) {
+        // content is plain text, not JSON — ignore
+      }
+    }
+
     return PostModel(
       id: json['id'] as String,
       clubId: json['club_id'] as String,
       // DB column is posts_by_id (not posted_by_id)
       postedById: json['posts_by_id'] as String? ?? json['posted_by_id'] as String? ?? '',
-      postType: PostType.fromString(json['post_type'] as String? ?? 'update'),
+      postType: postType,
       // DB uses title (NOT NULL) + optional content; map title as caption
-      caption: json['title'] as String? ?? json['content'] as String? ?? json['caption'] as String? ?? '',
+      caption: json['title'] as String? ?? json['caption'] as String? ?? '',
       // DB column is post_image_url (not image_url)
       imageUrl: json['post_image_url'] as String? ?? json['image_url'] as String?,
+      galleryUrls: galleryUrls,
+      pollOptions: pollOptions,
       // DB uses is_private boolean (not visibility string)
       visibility: (json['is_private'] as bool? ?? false)
           ? PostVisibility.membersOnly
@@ -204,6 +252,8 @@ class PostModel {
     PostType? postType,
     String? caption,
     String? imageUrl,
+    List<String>? galleryUrls,
+    List<PollOption>? pollOptions,
     PostVisibility? visibility,
     ModerationStatus? moderationStatus,
     bool? isPinned,
@@ -224,6 +274,8 @@ class PostModel {
       postType: postType ?? this.postType,
       caption: caption ?? this.caption,
       imageUrl: imageUrl ?? this.imageUrl,
+      galleryUrls: galleryUrls ?? this.galleryUrls,
+      pollOptions: pollOptions ?? this.pollOptions,
       visibility: visibility ?? this.visibility,
       moderationStatus: moderationStatus ?? this.moderationStatus,
       isPinned: isPinned ?? this.isPinned,

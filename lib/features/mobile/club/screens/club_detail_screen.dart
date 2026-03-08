@@ -434,6 +434,20 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                         ),
                       ],
                     ),
+                    if (!widget.membership!.role.isLeadership) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton.icon(
+                          onPressed: () => _confirmLeaveClub(context, ref),
+                          icon: const Icon(Icons.exit_to_app, size: 18),
+                          label: const Text('Leave Club'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                          ),
+                        ),
+                      ),
+                    ],
                   ] else if (widget.pendingApp != null)
                     _PendingApplicationBanner(
                         status: widget.pendingApp!.effectiveStatus)
@@ -466,6 +480,42 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmLeaveClub(BuildContext ctx, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: ctx,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave Club'),
+        content: Text(
+            'Are you sure you want to leave ${widget.club.name}? You will need to re-apply to rejoin.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ClubRepository.instance.leaveClub(
+        membershipId: widget.membership!.id,
+        currentRole: widget.membership!.role,
+      );
+      if (!mounted) return;
+      AppToast.showSuccess(context, 'You have left ${widget.club.name}');
+      widget.onRefresh();
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.showError(context, e.toString());
+    }
   }
 
   void _showDevSheet(

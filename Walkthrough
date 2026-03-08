@@ -1,0 +1,176 @@
+# CLUBSO — UI/UX Redesign Walkthrough
+
+> **Purpose**: This document is a handoff guide for the next AI assistant working
+> on this project. Read this first to understand the project, what has been done,
+> and what your job is going forward.
+
+---
+
+## 1. What is CLUBSO?
+
+CLUBSO is a **university club management mobile application** built with
+**Flutter** (Dart). It serves students and club leaders at TARUMT (Tunku Abdul
+Rahman University of Management & Technology) in Malaysia.
+
+**Tech Stack:**
+- **Frontend**: Flutter (single codebase — mobile + admin web)
+- **Backend**: Supabase (Auth, Postgres, Storage, Edge Functions)
+- **State management**: Riverpod
+- **Routing**: GoRouter
+- **Architecture**: Feature-first structure under `lib/features/`
+
+**Two interfaces exist:**
+- `lib/features/mobile/` — the **mobile app** (our focus)
+- `lib/features/admin/` — the **admin web dashboard** (DO NOT TOUCH)
+
+---
+
+## 2. What is the Goal?
+
+We are performing a **complete UI/UX redesign of the mobile application**.
+
+Key constraints:
+- **DO NOT** change the backend, data models, repositories, providers, or any
+  business logic.
+- **DO NOT** touch anything under `lib/features/admin/` (the web dashboard).
+- **ONLY** the visual layer (screens, widgets, themes) of the mobile app is
+  being redesigned.
+- The existing app architecture (Riverpod + GoRouter + Supabase) stays the same.
+
+---
+
+## 3. What Has Been Done So Far
+
+### 3.1 — UI Audit
+
+All existing mobile screens have been cataloged. There are **38 active screens**
+across these modules:
+
+| Module         | Screens | Examples                                          |
+|----------------|---------|---------------------------------------------------|
+| Auth           | 3       | Login, Forgot Password, 2FA / OTP                 |
+| Feed / Social  | 3       | Feed, Post Detail, Create Post                    |
+| Club           | 12      | Discover, Club Detail, Dashboard, Members, etc.   |
+| Event          | 8       | Event Detail, Create Event, QR Check-In, etc.     |
+| Profile        | 8       | Profile, Edit Profile, Digital ID, Settings, etc. |
+| Badges         | 1       | My Badges                                         |
+| Notifications  | 1       | Notification Center                               |
+| AI Assistant   | 1       | AI Chat                                           |
+
+### 3.2 — UI Preview Catalog (Completed)
+
+A **debug-only UI Preview Catalog** has been built so that you (and the
+developer) can view static replicas of every screen before redesigning them.
+
+**How to access it:**
+1. Run the app in **debug mode** on a simulator/device.
+2. On the **login screen**, tap the 🎨 **palette icon** (top-right corner).
+3. This opens the catalog — a list of all 38 screens grouped by module.
+4. Tap any screen to see its static preview (hardcoded mock data, no live
+   functionality).
+
+**Location:** `lib/features/ui_catalog/`
+
+```
+lib/features/ui_catalog/
+├── ui_catalog_screen.dart          ← Index screen (lists all previews)
+└── previews/
+    ├── auth/           (3 files)
+    ├── feed/           (3 files)
+    ├── club/           (12 files)
+    ├── event/          (8 files)
+    ├── profile/        (8 files)
+    ├── badges/         (1 file)
+    ├── notifications/  (1 file)
+    └── ai_assistant/   (1 file)
+```
+
+**Key technical details:**
+- Route: `/ui-catalog` (auth-exempt, so it works from the login screen).
+- All previews are fully self-contained — no Riverpod, Supabase, or repository
+  imports. They use hardcoded mock data only.
+- The palette icon is wrapped in `kDebugMode` — invisible in release builds.
+- Files modified:
+  - `lib/core/router/route_names.dart` — added `uiCatalog` constant
+  - `lib/core/router/app_router.dart` — added GoRoute + auth exemption
+  - `lib/features/shared/auth/screens/student_login_screen.dart` — added icon
+
+---
+
+## 4. Your Job — The Redesign
+
+You are responsible for **redesigning the UI/UX** of each mobile screen. The
+workflow is:
+
+### Step 1: Review the current design
+- Open the UI Preview Catalog (or read the preview file in
+  `lib/features/ui_catalog/previews/`) to see the current layout.
+- Also look at the **actual production screen** in
+  `lib/features/mobile/<module>/screens/` to understand the real widget tree and
+  data flow.
+
+### Step 2: Redesign the production screen
+- Modify the **actual screen files** under `lib/features/mobile/`.
+- Keep all existing Riverpod providers, GoRouter navigation, and repository
+  calls intact — only change the visual presentation.
+- Apply modern, premium design aesthetics (the developer wants a significant
+  visual upgrade).
+
+### Step 3: Update the preview (optional)
+- After redesigning a production screen, you may update its corresponding
+  preview in `lib/features/ui_catalog/previews/` to reflect the new design.
+  This is optional but helpful for comparison.
+
+---
+
+## 5. Project Structure (Key Paths)
+
+```
+lib/
+├── core/
+│   ├── router/         ← GoRouter config (app_router.dart, route_names.dart)
+│   ├── theme/          ← AppColors, TextStyles, ThemeData (theme.dart)
+│   ├── services/       ← Supabase, Governance services
+│   └── widgets/        ← Shared widgets (AppToast, etc.)
+├── features/
+│   ├── mobile/         ← ⭐ THE SCREENS YOU WILL REDESIGN
+│   │   ├── social/     ← Feed, Posts, Comments
+│   │   ├── club/       ← Discover, Club Detail, Dashboard, Members
+│   │   ├── event/      ← Event Detail, Create Event, Check-In
+│   │   ├── profile/    ← Profile, Settings, Digital ID
+│   │   ├── badges/     ← My Badges
+│   │   ├── notification/ ← Notification Center
+│   │   └── ai_assistant/ ← AI Chat
+│   ├── admin/          ← ⛔ DO NOT MODIFY (web dashboard)
+│   ├── shared/         ← Auth screens (login, 2FA, forgot password)
+│   └── ui_catalog/     ← Debug preview catalog (created in this session)
+```
+
+---
+
+## 6. Theme System
+
+The app's design tokens live in `lib/core/theme/theme.dart`. Key color constants
+include:
+
+- `AppColors.brand` — primary accent (lime/yellow-green)
+- `AppColors.brandLight` / `AppColors.brandDark` — shade variants
+- `AppColors.success`, `AppColors.warning`, `AppColors.danger`, `AppColors.info`
+- `AppColors.grey`, `AppColors.greyDark`
+- `AppColors.black`, `AppColors.white`
+
+When redesigning, you may update the theme file to introduce new design tokens,
+but coordinate with the developer on any breaking color changes.
+
+---
+
+## 7. Important Rules
+
+1. **Mobile only** — never touch `lib/features/admin/`.
+2. **UI only** — never change providers, repositories, models, or services.
+3. **Keep routing intact** — screen names, route paths, and navigation logic
+   must stay the same.
+4. **Debug catalog is separate** — the `ui_catalog/` folder is a reference tool,
+   not production code the user will ever see.
+5. **Run `dart analyze`** after changes to verify zero errors.
+6. **Run `dart format .`** to keep formatting consistent.

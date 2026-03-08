@@ -479,6 +479,48 @@ class ClubRepository {
   }
 
   // ─────────────────────────────────────────
+  // Leave Club
+  // ─────────────────────────────────────────
+
+  /// Student leaves a club by setting membership status to 'inactive'.
+  ///
+  /// Presidents cannot leave — they must transfer leadership first.
+  Future<void> leaveClub({
+    required String membershipId,
+    required MembershipRole currentRole,
+  }) async {
+    if (currentRole == MembershipRole.president) {
+      throw BusinessRuleException(
+        'Presidents must transfer leadership before leaving.',
+      );
+    }
+    try {
+      await _client
+          .from(Tables.clubMemberships)
+          .update({'status': 'inactive'})
+          .eq('id', membershipId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Delete Document
+  // ─────────────────────────────────────────
+
+  /// Deletes a club document by [documentId].
+  Future<void> deleteDocument(String documentId) async {
+    try {
+      await _client
+          .from(Tables.clubDocuments)
+          .delete()
+          .eq('id', documentId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
   // Leadership transfer
   // ─────────────────────────────────────────
 

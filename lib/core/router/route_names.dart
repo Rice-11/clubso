@@ -31,6 +31,13 @@ abstract final class RouteNames {
   static const String maintenance = 'maintenance';
 
   // ============================================================
+  // Debug / Dev Tools
+  // ============================================================
+
+  /// UI preview catalog (debug only).
+  static const String uiCatalog = 'ui-catalog';
+
+  // ============================================================
   // Mobile App - Main Navigation
   // ============================================================
 
@@ -253,6 +260,9 @@ abstract final class RoutePaths {
 
   // Mobile - AI Assistant
   static const String aiAssistant = '/ai-assistant';
+
+  // Debug
+  static const String uiCatalog = '/ui-catalog';
 
   // Admin
   static const String adminDashboard = '/admin';

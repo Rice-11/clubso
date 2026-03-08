@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
@@ -85,8 +86,36 @@ class PostCard extends ConsumerWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis),
 
-              // Image
-              if (post.imageUrl != null) ...[
+              // Gallery carousel
+              if (post.postType == PostType.gallery &&
+                  post.galleryUrls.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 200,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: post.galleryUrls.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (_, i) => ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: CachedNetworkImage(
+                        imageUrl: post.galleryUrls[i],
+                        width: 260,
+                        height: 200,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ),
+              ]
+              // Poll options
+              else if (post.postType == PostType.poll &&
+                  post.pollOptions.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _PollOptionsWidget(post: post),
+              ]
+              // Single image
+              else if (post.imageUrl != null) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
@@ -187,6 +216,119 @@ class _PostTypeBadge extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
+    );
+  }
+}
+
+// ── Poll options display with local vote tracking ──────────────────────
+
+class _PollOptionsWidget extends StatefulWidget {
+  const _PollOptionsWidget({required this.post});
+
+  final PostModel post;
+
+  @override
+  State<_PollOptionsWidget> createState() => _PollOptionsWidgetState();
+}
+
+class _PollOptionsWidgetState extends State<_PollOptionsWidget> {
+  int? _votedIndex;
+  bool _loaded = false;
+
+  String get _prefsKey => 'poll_vote_${widget.post.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVote();
+  }
+
+  Future<void> _loadVote() async {
+    final prefs = await SharedPreferences.getInstance();
+    final idx = prefs.getInt(_prefsKey);
+    if (mounted) setState(() { _votedIndex = idx; _loaded = true; });
+  }
+
+  Future<void> _vote(int index) async {
+    if (_votedIndex != null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_prefsKey, index);
+    if (mounted) setState(() => _votedIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const SizedBox.shrink();
+
+    final options = widget.post.pollOptions;
+    final totalVotes =
+        options.fold<int>(0, (sum, o) => sum + o.votes) + (_votedIndex != null ? 1 : 0);
+
+    return Column(
+      children: List.generate(options.length, (i) {
+        final option = options[i];
+        final isVoted = _votedIndex == i;
+        final votes = option.votes + (isVoted ? 1 : 0);
+        final pct = totalVotes > 0 ? votes / totalVotes : 0.0;
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: GestureDetector(
+            onTap: _votedIndex == null ? () => _vote(i) : null,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isVoted ? AppColors.brand : AppColors.grey,
+                  width: isVoted ? 1.5 : 1,
+                ),
+              ),
+              child: Stack(
+                children: [
+                  if (_votedIndex != null)
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: pct,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.brand.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          option.text,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight:
+                                isVoted ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                      if (_votedIndex != null)
+                        Text(
+                          '${(pct * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.greyDark,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 }

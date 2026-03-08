@@ -67,10 +67,7 @@ class _LoginController extends Notifier<_LoginState> {
   @override
   _LoginState build() => const _LoginState();
 
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     if (state.isLocked) return;
 
     state = state.copyWith(isLoading: true, clearError: true);
@@ -115,7 +112,8 @@ class _LoginController extends Notifier<_LoginState> {
         ref.read(navBlockedProvider.notifier).set(false);
         state = state.copyWith(
           isLoading: false,
-          errorMessage: 'Account not found. Please complete registration first.',
+          errorMessage:
+              'Account not found. Please complete registration first.',
           failedAttempts: 0,
         );
         return;
@@ -139,7 +137,11 @@ class _LoginController extends Notifier<_LoginState> {
       }
       ref.read(navBlockedProvider.notifier).set(false);
 
-      state = state.copyWith(isLoading: false, clearError: true, failedAttempts: 0);
+      state = state.copyWith(
+        isLoading: false,
+        clearError: true,
+        failedAttempts: 0,
+      );
     } catch (e) {
       // Profile / network error after a successful sign-in — sign out cleanly
       // so the user isn't left in a half-authenticated state.
@@ -184,8 +186,7 @@ class StudentLoginScreen extends ConsumerStatefulWidget {
   const StudentLoginScreen({super.key});
 
   @override
-  ConsumerState<StudentLoginScreen> createState() =>
-      _StudentLoginScreenState();
+  ConsumerState<StudentLoginScreen> createState() => _StudentLoginScreenState();
 }
 
 class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
@@ -204,10 +205,9 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    await ref.read(_loginControllerProvider.notifier).signIn(
-          email: _emailCtrl.text.trim(),
-          password: _passwordCtrl.text,
-        );
+    await ref
+        .read(_loginControllerProvider.notifier)
+        .signIn(email: _emailCtrl.text.trim(), password: _passwordCtrl.text);
   }
 
   @override
@@ -232,159 +232,181 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
               foregroundColor: Colors.white,
               tooltip: 'Dev Console',
               onPressed: () => _showDevPanel(context, ref),
-              child: const Text('DEV',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              child: const Text(
+                'DEV',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              ),
             )
           : null,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 16),
-
-                    // ── Logo ─────────────────────────────────────────────
-                    Icon(
-                      Icons.account_balance_rounded,
-                      size: 72,
-                      color: AppColors.brand,
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Welcome back',
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Sign in to your CLUBSO account',
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.greyDark),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 40),
-
-                    // ── Email ─────────────────────────────────────────────
-                    TextFormField(
-                      controller: _emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autocorrect: false,
-                      enabled: !state.isLoading && !state.isLocked,
-                      decoration: const InputDecoration(
-                        labelText: 'University Email',
-                        hintText: 'student@university.edu.my',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Email is required';
-                        }
-                        if (!v.trim().contains('@')) {
-                          return 'Enter a valid email';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ── Password ──────────────────────────────────────────
-                    TextFormField(
-                      controller: _passwordCtrl,
-                      obscureText: _obscure,
-                      textInputAction: TextInputAction.done,
-                      enabled: !state.isLoading && !state.isLocked,
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        hintText: '••••••••',
-                        prefixIcon: const Icon(Icons.lock_outlined),
-                        suffixIcon: IconButton(
-                          icon: Icon(_obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined),
-                          onPressed: () =>
-                              setState(() => _obscure = !_obscure),
-                        ),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.isEmpty) {
-                          return 'Password is required';
-                        }
-                        return null;
-                      },
-                    ),
-
-                    // ── Forgot password link ──────────────────────────────
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () =>
-                            context.pushNamed(RouteNames.forgotPassword),
-                        child: const Text('Forgot password?'),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // ── Sign in button ────────────────────────────────────
-                    FilledButton(
-                      onPressed:
-                          (state.isLoading || state.isLocked) ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: state.isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'Sign In',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                    ),
-                    const SizedBox(height: 32),
-
-                    // ── Sign up row ───────────────────────────────────────
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 32,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          "Don't have an account?",
-                          style: theme.textTheme.bodyMedium,
+                        const SizedBox(height: 16),
+
+                        // ── Logo ─────────────────────────────────────────────
+                        Icon(
+                          Icons.account_balance_rounded,
+                          size: 72,
+                          color: AppColors.brand,
                         ),
-                        TextButton(
-                          onPressed: () =>
-                              context.pushNamed(RouteNames.register),
-                          child: const Text('Sign Up'),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Welcome back',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Sign in to your CLUBSO account',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 40),
+
+                        // ── Email ─────────────────────────────────────────────
+                        TextFormField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autocorrect: false,
+                          enabled: !state.isLoading && !state.isLocked,
+                          decoration: const InputDecoration(
+                            labelText: 'University Email',
+                            hintText: 'student@university.edu.my',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'Email is required';
+                            }
+                            if (!v.trim().contains('@')) {
+                              return 'Enter a valid email';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+
+                        // ── Password ──────────────────────────────────────────
+                        TextFormField(
+                          controller: _passwordCtrl,
+                          obscureText: _obscure,
+                          textInputAction: TextInputAction.done,
+                          enabled: !state.isLoading && !state.isLocked,
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            hintText: '••••••••',
+                            prefixIcon: const Icon(Icons.lock_outlined),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                            ),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.isEmpty) {
+                              return 'Password is required';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        // ── Forgot password link ──────────────────────────────
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () =>
+                                context.pushNamed(RouteNames.forgotPassword),
+                            child: const Text('Forgot password?'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // ── Sign in button ────────────────────────────────────
+                        FilledButton(
+                          onPressed: (state.isLoading || state.isLocked)
+                              ? null
+                              : _submit,
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: state.isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text(
+                                  'Sign In',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(height: 32),
+
+                        // ── Sign up row ───────────────────────────────────────
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              "Don't have an account?",
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  context.pushNamed(RouteNames.register),
+                              child: const Text('Sign Up'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            // ── UI Catalog icon (debug only) ─────────────────────────
+            if (kDebugMode)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: IconButton(
+                  icon: const Icon(Icons.palette_outlined),
+                  tooltip: 'UI Preview Catalog',
+                  onPressed: () => context.pushNamed(RouteNames.uiCatalog),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -425,18 +447,22 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
               children: [
                 const Icon(Icons.developer_mode, color: Colors.deepPurple),
                 const SizedBox(width: 8),
-                Text('Developer Console',
-                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.deepPurple)),
+                Text(
+                  'Developer Console',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.deepPurple,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 4),
-            Text('Debug build only — not visible in production',
-                style: Theme.of(ctx)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: Colors.grey)),
+            Text(
+              'Debug build only — not visible in production',
+              style: Theme.of(
+                ctx,
+              ).textTheme.bodySmall?.copyWith(color: Colors.grey),
+            ),
             const Divider(height: 24),
 
             // Status
@@ -458,16 +484,16 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
               width: double.infinity,
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.lock_open, color: Colors.deepPurple),
-                label: const Text('Reset Lockout & Attempt Counter',
-                    style: TextStyle(color: Colors.deepPurple)),
+                label: const Text(
+                  'Reset Lockout & Attempt Counter',
+                  style: TextStyle(color: Colors.deepPurple),
+                ),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: Colors.deepPurple),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 onPressed: () {
-                  ref
-                      .read(_loginControllerProvider.notifier)
-                      .resetLockout();
+                  ref.read(_loginControllerProvider.notifier).resetLockout();
                   Navigator.of(ctx).pop();
                 },
               ),
@@ -492,18 +518,21 @@ class _DevRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: Colors.grey.shade600)),
-          Text(value,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: valueColor ?? Colors.black87)),
+          Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+          ),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: valueColor ?? Colors.black87,
+            ),
+          ),
         ],
       ),
     );
   }
 }
-

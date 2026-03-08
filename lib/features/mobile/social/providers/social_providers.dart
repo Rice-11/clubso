@@ -1,6 +1,7 @@
 /// Social feature state management for CLUBSO mobile app.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -287,17 +288,31 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
     required String caption,
     PostVisibility visibility = PostVisibility.public,
     File? imageFile,
+    List<File>? galleryFiles,
+    String? contentJson,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       String? imageUrl;
-      if (imageFile != null) {
+
+      // For gallery posts, upload all images and build content JSON
+      if (postType == PostType.gallery && galleryFiles != null && galleryFiles.isNotEmpty) {
+        final urls = <String>[];
+        for (final file in galleryFiles) {
+          final tempId = const Uuid().v4();
+          final url = await _repo.uploadPostImage(postId: tempId, file: file);
+          urls.add(url);
+        }
+        imageUrl = urls.first; // Cover image
+        contentJson = jsonEncode({'images': urls});
+      } else if (imageFile != null) {
         final tempId = const Uuid().v4();
         imageUrl = await _repo.uploadPostImage(
           postId: tempId,
           file: imageFile,
         );
       }
+
       final post = await _repo.createPost(
         clubId: clubId,
         postedById: postedById,
@@ -306,6 +321,7 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
         caption: caption,
         visibility: visibility,
         imageUrl: imageUrl,
+        contentJson: contentJson,
       );
       state = state.copyWith(isLoading: false, isSuccess: true);
       return post;

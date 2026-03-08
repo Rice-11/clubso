@@ -61,6 +61,38 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
     }
   }
 
+  Future<void> _confirmDelete(String documentId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Document'),
+        content: const Text('This cannot be undone. Continue?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ClubRepository.instance.deleteDocument(documentId);
+      if (mounted) {
+        AppToast.showSuccess(context, 'Document deleted');
+        ref.invalidate(clubDocumentsProvider(widget.clubId));
+      }
+    } catch (e) {
+      if (mounted) AppToast.showError(context, 'Delete failed: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final docsAsync = ref.watch(clubDocumentsProvider(widget.clubId));
@@ -149,6 +181,14 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
                         style: theme.textTheme.bodySmall
                             ?.copyWith(color: AppColors.greyDark),
                       ),
+                      trailing: canUpload
+                          ? IconButton(
+                              icon: const Icon(Icons.delete_outline,
+                                  size: 20, color: AppColors.danger),
+                              onPressed: () =>
+                                  _confirmDelete(doc['id'] as String),
+                            )
+                          : null,
                     ),
                   );
                 },

@@ -127,6 +127,9 @@ class SocialRepository {
   // ─────────────────────────────────────────
 
   /// Creates a new post.
+  ///
+  /// For gallery posts, [contentJson] stores additional image URLs as JSON.
+  /// For poll posts, [contentJson] stores poll options as JSON.
   Future<PostModel> createPost({
     required String clubId,
     required String postedById,
@@ -135,6 +138,7 @@ class SocialRepository {
     required String caption,
     PostVisibility visibility = PostVisibility.public,
     String? imageUrl,
+    String? contentJson,
   }) async {
     try {
       final data = await _client
@@ -146,6 +150,7 @@ class SocialRepository {
             'post_type': postType.value,
             'is_private': visibility == PostVisibility.membersOnly, // DB uses is_private boolean
             'post_image_url': imageUrl,           // DB uses post_image_url
+            'content': contentJson,               // Structured data for gallery/poll
             'moderation_status': ModerationStatus.clean.value,
           })
           .select(

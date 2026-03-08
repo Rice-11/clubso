@@ -1,6 +1,7 @@
 /// Notification repository for CLUBSO mobile app.
 library;
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/supabase_constants.dart';
@@ -131,6 +132,77 @@ class NotificationRepository {
       });
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Event reminders (client-side scheduling)
+  // ─────────────────────────────────────────
+
+  /// Checks all registered upcoming events for [profileId] and creates
+  /// reminder notifications for events within 24h and 1h.
+  ///
+  /// Uses SharedPreferences to avoid duplicate reminders.
+  /// Called on app start from the mobile shell.
+  Future<void> checkAndSendEventReminders(String profileId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().toUtc();
+
+      // Fetch upcoming registered events
+      final data = await _client
+          .from(Tables.eventRegistrations)
+          .select('''
+            id,
+            event:event!inner(id, title, start_time, status)
+          ''')
+          .eq('profile_id', profileId)
+          .eq('status', 'registered');
+
+      for (final row in data as List) {
+        final event = row['event'] as Map<String, dynamic>?;
+        if (event == null) continue;
+        if (event['status'] != 'published') continue;
+
+        final eventId = event['id'] as String;
+        final title = event['title'] as String? ?? 'Event';
+        final startTime = DateTime.parse(event['start_time'] as String);
+        final diff = startTime.difference(now);
+
+        // 24h reminder (between 1h and 24h before)
+        if (diff.inHours <= 24 && diff.inHours > 1) {
+          final key = 'reminder_24h_$eventId';
+          if (prefs.getBool(key) != true) {
+            await sendNotification(
+              recipientProfileId: profileId,
+              type: NotificationType.eventReminder,
+              title: 'Tomorrow: $title',
+              body: 'Starts in ${diff.inHours} hours. Don\'t forget!',
+              referenceId: eventId,
+              referenceType: 'event',
+            );
+            await prefs.setBool(key, true);
+          }
+        }
+
+        // 1h reminder (within 1 hour before)
+        if (diff.inMinutes <= 60 && diff.inMinutes > 0) {
+          final key = 'reminder_1h_$eventId';
+          if (prefs.getBool(key) != true) {
+            await sendNotification(
+              recipientProfileId: profileId,
+              type: NotificationType.eventReminder,
+              title: 'Starting soon: $title',
+              body: 'Starts in ${diff.inMinutes} minutes. Get ready!',
+              referenceId: eventId,
+              referenceType: 'event',
+            );
+            await prefs.setBool(key, true);
+          }
+        }
+      }
+    } catch (_) {
+      // Non-critical — silently fail
     }
   }
 }

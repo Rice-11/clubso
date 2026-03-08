@@ -1,14 +1,14 @@
 /// Forgot password screen — OTP-based password recovery.
 ///
-/// Uses signInWithOtp to send a 6-digit code (works with any SMTP including
-/// Gmail), then verifies with OtpType.recovery so Supabase emits
-/// AuthChangeEvent.passwordRecovery — NOT signedIn. The router intercepts
-/// that event and redirects to /reset-password instead of home.
+/// Step 1: Email → sends OTP via signInWithOtp(shouldCreateUser:false).
+/// Step 2: OTP → verifies with OtpType.recovery; router redirects to /reset-password.
 ///
-/// Spec rule C7: never reveal whether the email is registered.
+/// Spec rule C7: never reveal whether the email is registered (always advance
+/// to OTP step regardless of whether the email exists).
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 
@@ -16,9 +16,9 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../repositories/auth_repository.dart';
 
-// ─────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 // State
-// ─────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 
 enum _Step { email, otp }
 
@@ -62,9 +62,9 @@ class _ForgotState {
   }
 }
 
-// ─────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 // Controller
-// ─────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 
 final _forgotPasswordProvider =
     NotifierProvider.autoDispose<_ForgotController, _ForgotState>(
@@ -82,19 +82,18 @@ class _ForgotController extends Notifier<_ForgotState> {
 
   void setOtp(String v) => state = state.copyWith(otp: v, clearError: true);
 
-  // Step 1 — send OTP code via email
+  // Step 1 — send OTP
   Future<void> sendOtp() async {
     if (!state.isEmailValid || state.isLoading) return;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       await _repo.signInWithOtp(
         email: state.email,
-        shouldCreateUser: false, // don't create an account if it doesn't exist
+        shouldCreateUser: false, // C7: don't create an account
       );
     } catch (_) {
       // C7: swallow — always advance to OTP step regardless
     } finally {
-      // Always show OTP step even on error (C7: don't reveal if email exists)
       state = state.copyWith(
         isLoading: false,
         step: _Step.otp,
@@ -109,8 +108,7 @@ class _ForgotController extends Notifier<_ForgotState> {
     if (state.resendCooldown > 0 || state.isLoading) return;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      await _repo.signInWithOtp(
-          email: state.email, shouldCreateUser: false);
+      await _repo.signInWithOtp(email: state.email, shouldCreateUser: false);
     } catch (_) {
       // ignore
     } finally {
@@ -119,15 +117,7 @@ class _ForgotController extends Notifier<_ForgotState> {
     }
   }
 
-  // Step 2 — verify OTP with type=recovery
-  //
-  // OtpType.recovery makes Supabase emit AuthChangeEvent.passwordRecovery
-  // (not signedIn), so the router redirects to /reset-password.
-  //
-  // We also stamp pending_password_reset:true in metadata immediately after.
-  // If the user kills the app before changing their password, the router reads
-  // this flag on restart and forces them back to /reset-password instead of
-  // logging them in normally.
+  // Step 2 — verify OTP with OtpType.recovery
   Future<void> verifyOtp() async {
     if (state.otp.length != 6 || state.isLoading) return;
     state = state.copyWith(isLoading: true, clearError: true);
@@ -137,12 +127,10 @@ class _ForgotController extends Notifier<_ForgotState> {
         token: state.otp,
         type: OtpType.recovery,
       );
-      // Stamp the flag — non-critical, best-effort.
       try {
         await _repo.updateUser(data: {'pending_password_reset': true});
       } catch (_) {}
-      // Router will redirect to /reset-password via the passwordRecovery event
-      // (or the metadata flag on next startup).
+      // Router will redirect to /reset-password via the passwordRecovery event.
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
@@ -162,9 +150,9 @@ class _ForgotController extends Notifier<_ForgotState> {
   }
 }
 
-// ─────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 // Screen
-// ─────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -175,43 +163,53 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
-  // Explicit controller so the OTP field always starts empty, regardless of
-  // what the OS keyboard autofill tries to insert when the field gains focus.
-  final _otpController = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
+  bool _obscure = false;
 
   @override
   void dispose() {
-    _otpController.dispose();
+    _emailCtrl.dispose();
+    _otpCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Clear the OTP controller the moment we transition to the OTP step so
-    // any keyboard suggestion that fires on autofocus is overridden.
     ref.listen<_ForgotState>(_forgotPasswordProvider, (prev, next) {
-      if ((prev?.step ?? _Step.email) != _Step.otp &&
-          next.step == _Step.otp) {
-        _otpController.clear();
+      // Clear OTP field when entering the OTP step.
+      if ((prev?.step ?? _Step.email) != _Step.otp && next.step == _Step.otp) {
+        _otpCtrl.clear();
       }
-      if (next.errorMessage != null && next.errorMessage != prev?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
         AppToast.showError(context, next.errorMessage!);
       }
     });
 
     final state = ref.watch(_forgotPasswordProvider);
     final ctrl = ref.read(_forgotPasswordProvider.notifier);
-    final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: AppColors.white,
       appBar: AppBar(
-        title: Text(
-          state.step == _Step.email ? 'Forgot Password' : 'Enter Code',
+        backgroundColor: AppColors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        title: const Text(
+          'Forgot Password',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.black,
+          ),
         ),
-        leading: BackButton(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.black),
           onPressed: () {
             if (state.step == _Step.otp) {
-              _otpController.clear();
+              _otpCtrl.clear();
               ref.invalidate(_forgotPasswordProvider);
             } else {
               Navigator.of(context).pop();
@@ -219,151 +217,227 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           },
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Icon(
-              state.step == _Step.email
-                  ? Icons.lock_reset_outlined
-                  : Icons.mark_email_unread_outlined,
-              size: 64,
-              color: AppColors.brand,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              state.step == _Step.email
-                  ? 'Reset your password'
-                  : 'Check your email',
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              state.step == _Step.email
-                  ? "Enter your email and we'll send a 6-digit reset code."
-                  : 'A 6-digit code was sent to ${state.email}. Enter it below.',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.greyDark),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
+      body: state.step == _Step.email
+          ? _buildEmailStep(state, ctrl)
+          : _buildOtpStep(state, ctrl),
+    );
+  }
 
-            if (state.step == _Step.email) ...[
-              TextField(
-                onChanged: ctrl.setEmail,
-                keyboardType: TextInputType.emailAddress,
-                autocorrect: false,
-                enableSuggestions: false,
-                autofillHints: const [AutofillHints.email],
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => ctrl.sendOtp(),
-                decoration: InputDecoration(
-                  labelText: 'University Email',
-                  hintText: 'your.email@university.edu',
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  errorText: state.email.isNotEmpty && !state.isEmailValid
-                      ? 'Enter a valid email address'
-                      : null,
-                ),
+  Widget _buildEmailStep(_ForgotState state, _ForgotController ctrl) {
+    final height = MediaQuery.of(context).size.height;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(height: height * 0.17),
+          const Text(
+            'Reset your\npassword',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+              color: AppColors.black,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          RichText(
+            text: const TextSpan(
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.greyDark,
+                height: 1.4,
               ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: state.isEmailValid && !state.isLoading
-                    ? ctrl.sendOtp
-                    : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              children: [
+                TextSpan(text: 'We\'ll send a recovery code to your '),
+                TextSpan(
+                  text: 'university email.',
+                  style: TextStyle(color: AppColors.brand),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: height * 0.09),
+          _RegField(
+            controller: _emailCtrl,
+            hint: 'University Email',
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            onChanged: ctrl.setEmail,
+            onSubmitted: (_) => ctrl.sendOtp(),
+            suffixIcon: state.isLoading
+                ? const _LoadingIcon()
+                : IconButton(
+                    icon: const Icon(
+                      Icons.arrow_forward,
+                      color: AppColors.brand,
+                      size: 20,
+                    ),
+                    onPressed: state.isEmailValid ? ctrl.sendOtp : null,
                   ),
-                ),
-                child: state.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Send Code',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
+          ),
+          const SizedBox(height: 48),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOtpStep(_ForgotState state, _ForgotController ctrl) {
+    final height = MediaQuery.of(context).size.height;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(height: height * 0.17),
+          const Text(
+            'Check your\ninbox',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+              color: AppColors.black,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          RichText(
+            text: TextSpan(
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.greyDark,
+                height: 1.4,
               ),
-            ] else ...[
-              TextField(
-                controller: _otpController,
-                onChanged: ctrl.setOtp,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                maxLength: 6,
-                autofocus: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                autofillHints: const [],
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 8,
+              children: [
+                const TextSpan(text: 'We sent a 6-digit code to '),
+                TextSpan(
+                  text: state.email,
+                  style: const TextStyle(color: AppColors.brand),
                 ),
-                decoration: InputDecoration(
-                  hintText: '000000',
-                  counterText: '',
-                  hintStyle: theme.textTheme.headlineSmall?.copyWith(
-                    color: AppColors.greyDark.withValues(alpha: 0.3),
-                    letterSpacing: 8,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: state.otp.length == 6 && !state.isLoading
-                    ? ctrl.verifyOtp
-                    : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: state.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Verify Code',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
-              ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: state.resendCooldown == 0 && !state.isLoading
-                    ? ctrl.resendOtp
-                    : null,
-                child: Text(
-                  state.resendCooldown > 0
-                      ? 'Resend code in ${state.resendCooldown}s'
-                      : 'Resend code',
-                  style: TextStyle(
-                    color: state.resendCooldown > 0
-                        ? AppColors.greyDark
-                        : AppColors.brand,
-                  ),
-                ),
-              ),
+              ],
+            ),
+          ),
+          SizedBox(height: height * 0.09),
+          _RegField(
+            controller: _otpCtrl,
+            hint: 'Recovery Code',
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            obscureText: _obscure,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
             ],
+            onChanged: ctrl.setOtp,
+            onSubmitted: (_) => ctrl.verifyOtp(),
+            suffixIcon: state.isLoading
+                ? const _LoadingIcon()
+                : IconButton(
+                    icon: const Icon(
+                      Icons.arrow_forward,
+                      color: AppColors.brand,
+                      size: 20,
+                    ),
+                    onPressed:
+                        state.otp.length == 6 ? ctrl.verifyOtp : null,
+                  ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: state.resendCooldown == 0 && !state.isLoading
+                  ? ctrl.resendOtp
+                  : null,
+              child: Text(
+                state.resendCooldown > 0
+                    ? 'Resend code in ${state.resendCooldown}s'
+                    : 'Resend code',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: state.resendCooldown > 0
+                      ? AppColors.greyDark
+                      : AppColors.brand,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 48),
+        ],
+      ),
+    );
+  }
+}
 
-          ],
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared field widgets (mirrors registration_screen.dart)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _RegField extends StatelessWidget {
+  const _RegField({
+    required this.controller,
+    required this.hint,
+    this.obscureText = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.inputFormatters,
+    this.onChanged,
+    this.onSubmitted,
+    this.suffixIcon,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? suffixIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.grey, width: 1.5),
+      ),
+      child: TextField(
+        controller: controller,
+        obscureText: obscureText,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        inputFormatters: inputFormatters,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        style: const TextStyle(fontSize: 15, color: AppColors.black),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(fontSize: 14, color: AppColors.greyDark),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 17,
+          ),
+          suffixIcon: suffixIcon,
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingIcon extends StatelessWidget {
+  const _LoadingIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.all(14),
+      child: SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: AppColors.brand,
         ),
       ),
     );

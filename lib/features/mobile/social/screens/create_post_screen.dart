@@ -1,5 +1,6 @@
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,11 +32,26 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   final _captionController = TextEditingController();
   PostType _postType = PostType.announcement;
   PostVisibility _visibility = PostVisibility.public;
+
+  // Single image (announcement / update)
   File? _selectedImage;
+
+  // Gallery images (gallery type)
+  final List<File> _galleryImages = [];
+  static const _maxGalleryImages = 5;
+
+  // Poll options (poll type)
+  final List<TextEditingController> _pollControllers = [
+    TextEditingController(),
+    TextEditingController(),
+  ];
 
   @override
   void dispose() {
     _captionController.dispose();
+    for (final c in _pollControllers) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -45,6 +61,40 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     if (picked != null && mounted) {
       setState(() => _selectedImage = File(picked.path));
     }
+  }
+
+  Future<void> _pickGalleryImages() async {
+    final remaining = _maxGalleryImages - _galleryImages.length;
+    if (remaining <= 0) {
+      AppToast.showInfo(context, 'Maximum $_maxGalleryImages images');
+      return;
+    }
+    final picked = await ImagePicker().pickMultiImage(
+      imageQuality: 85,
+      limit: remaining,
+    );
+    if (picked.isNotEmpty && mounted) {
+      setState(() {
+        for (final p in picked) {
+          if (_galleryImages.length < _maxGalleryImages) {
+            _galleryImages.add(File(p.path));
+          }
+        }
+      });
+    }
+  }
+
+  void _addPollOption() {
+    if (_pollControllers.length >= 6) return;
+    setState(() => _pollControllers.add(TextEditingController()));
+  }
+
+  void _removePollOption(int index) {
+    if (_pollControllers.length <= 2) return;
+    setState(() {
+      _pollControllers[index].dispose();
+      _pollControllers.removeAt(index);
+    });
   }
 
   @override
@@ -90,7 +140,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 return ChoiceChip(
                   label: Text(type.displayLabel),
                   selected: isSelected,
-                  onSelected: (_) => setState(() => _postType = type),
+                  onSelected: (_) => setState(() {
+                    _postType = type;
+                    // Reset type-specific state
+                    _selectedImage = null;
+                    _galleryImages.clear();
+                  }),
                   selectedColor: AppColors.brand,
                   backgroundColor: theme.cardColor,
                   labelStyle: TextStyle(
@@ -109,43 +164,59 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               maxLines: 6,
               textInputAction: TextInputAction.newline,
               decoration: InputDecoration(
-                hintText: 'What would you like to share?',
+                hintText: _postType == PostType.poll
+                    ? 'Ask your question...'
+                    : 'What would you like to share?',
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12)),
               ),
             ),
             const SizedBox(height: 16),
 
-            // Image
-            if (_selectedImage != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.file(
-                  _selectedImage!,
-                  height: 180,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
+            // ── Type-specific sections ──────────────────────────
+
+            // Gallery: multi-image picker
+            if (_postType == PostType.gallery) ...[
+              _buildGallerySection(theme),
+            ]
+
+            // Poll: options builder
+            else if (_postType == PostType.poll) ...[
+              _buildPollSection(theme),
+            ]
+
+            // Default (announcement/update): single image
+            else ...[
+              if (_selectedImage != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.file(
+                    _selectedImage!,
+                    height: 180,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              TextButton.icon(
-                onPressed: () => setState(() => _selectedImage = null),
-                icon: const Icon(Icons.close, size: 16),
-                label: const Text('Remove image'),
-                style: TextButton.styleFrom(
-                    foregroundColor: AppColors.danger),
-              ),
-            ] else
-              OutlinedButton.icon(
-                onPressed: _pickImage,
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Add Image'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 44),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  onPressed: () => setState(() => _selectedImage = null),
+                  icon: const Icon(Icons.close, size: 16),
+                  label: const Text('Remove image'),
+                  style: TextButton.styleFrom(
+                      foregroundColor: AppColors.danger),
                 ),
-              ),
+              ] else
+                OutlinedButton.icon(
+                  onPressed: _pickImage,
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: const Text('Add Image'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 44),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+            ],
             const SizedBox(height: 16),
 
             // Visibility
@@ -194,11 +265,152 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     );
   }
 
+  // ── Gallery section ─────────────────────────────────────────────────────
+
+  Widget _buildGallerySection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Images (${_galleryImages.length}/$_maxGalleryImages)',
+          style: theme.textTheme.labelLarge,
+        ),
+        const SizedBox(height: 8),
+        if (_galleryImages.isNotEmpty) ...[
+          SizedBox(
+            height: 120,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _galleryImages.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.file(
+                      _galleryImages[i],
+                      width: 120,
+                      height: 120,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: GestureDetector(
+                      onTap: () =>
+                          setState(() => _galleryImages.removeAt(i)),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.close,
+                            size: 14, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (_galleryImages.length < _maxGalleryImages)
+          OutlinedButton.icon(
+            onPressed: _pickGalleryImages,
+            icon: const Icon(Icons.collections_outlined),
+            label: Text(_galleryImages.isEmpty
+                ? 'Add Photos'
+                : 'Add More Photos'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 44),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ── Poll section ────────────────────────────────────────────────────────
+
+  Widget _buildPollSection(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Poll Options', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        ...List.generate(_pollControllers.length, (i) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _pollControllers[i],
+                    decoration: InputDecoration(
+                      hintText: 'Option ${i + 1}',
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 12),
+                    ),
+                  ),
+                ),
+                if (_pollControllers.length > 2) ...[
+                  const SizedBox(width: 4),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline,
+                        color: AppColors.danger, size: 20),
+                    onPressed: () => _removePollOption(i),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }),
+        if (_pollControllers.length < 6)
+          TextButton.icon(
+            onPressed: _addPollOption,
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Add Option'),
+          ),
+      ],
+    );
+  }
+
+  // ── Submit ──────────────────────────────────────────────────────────────
+
   Future<void> _submit() async {
     final caption = _captionController.text.trim();
     if (caption.isEmpty) {
       AppToast.showInfo(context, 'Please write something');
       return;
+    }
+
+    String? contentJson;
+
+    // Gallery: must have at least 1 image
+    if (_postType == PostType.gallery && _galleryImages.isEmpty) {
+      AppToast.showInfo(context, 'Add at least one photo for a gallery post');
+      return;
+    }
+
+    // Poll: must have at least 2 non-empty options
+    if (_postType == PostType.poll) {
+      final options = _pollControllers
+          .map((c) => c.text.trim())
+          .where((t) => t.isNotEmpty)
+          .toList();
+      if (options.length < 2) {
+        AppToast.showInfo(context, 'Add at least 2 poll options');
+        return;
+      }
+      contentJson = jsonEncode({
+        'options': options.map((t) => {'text': t, 'votes': 0}).toList(),
+      });
     }
 
     final post = await ref.read(createPostProvider.notifier).create(
@@ -208,7 +420,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           postType: _postType,
           caption: caption,
           visibility: _visibility,
-          imageFile: _selectedImage,
+          imageFile: _postType != PostType.gallery ? _selectedImage : null,
+          galleryFiles:
+              _postType == PostType.gallery ? _galleryImages : null,
+          contentJson: contentJson,
         );
 
     if (post != null && mounted) {

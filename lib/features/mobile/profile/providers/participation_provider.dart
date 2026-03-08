@@ -70,11 +70,11 @@ final participationSummaryProvider =
         .select(
           '''
           *,
-          badge:badges(id, name, description, category, icon_url, criteria)
+          badge:badges(id, name, description, category, icon_url)
           ''',
         )
         .eq('profile_id', profileId)
-        .order('awarded_at', ascending: false);
+        .order('earned_at', ascending: false);
 
     final badges = (badgeData as List)
         .map((e) => EarnedBadgeModel.fromJson(e))
