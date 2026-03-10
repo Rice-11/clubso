@@ -42,13 +42,11 @@ class SocialRepository {
 
       final data = await _client
           .from(Tables.posts)
-          .select(
-            '''
+          .select('''
             *,
             club:club!inner(id, name, logo_url, university_id),
             author:profile!posts_by_id(id, full_name, avatar_url)
-            ''',
-          )
+            ''')
           .eq('club.university_id', universityId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value)
           .or(orFilter)
@@ -74,13 +72,11 @@ class SocialRepository {
     try {
       var query = _client
           .from(Tables.posts)
-          .select(
-            '''
+          .select('''
             *,
             club:club(id, name, logo_url),
             author:profile!posts_by_id(id, full_name, avatar_url)
-            ''',
-          )
+            ''')
           .eq('club_id', clubId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value);
 
@@ -103,13 +99,11 @@ class SocialRepository {
     try {
       final data = await _client
           .from(Tables.posts)
-          .select(
-            '''
+          .select('''
             *,
             club:club(id, name, logo_url),
             author:profile!posts_by_id(id, full_name, avatar_url)
-            ''',
-          )
+            ''')
           .eq('id', postId)
           .single();
 
@@ -145,21 +139,21 @@ class SocialRepository {
           .from(Tables.posts)
           .insert({
             'club_id': clubId,
-            'posts_by_id': postedById,           // DB uses posts_by_id
-            'title': caption,                     // DB uses title (NOT NULL)
+            'posts_by_id': postedById, // DB uses posts_by_id
+            'title': caption, // DB uses title (NOT NULL)
             'post_type': postType.value,
-            'is_private': visibility == PostVisibility.membersOnly, // DB uses is_private boolean
-            'post_image_url': imageUrl,           // DB uses post_image_url
-            'content': contentJson,               // Structured data for gallery/poll
+            'is_private':
+                visibility ==
+                PostVisibility.membersOnly, // DB uses is_private boolean
+            'post_image_url': imageUrl, // DB uses post_image_url
+            'content': contentJson, // Structured data for gallery/poll
             'moderation_status': ModerationStatus.clean.value,
           })
-          .select(
-            '''
+          .select('''
             *,
             club:club(id, name, logo_url),
             author:profile!posts_by_id(id, full_name, avatar_url)
-            ''',
-          )
+            ''')
           .single();
 
       return PostModel.fromJson(data);
@@ -218,12 +212,10 @@ class SocialRepository {
     try {
       final data = await _client
           .from(Tables.postComments)
-          .select(
-            '''
+          .select('''
             *,
             author:profile!author_id(id, full_name, avatar_url)
-            ''',
-          )
+            ''')
           .eq('post_id', postId)
           .eq('is_hidden', false)
           .order('created_at');
@@ -259,12 +251,10 @@ class SocialRepository {
             'moderation_status': ModerationStatus.clean.value,
             'is_hidden': false,
           })
-          .select(
-            '''
+          .select('''
             *,
             author:profile(id, full_name, avatar_url)
-            ''',
-          )
+            ''')
           .single();
 
       return CommentModel.fromJson(data);
@@ -300,13 +290,11 @@ class SocialRepository {
       // post_comments.author_id → profile.id (FK hint needed)
       final data = await _client
           .from(Tables.postComments)
-          .select(
-            '''
+          .select('''
             *,
             author:profile!author_id(id, full_name, avatar_url),
             post:posts!inner(club_id)
-            ''',
-          )
+            ''')
           .eq('posts.club_id', clubId)
           .order('created_at', ascending: false);
 

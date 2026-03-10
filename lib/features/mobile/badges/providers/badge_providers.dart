@@ -20,18 +20,15 @@ final allBadgesProvider = FutureProvider<List<BadgeModel>>((ref) {
 
 final earnedBadgesProvider =
     FutureProvider.family<List<EarnedBadgeModel>, String>((ref, profileId) {
-  return BadgeRepository.instance.getEarnedBadges(profileId);
-});
+      return BadgeRepository.instance.getEarnedBadges(profileId);
+    });
 
 // ─────────────────────────────────────────
 // Award badge (action provider)
 // ─────────────────────────────────────────
 
 class AwardBadgeState {
-  const AwardBadgeState({
-    this.isLoading = false,
-    this.errorMessage,
-  });
+  const AwardBadgeState({this.isLoading = false, this.errorMessage});
 
   final bool isLoading;
   final String? errorMessage;
@@ -50,8 +47,8 @@ class AwardBadgeState {
 
 final awardBadgeProvider =
     NotifierProvider<AwardBadgeNotifier, AwardBadgeState>(
-  AwardBadgeNotifier.new,
-);
+      AwardBadgeNotifier.new,
+    );
 
 class AwardBadgeNotifier extends Notifier<AwardBadgeState> {
   BadgeRepository get _repo => BadgeRepository.instance;

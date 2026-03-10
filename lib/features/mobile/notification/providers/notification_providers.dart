@@ -44,8 +44,8 @@ class NotificationsState {
 
 final notificationsProvider =
     NotifierProvider<NotificationsNotifier, NotificationsState>(
-  NotificationsNotifier.new,
-);
+      NotificationsNotifier.new,
+    );
 
 class NotificationsNotifier extends Notifier<NotificationsState> {
   NotificationRepository get _repo => NotificationRepository.instance;

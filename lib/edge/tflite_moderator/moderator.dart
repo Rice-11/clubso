@@ -23,6 +23,7 @@ library;
 
 import 'dart:io';
 
+import 'gemini_moderator.dart';
 import 'image_moderator.dart';
 import 'moderation_result.dart';
 import 'text_moderator.dart';
@@ -57,6 +58,29 @@ class Moderator {
   /// Returns [ModerationResult] with approval status and reason.
   static Future<ModerationResult> checkText(String input) async {
     return TextModerator.checkText(input);
+  }
+
+  /// Full content moderation for user-generated public text.
+  ///
+  /// Two-pass strategy:
+  /// 1. Fast regex check (offline) — catches slurs and explicit phrases.
+  /// 2. OpenAI Moderation API — context-aware, handles nuanced language.
+  ///    Correctly passes idioms like "my legs are killing me".
+  ///
+  /// Fails gracefully — if the OpenAI API is unavailable, falls back to
+  /// regex-only and does not block the user.
+  ///
+  /// Use this for all user-submitted content that is visible to others:
+  /// posts, comments, bios, event descriptions, application reasons.
+  static Future<ModerationResult> moderateText(String input) async {
+    if (input.trim().isEmpty) return ModerationResult.approved();
+
+    // Pass 1: fast offline regex
+    final regexResult = TextModerator.checkText(input);
+    if (!regexResult.isApproved) return regexResult;
+
+    // Pass 2: context-aware Gemini check
+    return GeminiModerator.check(input);
   }
 
   // ──────────────────────────────────────────────────────────────

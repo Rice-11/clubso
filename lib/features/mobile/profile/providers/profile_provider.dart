@@ -2,9 +2,11 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthState, AuthChangeEvent;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthState, AuthChangeEvent;
 
 import '../../../../core/errors/errors.dart';
+import '../../../../edge/tflite_moderator/moderator.dart';
 import '../../../shared/auth/providers/auth_providers.dart';
 import '../models/user_profile_model.dart';
 import '../repositories/profile_repository.dart';
@@ -14,11 +16,7 @@ import '../repositories/profile_repository.dart';
 // ─────────────────────────────────────────
 
 class ProfileState {
-  const ProfileState({
-    this.profile,
-    this.isLoading = false,
-    this.errorMessage,
-  });
+  const ProfileState({this.profile, this.isLoading = false, this.errorMessage});
 
   final UserProfileModel? profile;
   final bool isLoading;
@@ -97,6 +95,18 @@ class ProfileNotifier extends Notifier<ProfileState> {
 
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      if (bio != null && bio.trim().isNotEmpty) {
+        final modResult = await Moderator.moderateText(bio);
+        if (!modResult.isApproved) {
+          state = state.copyWith(
+            isLoading: false,
+            errorMessage:
+                'Your bio couldn\'t be saved. Please review the content and try again.',
+          );
+          return false;
+        }
+      }
+
       final updated = await _repo.updateProfile(
         profileId: current.profileId,
         username: username,
@@ -154,7 +164,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
       return false;
     } catch (e) {
       state = state.copyWith(
-          isLoading: false, errorMessage: 'Failed to update 2FA setting.');
+        isLoading: false,
+        errorMessage: 'Failed to update 2FA setting.',
+      );
       return false;
     }
   }
@@ -169,7 +181,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
 // Public profile (view another student)
 // ─────────────────────────────────────────
 
-final publicProfileProvider =
-    FutureProvider.family<UserProfileModel, String>((ref, profileId) {
+final publicProfileProvider = FutureProvider.family<UserProfileModel, String>((
+  ref,
+  profileId,
+) {
   return ProfileRepository.instance.getProfile(profileId);
 });

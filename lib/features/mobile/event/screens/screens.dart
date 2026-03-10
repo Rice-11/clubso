@@ -5,5 +5,6 @@ export 'my_events_screen.dart';
 export 'check_in_scanner_screen.dart';
 export 'event_registrations_screen.dart';
 export 'event_delay_screen.dart';
+export 'event_cancel_screen.dart';
 export 'presence_marking_screen.dart';
 export 'club_events_screen.dart';

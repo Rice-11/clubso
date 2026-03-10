@@ -55,8 +55,9 @@ final authEventProvider = Provider<AuthChangeEvent?>((ref) {
 /// to `false` once the checks complete. While `true` the redirect returns
 /// `null` (no navigation), preventing the router from jumping to home before
 /// the 2FA check is done.
-final navBlockedProvider =
-    NotifierProvider<_BoolNotifier, bool>(_BoolNotifier.new);
+final navBlockedProvider = NotifierProvider<_BoolNotifier, bool>(
+  _BoolNotifier.new,
+);
 
 class _BoolNotifier extends Notifier<bool> {
   @override
@@ -71,8 +72,8 @@ class _BoolNotifier extends Notifier<bool> {
 /// Cleared by [TwoFactorScreen] after the OTP is successfully verified.
 final pendingTwoFactorEmailProvider =
     NotifierProvider<_NullableStringNotifier, String?>(
-  _NullableStringNotifier.new,
-);
+      _NullableStringNotifier.new,
+    );
 
 class _NullableStringNotifier extends Notifier<String?> {
   @override

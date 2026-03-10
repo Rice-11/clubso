@@ -68,8 +68,8 @@ class _ForgotState {
 
 final _forgotPasswordProvider =
     NotifierProvider.autoDispose<_ForgotController, _ForgotState>(
-  _ForgotController.new,
-);
+      _ForgotController.new,
+    );
 
 class _ForgotController extends Notifier<_ForgotState> {
   AuthRepository get _repo => AuthRepository.instance;
@@ -165,7 +165,7 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _emailCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
-  bool _obscure = false;
+  final bool _obscure = false;
 
   @override
   void dispose() {
@@ -337,8 +337,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       color: AppColors.brand,
                       size: 20,
                     ),
-                    onPressed:
-                        state.otp.length == 6 ? ctrl.verifyOtp : null,
+                    onPressed: state.otp.length == 6 ? ctrl.verifyOtp : null,
                   ),
           ),
           const SizedBox(height: 16),

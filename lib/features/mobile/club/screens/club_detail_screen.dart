@@ -12,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../edge/tflite_moderator/moderator.dart';
 import '../models/club_application_model.dart';
 import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
@@ -34,18 +35,30 @@ class ClubDetailScreen extends ConsumerWidget {
     return Scaffold(
       body: clubAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-            child: Text('Failed to load club',
-                style: Theme.of(context).textTheme.bodyLarge)),
+          child: Text(
+            'Failed to load club',
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
         data: (club) {
           final membershipAsync = profile != null
-              ? ref.watch(clubMembershipProvider(
-                  (clubId: clubId, profileId: profile.profileId)))
+              ? ref.watch(
+                  clubMembershipProvider((
+                    clubId: clubId,
+                    profileId: profile.profileId,
+                  )),
+                )
               : null;
           final pendingAppAsync = profile != null
-              ? ref.watch(clubApplicationForClubProvider(
-                  (clubId: clubId, profileId: profile.profileId)))
+              ? ref.watch(
+                  clubApplicationForClubProvider((
+                    clubId: clubId,
+                    profileId: profile.profileId,
+                  )),
+                )
               : null;
 
           final membership = membershipAsync?.asData?.value;
@@ -64,8 +77,12 @@ class ClubDetailScreen extends ConsumerWidget {
             onRefresh: () {
               ref.invalidate(clubDetailProvider(clubId));
               if (profile != null) {
-                ref.invalidate(clubMembershipProvider(
-                    (clubId: clubId, profileId: profile.profileId)));
+                ref.invalidate(
+                  clubMembershipProvider((
+                    clubId: clubId,
+                    profileId: profile.profileId,
+                  )),
+                );
               }
             },
           );
@@ -110,8 +127,10 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 
   Future<void> _pickAndUpload({required bool isBanner}) async {
     final picker = ImagePicker();
-    final picked =
-        await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
     if (picked == null || !mounted) return;
 
     setState(() {
@@ -137,7 +156,9 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       widget.onRefresh();
       if (mounted) {
         AppToast.showSuccess(
-            context, isBanner ? 'Banner updated' : 'Logo updated');
+          context,
+          isBanner ? 'Banner updated' : 'Logo updated',
+        );
       }
     } catch (e) {
       if (mounted) AppToast.showError(context, 'Upload failed: $e');
@@ -152,16 +173,26 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
   }
 
   void _editDescription() {
-    final controller =
-        TextEditingController(text: widget.club.description);
+    final controller = TextEditingController(text: widget.club.description);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => _EditDescriptionSheet(
         controller: controller,
         onSave: (newDesc) async {
+          final modResult = await Moderator.moderateText(newDesc);
+          if (!modResult.isApproved) {
+            if (mounted) {
+              AppToast.showError(
+                context,
+                'Description couldn\'t be saved. Please review the content and try again.',
+              );
+            }
+            return;
+          }
           await ClubRepository.instance.updateClubInfo(
             clubId: widget.clubId,
             description: newDesc,
@@ -184,8 +215,10 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       bottomNavigationBar: isManager
           ? SafeArea(
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 child: FilledButton.icon(
                   onPressed: () => context.pushNamed(
                     RouteNames.clubDashboard,
@@ -198,7 +231,8 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                     foregroundColor: Colors.white,
                     minimumSize: const Size(double.infinity, 52),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
               ),
@@ -235,7 +269,9 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                               : () => _pickAndUpload(isBanner: true),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black54,
                               borderRadius: BorderRadius.circular(20),
@@ -245,17 +281,26 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                                     width: 16,
                                     height: 16,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2, color: Colors.white))
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
                                 : const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.camera_alt_outlined,
-                                          size: 14, color: Colors.white),
+                                      Icon(
+                                        Icons.camera_alt_outlined,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
                                       SizedBox(width: 4),
-                                      Text('Edit Banner',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.white)),
+                                      Text(
+                                        'Edit Banner',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                     ],
                                   ),
                           ),
@@ -304,9 +349,10 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                                 ? Text(
                                     club.name[0],
                                     style: const TextStyle(
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.brand),
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.brand,
+                                    ),
                                   )
                                 : null,
                           ),
@@ -325,16 +371,23 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                                     color: AppColors.brandDark,
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                        color: Colors.white, width: 1.5),
+                                      color: Colors.white,
+                                      width: 1.5,
+                                    ),
                                   ),
                                   child: _uploadingLogo
                                       ? const Padding(
                                           padding: EdgeInsets.all(4),
                                           child: CircularProgressIndicator(
-                                              strokeWidth: 1.5,
-                                              color: Colors.white))
-                                      : const Icon(Icons.camera_alt,
-                                          size: 12, color: Colors.white),
+                                            strokeWidth: 1.5,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.camera_alt,
+                                          size: 12,
+                                          color: Colors.white,
+                                        ),
                                 ),
                               ),
                             ),
@@ -347,8 +400,9 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                           children: [
                             Text(
                               club.name,
-                              style: theme.textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Row(
@@ -357,8 +411,9 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                                 const SizedBox(width: 8),
                                 Text(
                                   club.category,
-                                  style: theme.textTheme.bodySmall
-                                      ?.copyWith(color: AppColors.greyDark),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.greyDark,
+                                  ),
                                 ),
                               ],
                             ),
@@ -371,12 +426,16 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                           Text(
                             '${club.memberCount}',
                             style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.brand),
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.brand,
+                            ),
                           ),
-                          Text('Members',
-                              style: theme.textTheme.labelSmall
-                                  ?.copyWith(color: AppColors.greyDark)),
+                          Text(
+                            'Members',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.greyDark,
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -389,15 +448,20 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Text(club.description,
-                            style: theme.textTheme.bodyMedium),
+                        child: Text(
+                          club.description,
+                          style: theme.textTheme.bodyMedium,
+                        ),
                       ),
                       if (isManager) ...[
                         const SizedBox(width: 8),
                         GestureDetector(
                           onTap: _editDescription,
-                          child: const Icon(Icons.edit_outlined,
-                              size: 18, color: AppColors.greyDark),
+                          child: const Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: AppColors.greyDark,
+                          ),
                         ),
                       ],
                     ],
@@ -450,7 +514,8 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                     ],
                   ] else if (widget.pendingApp != null)
                     _PendingApplicationBanner(
-                        status: widget.pendingApp!.effectiveStatus)
+                      status: widget.pendingApp!.effectiveStatus,
+                    )
                   else if (club.status == ClubStatus.active)
                     FilledButton.icon(
                       onPressed: () => context.pushNamed(
@@ -488,7 +553,8 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       builder: (ctx) => AlertDialog(
         title: const Text('Leave Club'),
         content: Text(
-            'Are you sure you want to leave ${widget.club.name}? You will need to re-apply to rejoin.'),
+          'Are you sure you want to leave ${widget.club.name}? You will need to re-apply to rejoin.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -518,21 +584,26 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     }
   }
 
-  void _showDevSheet(
-      BuildContext context, String clubId, String? profileId) {
+  void _showDevSheet(BuildContext context, String clubId, String? profileId) {
     if (profileId == null) return;
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => _DevRoleSheet(
         clubId: clubId,
         profileId: profileId,
         onDone: () {
-          ref.invalidate(clubMembershipProvider(
-              (clubId: clubId, profileId: profileId)));
-          ref.invalidate(clubApplicationForClubProvider(
-              (clubId: clubId, profileId: profileId)));
+          ref.invalidate(
+            clubMembershipProvider((clubId: clubId, profileId: profileId)),
+          );
+          ref.invalidate(
+            clubApplicationForClubProvider((
+              clubId: clubId,
+              profileId: profileId,
+            )),
+          );
           ref.invalidate(clubDetailProvider(clubId));
         },
       ),
@@ -545,8 +616,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _EditDescriptionSheet extends StatefulWidget {
-  const _EditDescriptionSheet(
-      {required this.controller, required this.onSave});
+  const _EditDescriptionSheet({required this.controller, required this.onSave});
 
   final TextEditingController controller;
   final Future<void> Function(String) onSave;
@@ -577,7 +647,11 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          20, 12, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+        20,
+        12,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -587,16 +661,18 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                  color: AppColors.grey,
-                  borderRadius: BorderRadius.circular(2)),
+                color: AppColors.grey,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 16),
-          Text('Edit Description',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            'Edit Description',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: widget.controller,
@@ -605,7 +681,8 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
             decoration: InputDecoration(
               hintText: 'Describe your club…',
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
               contentPadding: const EdgeInsets.all(12),
             ),
           ),
@@ -613,14 +690,18 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
           FilledButton(
             onPressed: _saving ? null : _save,
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black),
+              backgroundColor: AppColors.brand,
+              foregroundColor: AppColors.black,
+            ),
             child: _saving
                 ? const SizedBox(
                     height: 20,
                     width: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: AppColors.black))
+                      strokeWidth: 2,
+                      color: AppColors.black,
+                    ),
+                  )
                 : const Text('Save'),
           ),
         ],
@@ -646,11 +727,16 @@ class _MembershipBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_outline,
-              size: 16, color: AppColors.brandDark),
+          const Icon(
+            Icons.check_circle_outline,
+            size: 16,
+            color: AppColors.brandDark,
+          ),
           const SizedBox(width: 8),
-          const Text('You are a member',
-              style: TextStyle(fontSize: 13, color: AppColors.brandDark)),
+          const Text(
+            'You are a member',
+            style: TextStyle(fontSize: 13, color: AppColors.brandDark),
+          ),
           const Spacer(),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -661,9 +747,10 @@ class _MembershipBanner extends StatelessWidget {
             child: Text(
               role.displayName,
               style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.brandDark),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: AppColors.brandDark,
+              ),
             ),
           ),
         ],
@@ -744,7 +831,10 @@ class _StatusChip extends StatelessWidget {
       child: Text(
         status.value[0].toUpperCase() + status.value.substring(1),
         style: TextStyle(
-            fontSize: 11, fontWeight: FontWeight.bold, color: color),
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
       ),
     );
   }
@@ -773,9 +863,11 @@ class _ClubPostsTab extends ConsumerWidget {
     return postsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
-          child: Text('Failed to load posts',
-              style: theme.textTheme.bodyLarge
-                  ?.copyWith(color: AppColors.greyDark))),
+        child: Text(
+          'Failed to load posts',
+          style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
+        ),
+      ),
       data: (posts) => RefreshIndicator(
         color: AppColors.brand,
         onRefresh: () =>
@@ -802,12 +894,18 @@ class _ClubPostsTab extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.article_outlined,
-                          size: 64, color: AppColors.grey),
+                      Icon(
+                        Icons.article_outlined,
+                        size: 64,
+                        color: AppColors.grey,
+                      ),
                       const SizedBox(height: 16),
-                      Text('No posts yet',
-                          style: theme.textTheme.bodyLarge
-                              ?.copyWith(color: AppColors.greyDark)),
+                      Text(
+                        'No posts yet',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -903,28 +1001,37 @@ class _DevRoleSheetState extends ConsumerState<_DevRoleSheet> {
             children: [
               const Icon(Icons.build, size: 16, color: AppColors.warning),
               const SizedBox(width: 6),
-              Text('DEV — Set Membership Role',
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                'DEV — Set Membership Role',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),
-          Text('Visible in debug builds only',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: AppColors.greyDark)),
+          Text(
+            'Visible in debug builds only',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
+          ),
           const SizedBox(height: 16),
           if (_isLoading)
             const Center(
-                child: CircularProgressIndicator(color: AppColors.brand))
+              child: CircularProgressIndicator(color: AppColors.brand),
+            )
           else
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                ...MembershipRole.values.map((role) => OutlinedButton(
-                      onPressed: () => _grant(role),
-                      child: Text(role.displayName),
-                    )),
+                ...MembershipRole.values.map(
+                  (role) => OutlinedButton(
+                    onPressed: () => _grant(role),
+                    child: Text(role.displayName),
+                  ),
+                ),
                 OutlinedButton(
                   onPressed: () => _grant(null),
                   style: OutlinedButton.styleFrom(

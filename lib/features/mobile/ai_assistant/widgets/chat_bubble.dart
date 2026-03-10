@@ -30,16 +30,20 @@ class ChatBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment:
-            isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!isUser) ...[
             CircleAvatar(
               radius: 14,
               backgroundColor: AppColors.brandLight,
-              child: const Icon(Icons.smart_toy_outlined,
-                  size: 16, color: AppColors.brandDark),
+              child: const Icon(
+                Icons.smart_toy_outlined,
+                size: 16,
+                color: AppColors.brandDark,
+              ),
             ),
             const SizedBox(width: 8),
           ],
@@ -64,21 +68,24 @@ class ChatBubble extends StatelessWidget {
                   if (isUser)
                     Text(
                       displayText,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.black),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.black,
+                      ),
                     )
                   else
                     MarkdownBody(
                       data: displayText,
                       styleSheet: MarkdownStyleSheet(
-                        p: theme.textTheme.bodyMedium
-                            ?.copyWith(color: AppColors.black),
+                        p: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.black,
+                        ),
                         strong: theme.textTheme.bodyMedium?.copyWith(
                           color: AppColors.black,
                           fontWeight: FontWeight.bold,
                         ),
-                        listBullet: theme.textTheme.bodyMedium
-                            ?.copyWith(color: AppColors.black),
+                        listBullet: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.black,
+                        ),
                         blockSpacing: 4,
                         listIndent: 12,
                       ),

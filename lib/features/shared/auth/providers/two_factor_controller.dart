@@ -72,10 +72,7 @@ class TwoFactorController extends Notifier<TwoFactorState> {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final authRepo = ref.read(authRepositoryProvider);
-      await authRepo.signInWithOtp(
-        email: state.email,
-        shouldCreateUser: false,
-      );
+      await authRepo.signInWithOtp(email: state.email, shouldCreateUser: false);
       state = state.copyWith(isLoading: false, otpSent: true);
       _startCooldown();
     } on AuthException catch (e) {
@@ -143,5 +140,5 @@ class TwoFactorController extends Notifier<TwoFactorState> {
 
 final twoFactorControllerProvider =
     NotifierProvider<TwoFactorController, TwoFactorState>(
-  TwoFactorController.new,
-);
+      TwoFactorController.new,
+    );

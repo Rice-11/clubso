@@ -5,15 +5,15 @@ enum ContentType {
   comment;
 
   static ContentType fromString(String value) => switch (value) {
-        'post' => post,
-        'comment' => comment,
-        _ => post,
-      };
+    'post' => post,
+    'comment' => comment,
+    _ => post,
+  };
 
   String get value => switch (this) {
-        post => 'post',
-        comment => 'comment',
-      };
+    post => 'post',
+    comment => 'comment',
+  };
 }
 
 /// Matches spec: pending → investigating → resolved / dismissed
@@ -24,26 +24,26 @@ enum ReportStatus {
   dismissed;
 
   static ReportStatus fromString(String value) => switch (value) {
-        'pending' => pending,
-        'investigating' => investigating,
-        'resolved' => resolved,
-        'dismissed' => dismissed,
-        _ => pending,
-      };
+    'pending' => pending,
+    'investigating' => investigating,
+    'resolved' => resolved,
+    'dismissed' => dismissed,
+    _ => pending,
+  };
 
   String get value => switch (this) {
-        pending => 'pending',
-        investigating => 'investigating',
-        resolved => 'resolved',
-        dismissed => 'dismissed',
-      };
+    pending => 'pending',
+    investigating => 'investigating',
+    resolved => 'resolved',
+    dismissed => 'dismissed',
+  };
 
   String get displayLabel => switch (this) {
-        pending => 'Pending',
-        investigating => 'Under Review',
-        resolved => 'Resolved',
-        dismissed => 'Dismissed',
-      };
+    pending => 'Pending',
+    investigating => 'Under Review',
+    resolved => 'Resolved',
+    dismissed => 'Dismissed',
+  };
 
   bool get isOpen => this == pending || this == investigating;
 }
@@ -86,31 +86,31 @@ class ReportModel {
     return ReportModel(
       id: json['id'] as String,
       reporterId: json['reporter_id'] as String,
-      contentType:
-          ContentType.fromString(json['content_type'] as String? ?? 'post'),
+      contentType: ContentType.fromString(
+        json['content_type'] as String? ?? 'post',
+      ),
       targetId: json['target_id'] as String,
       reason: json['reason'] as String? ?? '',
       details: json['details'] as String?,
-      status:
-          ReportStatus.fromString(json['status'] as String? ?? 'pending'),
+      status: ReportStatus.fromString(json['status'] as String? ?? 'pending'),
       createdAt: DateTime.parse(json['created_at'] as String),
       resolvedAt: json['resolved_at'] != null
           ? DateTime.parse(json['resolved_at'] as String)
           : null,
-      reporterName: json['reporter_name'] as String? ??
-          reporter?['full_name'] as String?,
+      reporterName:
+          json['reporter_name'] as String? ?? reporter?['full_name'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'reporter_id': reporterId,
-        'content_type': contentType.value,
-        'target_id': targetId,
-        'reason': reason,
-        'details': details,
-        'status': status.value,
-        'created_at': createdAt.toIso8601String(),
-        'resolved_at': resolvedAt?.toIso8601String(),
-      };
+    'id': id,
+    'reporter_id': reporterId,
+    'content_type': contentType.value,
+    'target_id': targetId,
+    'reason': reason,
+    'details': details,
+    'status': status.value,
+    'created_at': createdAt.toIso8601String(),
+    'resolved_at': resolvedAt?.toIso8601String(),
+  };
 }

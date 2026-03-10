@@ -25,8 +25,7 @@ class DiscoverSearchScreen extends ConsumerStatefulWidget {
       _DiscoverSearchScreenState();
 }
 
-class _DiscoverSearchScreenState
-    extends ConsumerState<DiscoverSearchScreen> {
+class _DiscoverSearchScreenState extends ConsumerState<DiscoverSearchScreen> {
   final _controller = TextEditingController();
   String _query = '';
 
@@ -39,13 +38,17 @@ class _DiscoverSearchScreenState
   List<Object> _results(List<ClubModel> clubs, List<EventModel> events) {
     if (_query.isEmpty) return [...clubs, ...events];
     final q = _query.toLowerCase();
-    final clubs_ = clubs.where((c) =>
-        c.name.toLowerCase().contains(q) ||
-        c.description.toLowerCase().contains(q) ||
-        c.category.toLowerCase().contains(q));
-    final events_ = events.where((e) =>
-        e.title.toLowerCase().contains(q) ||
-        e.description.toLowerCase().contains(q));
+    final clubs_ = clubs.where(
+      (c) =>
+          c.name.toLowerCase().contains(q) ||
+          c.description.toLowerCase().contains(q) ||
+          c.category.toLowerCase().contains(q),
+    );
+    final events_ = events.where(
+      (e) =>
+          e.title.toLowerCase().contains(q) ||
+          e.description.toLowerCase().contains(q),
+    );
     return [...clubs_, ...events_];
   }
 
@@ -54,7 +57,8 @@ class _DiscoverSearchScreenState
     final clubState = ref.watch(discoverClubsProvider);
     final eventState = ref.watch(discoverEventsProvider);
 
-    final isLoading = (clubState.isLoading && clubState.clubs.isEmpty) ||
+    final isLoading =
+        (clubState.isLoading && clubState.clubs.isEmpty) ||
         (eventState.isLoading && eventState.events.isEmpty);
 
     final results = _results(clubState.clubs, eventState.events);
@@ -84,53 +88,54 @@ class _DiscoverSearchScreenState
       ),
       body: isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: AppColors.brand))
+              child: CircularProgressIndicator(color: AppColors.brand),
+            )
           : results.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.search_off,
-                          size: 56, color: AppColors.grey),
-                      const SizedBox(height: 12),
-                      Text(
-                        _query.isEmpty
-                            ? 'Start typing to search'
-                            : 'No results for "$_query"',
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: AppColors.greyDark),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.search_off, size: 56, color: AppColors.grey),
+                  const SizedBox(height: 12),
+                  Text(
+                    _query.isEmpty
+                        ? 'Start typing to search'
+                        : 'No results for "$_query"',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
                   ),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Text(
-                        'Results',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: AppColors.greyDark,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text(
+                    'Results',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: AppColors.greyDark,
+                      fontWeight: FontWeight.bold,
                     ),
-                    Expanded(
-                      child: ListView.separated(
-                        itemCount: results.length,
-                        separatorBuilder: (_, _) =>
-                            const Divider(height: 1, indent: 72),
-                        itemBuilder: (_, i) {
-                          final item = results[i];
-                          return item is ClubModel
-                              ? _ClubResult(club: item)
-                              : _EventResult(event: item as EventModel);
-                        },
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: results.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, indent: 72),
+                    itemBuilder: (_, i) {
+                      final item = results[i];
+                      return item is ClubModel
+                          ? _ClubResult(club: item)
+                          : _EventResult(event: item as EventModel);
+                    },
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -145,25 +150,23 @@ class _ClubResult extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
           width: 48,
           height: 48,
           child: club.logoUrl != null
-              ? CachedNetworkImage(
-                  imageUrl: club.logoUrl!,
-                  fit: BoxFit.cover,
-                )
+              ? CachedNetworkImage(imageUrl: club.logoUrl!, fit: BoxFit.cover)
               : Container(
                   color: AppColors.brandLight,
                   alignment: Alignment.center,
                   child: Text(
                     club.name.isNotEmpty ? club.name[0].toUpperCase() : '?',
                     style: const TextStyle(
-                        fontWeight: FontWeight.bold, color: AppColors.brand),
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.brand,
+                    ),
                   ),
                 ),
         ),
@@ -179,10 +182,7 @@ class _ClubResult extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: _StatusChip(
-        label: club.category,
-        color: AppColors.success,
-      ),
+      trailing: _StatusChip(label: club.category, color: AppColors.success),
       onTap: () => context.pushNamed(
         RouteNames.clubDetail,
         pathParameters: {'id': club.id},
@@ -213,18 +213,14 @@ class _EventResult extends StatelessWidget {
     }
 
     return ListTile(
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
           width: 48,
           height: 48,
           child: event.imageUrl != null
-              ? CachedNetworkImage(
-                  imageUrl: event.imageUrl!,
-                  fit: BoxFit.cover,
-                )
+              ? CachedNetworkImage(imageUrl: event.imageUrl!, fit: BoxFit.cover)
               : Container(
                   color: AppColors.brandLight,
                   alignment: Alignment.center,

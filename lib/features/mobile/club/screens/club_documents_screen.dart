@@ -97,11 +97,14 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
   Widget build(BuildContext context) {
     final docsAsync = ref.watch(clubDocumentsProvider(widget.clubId));
     final myMembership = ref
-        .watch(clubMembershipProvider((
-          clubId: widget.clubId,
-          profileId: ref.watch(profileProvider).profile?.profileId ?? '',
-        )))
-        .asData?.value;
+        .watch(
+          clubMembershipProvider((
+            clubId: widget.clubId,
+            profileId: ref.watch(profileProvider).profile?.profileId ?? '',
+          )),
+        )
+        .asData
+        ?.value;
     final canUpload = myMembership?.role.isExco == true;
     final theme = Theme.of(context);
 
@@ -117,7 +120,9 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
-                          color: AppColors.brand, strokeWidth: 2),
+                        color: AppColors.brand,
+                        strokeWidth: 2,
+                      ),
                     ),
                   )
                 : IconButton(
@@ -128,22 +133,31 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
       ),
       body: docsAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-          child: Text('Failed to load documents',
-              style: theme.textTheme.bodyLarge),
+          child: Text(
+            'Failed to load documents',
+            style: theme.textTheme.bodyLarge,
+          ),
         ),
         data: (docs) => docs.isEmpty
             ? Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.folder_open_outlined,
-                        size: 64, color: AppColors.grey),
+                    const Icon(
+                      Icons.folder_open_outlined,
+                      size: 64,
+                      color: AppColors.grey,
+                    ),
                     const SizedBox(height: 12),
-                    Text('No documents yet',
-                        style: theme.textTheme.bodyLarge
-                            ?.copyWith(color: AppColors.greyDark)),
+                    Text(
+                      'No documents yet',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
                   ],
                 ),
               )
@@ -155,7 +169,8 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(8),
@@ -163,28 +178,37 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
                           color: AppColors.brandLight,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.description_outlined,
-                            color: AppColors.brandDark, size: 20),
+                        child: const Icon(
+                          Icons.description_outlined,
+                          color: AppColors.brandDark,
+                          size: 20,
+                        ),
                       ),
                       title: Text(
-                          doc['file_name'] as String? ?? 'Document',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w600)),
+                        doc['file_name'] as String? ?? 'Document',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       subtitle: Text(
                         doc['created_at'] != null
                             ? DateFormat('d MMM yyyy').format(
-                                DateTime.parse(
-                                    doc['created_at'] as String))
+                                DateTime.parse(doc['created_at'] as String),
+                              )
                             : '',
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: AppColors.greyDark),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
                       ),
                       trailing: canUpload
                           ? IconButton(
-                              icon: const Icon(Icons.delete_outline,
-                                  size: 20, color: AppColors.danger),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 20,
+                                color: AppColors.danger,
+                              ),
                               onPressed: () =>
                                   _confirmDelete(doc['id'] as String),
                             )

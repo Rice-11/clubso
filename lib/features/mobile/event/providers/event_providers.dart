@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/errors.dart';
+import '../../../../edge/tflite_moderator/moderator.dart';
 import '../../social/models/moment_bucket_model.dart';
 import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
@@ -51,8 +52,8 @@ class DiscoverEventsState {
 
 final discoverEventsProvider =
     NotifierProvider<DiscoverEventsNotifier, DiscoverEventsState>(
-  DiscoverEventsNotifier.new,
-);
+      DiscoverEventsNotifier.new,
+    );
 
 class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
   EventRepository get _repo => EventRepository.instance;
@@ -63,8 +64,10 @@ class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
   Future<void> load(String universityId) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final events =
-          await _repo.getEvents(universityId: universityId, upcomingOnly: true);
+      final events = await _repo.getEvents(
+        universityId: universityId,
+        upcomingOnly: true,
+      );
       state = state.copyWith(isLoading: false, events: events);
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
@@ -84,8 +87,10 @@ class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
 // Event detail
 // ─────────────────────────────────────────
 
-final eventDetailProvider =
-    FutureProvider.family<EventModel, String>((ref, eventId) {
+final eventDetailProvider = FutureProvider.family<EventModel, String>((
+  ref,
+  eventId,
+) {
   return EventRepository.instance.getEvent(eventId);
 });
 
@@ -95,16 +100,18 @@ final eventDetailProvider =
 
 final myEventsProvider =
     FutureProvider.family<List<EventRegistrationModel>, String>(
-  (ref, profileId) =>
-      EventRepository.instance.getMyRegistrations(profileId),
-);
+      (ref, profileId) =>
+          EventRepository.instance.getMyRegistrations(profileId),
+    );
 
 // ─────────────────────────────────────────
 // Club events (leader view)
 // ─────────────────────────────────────────
 
-final clubEventsProvider =
-    FutureProvider.family<List<EventModel>, String>((ref, clubId) {
+final clubEventsProvider = FutureProvider.family<List<EventModel>, String>((
+  ref,
+  clubId,
+) {
   return EventRepository.instance.getClubEvents(clubId);
 });
 
@@ -112,13 +119,16 @@ final clubEventsProvider =
 // My registration for a specific event
 // ─────────────────────────────────────────
 
-final myRegistrationProvider = FutureProvider.family<EventRegistrationModel?,
-    ({String eventId, String profileId})>((ref, args) {
-  return EventRepository.instance.getMyRegistration(
-    eventId: args.eventId,
-    profileId: args.profileId,
-  );
-});
+final myRegistrationProvider =
+    FutureProvider.family<
+      EventRegistrationModel?,
+      ({String eventId, String profileId})
+    >((ref, args) {
+      return EventRepository.instance.getMyRegistration(
+        eventId: args.eventId,
+        profileId: args.profileId,
+      );
+    });
 
 // ─────────────────────────────────────────
 // Event registration action
@@ -151,8 +161,8 @@ class EventRegisterState {
 
 final eventRegisterProvider =
     NotifierProvider<EventRegisterNotifier, EventRegisterState>(
-  EventRegisterNotifier.new,
-);
+      EventRegisterNotifier.new,
+    );
 
 class EventRegisterNotifier extends Notifier<EventRegisterState> {
   EventRepository get _repo => EventRepository.instance;
@@ -166,9 +176,12 @@ class EventRegisterNotifier extends Notifier<EventRegisterState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final reg =
-          await _repo.registerForEvent(eventId: eventId, profileId: profileId);
+      final reg = await _repo.registerForEvent(
+        eventId: eventId,
+        profileId: profileId,
+      );
       state = state.copyWith(isLoading: false, registration: reg);
+      _refreshEventProviders(eventId: eventId, profileId: profileId);
       return true;
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
@@ -176,16 +189,34 @@ class EventRegisterNotifier extends Notifier<EventRegisterState> {
     }
   }
 
-  Future<bool> cancel(String registrationId) async {
+  Future<bool> cancel(
+    String registrationId, {
+    required String eventId,
+    required String profileId,
+  }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       await _repo.cancelRegistration(registrationId);
       state = state.copyWith(isLoading: false, registration: null);
+      _refreshEventProviders(eventId: eventId, profileId: profileId);
       return true;
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
       return false;
     }
+  }
+
+  /// Invalidates every provider affected by a registration change.
+  void _refreshEventProviders({
+    required String eventId,
+    required String profileId,
+  }) {
+    ref.invalidate(eventDetailProvider(eventId));
+    ref.invalidate(
+      myRegistrationProvider((eventId: eventId, profileId: profileId)),
+    );
+    ref.invalidate(eventWaitlistProvider(eventId));
+    ref.invalidate(myEventsProvider(profileId));
   }
 }
 
@@ -193,12 +224,23 @@ class EventRegisterNotifier extends Notifier<EventRegisterState> {
 // Moment bucket
 // ─────────────────────────────────────────
 
-final momentBucketProvider =
-    FutureProvider.family<MomentBucketModel?, String>((ref, eventId) async {
+final momentBucketProvider = FutureProvider.family<MomentBucketModel?, String>((
+  ref,
+  eventId,
+) async {
   final raw = await EventRepository.instance.getMomentBucket(eventId);
   if (raw == null) return null;
   return MomentBucketModel.fromJson(raw);
 });
+
+// ─────────────────────────────────────────
+// Waitlist (public)
+// ─────────────────────────────────────────
+
+final eventWaitlistProvider =
+    FutureProvider.family<List<EventRegistrationModel>, String>(
+      (ref, eventId) => EventRepository.instance.getEventWaitlist(eventId),
+    );
 
 // ─────────────────────────────────────────
 // Event registrations list (leader)
@@ -206,15 +248,17 @@ final momentBucketProvider =
 
 final eventRegistrationsProvider =
     FutureProvider.family<List<EventRegistrationModel>, String>(
-  (ref, eventId) => EventRepository.instance.getEventRegistrations(eventId),
-);
+      (ref, eventId) => EventRepository.instance.getEventRegistrations(eventId),
+    );
 
 // ─────────────────────────────────────────
 // Venues for a university
 // ─────────────────────────────────────────
 
-final venuesProvider =
-    FutureProvider.family<List<VenueModel>, String>((ref, universityId) {
+final venuesProvider = FutureProvider.family<List<VenueModel>, String>((
+  ref,
+  universityId,
+) {
   return EventRepository.instance.getVenues(universityId);
 });
 
@@ -249,8 +293,8 @@ class CreateEventState {
 
 final createEventProvider =
     NotifierProvider<CreateEventNotifier, CreateEventState>(
-  CreateEventNotifier.new,
-);
+      CreateEventNotifier.new,
+    );
 
 class CreateEventNotifier extends Notifier<CreateEventState> {
   EventRepository get _repo => EventRepository.instance;
@@ -276,6 +320,16 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      final modResult = await Moderator.moderateText('$title\n$description');
+      if (!modResult.isApproved) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Your event couldn\'t be submitted. Please review the title or description and try again.',
+        );
+        return null;
+      }
+
       final event = await _repo.createEvent(
         clubId: clubId,
         createdById: createdById,
@@ -293,6 +347,7 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
         requiresCheckIn: requiresCheckIn,
       );
       state = state.copyWith(isLoading: false, createdEvent: event);
+      ref.invalidate(clubEventsProvider(clubId));
       return event;
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
@@ -308,6 +363,7 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
     try {
       await _repo.submitForApproval(eventId);
       state = state.copyWith(isLoading: false);
+      ref.invalidate(eventDetailProvider(eventId));
       return true;
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
@@ -320,6 +376,7 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
     try {
       await _repo.publishEvent(eventId);
       state = state.copyWith(isLoading: false);
+      ref.invalidate(eventDetailProvider(eventId));
       return true;
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
@@ -333,10 +390,7 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
 // ─────────────────────────────────────────
 
 class EventActionState {
-  const EventActionState({
-    this.isLoading = false,
-    this.errorMessage,
-  });
+  const EventActionState({this.isLoading = false, this.errorMessage});
 
   final bool isLoading;
   final String? errorMessage;
@@ -355,8 +409,8 @@ class EventActionState {
 
 final eventActionProvider =
     NotifierProvider<EventActionNotifier, EventActionState>(
-  EventActionNotifier.new,
-);
+      EventActionNotifier.new,
+    );
 
 class EventActionNotifier extends Notifier<EventActionState> {
   EventRepository get _repo => EventRepository.instance;
@@ -366,17 +420,31 @@ class EventActionNotifier extends Notifier<EventActionState> {
 
   Future<bool> delay({
     required String eventId,
+    required String clubId,
     required int delayMinutes,
     String? reason,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      if (reason != null && reason.trim().isNotEmpty) {
+        final modResult = await Moderator.moderateText(reason);
+        if (!modResult.isApproved) {
+          state = state.copyWith(
+            isLoading: false,
+            errorMessage:
+                'Delay reason contains inappropriate content. Please revise it.',
+          );
+          return false;
+        }
+      }
       await _repo.delayEvent(
         eventId: eventId,
         delayMinutes: delayMinutes,
         reason: reason ?? '',
       );
       state = state.copyWith(isLoading: false);
+      ref.invalidate(eventDetailProvider(eventId));
+      ref.invalidate(clubEventsProvider(clubId));
       return true;
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
@@ -384,11 +452,26 @@ class EventActionNotifier extends Notifier<EventActionState> {
     }
   }
 
-  Future<bool> cancel(String eventId) async {
+  Future<bool> cancel(
+    String eventId, {
+    required String clubId,
+    required String reason,
+  }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      await _repo.cancelEvent(eventId);
+      final modResult = await Moderator.moderateText(reason);
+      if (!modResult.isApproved) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Cancellation reason contains inappropriate content. Please revise it.',
+        );
+        return false;
+      }
+      await _repo.cancelEvent(eventId: eventId, reason: reason);
       state = state.copyWith(isLoading: false);
+      ref.invalidate(eventDetailProvider(eventId));
+      ref.invalidate(clubEventsProvider(clubId));
       return true;
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);

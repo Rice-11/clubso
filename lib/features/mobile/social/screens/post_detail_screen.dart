@@ -29,7 +29,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   void initState() {
     super.initState();
     Future.microtask(
-        () => ref.read(commentsProvider.notifier).load(widget.postId));
+      () => ref.read(commentsProvider.notifier).load(widget.postId),
+    );
   }
 
   @override
@@ -42,8 +43,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   Widget build(BuildContext context) {
     final postAsync = ref.watch(postDetailProvider(widget.postId));
     final commentsState = ref.watch(commentsProvider);
-    final profileId =
-        ref.watch(profileProvider).profile?.profileId ?? '';
+    final profileId = ref.watch(profileProvider).profile?.profileId ?? '';
     final theme = Theme.of(context);
 
     ref.listen(commentsProvider, (prev, next) {
@@ -70,8 +70,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       ),
       body: postAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) =>
-            Center(child: Text('Failed to load post: $e')),
+        error: (e, _) => Center(child: Text('Failed to load post: $e')),
         data: (post) => Column(
           children: [
             Expanded(
@@ -82,15 +81,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   _PostBody(post: post),
                   const SizedBox(height: 24),
                   // Comments
-                  Text('Comments (${post.commentCount})',
-                      style: theme.textTheme.titleSmall),
+                  Text(
+                    'Comments (${post.commentCount})',
+                    style: theme.textTheme.titleSmall,
+                  ),
                   const SizedBox(height: 12),
                   if (commentsState.isLoading)
                     const Center(child: CircularProgressIndicator())
                   else if (commentsState.comments.isEmpty)
-                    Text('No comments yet.',
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: AppColors.greyDark))
+                    Text(
+                      'No comments yet.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    )
                   else
                     ...commentsState.comments.map(
                       (c) => ListTile(
@@ -103,24 +107,33 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 : '?',
                           ),
                         ),
-                        title: Text(c.authorName ?? 'Anonymous',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 13)),
+                        title: Text(
+                          c.authorName ?? 'Anonymous',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         subtitle: Text(c.content),
                         trailing: c.canDelete(profileId)
                             ? IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    size: 18, color: AppColors.danger),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: AppColors.danger,
+                                ),
                                 tooltip: 'Delete comment',
                                 onPressed: () => ref
                                     .read(commentsProvider.notifier)
                                     .deleteComment(c.id),
                               )
                             : Text(
-                                DateFormat('d MMM')
-                                    .format(c.createdAt.toLocal()),
-                                style: theme.textTheme.labelSmall
-                                    ?.copyWith(color: AppColors.greyDark),
+                                DateFormat(
+                                  'd MMM',
+                                ).format(c.createdAt.toLocal()),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.greyDark,
+                                ),
                               ),
                         contentPadding: EdgeInsets.zero,
                       ),
@@ -148,9 +161,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       decoration: InputDecoration(
                         hintText: 'Add a comment…',
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24)),
+                          borderRadius: BorderRadius.circular(24),
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                       ),
                       textInputAction: TextInputAction.send,
                     ),
@@ -211,21 +227,28 @@ class _PostBody extends StatelessWidget {
                     ? post.clubName![0].toUpperCase()
                     : '?',
                 style: const TextStyle(
-                    fontWeight: FontWeight.bold, color: AppColors.brandDark),
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brandDark,
+                ),
               ),
             ),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(post.clubName ?? 'Club',
-                    style: theme.textTheme.labelLarge
-                        ?.copyWith(fontWeight: FontWeight.bold)),
                 Text(
-                  DateFormat('d MMM yyyy · h:mm a')
-                      .format(post.createdAt.toLocal()),
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: AppColors.greyDark),
+                  post.clubName ?? 'Club',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  DateFormat(
+                    'd MMM yyyy · h:mm a',
+                  ).format(post.createdAt.toLocal()),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
                 ),
               ],
             ),
@@ -249,16 +272,25 @@ class _PostBody extends StatelessWidget {
           children: [
             Icon(Icons.favorite_border, size: 18, color: AppColors.greyDark),
             const SizedBox(width: 4),
-            Text('${post.likeCount}',
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: AppColors.greyDark)),
+            Text(
+              '${post.likeCount}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
             const SizedBox(width: 16),
-            Icon(Icons.chat_bubble_outline,
-                size: 18, color: AppColors.greyDark),
+            Icon(
+              Icons.chat_bubble_outline,
+              size: 18,
+              color: AppColors.greyDark,
+            ),
             const SizedBox(width: 4),
-            Text('${post.commentCount}',
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: AppColors.greyDark)),
+            Text(
+              '${post.commentCount}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
           ],
         ),
       ],

@@ -25,9 +25,12 @@ class CommentModerationScreen extends ConsumerWidget {
         data: (comments) {
           if (comments.isEmpty) {
             return Center(
-              child: Text('No comments to moderate',
-                  style: theme.textTheme.bodyLarge
-                      ?.copyWith(color: AppColors.greyDark)),
+              child: Text(
+                'No comments to moderate',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
             );
           }
 
@@ -39,18 +42,24 @@ class CommentModerationScreen extends ConsumerWidget {
               final comment = comments[index];
               return ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(comment.content, maxLines: 3,
-                    overflow: TextOverflow.ellipsis),
+                title: Text(
+                  comment.content,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 subtitle: Text(
                   '${comment.authorName ?? 'Unknown'} · '
                   '${DateFormat('d MMM').format(comment.createdAt.toLocal())}',
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: AppColors.greyDark),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
                 ),
                 trailing: comment.isHidden
                     ? Chip(
                         label: const Text('Hidden'),
-                        backgroundColor: AppColors.danger.withValues(alpha: 0.1),
+                        backgroundColor: AppColors.danger.withValues(
+                          alpha: 0.1,
+                        ),
                         labelStyle: const TextStyle(color: AppColors.danger),
                       )
                     : TextButton(
@@ -58,7 +67,8 @@ class CommentModerationScreen extends ConsumerWidget {
                             .read(commentsProvider.notifier)
                             .hideComment(comment.id),
                         style: TextButton.styleFrom(
-                            foregroundColor: AppColors.danger),
+                          foregroundColor: AppColors.danger,
+                        ),
                         child: const Text('Hide'),
                       ),
               );

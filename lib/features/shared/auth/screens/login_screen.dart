@@ -232,9 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         backgroundColor: Colors.indigo.shade600,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        shape: const StadiumBorder(),
                       ),
                       child: _isLoading
                           ? const SizedBox(

@@ -17,6 +17,7 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/auth_providers.dart';
 import '../repositories/auth_repository.dart';
+import '../../../mobile/profile/providers/profile_provider.dart';
 import '../../../mobile/profile/repositories/profile_repository.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -130,6 +131,25 @@ class _LoginController extends Notifier<_LoginState> {
         );
         return;
       }
+
+      // One-time metadata normalisation for accounts that bypassed the
+      // registration wizard (e.g. seeded/test data). Once stamped, future
+      // cold starts pass the fast-path metaComplete check immediately without
+      // waiting for profileProvider to finish its async fetch.
+      final meta = AuthRepository.instance.currentUser?.userMetadata;
+      if (meta?['registration_complete'] != true) {
+        try {
+          await AuthRepository.instance.updateUser(
+            data: {'registration_complete': true},
+          );
+        } catch (_) {} // best-effort — non-fatal
+      }
+
+      // Hydrate profileProvider before unblocking the router so the redirect
+      // re-evaluation sees the loaded profile and skips the /register guard.
+      // (profileProvider has its own independent load from the signedIn event,
+      // but that may not have completed yet when navBlocked is cleared.)
+      ref.read(profileProvider.notifier).setProfile(profile);
 
       // C5 — 2FA gate.
       if (profile.is2FAEnabled) {
@@ -351,9 +371,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
                               : _submit,
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                            shape: const StadiumBorder(),
                           ),
                           child: state.isLoading
                               ? const SizedBox(
@@ -491,6 +509,7 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: Colors.deepPurple),
                   padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: const StadiumBorder(),
                 ),
                 onPressed: () {
                   ref.read(_loginControllerProvider.notifier).resetLockout();

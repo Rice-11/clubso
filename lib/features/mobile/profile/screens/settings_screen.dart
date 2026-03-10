@@ -43,12 +43,14 @@ class SettingsScreen extends ConsumerWidget {
                   content: const Text('Are you sure you want to sign out?'),
                   actions: [
                     TextButton(
-                        onPressed: () => ctx.pop(false),
-                        child: const Text('Cancel')),
+                      onPressed: () => ctx.pop(false),
+                      child: const Text('Cancel'),
+                    ),
                     FilledButton(
                       onPressed: () => ctx.pop(true),
                       style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.danger),
+                        backgroundColor: AppColors.danger,
+                      ),
                       child: const Text('Sign Out'),
                     ),
                   ],
@@ -69,6 +71,7 @@ class SettingsScreen extends ConsumerWidget {
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.danger,
               foregroundColor: AppColors.white,
+              shape: const StadiumBorder(),
               minimumSize: const Size.fromHeight(50),
             ),
           ),
@@ -112,8 +115,9 @@ class SettingsScreen extends ConsumerWidget {
               profile?.is2FAEnabled == true
                   ? 'A verification code is required on every login.'
                   : 'Add an extra layer of security to your account.',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: AppColors.greyDark),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
             ),
             value: profile?.is2FAEnabled ?? false,
             activeThumbColor: AppColors.brand,
@@ -139,9 +143,12 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsTile(
             icon: Icons.info_outline,
             label: 'App Version',
-            trailing: Text('1.0.0',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.greyDark)),
+            trailing: Text(
+              '1.0.0',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
             onTap: null,
           ),
           const SizedBox(height: 16),
@@ -162,10 +169,10 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Text(
         label,
-        style: Theme.of(context)
-            .textTheme
-            .labelLarge
-            ?.copyWith(color: AppColors.greyDark, fontWeight: FontWeight.bold),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: AppColors.greyDark,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
@@ -189,9 +196,11 @@ class _SettingsTile extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, color: AppColors.greyDark),
       title: Text(label),
-      trailing: trailing ?? (onTap != null
-          ? const Icon(Icons.chevron_right, color: AppColors.greyDark)
-          : null),
+      trailing:
+          trailing ??
+          (onTap != null
+              ? const Icon(Icons.chevron_right, color: AppColors.greyDark)
+              : null),
       onTap: onTap,
     );
   }

@@ -60,6 +60,7 @@ import 'previews/ai_assistant/preview_ai_assistant.dart';
 
 // Previews — Experiments (design tuning)
 import 'previews/experiments/preview_gradient_backgrounds.dart';
+import 'previews/experiments/preview_design_components.dart';
 
 class UiCatalogScreen extends StatelessWidget {
   const UiCatalogScreen({super.key});
@@ -124,6 +125,12 @@ class UiCatalogScreen extends StatelessWidget {
 
           // ── Experiments (design tuning) ─────────────────────
           _SectionHeader(title: 'Experiments', icon: Icons.science_outlined),
+          _ScreenTile(
+            title: 'Design Components',
+            subtitle: 'Live preview of the CLUBSO UI design rulebook',
+            icon: Icons.design_services_outlined,
+            builder: () => const PreviewDesignComponents(),
+          ),
           _ScreenTile(
             title: 'Gradient Backgrounds',
             subtitle: 'Compare animated gradient options for login',

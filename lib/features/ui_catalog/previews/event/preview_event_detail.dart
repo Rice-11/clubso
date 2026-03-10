@@ -20,6 +20,7 @@ class PreviewEventDetail extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.brand,
               foregroundColor: AppColors.black,
+              shape: const StadiumBorder(),
               minimumSize: const Size.fromHeight(50),
             ),
             child: const Text(

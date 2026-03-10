@@ -92,14 +92,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   void initState() {
     super.initState();
     final profile = ref.read(profileProvider).profile;
-    _usernameController =
-        TextEditingController(text: profile?.username ?? '');
+    _usernameController = TextEditingController(text: profile?.username ?? '');
     _phoneController = TextEditingController(text: profile?.phoneNumber ?? '');
     _bioController = TextEditingController(text: profile?.bio ?? '');
     _facultyController = TextEditingController(text: profile?.faculty ?? '');
     _programController = TextEditingController(text: profile?.programme ?? '');
-    _portfolioController =
-        TextEditingController(text: profile?.portfolioUrl ?? '');
+    _portfolioController = TextEditingController(
+      text: profile?.portfolioUrl ?? '',
+    );
     _selectedInterests = List.of(profile?.interests ?? []);
     _selectedSkillTags = List.of(profile?.skillTags ?? []);
   }
@@ -117,8 +117,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _pickAndUploadAvatar() async {
     final picker = ImagePicker();
-    final XFile? file =
-        await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final XFile? file = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
     if (file == null) return;
 
     final profile = ref.read(profileProvider).profile;
@@ -140,7 +142,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _save() async {
     if (!_isFormValid) return;
-    final ok = await ref.read(profileProvider.notifier).updateProfile(
+    final ok = await ref
+        .read(profileProvider.notifier)
+        .updateProfile(
           username: _usernameController.text.trim().isEmpty
               ? null
               : _usernameController.text.trim(),
@@ -184,11 +188,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ? const SizedBox(
                     height: 16,
                     width: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : Text('Save',
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    'Save',
                     style: TextStyle(
-                        color: AppColors.brand,
-                        fontWeight: FontWeight.bold)),
+                      color: AppColors.brand,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -215,9 +223,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   ? profile!.fullName[0].toUpperCase()
                                   : '?',
                               style: const TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.white),
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.white,
+                              ),
                             )
                           : null,
                     ),
@@ -226,7 +235,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         child: CircleAvatar(
                           backgroundColor: Colors.black38,
                           child: CircularProgressIndicator(
-                              color: AppColors.white, strokeWidth: 2),
+                            color: AppColors.white,
+                            strokeWidth: 2,
+                          ),
                         ),
                       )
                     else
@@ -239,8 +250,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             color: AppColors.brand,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.camera_alt,
-                              size: 16, color: AppColors.black),
+                          child: const Icon(
+                            Icons.camera_alt,
+                            size: 16,
+                            color: AppColors.black,
+                          ),
                         ),
                       ),
                   ],
@@ -253,15 +267,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             Center(
               child: Text(
                 profile?.fullName ?? '',
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             Center(
               child: Text(
                 'Name cannot be changed',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.greyDark),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -275,9 +291,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 hintText: 'e.g. john_doe',
                 prefixIcon: const Icon(Icons.alternate_email),
                 errorText: _usernameError,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                helperText: 'Lowercase letters, numbers, underscores · 3–20 chars',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                helperText:
+                    'Lowercase letters, numbers, underscores · 3–20 chars',
               ),
             ),
             const SizedBox(height: 24),
@@ -306,8 +324,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               const SizedBox(height: 4),
               Text(
                 'Auto-calculated from your enrolment date.',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.greyDark),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
               ),
               const SizedBox(height: 24),
             ],
@@ -321,8 +340,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               maxLength: 200,
               decoration: InputDecoration(
                 hintText: 'Tell others about yourself',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -334,8 +354,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Phone Number',
                 prefixIcon: const Icon(Icons.phone_outlined),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -347,8 +368,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Portfolio / LinkedIn URL',
                 prefixIcon: const Icon(Icons.link_outlined),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -360,20 +382,26 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.warning.withValues(alpha: 0.08),
-                border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: AppColors.warning.withValues(alpha: 0.4),
+                ),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline,
-                      size: 16, color: AppColors.warning),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: AppColors.warning,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'We advise against changing faculty or program — '
                       'these are set during registration.',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: AppColors.warning),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.warning,
+                      ),
                     ),
                   ),
                 ],
@@ -385,8 +413,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Faculty',
                 prefixIcon: const Icon(Icons.account_balance_outlined),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -395,8 +424,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Program',
                 prefixIcon: const Icon(Icons.menu_book_outlined),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -406,8 +436,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             const SizedBox(height: 4),
             Text(
               'Select all that apply.',
-              style:
-                  theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
             ),
             const SizedBox(height: 10),
             _ChipSelector(
@@ -426,8 +457,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             const SizedBox(height: 4),
             Text(
               'Pick skills you can contribute to clubs.',
-              style:
-                  theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
             ),
             const SizedBox(height: 10),
             _ChipSelector(
@@ -458,9 +490,9 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text,
       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: AppColors.greyDark,
-          ),
+        fontWeight: FontWeight.bold,
+        color: AppColors.greyDark,
+      ),
     );
   }
 }
@@ -484,9 +516,13 @@ class _ReadOnlyChip extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: AppColors.brand),
           const SizedBox(width: 6),
-          Text(label,
-              style: const TextStyle(
-                  color: AppColors.brand, fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.brand,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -515,22 +551,19 @@ class _ChipSelector extends StatelessWidget {
           onTap: () => onToggle(tag),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: isSelected ? AppColors.brand : AppColors.grey,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color:
-                    isSelected ? AppColors.brandDark : Colors.transparent,
+                color: isSelected ? AppColors.brandDark : Colors.transparent,
               ),
             ),
             child: Text(
               tag,
               style: TextStyle(
                 color: isSelected ? AppColors.black : AppColors.greyDark,
-                fontWeight:
-                    isSelected ? FontWeight.w600 : FontWeight.normal,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                 fontSize: 13,
               ),
             ),

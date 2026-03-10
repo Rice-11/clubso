@@ -56,8 +56,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 
   Future<void> _pickImage() async {
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
     if (picked != null && mounted) {
       setState(() => _selectedImage = File(picked.path));
     }
@@ -103,7 +105,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     final theme = Theme.of(context);
 
     ref.listen(createPostProvider, (prev, next) {
-      if (next.errorMessage != null && next.errorMessage != prev?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
         AppToast.showError(context, next.errorMessage!);
       }
     });
@@ -118,10 +121,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 ? const SizedBox(
                     height: 16,
                     width: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : Text('Post',
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    'Post',
                     style: TextStyle(
-                        color: AppColors.brand, fontWeight: FontWeight.bold)),
+                      color: AppColors.brand,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -149,9 +157,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   selectedColor: AppColors.brand,
                   backgroundColor: theme.cardColor,
                   labelStyle: TextStyle(
-                    color: isSelected ? AppColors.black : theme.textTheme.bodyMedium?.color,
-                    fontWeight:
-                        isSelected ? FontWeight.bold : FontWeight.normal,
+                    color: isSelected
+                        ? AppColors.black
+                        : theme.textTheme.bodyMedium?.color,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                   ),
                 );
               }).toList(),
@@ -168,7 +179,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     ? 'Ask your question...'
                     : 'What would you like to share?',
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -179,12 +191,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             if (_postType == PostType.gallery) ...[
               _buildGallerySection(theme),
             ]
-
             // Poll: options builder
             else if (_postType == PostType.poll) ...[
               _buildPollSection(theme),
             ]
-
             // Default (announcement/update): single image
             else ...[
               if (_selectedImage != null) ...[
@@ -203,7 +213,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   icon: const Icon(Icons.close, size: 16),
                   label: const Text('Remove image'),
                   style: TextButton.styleFrom(
-                      foregroundColor: AppColors.danger),
+                    foregroundColor: AppColors.danger,
+                  ),
                 ),
               ] else
                 OutlinedButton.icon(
@@ -213,7 +224,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 44),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
             ],
@@ -237,14 +249,22 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                                 ? Icons.public
                                 : Icons.group,
                             size: 14,
-                            color: isSelected ? AppColors.black : theme.textTheme.bodyMedium?.color,
+                            color: isSelected
+                                ? AppColors.black
+                                : theme.textTheme.bodyMedium?.color,
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            v == PostVisibility.public ? 'Public' : 'Members only',
+                            v == PostVisibility.public
+                                ? 'Public'
+                                : 'Members only',
                             style: TextStyle(
-                              color: isSelected ? AppColors.black : theme.textTheme.bodyMedium?.color,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected
+                                  ? AppColors.black
+                                  : theme.textTheme.bodyMedium?.color,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
                         ],
@@ -258,7 +278,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 );
               }).toList(),
             ),
-
           ],
         ),
       ),
@@ -298,16 +317,18 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     top: 4,
                     right: 4,
                     child: GestureDetector(
-                      onTap: () =>
-                          setState(() => _galleryImages.removeAt(i)),
+                      onTap: () => setState(() => _galleryImages.removeAt(i)),
                       child: Container(
                         padding: const EdgeInsets.all(2),
                         decoration: const BoxDecoration(
                           color: Colors.black54,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.close,
-                            size: 14, color: Colors.white),
+                        child: const Icon(
+                          Icons.close,
+                          size: 14,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -321,13 +342,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           OutlinedButton.icon(
             onPressed: _pickGalleryImages,
             icon: const Icon(Icons.collections_outlined),
-            label: Text(_galleryImages.isEmpty
-                ? 'Add Photos'
-                : 'Add More Photos'),
+            label: Text(
+              _galleryImages.isEmpty ? 'Add Photos' : 'Add More Photos',
+            ),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 44),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
       ],
@@ -353,17 +375,23 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     decoration: InputDecoration(
                       hintText: 'Option ${i + 1}',
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 12),
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                 ),
                 if (_pollControllers.length > 2) ...[
                   const SizedBox(width: 4),
                   IconButton(
-                    icon: const Icon(Icons.remove_circle_outline,
-                        color: AppColors.danger, size: 20),
+                    icon: const Icon(
+                      Icons.remove_circle_outline,
+                      color: AppColors.danger,
+                      size: 20,
+                    ),
                     onPressed: () => _removePollOption(i),
                   ),
                 ],
@@ -413,7 +441,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       });
     }
 
-    final post = await ref.read(createPostProvider.notifier).create(
+    final post = await ref
+        .read(createPostProvider.notifier)
+        .create(
           clubId: widget.clubId,
           postedById: widget.profileId,
           universityId: widget.universityId,
@@ -421,8 +451,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           caption: caption,
           visibility: _visibility,
           imageFile: _postType != PostType.gallery ? _selectedImage : null,
-          galleryFiles:
-              _postType == PostType.gallery ? _galleryImages : null,
+          galleryFiles: _postType == PostType.gallery ? _galleryImages : null,
           contentJson: contentJson,
         );
 

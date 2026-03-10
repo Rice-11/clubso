@@ -25,7 +25,8 @@ class MyApplicationsScreen extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(title: const Text('My Applications')),
         body: const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
       );
     }
 
@@ -35,22 +36,31 @@ class MyApplicationsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('My Applications')),
       body: appsAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-          child: Text('Failed to load applications',
-              style: theme.textTheme.bodyLarge),
+          child: Text(
+            'Failed to load applications',
+            style: theme.textTheme.bodyLarge,
+          ),
         ),
         data: (apps) => apps.isEmpty
             ? Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.inbox_outlined,
-                        size: 64, color: AppColors.grey),
+                    const Icon(
+                      Icons.inbox_outlined,
+                      size: 64,
+                      color: AppColors.grey,
+                    ),
                     const SizedBox(height: 12),
-                    Text('No applications yet',
-                        style: theme.textTheme.bodyLarge
-                            ?.copyWith(color: AppColors.greyDark)),
+                    Text(
+                      'No applications yet',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
                   ],
                 ),
               )
@@ -70,10 +80,7 @@ class MyApplicationsScreen extends ConsumerWidget {
 // ── Per-card widget with wired actions ───────────────────────────────────
 
 class _ApplicationCard extends ConsumerStatefulWidget {
-  const _ApplicationCard({
-    required this.app,
-    required this.profileId,
-  });
+  const _ApplicationCard({required this.app, required this.profileId});
 
   final ClubApplicationModel app;
   final String profileId;
@@ -85,8 +92,7 @@ class _ApplicationCard extends ConsumerStatefulWidget {
 class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
   bool _isLoading = false;
 
-  void _refresh() =>
-      ref.invalidate(myApplicationsProvider(widget.profileId));
+  void _refresh() => ref.invalidate(myApplicationsProvider(widget.profileId));
 
   // Accept an approved_pending_student application → creates membership
   Future<void> _accept() async {
@@ -112,16 +118,19 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
       builder: (ctx) => AlertDialog(
         title: const Text('Decline Invitation'),
         content: const Text(
-            'Decline this membership offer? You can re-apply later.'),
+          'Decline this membership offer? You can re-apply later.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => ctx.pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => ctx.pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => ctx.pop(true),
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white),
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+            ),
             child: const Text('Decline'),
           ),
         ],
@@ -149,16 +158,19 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
       builder: (ctx) => AlertDialog(
         title: const Text('Cancel Application'),
         content: Text(
-            'Cancel your application to ${widget.app.clubName ?? "this club"}?'),
+          'Cancel your application to ${widget.app.clubName ?? "this club"}?',
+        ),
         actions: [
           TextButton(
-              onPressed: () => ctx.pop(false),
-              child: const Text('Keep')),
+            onPressed: () => ctx.pop(false),
+            child: const Text('Keep'),
+          ),
           FilledButton(
             onPressed: () => ctx.pop(true),
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white),
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+            ),
             child: const Text('Cancel Application'),
           ),
         ],
@@ -191,8 +203,7 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
               : 'No reason provided.',
         ),
         actions: [
-          TextButton(
-              onPressed: () => ctx.pop(), child: const Text('Close')),
+          TextButton(onPressed: () => ctx.pop(), child: const Text('Close')),
         ],
       ),
     );
@@ -206,8 +217,7 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -217,36 +227,48 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
             Row(
               children: [
                 Expanded(
-                  child: Text(widget.app.clubName ?? 'Club',
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    widget.app.clubName ?? 'Club',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(status.displayLabel,
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: color)),
+                  child: Text(
+                    status.displayLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-                'Applied ${DateFormat('d MMM yyyy').format(widget.app.appliedAt)}',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.greyDark)),
+              'Applied ${DateFormat('d MMM yyyy').format(widget.app.appliedAt)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
             if (widget.app.reason.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(widget.app.reason,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall),
+              Text(
+                widget.app.reason,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
             ],
 
             // ── Action row ──────────────────────────────────────────
@@ -260,9 +282,9 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                       child: OutlinedButton(
                         onPressed: _decline,
                         style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.danger,
-                            side: const BorderSide(
-                                color: AppColors.danger)),
+                          foregroundColor: AppColors.danger,
+                          side: const BorderSide(color: AppColors.danger),
+                        ),
                         child: const Text('Decline'),
                       ),
                     ),
@@ -288,9 +310,9 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                   child: OutlinedButton(
                     onPressed: _cancel,
                     style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                        side:
-                            const BorderSide(color: AppColors.danger)),
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                    ),
                     child: const Text('Cancel Application'),
                   ),
                 ),
@@ -303,7 +325,8 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                   icon: const Icon(Icons.info_outline, size: 16),
                   label: const Text('View Reason'),
                   style: TextButton.styleFrom(
-                      foregroundColor: AppColors.greyDark),
+                    foregroundColor: AppColors.greyDark,
+                  ),
                 ),
               ]
               // expired → Re-apply
@@ -323,12 +346,15 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
             ] else ...[
               const SizedBox(height: 12),
               const Center(
-                  child: SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: AppColors.brand),
-              )),
+                child: SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.brand,
+                  ),
+                ),
+              ),
             ],
           ],
         ),
@@ -337,11 +363,11 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
   }
 
   Color _statusColor(ApplicationStatus status) => switch (status) {
-        ApplicationStatus.pending => AppColors.warning,
-        ApplicationStatus.approvedPendingStudent => AppColors.info,
-        ApplicationStatus.accepted => AppColors.success,
-        ApplicationStatus.rejectedByLeader => AppColors.danger,
-        ApplicationStatus.rejectedByStudent => AppColors.greyDark,
-        ApplicationStatus.expired => AppColors.greyDark,
-      };
+    ApplicationStatus.pending => AppColors.warning,
+    ApplicationStatus.approvedPendingStudent => AppColors.info,
+    ApplicationStatus.accepted => AppColors.success,
+    ApplicationStatus.rejectedByLeader => AppColors.danger,
+    ApplicationStatus.rejectedByStudent => AppColors.greyDark,
+    ApplicationStatus.expired => AppColors.greyDark,
+  };
 }

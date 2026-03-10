@@ -11,35 +11,34 @@ enum MembershipRole {
   president;
 
   static MembershipRole fromString(String value) => switch (value) {
-        'member' => member,
-        'committee' => committee,
-        'secretary' => secretary,
-        'treasurer' => treasurer,
-        'vice_president' => vicePresident,
-        'president' => president,
-        _ => member,
-      };
+    'member' => member,
+    'committee' => committee,
+    'secretary' => secretary,
+    'treasurer' => treasurer,
+    'vice_president' => vicePresident,
+    'president' => president,
+    _ => member,
+  };
 
   String get value => switch (this) {
-        member => 'member',
-        committee => 'committee',
-        secretary => 'secretary',
-        treasurer => 'treasurer',
-        vicePresident => 'vice_president',
-        president => 'president',
-      };
+    member => 'member',
+    committee => 'committee',
+    secretary => 'secretary',
+    treasurer => 'treasurer',
+    vicePresident => 'vice_president',
+    president => 'president',
+  };
 
   String get displayName => switch (this) {
-        member => 'Member',
-        committee => 'Committee',
-        secretary => 'Secretary',
-        treasurer => 'Treasurer',
-        vicePresident => 'Vice President',
-        president => 'President',
-      };
+    member => 'Member',
+    committee => 'Committee',
+    secretary => 'Secretary',
+    treasurer => 'Treasurer',
+    vicePresident => 'Vice President',
+    president => 'President',
+  };
 
-  bool get isLeadership =>
-      this == vicePresident || this == president;
+  bool get isLeadership => this == vicePresident || this == president;
 
   bool get isExco =>
       this == secretary ||
@@ -57,17 +56,17 @@ enum MembershipStatus {
   banned;
 
   static MembershipStatus fromString(String value) => switch (value) {
-        'active' => active,
-        'inactive' => inactive,
-        'banned' => banned,
-        _ => inactive,
-      };
+    'active' => active,
+    'inactive' => inactive,
+    'banned' => banned,
+    _ => inactive,
+  };
 
   String get value => switch (this) {
-        active => 'active',
-        inactive => 'inactive',
-        banned => 'banned',
-      };
+    active => 'active',
+    inactive => 'inactive',
+    banned => 'banned',
+  };
 }
 
 @immutable
@@ -117,38 +116,45 @@ class ClubMembershipModel {
       profileId: json['profile_id'] as String? ?? '',
       role: MembershipRole.fromString(json['role'] as String? ?? 'member'),
       status: MembershipStatus.fromString(
-          json['status'] as String? ?? 'inactive'),
+        json['status'] as String? ?? 'inactive',
+      ),
       joinedAt: DateTime.parse(json['joined_at'] as String),
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
           : null,
       // Joined from club (may come from a nested join)
-      clubName: json['club_name'] as String? ??
+      clubName:
+          json['club_name'] as String? ??
           (json['club'] as Map<String, dynamic>?)?['name'] as String?,
-      clubLogoUrl: json['club_logo_url'] as String? ??
+      clubLogoUrl:
+          json['club_logo_url'] as String? ??
           (json['club'] as Map<String, dynamic>?)?['logo_url'] as String?,
-      clubCategory: json['club_category'] as String? ??
+      clubCategory:
+          json['club_category'] as String? ??
           (json['club'] as Map<String, dynamic>?)?['category'] as String?,
       // Joined from profile
-      memberName: json['member_name'] as String? ??
+      memberName:
+          json['member_name'] as String? ??
           (json['profile'] as Map<String, dynamic>?)?['full_name'] as String?,
-      memberAvatarUrl: json['member_avatar_url'] as String? ??
+      memberAvatarUrl:
+          json['member_avatar_url'] as String? ??
           (json['profile'] as Map<String, dynamic>?)?['avatar_url'] as String?,
-      memberEmail: json['member_email'] as String? ??
+      memberEmail:
+          json['member_email'] as String? ??
           (json['profile'] as Map<String, dynamic>?)?['email'] as String?,
       memberStudentId: json['member_student_id'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'club_id': clubId,
-        'profile_id': profileId,
-        'role': role.value,
-        'status': status.value,
-        'joined_at': joinedAt.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'club_id': clubId,
+    'profile_id': profileId,
+    'role': role.value,
+    'status': status.value,
+    'joined_at': joinedAt.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
 
   ClubMembershipModel copyWith({
     String? id,

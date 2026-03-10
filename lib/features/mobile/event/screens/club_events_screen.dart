@@ -40,11 +40,12 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Filter by Type',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                'Filter by Type',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 12),
               _FilterChip(
                 label: 'All Events',
@@ -85,8 +86,7 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title:
-            Text(_pastEventsMode ? 'Past Events' : 'Event Management'),
+        title: Text(_pastEventsMode ? 'Past Events' : 'Event Management'),
         actions: [
           IconButton(
             icon: Icon(
@@ -94,8 +94,7 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
               color: _pastEventsMode ? AppColors.brand : null,
             ),
             tooltip: _pastEventsMode ? 'Back to Active' : 'Past Events',
-            onPressed: () =>
-                setState(() => _pastEventsMode = !_pastEventsMode),
+            onPressed: () => setState(() => _pastEventsMode = !_pastEventsMode),
           ),
         ],
       ),
@@ -118,7 +117,8 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
               foregroundColor: AppColors.black,
               minimumSize: const Size(double.infinity, 52),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28)),
+                borderRadius: BorderRadius.circular(28),
+              ),
             ),
           ),
         ),
@@ -132,12 +132,14 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
               children: [
                 Expanded(
                   child: TextField(
-                    onChanged: (v) =>
-                        setState(() => _searchQuery = v),
+                    onChanged: (v) => setState(() => _searchQuery = v),
                     decoration: InputDecoration(
                       hintText: 'Search',
-                      prefixIcon: const Icon(Icons.search,
-                          size: 20, color: AppColors.greyDark),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        size: 20,
+                        color: AppColors.greyDark,
+                      ),
                       filled: true,
                       fillColor: Theme.of(context)
                           .colorScheme
@@ -147,8 +149,7 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                         borderRadius: BorderRadius.circular(24),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
                 ),
@@ -163,9 +164,9 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                       color: _typeFilter != null
                           ? AppColors.brandLight
                           : Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest
-                              .withValues(alpha: 0.5),
+                                .colorScheme
+                                .surfaceContainerHighest
+                                .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(12),
                       border: _typeFilter != null
                           ? Border.all(color: AppColors.brand)
@@ -191,11 +192,13 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                   ref.invalidate(clubEventsProvider(widget.clubId)),
               child: eventsAsync.when(
                 loading: () => const Center(
-                    child:
-                        CircularProgressIndicator(color: AppColors.brand)),
+                  child: CircularProgressIndicator(color: AppColors.brand),
+                ),
                 error: (e, _) => Center(
-                  child: Text('Failed to load events',
-                      style: Theme.of(context).textTheme.bodyLarge),
+                  child: Text(
+                    'Failed to load events',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
                 ),
                 data: (events) => _EventList(
                   clubId: widget.clubId,
@@ -234,12 +237,9 @@ class _FilterChip extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.brandLight
-              : Colors.transparent,
+          color: selected ? AppColors.brandLight : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected ? AppColors.brand : AppColors.grey,
@@ -248,8 +248,7 @@ class _FilterChip extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontWeight:
-                selected ? FontWeight.w600 : FontWeight.normal,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
             color: selected ? AppColors.brandDark : null,
           ),
         ),
@@ -281,10 +280,10 @@ class _EventList extends StatelessWidget {
   Widget build(BuildContext context) {
     // Apply search + type filter
     var filtered = events.where((e) {
-      final matchesSearch = searchQuery.isEmpty ||
+      final matchesSearch =
+          searchQuery.isEmpty ||
           e.title.toLowerCase().contains(searchQuery.toLowerCase());
-      final matchesType =
-          typeFilter == null || e.eventType == typeFilter;
+      final matchesType = typeFilter == null || e.eventType == typeFilter;
       return matchesSearch && matchesType;
     }).toList();
 
@@ -296,11 +295,8 @@ class _EventList extends StatelessWidget {
 
   // ── Past Events view ──────────────────────────────────────────────────
 
-  Widget _buildPastEventsView(
-      BuildContext context, List<EventModel> filtered) {
-    final past = filtered
-        .where((e) => e.status.isClosed)
-        .toList()
+  Widget _buildPastEventsView(BuildContext context, List<EventModel> filtered) {
+    final past = filtered.where((e) => e.status.isClosed).toList()
       ..sort((a, b) => b.startTime.compareTo(a.startTime));
 
     if (past.isEmpty) {
@@ -309,7 +305,9 @@ class _EventList extends StatelessWidget {
         title: searchQuery.isNotEmpty
             ? 'No past events match your search'
             : 'No past events',
-        subtitle: searchQuery.isEmpty ? 'Completed, cancelled and rejected events will appear here.' : null,
+        subtitle: searchQuery.isEmpty
+            ? 'Completed, cancelled and rejected events will appear here.'
+            : null,
       );
     }
 
@@ -324,16 +322,17 @@ class _EventList extends StatelessWidget {
 
   // ── Active Events view (grouped sections) ─────────────────────────────
 
-  Widget _buildActiveView(
-      BuildContext context, List<EventModel> filtered) {
+  Widget _buildActiveView(BuildContext context, List<EventModel> filtered) {
     final accepted = filtered.where((e) => e.status.isAccepted).toList()
       ..sort((a, b) => b.startTime.compareTo(a.startTime));
     final underReview =
         filtered.where((e) => e.status == EventStatus.pendingApproval).toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final drafts = filtered.where((e) => e.status == EventStatus.draft).toList()
-      ..sort((a, b) =>
-          (b.updatedAt ?? b.createdAt).compareTo(a.updatedAt ?? a.createdAt));
+      ..sort(
+        (a, b) =>
+            (b.updatedAt ?? b.createdAt).compareTo(a.updatedAt ?? a.createdAt),
+      );
 
     if (accepted.isEmpty && underReview.isEmpty && drafts.isEmpty) {
       return _EmptyState(
@@ -349,15 +348,13 @@ class _EventList extends StatelessWidget {
 
     final items = <Widget>[];
 
-    void addSection(
-        String label, Color color, List<EventModel> sectionEvents) {
+    void addSection(String label, Color color, List<EventModel> sectionEvents) {
       if (sectionEvents.isEmpty) return;
       items.add(_SectionHeader(label: label, color: color));
       for (int i = 0; i < sectionEvents.length; i++) {
         items.add(_EventManagementCard(event: sectionEvents[i]));
         if (i < sectionEvents.length - 1) {
-          items.add(const Divider(
-              height: 1, color: AppColors.grey));
+          items.add(const Divider(height: 1, color: AppColors.grey));
         }
       }
       items.add(const SizedBox(height: 20));
@@ -401,9 +398,9 @@ class _SectionHeader extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             label,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -430,11 +427,9 @@ class _EventManagementCard extends StatelessWidget {
             ? (label: 'Delayed', color: AppColors.warning)
             : (label: 'On Time', color: AppColors.success),
       EventStatus.delayed => (label: 'Delayed', color: AppColors.warning),
-      EventStatus.cancelled =>
-        (label: 'Cancelled', color: AppColors.danger),
+      EventStatus.cancelled => (label: 'Cancelled', color: AppColors.danger),
       EventStatus.rejected => (label: 'Rejected', color: AppColors.danger),
-      EventStatus.completed =>
-        (label: 'Completed', color: AppColors.brandDark),
+      EventStatus.completed => (label: 'Completed', color: AppColors.brandDark),
       _ => null,
     };
   }
@@ -463,8 +458,9 @@ class _EventManagementCard extends StatelessWidget {
                     event.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (event.description.isNotEmpty) ...[
                     const SizedBox(height: 3),
@@ -472,8 +468,9 @@ class _EventManagementCard extends StatelessWidget {
                       event.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: AppColors.greyDark),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
                     ),
                   ],
                 ],
@@ -506,11 +503,7 @@ class _EventManagementCard extends StatelessWidget {
 // ─────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-  });
+  const _EmptyState({required this.icon, required this.title, this.subtitle});
 
   final IconData icon;
   final String title;
@@ -534,20 +527,18 @@ class _EmptyState extends StatelessWidget {
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 6),
                     Text(
                       subtitle!,
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: AppColors.greyDark),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
                     ),
                   ],
                 ],

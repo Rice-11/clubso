@@ -31,6 +31,12 @@ abstract final class AppTheme {
       textTheme: AppTypography.textTheme,
       fontFamily: AppTypography.fontFamily,
 
+      // Disable Android ripple effect app-wide
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+
       // Scaffold
       scaffoldBackgroundColor: AppColors.backgroundLight,
 
@@ -61,9 +67,7 @@ abstract final class AppTheme {
         style: ElevatedButton.styleFrom(
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: const StadiumBorder(),
           textStyle: AppTypography.textTheme.labelLarge,
         ),
       ),
@@ -72,19 +76,25 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: const StadiumBorder(),
           textStyle: AppTypography.textTheme.labelLarge,
         ),
       ),
 
       // Text Buttons
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          textStyle: AppTypography.textTheme.labelLarge,
-        ),
+        style:
+            TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              textStyle: AppTypography.textTheme.labelLarge,
+            ).copyWith(
+              foregroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return AppColors.brandDark;
+                }
+                return null;
+              }),
+            ),
       ),
 
       // Input Decoration
@@ -149,6 +159,12 @@ abstract final class AppTheme {
       textTheme: AppTypography.textTheme,
       fontFamily: AppTypography.fontFamily,
 
+      // Disable Android ripple effect app-wide
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+
       // Scaffold
       scaffoldBackgroundColor: AppColors.backgroundDark,
 
@@ -179,9 +195,7 @@ abstract final class AppTheme {
         style: ElevatedButton.styleFrom(
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: const StadiumBorder(),
           textStyle: AppTypography.textTheme.labelLarge,
         ),
       ),
@@ -190,19 +204,25 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: const StadiumBorder(),
           textStyle: AppTypography.textTheme.labelLarge,
         ),
       ),
 
       // Text Buttons
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          textStyle: AppTypography.textTheme.labelLarge,
-        ),
+        style:
+            TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              textStyle: AppTypography.textTheme.labelLarge,
+            ).copyWith(
+              foregroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return AppColors.brandDark; // Use brandDark for pressed state
+                }
+                return null; // Fallback to default behavior
+              }),
+            ),
       ),
 
       // Input Decoration

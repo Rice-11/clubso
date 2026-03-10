@@ -66,8 +66,8 @@ class _ResetState {
 
 final _resetPasswordProvider =
     NotifierProvider.autoDispose<_ResetController, _ResetState>(
-  _ResetController.new,
-);
+      _ResetController.new,
+    );
 
 class _ResetController extends Notifier<_ResetState> {
   AuthRepository get _repo => AuthRepository.instance;
@@ -100,7 +100,8 @@ class _ResetController extends Notifier<_ResetState> {
       return true;
     } catch (e) {
       final msg = e.toString().toLowerCase();
-      final isSame = msg.contains('same password') ||
+      final isSame =
+          msg.contains('same password') ||
           msg.contains('different from') ||
           msg.contains('password update failed') ||
           msg.contains('new password should be');

@@ -26,7 +26,8 @@ class _NotificationCenterScreenState
   void initState() {
     super.initState();
     Future.microtask(
-        () => ref.read(notificationsProvider.notifier).load(widget.profileId));
+      () => ref.read(notificationsProvider.notifier).load(widget.profileId),
+    );
   }
 
   void _navigateTo(BuildContext context, NotificationModel notif) {
@@ -85,66 +86,70 @@ class _NotificationCenterScreenState
       body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
           : state.notifications.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.notifications_none,
-                          size: 64, color: AppColors.grey),
-                      const SizedBox(height: 16),
-                      Text('No notifications',
-                          style: theme.textTheme.bodyLarge
-                              ?.copyWith(color: AppColors.greyDark)),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.notifications_none,
+                    size: 64,
+                    color: AppColors.grey,
                   ),
-                )
-              : ListView.separated(
-                  itemCount: state.notifications.length,
-                  separatorBuilder: (_, _) =>
-                      Divider(height: 1, color: AppColors.grey),
-                  itemBuilder: (context, index) {
-                    final notif = state.notifications[index];
-                    return _NotificationTile(
-                      notification: notif,
-                      onTap: () {
-                        ref
-                            .read(notificationsProvider.notifier)
-                            .markAsRead(notif.id);
-                        _navigateTo(context, notif);
-                      },
-                    );
+                  const SizedBox(height: 16),
+                  Text(
+                    'No notifications',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : ListView.separated(
+              itemCount: state.notifications.length,
+              separatorBuilder: (_, _) =>
+                  Divider(height: 1, color: AppColors.grey),
+              itemBuilder: (context, index) {
+                final notif = state.notifications[index];
+                return _NotificationTile(
+                  notification: notif,
+                  onTap: () {
+                    ref
+                        .read(notificationsProvider.notifier)
+                        .markAsRead(notif.id);
+                    _navigateTo(context, notif);
                   },
-                ),
+                );
+              },
+            ),
     );
   }
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({
-    required this.notification,
-    required this.onTap,
-  });
+  const _NotificationTile({required this.notification, required this.onTap});
 
   final NotificationModel notification;
   final VoidCallback onTap;
 
   IconData get _icon => switch (notification.type) {
-        NotificationType.eventReminder => Icons.event,
-        NotificationType.eventCancelled => Icons.event_busy,
-        NotificationType.eventDelayed => Icons.schedule,
-        NotificationType.applicationApproved => Icons.check_circle,
-        NotificationType.applicationRejected => Icons.cancel,
-        NotificationType.waitlistPromotion => Icons.arrow_upward,
-        NotificationType.badgeEarned => Icons.emoji_events,
-        NotificationType.announcementPosted => Icons.campaign,
-        NotificationType.emergencyAlert => Icons.warning,
-      };
+    NotificationType.eventReminder => Icons.event,
+    NotificationType.eventCancelled => Icons.event_busy,
+    NotificationType.eventDelayed => Icons.schedule,
+    NotificationType.applicationApproved => Icons.check_circle,
+    NotificationType.applicationRejected => Icons.cancel,
+    NotificationType.waitlistPromotion => Icons.arrow_upward,
+    NotificationType.badgeEarned => Icons.emoji_events,
+    NotificationType.announcementPosted => Icons.campaign,
+    NotificationType.emergencyAlert => Icons.warning,
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final timeStr =
-        DateFormat('d MMM · h:mm a').format(notification.createdAt.toLocal());
+    final timeStr = DateFormat(
+      'd MMM · h:mm a',
+    ).format(notification.createdAt.toLocal());
 
     return InkWell(
       onTap: onTap,
@@ -166,22 +171,30 @@ class _NotificationTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(notification.title,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: notification.isRead
-                            ? FontWeight.normal
-                            : FontWeight.bold,
-                      )),
+                  Text(
+                    notification.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: notification.isRead
+                          ? FontWeight.normal
+                          : FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(notification.body,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: AppColors.greyDark),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    notification.body,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 4),
-                  Text(timeStr,
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: AppColors.greyDark)),
+                  Text(
+                    timeStr,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                  ),
                 ],
               ),
             ),

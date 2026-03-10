@@ -117,20 +117,25 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
             const SizedBox(height: 16),
             Text('Report Content', style: theme.textTheme.titleLarge),
             const SizedBox(height: 4),
-            Text('Why are you reporting this?',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: AppColors.greyDark)),
+            Text(
+              'Why are you reporting this?',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
             const SizedBox(height: 16),
             RadioGroup<String>(
               groupValue: _selectedReason,
               onChanged: (v) => setState(() => _selectedReason = v),
               child: Column(
                 children: _reasons
-                    .map((reason) => RadioListTile<String>(
-                          title: Text(reason),
-                          value: reason,
-                          contentPadding: EdgeInsets.zero,
-                        ))
+                    .map(
+                      (reason) => RadioListTile<String>(
+                        title: Text(reason),
+                        value: reason,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    )
                     .toList(),
               ),
             ),
@@ -141,7 +146,8 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               decoration: InputDecoration(
                 hintText: 'Additional details (optional)',
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -153,16 +159,20 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                 backgroundColor: AppColors.danger,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: _isLoading
                   ? const SizedBox(
                       height: 20,
                       width: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(AppColors.white)))
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.white,
+                        ),
+                      ),
+                    )
                   : const Text('Submit Report'),
             ),
           ],

@@ -37,11 +37,16 @@ class RecommendationCard extends StatelessWidget {
           backgroundColor: AppColors.brand,
           child: Icon(Icons.group, size: 16, color: AppColors.black),
         ),
-        title: Text(clubName,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.bold)),
-        subtitle: const Text('Recommended club',
-            style: TextStyle(fontSize: 11, color: AppColors.greyDark)),
+        title: Text(
+          clubName,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        subtitle: const Text(
+          'Recommended club',
+          style: TextStyle(fontSize: 11, color: AppColors.greyDark),
+        ),
         trailing: TextButton(
           onPressed: () => context.pushNamed(
             RouteNames.clubDetail,
@@ -50,8 +55,7 @@ class RecommendationCard extends StatelessWidget {
           style: TextButton.styleFrom(foregroundColor: AppColors.brandDark),
           child: const Text('View'),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       ),
     );
   }
@@ -88,11 +92,16 @@ class EventRecommendationCard extends StatelessWidget {
           backgroundColor: AppColors.brand,
           child: Icon(Icons.event, size: 16, color: AppColors.black),
         ),
-        title: Text(eventName,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.bold)),
-        subtitle: const Text('Recommended event',
-            style: TextStyle(fontSize: 11, color: AppColors.greyDark)),
+        title: Text(
+          eventName,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        subtitle: const Text(
+          'Recommended event',
+          style: TextStyle(fontSize: 11, color: AppColors.greyDark),
+        ),
         trailing: TextButton(
           onPressed: () => context.pushNamed(
             RouteNames.eventDetail,
@@ -101,8 +110,7 @@ class EventRecommendationCard extends StatelessWidget {
           style: TextButton.styleFrom(foregroundColor: AppColors.brandDark),
           child: const Text('View'),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       ),
     );
   }

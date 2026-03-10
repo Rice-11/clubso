@@ -61,9 +61,7 @@ class PreviewTwoFactor extends StatelessWidget {
                     onPressed: () {},
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      shape: const StadiumBorder(),
                     ),
                     child: const Text(
                       'Verify',

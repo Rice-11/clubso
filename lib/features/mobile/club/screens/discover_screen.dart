@@ -69,8 +69,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     child: GestureDetector(
-                      onTap: () =>
-                          context.pushNamed(RouteNames.discoverSearch),
+                      onTap: () => context.pushNamed(RouteNames.discoverSearch),
                       child: AbsorbPointer(
                         child: TextField(
                           decoration: InputDecoration(
@@ -82,8 +81,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                               borderSide: BorderSide.none,
                             ),
                             filled: true,
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 0),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 0,
+                            ),
                           ),
                         ),
                       ),
@@ -95,8 +95,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: Text(
                       'Clubs',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   SizedBox(
@@ -104,22 +105,25 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     child: clubState.isLoading && clubState.clubs.isEmpty
                         ? const Center(
                             child: CircularProgressIndicator(
-                                color: AppColors.brand))
+                              color: AppColors.brand,
+                            ),
+                          )
                         : clubState.clubs.isEmpty
-                            ? const Center(
-                                child: Text('No clubs yet',
-                                    style:
-                                        TextStyle(color: AppColors.greyDark)))
-                            : ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                                itemCount: clubState.clubs.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(width: 12),
-                                itemBuilder: (_, i) =>
-                                    _ClubCard(club: clubState.clubs[i]),
-                              ),
+                        ? const Center(
+                            child: Text(
+                              'No clubs yet',
+                              style: TextStyle(color: AppColors.greyDark),
+                            ),
+                          )
+                        : ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                            itemCount: clubState.clubs.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (_, i) =>
+                                _ClubCard(club: clubState.clubs[i]),
+                          ),
                   ),
 
                   const SizedBox(height: 28),
@@ -129,8 +133,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: Text(
                       'Events',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   SizedBox(
@@ -138,22 +143,25 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     child: eventState.isLoading && eventState.events.isEmpty
                         ? const Center(
                             child: CircularProgressIndicator(
-                                color: AppColors.brand))
+                              color: AppColors.brand,
+                            ),
+                          )
                         : eventState.events.isEmpty
-                            ? const Center(
-                                child: Text('No events yet',
-                                    style:
-                                        TextStyle(color: AppColors.greyDark)))
-                            : ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                                itemCount: eventState.events.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(width: 12),
-                                itemBuilder: (_, i) =>
-                                    _EventCard(event: eventState.events[i]),
-                              ),
+                        ? const Center(
+                            child: Text(
+                              'No events yet',
+                              style: TextStyle(color: AppColors.greyDark),
+                            ),
+                          )
+                        : ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            itemCount: eventState.events.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (_, i) =>
+                                _EventCard(event: eventState.events[i]),
+                          ),
                   ),
 
                   const SizedBox(height: 24),
@@ -184,8 +192,7 @@ class _ClubCard extends StatelessWidget {
       width: 132,
       child: Card(
         margin: EdgeInsets.zero,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         clipBehavior: Clip.antiAlias,
         elevation: 0,
         child: InkWell(
@@ -230,16 +237,18 @@ class _ClubCard extends StatelessWidget {
                       club.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       club.category,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: AppColors.greyDark),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
                     ),
                   ],
                 ),
@@ -270,8 +279,7 @@ class _EventCard extends StatelessWidget {
       width: 152,
       child: Card(
         margin: EdgeInsets.zero,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         clipBehavior: Clip.antiAlias,
         elevation: 0,
         child: InkWell(
@@ -313,7 +321,9 @@ class _EventCard extends StatelessWidget {
                       Container(
                         margin: const EdgeInsets.only(bottom: 4),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.info.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
@@ -331,23 +341,29 @@ class _EventCard extends StatelessWidget {
                       event.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.access_time,
-                            size: 11, color: AppColors.greyDark),
+                        const Icon(
+                          Icons.access_time,
+                          size: 11,
+                          color: AppColors.greyDark,
+                        ),
                         const SizedBox(width: 3),
                         Expanded(
                           child: Text(
-                            DateFormat('d MMM · HH:mm')
-                                .format(event.startTime.toLocal()),
+                            DateFormat(
+                              'd MMM · HH:mm',
+                            ).format(event.startTime.toLocal()),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall
-                                ?.copyWith(color: AppColors.greyDark),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.greyDark,
+                            ),
                           ),
                         ),
                       ],

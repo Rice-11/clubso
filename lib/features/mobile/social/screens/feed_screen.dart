@@ -65,9 +65,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         (_universityId != universityId || _memberClubIdsKey != idsKey)) {
       _universityId = universityId;
       _memberClubIdsKey = idsKey;
-      Future.microtask(() => ref
-          .read(feedProvider.notifier)
-          .load(universityId, memberClubIds: memberClubIds));
+      Future.microtask(
+        () => ref
+            .read(feedProvider.notifier)
+            .load(universityId, memberClubIds: memberClubIds),
+      );
     }
 
     // Cap at 3 for tab display (spec: max 3 clubs per student).
@@ -112,9 +114,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             tabAlignment: TabAlignment.start,
             tabs: [
               const Tab(text: 'All'),
-              ...tabMemberships.map(
-                (m) => Tab(text: m.clubName ?? 'Club'),
-              ),
+              ...tabMemberships.map((m) => Tab(text: m.clubName ?? 'Club')),
             ],
           ),
           actions: [bellButton],
@@ -165,36 +165,35 @@ class _AllFeedBody extends ConsumerWidget {
       child: state.isLoading
           ? const Center(child: CircularProgressIndicator())
           : state.posts.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.article_outlined,
-                          size: 64, color: AppColors.grey),
-                      const SizedBox(height: 16),
-                      Text('No posts yet',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyLarge
-                              ?.copyWith(color: AppColors.greyDark)),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.article_outlined, size: 64, color: AppColors.grey),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No posts yet',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
                   ),
-                )
-              : ListView.builder(
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount:
-                      state.posts.length + (state.isLoadingMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == state.posts.length) {
-                      return const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-                    return PostCard(post: state.posts[index]);
-                  },
-                ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              controller: scrollController,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemCount: state.posts.length + (state.isLoadingMore ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == state.posts.length) {
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return PostCard(post: state.posts[index]);
+              },
+            ),
     );
   }
 }
@@ -216,11 +215,13 @@ class _ClubFeedTab extends ConsumerWidget {
     return postsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
-          child: Text('Failed to load posts',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(color: AppColors.greyDark))),
+        child: Text(
+          'Failed to load posts',
+          style: Theme.of(
+            context,
+          ).textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
+        ),
+      ),
       data: (posts) => RefreshIndicator(
         color: AppColors.brand,
         onRefresh: () =>
@@ -230,22 +231,25 @@ class _ClubFeedTab extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.article_outlined,
-                        size: 64, color: AppColors.grey),
+                    Icon(
+                      Icons.article_outlined,
+                      size: 64,
+                      color: AppColors.grey,
+                    ),
                     const SizedBox(height: 16),
-                    Text('No posts yet',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyLarge
-                            ?.copyWith(color: AppColors.greyDark)),
+                    Text(
+                      'No posts yet',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
                   ],
                 ),
               )
             : ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: posts.length,
-                itemBuilder: (context, index) =>
-                    PostCard(post: posts[index]),
+                itemBuilder: (context, index) => PostCard(post: posts[index]),
               ),
       ),
     );

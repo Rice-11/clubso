@@ -95,7 +95,7 @@ class _PresenceTile extends StatelessWidget {
       trailing: Switch(
         value: present,
         onChanged: (_) {},
-        activeColor: AppColors.success,
+        activeThumbColor: AppColors.success,
       ),
     );
   }

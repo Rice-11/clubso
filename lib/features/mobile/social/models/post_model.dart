@@ -9,26 +9,26 @@ enum PostType {
   poll;
 
   static PostType fromString(String value) => switch (value) {
-        'announcement' => announcement,
-        'update' => update,
-        'gallery' => gallery,
-        'poll' => poll,
-        _ => update,
-      };
+    'announcement' => announcement,
+    'update' => update,
+    'gallery' => gallery,
+    'poll' => poll,
+    _ => update,
+  };
 
   String get value => switch (this) {
-        announcement => 'announcement',
-        update => 'update',
-        gallery => 'gallery',
-        poll => 'poll',
-      };
+    announcement => 'announcement',
+    update => 'update',
+    gallery => 'gallery',
+    poll => 'poll',
+  };
 
   String get displayLabel => switch (this) {
-        announcement => 'Announcement',
-        update => 'Update',
-        gallery => 'Gallery',
-        poll => 'Poll',
-      };
+    announcement => 'Announcement',
+    update => 'Update',
+    gallery => 'Gallery',
+    poll => 'Poll',
+  };
 }
 
 enum PostVisibility {
@@ -36,15 +36,15 @@ enum PostVisibility {
   membersOnly;
 
   static PostVisibility fromString(String value) => switch (value) {
-        'public' => public,
-        'members_only' => membersOnly,
-        _ => public,
-      };
+    'public' => public,
+    'members_only' => membersOnly,
+    _ => public,
+  };
 
   String get value => switch (this) {
-        public => 'public',
-        membersOnly => 'members_only',
-      };
+    public => 'public',
+    membersOnly => 'members_only',
+  };
 }
 
 /// Moderation state — maps to the DB enum values: pending, approved, flagged, rejected.
@@ -72,28 +72,36 @@ enum ModerationStatus {
 
   /// Parses both the old code values and actual DB enum values.
   static ModerationStatus fromString(String value) => switch (value) {
-        'approved' || 'clean' || 'reviewed_acceptable' || 'reviewed_warning_issued' => clean,
-        'flagged' || 'flagged_by_ml' => flaggedByMl,
-        'pending' || 'pending_review' => pendingReview,
-        'rejected' || 'reviewed_hidden' || 'user_suspended_from_commenting' => reviewedHidden,
-        _ => clean,
-      };
+    'approved' ||
+    'clean' ||
+    'reviewed_acceptable' ||
+    'reviewed_warning_issued' => clean,
+    'flagged' || 'flagged_by_ml' => flaggedByMl,
+    'pending' || 'pending_review' => pendingReview,
+    'rejected' ||
+    'reviewed_hidden' ||
+    'user_suspended_from_commenting' => reviewedHidden,
+    _ => clean,
+  };
 
   /// Returns the actual DB enum value.
   String get value => switch (this) {
-        clean => 'approved',
-        flaggedByMl => 'flagged',
-        pendingReview => 'pending',
-        reviewedAcceptable => 'approved',
-        reviewedHidden => 'rejected',
-        reviewedWarningIssued => 'flagged',
-        userSuspendedFromCommenting => 'rejected',
-      };
+    clean => 'approved',
+    flaggedByMl => 'flagged',
+    pendingReview => 'pending',
+    reviewedAcceptable => 'approved',
+    reviewedHidden => 'rejected',
+    reviewedWarningIssued => 'flagged',
+    userSuspendedFromCommenting => 'rejected',
+  };
 
   bool get isVisible =>
-      this == clean || this == reviewedAcceptable || this == reviewedWarningIssued;
+      this == clean ||
+      this == reviewedAcceptable ||
+      this == reviewedWarningIssued;
 
-  bool get isHidden => this == reviewedHidden || this == userSuspendedFromCommenting;
+  bool get isHidden =>
+      this == reviewedHidden || this == userSuspendedFromCommenting;
 
   bool get needsReview => this == flaggedByMl || this == pendingReview;
 }
@@ -106,9 +114,9 @@ class PollOption {
   final int votes;
 
   factory PollOption.fromJson(Map<String, dynamic> json) => PollOption(
-        text: json['text'] as String? ?? '',
-        votes: json['votes'] as int? ?? 0,
-      );
+    text: json['text'] as String? ?? '',
+    votes: json['votes'] as int? ?? 0,
+  );
 
   Map<String, dynamic> toJson() => {'text': text, 'votes': votes};
 }
@@ -144,8 +152,10 @@ class PostModel {
   final PostType postType;
   final String caption;
   final String? imageUrl;
+
   /// Additional image URLs for gallery posts (parsed from content JSON).
   final List<String> galleryUrls;
+
   /// Poll options for poll posts (parsed from content JSON).
   final List<PollOption> pollOptions;
   final PostVisibility visibility;
@@ -170,7 +180,9 @@ class PostModel {
     // DB join alias is 'author' (FK: posts_by_id → profile.id)
     final author = json['author'] as Map<String, dynamic>?;
 
-    final postType = PostType.fromString(json['post_type'] as String? ?? 'update');
+    final postType = PostType.fromString(
+      json['post_type'] as String? ?? 'update',
+    );
 
     // Parse structured content for gallery/poll types
     final rawContent = json['content'] as String?;
@@ -198,52 +210,60 @@ class PostModel {
       id: json['id'] as String,
       clubId: json['club_id'] as String,
       // DB column is posts_by_id (not posted_by_id)
-      postedById: json['posts_by_id'] as String? ?? json['posted_by_id'] as String? ?? '',
+      postedById:
+          json['posts_by_id'] as String? ??
+          json['posted_by_id'] as String? ??
+          '',
       postType: postType,
       // DB uses title (NOT NULL) + optional content; map title as caption
       caption: json['title'] as String? ?? json['caption'] as String? ?? '',
       // DB column is post_image_url (not image_url)
-      imageUrl: json['post_image_url'] as String? ?? json['image_url'] as String?,
+      imageUrl:
+          json['post_image_url'] as String? ?? json['image_url'] as String?,
       galleryUrls: galleryUrls,
       pollOptions: pollOptions,
       // DB uses is_private boolean (not visibility string)
       visibility: (json['is_private'] as bool? ?? false)
           ? PostVisibility.membersOnly
-          : PostVisibility.fromString(json['visibility'] as String? ?? 'public'),
+          : PostVisibility.fromString(
+              json['visibility'] as String? ?? 'public',
+            ),
       moderationStatus: ModerationStatus.fromString(
-          json['moderation_status'] as String? ?? 'approved'),
+        json['moderation_status'] as String? ?? 'approved',
+      ),
       isPinned: json['is_pinned'] as bool? ?? false,
       pinnedUntil: null, // not in DB
-      likeCount: 0,      // not in DB
-      commentCount: 0,   // not in DB
+      likeCount: 0, // not in DB
+      commentCount: 0, // not in DB
       createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: null,   // not in DB
+      updatedAt: null, // not in DB
       clubName: json['club_name'] as String? ?? club?['name'] as String?,
       clubLogoUrl:
           json['club_logo_url'] as String? ?? club?['logo_url'] as String?,
       posterName:
           json['poster_name'] as String? ?? author?['full_name'] as String?,
-      posterAvatarUrl: json['poster_avatar_url'] as String? ??
+      posterAvatarUrl:
+          json['poster_avatar_url'] as String? ??
           author?['avatar_url'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'club_id': clubId,
-        'posted_by_id': postedById,
-        'post_type': postType.value,
-        'caption': caption,
-        'image_url': imageUrl,
-        'visibility': visibility.value,
-        'moderation_status': moderationStatus.value,
-        'is_pinned': isPinned,
-        'pinned_until': pinnedUntil?.toIso8601String(),
-        'like_count': likeCount,
-        'comment_count': commentCount,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'club_id': clubId,
+    'posted_by_id': postedById,
+    'post_type': postType.value,
+    'caption': caption,
+    'image_url': imageUrl,
+    'visibility': visibility.value,
+    'moderation_status': moderationStatus.value,
+    'is_pinned': isPinned,
+    'pinned_until': pinnedUntil?.toIso8601String(),
+    'like_count': likeCount,
+    'comment_count': commentCount,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
 
   PostModel copyWith({
     String? id,

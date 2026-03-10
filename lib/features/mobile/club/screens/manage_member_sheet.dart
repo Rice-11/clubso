@@ -20,6 +20,7 @@ class ManageMemberSheet extends ConsumerStatefulWidget {
 
   final ClubMembershipModel membership;
   final String clubId;
+
   /// The role of the user opening this sheet — used to gate C13/C16.
   final MembershipRole viewerRole;
 
@@ -45,8 +46,10 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
         );
       }
       if (mounted) {
-        AppToast.showSuccess(context,
-            '${widget.membership.memberName ?? 'Member'} promoted to ${newRole.displayName}');
+        AppToast.showSuccess(
+          context,
+          '${widget.membership.memberName ?? 'Member'} promoted to ${newRole.displayName}',
+        );
         Navigator.pop(context, true);
       }
     } catch (e) {
@@ -63,15 +66,19 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
       builder: (ctx) => AlertDialog(
         title: const Text('Remove Member'),
         content: Text(
-            'Remove ${widget.membership.memberName ?? 'this member'} from the club?'),
+          'Remove ${widget.membership.memberName ?? 'this member'} from the club?',
+        ),
         actions: [
           TextButton(
-              onPressed: () => ctx.pop(false), child: const Text('Cancel')),
+            onPressed: () => ctx.pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => ctx.pop(true),
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white),
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+            ),
             child: const Text('Remove'),
           ),
         ],
@@ -81,8 +88,7 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
 
     setState(() => _isLoading = true);
     try {
-      await ClubRepository.instance
-          .removeMember(widget.membership.id);
+      await ClubRepository.instance.removeMember(widget.membership.id);
       if (mounted) {
         AppToast.showSuccess(context, 'Member removed');
         Navigator.pop(context, true);
@@ -104,7 +110,8 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
     // C13: only president can promote/demote
     final canChangeRole = viewer == MembershipRole.president;
     // C16: cannot remove the president; C13-adjacent: only president/VP can remove
-    final canRemove = viewer.isLeadership &&
+    final canRemove =
+        viewer.isLeadership &&
         widget.membership.role != MembershipRole.president;
 
     // Exclude current role and president (president requires transfer flow)
@@ -129,19 +136,28 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(widget.membership.memberName ?? 'Member',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold)),
-          Text('Current role: ${current.displayName}',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: AppColors.greyDark)),
+          Text(
+            widget.membership.memberName ?? 'Member',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            'Current role: ${current.displayName}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
+          ),
 
           // C13: Change Role — President only
           if (canChangeRole) ...[
             const SizedBox(height: 16),
-            Text('Change Role',
-                style: theme.textTheme.labelLarge
-                    ?.copyWith(color: AppColors.greyDark)),
+            Text(
+              'Change Role',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -179,8 +195,9 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             const SizedBox(height: 16),
             Text(
               'You do not have permission to manage this member.',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: AppColors.greyDark),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
             ),
           ],
         ],

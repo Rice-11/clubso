@@ -73,7 +73,7 @@ class _PrefTile extends StatelessWidget {
       ),
       value: value,
       onChanged: (_) {},
-      activeColor: AppColors.brand,
+      activeThumbColor: AppColors.brand,
     );
   }
 }

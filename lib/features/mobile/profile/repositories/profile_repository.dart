@@ -111,8 +111,9 @@ class ProfileRepository {
           .eq('profile_id', profileId)
           .single();
 
-      final enrolledAt =
-          DateTime.tryParse(studentRow['created_at'] as String? ?? '');
+      final enrolledAt = DateTime.tryParse(
+        studentRow['created_at'] as String? ?? '',
+      );
       int? calcYear, calcSem;
       if (enrolledAt != null) {
         final months = DateTime.now().difference(enrolledAt).inDays ~/ 30;
@@ -249,7 +250,10 @@ class ProfileRepository {
 
     // Verify old password.
     try {
-      await _client.auth.signInWithPassword(email: email, password: oldPassword);
+      await _client.auth.signInWithPassword(
+        email: email,
+        password: oldPassword,
+      );
     } catch (_) {
       throw const AuthException('Current password is incorrect');
     }

@@ -14,38 +14,38 @@ enum EventStatus {
   rejected;
 
   static EventStatus fromString(String value) => switch (value) {
-        'draft' => draft,
-        'pending_approval' => pendingApproval,
-        'approved' => approved,
-        'published' => published,
-        'delayed' => delayed,
-        'cancelled' => cancelled,
-        'completed' => completed,
-        'rejected' => rejected,
-        _ => draft,
-      };
+    'draft' => draft,
+    'pending_approval' => pendingApproval,
+    'approved' => approved,
+    'published' => published,
+    'delayed' => delayed,
+    'cancelled' => cancelled,
+    'completed' => completed,
+    'rejected' => rejected,
+    _ => draft,
+  };
 
   String get value => switch (this) {
-        draft => 'draft',
-        pendingApproval => 'pending_approval',
-        approved => 'approved',
-        published => 'published',
-        delayed => 'delayed',
-        cancelled => 'cancelled',
-        completed => 'completed',
-        rejected => 'rejected',
-      };
+    draft => 'draft',
+    pendingApproval => 'pending_approval',
+    approved => 'approved',
+    published => 'published',
+    delayed => 'delayed',
+    cancelled => 'cancelled',
+    completed => 'completed',
+    rejected => 'rejected',
+  };
 
   String get displayLabel => switch (this) {
-        draft => 'Draft',
-        pendingApproval => 'Pending Approval',
-        approved => 'Approved',
-        published => 'Published',
-        delayed => 'Delayed',
-        cancelled => 'Cancelled',
-        completed => 'Completed',
-        rejected => 'Rejected',
-      };
+    draft => 'Draft',
+    pendingApproval => 'Pending Approval',
+    approved => 'Approved',
+    published => 'Published',
+    delayed => 'Delayed',
+    cancelled => 'Cancelled',
+    completed => 'Completed',
+    rejected => 'Rejected',
+  };
 
   bool get isVisible =>
       this == published || this == delayed || this == completed;
@@ -54,6 +54,15 @@ enum EventStatus {
   bool get isEditable => this == draft;
   bool get canSubmitForApproval => this == draft;
   bool get canPublish => this == approved;
+
+  /// Whether a leader can delay or cancel this event.
+  /// Covers approved, published, delayed, and pending_approval states — any
+  /// state where the event is not yet closed or still under admin review.
+  bool get canLeaderModify =>
+      this == approved ||
+      this == published ||
+      this == delayed ||
+      this == pendingApproval;
 
   /// Whether this status belongs to the "Accepted" section of Event Management.
   bool get isAccepted =>
@@ -72,20 +81,20 @@ enum EventType {
   volunteer;
 
   static EventType fromString(String value) => switch (value) {
-        'event' => event,
-        'volunteer' => volunteer,
-        _ => event,
-      };
+    'event' => event,
+    'volunteer' => volunteer,
+    _ => event,
+  };
 
   String get value => switch (this) {
-        event => 'event',
-        volunteer => 'volunteer',
-      };
+    event => 'event',
+    volunteer => 'volunteer',
+  };
 
   String get displayLabel => switch (this) {
-        event => 'Event',
-        volunteer => 'Volunteer',
-      };
+    event => 'Event',
+    volunteer => 'Volunteer',
+  };
 }
 
 @immutable
@@ -186,14 +195,14 @@ class EventModel {
       status == EventStatus.pendingApproval && delayMinutes != null;
 
   /// True when the event is accepted/live but carries delay info.
-  bool get isEffectivelyDelayed =>
-      delayMinutes != null && status.isAccepted;
+  bool get isEffectivelyDelayed => delayMinutes != null && status.isAccepted;
 
   /// True if current time is within the check-in window.
   bool get isWithinCheckInWindow {
     final now = DateTime.now();
-    final windowStart =
-        startTime.subtract(Duration(minutes: checkInWindowMins));
+    final windowStart = startTime.subtract(
+      Duration(minutes: checkInWindowMins),
+    );
     final windowEnd = endTime.add(Duration(minutes: checkInWindowMins));
     return now.isAfter(windowStart) && now.isBefore(windowEnd);
   }
@@ -210,8 +219,7 @@ class EventModel {
       title: json['title'] as String,
       description: json['description'] as String? ?? '',
       status: EventStatus.fromString(json['status'] as String? ?? 'draft'),
-      eventType:
-          EventType.fromString(json['event_type'] as String? ?? 'event'),
+      eventType: EventType.fromString(json['event_type'] as String? ?? 'event'),
       startTime: DateTime.parse(json['start_time'] as String),
       endTime: DateTime.parse(json['end_time'] as String),
       venueId: json['venue_id'] as String?,
@@ -236,39 +244,40 @@ class EventModel {
       clubName: json['club_name'] as String? ?? club?['name'] as String?,
       clubLogoUrl:
           json['club_logo_url'] as String? ?? club?['logo_url'] as String?,
-      createdByName: json['created_by_name'] as String? ??
+      createdByName:
+          json['created_by_name'] as String? ??
           creator?['full_name'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        if (clubId != null) 'club_id': clubId,
-        'university_id': universityId,
-        'created_by_id': createdById,
-        'title': title,
-        'description': description,
-        'status': status.value,
-        'event_type': eventType.value,
-        'start_time': startTime.toIso8601String(),
-        'end_time': endTime.toIso8601String(),
-        'venue_id': venueId,
-        'venue_name': venueName,
-        'venue_address': venueAddress,
-        'is_online': isOnline,
-        'online_link': onlineLink,
-        'capacity': capacity,
-        'registered_count': registeredCount,
-        'waitlist_size': waitlistSize,
-        'requires_check_in': requiresCheckIn,
-        'check_in_window_mins': checkInWindowMins,
-        'image_url': imageUrl,
-        'category_id': categoryId,
-        'delay_minutes': delayMinutes,
-        'delay_reason': delayReason,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    if (clubId != null) 'club_id': clubId,
+    'university_id': universityId,
+    'created_by_id': createdById,
+    'title': title,
+    'description': description,
+    'status': status.value,
+    'event_type': eventType.value,
+    'start_time': startTime.toIso8601String(),
+    'end_time': endTime.toIso8601String(),
+    'venue_id': venueId,
+    'venue_name': venueName,
+    'venue_address': venueAddress,
+    'is_online': isOnline,
+    'online_link': onlineLink,
+    'capacity': capacity,
+    'registered_count': registeredCount,
+    'waitlist_size': waitlistSize,
+    'requires_check_in': requiresCheckIn,
+    'check_in_window_mins': checkInWindowMins,
+    'image_url': imageUrl,
+    'category_id': categoryId,
+    'delay_minutes': delayMinutes,
+    'delay_reason': delayReason,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
 
   EventModel copyWith({
     String? id,

@@ -27,19 +27,25 @@ class EventDetailScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     ref.listen(eventRegisterProvider, (prev, next) {
-      if (next.errorMessage != null && next.errorMessage != prev?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
         AppToast.showError(context, next.errorMessage!);
       }
     });
 
     // Watch registration at the top level so the bottom bar can react.
     final myRegAsync = profile != null
-        ? ref.watch(myRegistrationProvider(
-            (eventId: eventId, profileId: profile.profileId)))
+        ? ref.watch(
+            myRegistrationProvider((
+              eventId: eventId,
+              profileId: profile.profileId,
+            )),
+          )
         : null;
     final myReg = myRegAsync?.asData?.value;
     final event = eventAsync.asData?.value;
-    final isRegistered = myReg?.status == RegistrationStatus.registered ||
+    final isRegistered =
+        myReg?.status == RegistrationStatus.registered ||
         myReg?.status == RegistrationStatus.waitlisted;
     final isCreator = event?.createdById == profile?.profileId;
     final isLeader = isCreator;
@@ -64,22 +70,25 @@ class EventDetailScreen extends ConsumerWidget {
             )
           : null,
       body: eventAsync.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-            child: Text('Failed to load event',
-                style: theme.textTheme.bodyLarge)),
+          child: Text('Failed to load event', style: theme.textTheme.bodyLarge),
+        ),
         data: (event) => CustomScrollView(
           slivers: [
             SliverAppBar(
               expandedHeight: 220,
               pinned: true,
               flexibleSpace: FlexibleSpaceBar(
-                title: Text(event.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        const TextStyle(shadows: [Shadow(blurRadius: 4)])),
+                title: Text(
+                  event.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(shadows: [Shadow(blurRadius: 4)]),
+                ),
                 background: event.imageUrl != null
                     ? CachedNetworkImage(
                         imageUrl: event.imageUrl!,
@@ -98,9 +107,14 @@ class EventDetailScreen extends ConsumerWidget {
                       pathParameters: {'id': eventId},
                     ),
                   ),
-                if (kDebugMode && isLeader && event.eventType == EventType.event)
+                if (kDebugMode &&
+                    isLeader &&
+                    event.eventType == EventType.event)
                   IconButton(
-                    icon: const Icon(Icons.qr_code_scanner, color: Colors.amber),
+                    icon: const Icon(
+                      Icons.qr_code_scanner,
+                      color: Colors.amber,
+                    ),
                     tooltip: 'DEV: Open scanner',
                     onPressed: () => context.pushNamed(
                       RouteNames.eventCheckIn,
@@ -136,13 +150,15 @@ class EventDetailScreen extends ConsumerWidget {
                     if (event.isOnline) ...[
                       const SizedBox(height: 6),
                       const _InfoRow(
-                          icon: Icons.videocam_outlined,
-                          text: 'Online event'),
+                        icon: Icons.videocam_outlined,
+                        text: 'Online event',
+                      ),
                     ] else if (event.venueName != null) ...[
                       const SizedBox(height: 6),
                       _InfoRow(
-                          icon: Icons.location_on_outlined,
-                          text: event.venueName!),
+                        icon: Icons.location_on_outlined,
+                        text: event.venueName!,
+                      ),
                     ],
                     if (event.delayMinutes != null) ...[
                       const SizedBox(height: 6),
@@ -152,20 +168,25 @@ class EventDetailScreen extends ConsumerWidget {
                           color: AppColors.warning.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color:
-                                  AppColors.warning.withValues(alpha: 0.3)),
+                            color: AppColors.warning.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.schedule,
-                                color: AppColors.warning, size: 16),
+                            const Icon(
+                              Icons.schedule,
+                              color: AppColors.warning,
+                              size: 16,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Delayed by ${event.delayMinutes} min'
                                 '${event.delayReason != null ? ' — ${event.delayReason}' : ''}',
                                 style: const TextStyle(
-                                    fontSize: 12, color: AppColors.warning),
+                                  fontSize: 12,
+                                  color: AppColors.warning,
+                                ),
                               ),
                             ),
                           ],
@@ -179,8 +200,7 @@ class EventDetailScreen extends ConsumerWidget {
                       children: [
                         _StatBox(
                           label: 'Registered',
-                          value:
-                              '${event.registeredCount}/${event.capacity}',
+                          value: '${event.registeredCount}/${event.capacity}',
                         ),
                         const SizedBox(width: 12),
                         _StatBox(
@@ -202,15 +222,25 @@ class EventDetailScreen extends ConsumerWidget {
                         ],
                       ],
                     ),
+                    if (event.hasWaitlist) ...[
+                      const SizedBox(height: 8),
+                      _WaitlistTile(
+                        eventId: event.id,
+                        waitlistSize: event.waitlistSize,
+                        myReg: myReg,
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
                     // Description
-                    Text('About',
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(
+                      'About',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
-                    Text(event.description,
-                        style: theme.textTheme.bodyMedium),
+                    Text(event.description, style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 8),
 
                     // Moments entry (QR check-in events only)
@@ -265,6 +295,7 @@ class EventDetailScreen extends ConsumerWidget {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brand,
           foregroundColor: AppColors.black,
+          shape: const StadiumBorder(),
           minimumSize: const Size.fromHeight(50),
         ),
         onPressed: () => context.pushNamed(
@@ -275,7 +306,7 @@ class EventDetailScreen extends ConsumerWidget {
     }
 
     // Leader — delay / cancel controls
-    if (isLeader && event.status.isVisible) {
+    if (isLeader && event.status.canLeaderModify) {
       return Row(
         children: [
           Expanded(
@@ -283,6 +314,7 @@ class EventDetailScreen extends ConsumerWidget {
               onPressed: () => context.pushNamed(
                 RouteNames.eventDelay,
                 pathParameters: {'id': eventId},
+                extra: event.clubId ?? '',
               ),
               icon: const Icon(Icons.schedule),
               label: const Text('Delay'),
@@ -291,31 +323,11 @@ class EventDetailScreen extends ConsumerWidget {
           const SizedBox(width: 8),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Cancel Event'),
-                    content: const Text(
-                        'Are you sure? This will notify all registrants.'),
-                    actions: [
-                      TextButton(
-                          onPressed: () => ctx.pop(false),
-                          child: const Text('Back')),
-                      FilledButton(
-                        onPressed: () => ctx.pop(true),
-                        style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.danger,
-                            foregroundColor: AppColors.white),
-                        child: const Text('Cancel'),
-                      ),
-                    ],
-                  ),
-                );
-                if (ok == true) {
-                  await ref.read(eventActionProvider.notifier).cancel(eventId);
-                }
-              },
+              onPressed: () => context.pushNamed(
+                RouteNames.eventCancel,
+                pathParameters: {'id': eventId},
+                extra: event.clubId ?? '',
+              ),
               icon: const Icon(Icons.cancel_outlined),
               label: const Text('Cancel'),
               style: OutlinedButton.styleFrom(
@@ -339,6 +351,7 @@ class EventDetailScreen extends ConsumerWidget {
         icon: const Icon(Icons.qr_code),
         label: const Text('Show My QR to Check In'),
         style: OutlinedButton.styleFrom(
+          shape: const StadiumBorder(),
           minimumSize: const Size.fromHeight(50),
         ),
         onPressed: () => context.pushNamed(RouteNames.digitalId),
@@ -351,44 +364,72 @@ class EventDetailScreen extends ConsumerWidget {
           ? OutlinedButton(
               onPressed: myReg?.id != null
                   ? () async {
-                      final ok = await ref
+                      await ref
                           .read(eventRegisterProvider.notifier)
-                          .cancel(myReg!.id);
-                      if (ok && context.mounted) {
-                        ref.invalidate(myRegistrationProvider(
-                            (eventId: event.id, profileId: profile.profileId)));
-                        ref.invalidate(eventDetailProvider(event.id));
-                      }
+                          .cancel(
+                            myReg!.id,
+                            eventId: event.id,
+                            profileId: profile.profileId,
+                          );
                     }
                   : null,
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
                 side: const BorderSide(color: AppColors.danger),
+                shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(50),
               ),
               child: const Text('Cancel Registration'),
             )
           : FilledButton(
-              onPressed: event.isFull
-                  ? null
-                  : () async {
-                      final ok = await ref
-                          .read(eventRegisterProvider.notifier)
-                          .register(
-                            eventId: event.id,
-                            profileId: profile.profileId,
-                          );
-                      if (ok && context.mounted) {
-                        ref.invalidate(myRegistrationProvider(
-                            (eventId: event.id, profileId: profile.profileId)));
-                        ref.invalidate(eventDetailProvider(event.id));
-                        AppToast.showSuccess(context, 'Registered successfully!');
-                      }
-                    },
+              onPressed: () async {
+                // QR check-in requires an official university student ID.
+                // Prompt the user to add it if it hasn't been filled in yet.
+                if (profile.studentId.isEmpty) {
+                  if (!context.mounted) return;
+                  await showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Student ID required'),
+                      content: const Text(
+                        'Your university student ID number is needed for event '
+                        'check-in via QR. Please add it to your profile first.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Later'),
+                        ),
+                        FilledButton(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            context.pushNamed(RouteNames.editProfile);
+                          },
+                          child: const Text('Add Student ID'),
+                        ),
+                      ],
+                    ),
+                  );
+                  return;
+                }
+                final joiningWaitlist = event.isFull;
+                final ok = await ref
+                    .read(eventRegisterProvider.notifier)
+                    .register(eventId: event.id, profileId: profile.profileId);
+                if (ok && context.mounted) {
+                  AppToast.showSuccess(
+                    context,
+                    joiningWaitlist
+                        ? 'Added to waitlist!'
+                        : 'Registered successfully!',
+                  );
+                }
+              },
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.brand,
                 foregroundColor: AppColors.black,
                 disabledBackgroundColor: AppColors.grey,
+                shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(50),
               ),
               child: Text(
@@ -418,7 +459,10 @@ class _SubmitForApprovalButton extends ConsumerWidget {
                   .read(createEventProvider.notifier)
                   .submitForApproval(event.id);
               if (context.mounted) {
-                AppToast.showSuccess(context, 'Event submitted for admin approval');
+                AppToast.showSuccess(
+                  context,
+                  'Event submitted for admin approval',
+                );
               }
             },
       icon: const Icon(Icons.send_outlined),
@@ -427,8 +471,7 @@ class _SubmitForApprovalButton extends ConsumerWidget {
         backgroundColor: AppColors.brand,
         foregroundColor: AppColors.black,
         padding: const EdgeInsets.symmetric(vertical: 14),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -451,8 +494,10 @@ class _PublishEventButton extends ConsumerWidget {
                   .publishEvent(event.id);
               if (context.mounted) {
                 if (ok) {
-                  AppToast.showSuccess(context, 'Event published! Students can now see and register.');
-                  ref.invalidate(eventDetailProvider(event.id));
+                  AppToast.showSuccess(
+                    context,
+                    'Event published! Students can now see and register.',
+                  );
                 } else {
                   AppToast.showError(context, 'Failed to publish event');
                 }
@@ -464,8 +509,7 @@ class _PublishEventButton extends ConsumerWidget {
         backgroundColor: AppColors.success,
         foregroundColor: AppColors.white,
         padding: const EdgeInsets.symmetric(vertical: 14),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -495,11 +539,14 @@ class _StatusBadge extends StatelessWidget {
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(event.status.displayLabel,
-          style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: color)),
+      child: Text(
+        event.status.displayLabel,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      ),
     );
   }
 }
@@ -515,11 +562,14 @@ class _TypeBadge extends StatelessWidget {
         color: AppColors.info.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Text('Volunteer',
-          style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: AppColors.info)),
+      child: const Text(
+        'Volunteer',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: AppColors.info,
+        ),
+      ),
     );
   }
 }
@@ -538,11 +588,12 @@ class _InfoRow extends StatelessWidget {
         Icon(icon, size: 16, color: AppColors.greyDark),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: AppColors.greyDark)),
+          child: Text(
+            text,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+          ),
         ),
       ],
     );
@@ -587,7 +638,9 @@ class _MomentsRow extends ConsumerWidget {
               child: Text(
                 '$photoCount',
                 style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.bold),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           const SizedBox(width: 4),
@@ -608,12 +661,202 @@ class _MomentsRow extends ConsumerWidget {
   }
 }
 
-class _StatBox extends StatelessWidget {
-  const _StatBox({
-    required this.label,
-    required this.value,
-    this.valueColor,
+// ─────────────────────────────────────────
+// Waitlist tile + bottom sheet
+// ─────────────────────────────────────────
+
+class _WaitlistTile extends ConsumerWidget {
+  const _WaitlistTile({
+    required this.eventId,
+    required this.waitlistSize,
+    this.myReg,
   });
+
+  final String eventId;
+  final int waitlistSize;
+  final EventRegistrationModel? myReg;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isWaitlisted = myReg?.status == RegistrationStatus.waitlisted;
+    final myPosition = myReg?.waitlistPosition;
+
+    final label = isWaitlisted && myPosition != null
+        ? 'You\'re #$myPosition in the waitlist — tap to view'
+        : 'Waitlist · $waitlistSize ${waitlistSize == 1 ? 'person' : 'people'} — tap to view';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        builder: (_) =>
+            _WaitlistSheet(eventId: eventId, myProfileId: myReg?.profileId),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.warning.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.people_outline,
+              size: 16,
+              color: AppColors.warning,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 16, color: AppColors.warning),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WaitlistSheet extends ConsumerWidget {
+  const _WaitlistSheet({required this.eventId, this.myProfileId});
+
+  final String eventId;
+  final String? myProfileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waitlistAsync = ref.watch(eventWaitlistProvider(eventId));
+
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Row(
+              children: [
+                const Icon(Icons.people_outline, color: AppColors.warning),
+                const SizedBox(width: 8),
+                Text(
+                  'Waitlist',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 24),
+          waitlistAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
+            ),
+            error: (_, e) => const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('Failed to load waitlist')),
+            ),
+            data: (list) {
+              if (list.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+                  child: Center(child: Text('No one on the waitlist.')),
+                );
+              }
+              return ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.45,
+                ),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: list.length,
+                  itemBuilder: (ctx, i) {
+                    final entry = list[i];
+                    final isMe = entry.profileId == myProfileId;
+                    final position = entry.waitlistPosition ?? i + 1;
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: isMe
+                            ? AppColors.brand.withValues(alpha: 0.2)
+                            : AppColors.warning.withValues(alpha: 0.15),
+                        backgroundImage: entry.studentAvatarUrl != null
+                            ? CachedNetworkImageProvider(
+                                entry.studentAvatarUrl!,
+                              )
+                            : null,
+                        child: entry.studentAvatarUrl == null
+                            ? Text(
+                                '$position',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: isMe
+                                      ? AppColors.brand
+                                      : AppColors.warning,
+                                ),
+                              )
+                            : null,
+                      ),
+                      title: Text(
+                        isMe
+                            ? '${entry.studentName ?? 'You'} (You)'
+                            : (entry.studentName ?? 'Student'),
+                        style: isMe
+                            ? const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.brand,
+                              )
+                            : null,
+                      ),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (isMe ? AppColors.brand : AppColors.warning)
+                              .withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '#$position',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isMe ? AppColors.brand : AppColors.warning,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatBox extends StatelessWidget {
+  const _StatBox({required this.label, required this.value, this.valueColor});
 
   final String label;
   final String value;
@@ -630,14 +873,18 @@ class _StatBox extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(value,
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: valueColor ?? AppColors.black)),
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 10, color: AppColors.greyDark)),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: valueColor ?? AppColors.black,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 10, color: AppColors.greyDark),
+            ),
           ],
         ),
       ),

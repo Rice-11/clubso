@@ -155,10 +155,12 @@ class AuthRepository {
   /// which can read `auth.users` server-side without exposing sensitive data.
   Future<RegistrationStatus> checkRegistrationStatus(String email) async {
     try {
-      final result = await SupabaseService.client.rpc(
-        'check_registration_status',
-        params: {'p_email': email},
-      ) as Map<String, dynamic>;
+      final result =
+          await SupabaseService.client.rpc(
+                'check_registration_status',
+                params: {'p_email': email},
+              )
+              as Map<String, dynamic>;
       return RegistrationStatus(
         exists: result['exists'] as bool? ?? false,
         complete: result['complete'] as bool? ?? false,
@@ -206,12 +208,7 @@ class AuthRepository {
     Map<String, dynamic>? data,
   }) async {
     try {
-      await _auth.updateUser(
-        UserAttributes(
-          password: password,
-          data: data,
-        ),
-      );
+      await _auth.updateUser(UserAttributes(password: password, data: data));
     } on AuthException catch (e) {
       throw app_errors.AuthException(e.message, originalError: e);
     }

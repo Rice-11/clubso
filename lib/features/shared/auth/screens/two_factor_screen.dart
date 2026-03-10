@@ -43,7 +43,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
     final theme = Theme.of(context);
 
     ref.listen(twoFactorControllerProvider, (prev, next) {
-      if (next.errorMessage != null && next.errorMessage != prev?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
         AppToast.showError(context, next.errorMessage!);
       }
     });
@@ -150,7 +151,9 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                       : const Text(
                           'Verify',
                           style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                 ),
                 const SizedBox(height: 16),

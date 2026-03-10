@@ -78,18 +78,20 @@ class NotificationPreferencesScreen extends ConsumerWidget {
             value: true,
             onChanged: null,
             title: const Text('Emergency Alerts'),
-            subtitle: const Text('Critical university notifications — always on'),
+            subtitle: const Text(
+              'Critical university notifications — always on',
+            ),
             secondary: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: AppColors.danger.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 'Required',
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: AppColors.danger),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.danger,
+                ),
               ),
             ),
           ),
@@ -111,7 +113,9 @@ class _Header extends StatelessWidget {
       child: Text(
         label,
         style: theme.textTheme.labelLarge?.copyWith(
-            color: AppColors.greyDark, fontWeight: FontWeight.bold),
+          color: AppColors.greyDark,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }

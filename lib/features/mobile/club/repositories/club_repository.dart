@@ -50,9 +50,11 @@ class ClubRepository {
       if (searchQuery != null && searchQuery.isNotEmpty) {
         final q = searchQuery.toLowerCase();
         clubs = clubs
-            .where((c) =>
-                c.name.toLowerCase().contains(q) ||
-                c.description.toLowerCase().contains(q))
+            .where(
+              (c) =>
+                  c.name.toLowerCase().contains(q) ||
+                  c.description.toLowerCase().contains(q),
+            )
             .toList();
       }
 
@@ -87,12 +89,10 @@ class ClubRepository {
     try {
       final data = await _client
           .from(Tables.clubMemberships)
-          .select(
-            '''
+          .select('''
             *,
             club:club(id, name, logo_url, category, status)
-            ''',
-          )
+            ''')
           .eq('profile_id', profileId)
           .eq('status', 'active')
           .order('joined_at', ascending: false);
@@ -131,12 +131,10 @@ class ClubRepository {
     try {
       final data = await _client
           .from(Tables.clubMemberships)
-          .select(
-            '''
+          .select('''
             *,
             profile:profile(id, full_name, avatar_url, email)
-            ''',
-          )
+            ''')
           .eq('club_id', clubId)
           .eq('status', 'active')
           .order('role')
@@ -195,7 +193,8 @@ class ClubRepository {
     final memberships = await getMyMemberships(profileId);
     if (memberships.length >= AppConstants.maxClubsPerStudent) {
       throw BusinessRuleException.maxClubsReached(
-          AppConstants.maxClubsPerStudent);
+        AppConstants.maxClubsPerStudent,
+      );
     }
 
     // Check for duplicate pending application
@@ -257,17 +256,14 @@ class ClubRepository {
   }
 
   /// Returns all applications submitted by [profileId].
-  Future<List<ClubApplicationModel>> getMyApplications(
-      String profileId) async {
+  Future<List<ClubApplicationModel>> getMyApplications(String profileId) async {
     try {
       final data = await _client
           .from(Tables.clubApplication)
-          .select(
-            '''
+          .select('''
             *,
             club:club(id, name, logo_url, category)
-            ''',
-          )
+            ''')
           .eq('profile_id', profileId)
           .order('created_at', ascending: false);
 
@@ -281,16 +277,15 @@ class ClubRepository {
 
   /// Returns pending applications for [clubId] (leader view).
   Future<List<ClubApplicationModel>> getPendingApplications(
-      String clubId) async {
+    String clubId,
+  ) async {
     try {
       final data = await _client
           .from(Tables.clubApplication)
-          .select(
-            '''
+          .select('''
             *,
             profile:profile!profile_id(id, full_name, avatar_url, email)
-            ''',
-          )
+            ''')
           .eq('club_id', clubId)
           .eq('status', 'pending')
           .order('created_at');
@@ -312,13 +307,18 @@ class ClubRepository {
     String? rejectionReason,
   }) async {
     try {
-      final newStatus = approved ? 'approved_pending_student' : 'rejected_by_leader';
+      final newStatus = approved
+          ? 'approved_pending_student'
+          : 'rejected_by_leader';
 
-      await _client.from(Tables.clubApplication).update({
-        'status': newStatus,
-        'rejection_reason': rejectionReason,
-        'reviewed_at': DateTime.now().toIso8601String(),
-      }).eq('id', applicationId);
+      await _client
+          .from(Tables.clubApplication)
+          .update({
+            'status': newStatus,
+            'rejection_reason': rejectionReason,
+            'reviewed_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', applicationId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -511,10 +511,7 @@ class ClubRepository {
   /// Deletes a club document by [documentId].
   Future<void> deleteDocument(String documentId) async {
     try {
-      await _client
-          .from(Tables.clubDocuments)
-          .delete()
-          .eq('id', documentId);
+      await _client.from(Tables.clubDocuments).delete().eq('id', documentId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -597,7 +594,8 @@ class ClubRepository {
   }) async {
     try {
       final ext = file.path.split('.').last.toLowerCase();
-      final path = '$clubId/$type/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final path =
+          '$clubId/$type/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
       await SupabaseService.storage
           .from(AppConstants.clubImagesBucket)

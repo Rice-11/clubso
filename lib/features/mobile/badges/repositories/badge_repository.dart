@@ -57,7 +57,9 @@ class BadgeRepository {
 
       final data = await _client
           .from(Tables.earnedBadges)
-          .select('*, badge:badges(id, name, description, category, icon_url, rarity)')
+          .select(
+            '*, badge:badges(id, name, description, category, icon_url, rarity, is_stackable)',
+          )
           .eq('student_id', studentId)
           .order('earned_at', ascending: false);
 
@@ -80,7 +82,9 @@ class BadgeRepository {
 
       final data = await _client
           .from(Tables.earnedBadges)
-          .select('*, badge:badges(id, name, description, category, icon_url, rarity)')
+          .select(
+            '*, badge:badges(id, name, description, category, icon_url, rarity, is_stackable)',
+          )
           .eq('student_id', studentId)
           .eq('badge_id', badgeId)
           .maybeSingle();
@@ -96,9 +100,11 @@ class BadgeRepository {
   // Award
   // ─────────────────────────────────────────
 
-  /// Awards [badgeId] to [profileId] for [awardedForId] (event/club/etc).
+  /// Awards [badgeId] to [profileId].
   ///
-  /// Silently ignores duplicate awards (idempotent).
+  /// - Non-stackable badges: silently no-ops if already earned.
+  /// - Stackable badges: increments [count] on the existing row, or inserts
+  ///   a new row with count=1 on first earn.
   Future<void> awardBadge({
     required String profileId,
     required String badgeId,
@@ -108,20 +114,45 @@ class BadgeRepository {
     final studentId = await _getStudentId(profileId);
     if (studentId == null) return;
 
-    // Check if already earned (idempotent)
-    final existing =
-        await getEarnedBadge(profileId: profileId, badgeId: badgeId);
-    if (existing != null) return;
-
     try {
-      await _client.from(Tables.earnedBadges).insert({
-        'student_id': studentId,
-        'badge_id': badgeId,
-        'earned_at': DateTime.now().toUtc().toIso8601String(),
-        'count': 1,
-        'is_visible': true,
-        'is_showcased': false,
-      });
+      // Fetch the badge definition to determine stackability.
+      final badgeData = await _client
+          .from(Tables.badges)
+          .select('is_stackable')
+          .eq('id', badgeId)
+          .maybeSingle();
+      if (badgeData == null) return;
+      final isStackable = badgeData['is_stackable'] as bool? ?? false;
+
+      // Look up an existing earned row for this student+badge.
+      final existing = await _client
+          .from(Tables.earnedBadges)
+          .select('id, count')
+          .eq('student_id', studentId)
+          .eq('badge_id', badgeId)
+          .maybeSingle();
+
+      if (existing != null) {
+        // Non-stackable: already earned — nothing to do.
+        if (!isStackable) return;
+
+        // Stackable: increment the count on the existing row.
+        final currentCount = existing['count'] as int? ?? 1;
+        await _client
+            .from(Tables.earnedBadges)
+            .update({'count': currentCount + 1})
+            .eq('id', existing['id'] as String);
+      } else {
+        // First time earning this badge — insert fresh row.
+        await _client.from(Tables.earnedBadges).insert({
+          'student_id': studentId,
+          'badge_id': badgeId,
+          'earned_at': DateTime.now().toUtc().toIso8601String(),
+          'count': 1,
+          'is_visible': true,
+          'is_showcased': false,
+        });
+      }
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

@@ -57,15 +57,19 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Clear Chat'),
         content: const Text(
-            'All messages will be permanently deleted from this device.'),
+          'All messages will be permanently deleted from this device.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => ctx.pop(false), child: const Text('Cancel')),
+            onPressed: () => ctx.pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => ctx.pop(true),
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white),
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+            ),
             child: const Text('Clear'),
           ),
         ],
@@ -89,8 +93,11 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             const CircleAvatar(
               radius: 14,
               backgroundColor: AppColors.brandLight,
-              child: Icon(Icons.smart_toy_outlined,
-                  size: 16, color: AppColors.brandDark),
+              child: Icon(
+                Icons.smart_toy_outlined,
+                size: 16,
+                color: AppColors.brandDark,
+              ),
             ),
             const SizedBox(width: 8),
             const Text('CLUBSO Assistant'),
@@ -107,19 +114,16 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         children: [
           // Privacy notice
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             color: AppColors.brandLight.withValues(alpha: 0.4),
             child: const Row(
               children: [
-                Icon(Icons.lock_outlined,
-                    size: 12, color: AppColors.greyDark),
+                Icon(Icons.lock_outlined, size: 12, color: AppColors.greyDark),
                 SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     'Chats are stored locally on this device only',
-                    style: TextStyle(
-                        fontSize: 10, color: AppColors.greyDark),
+                    style: TextStyle(fontSize: 10, color: AppColors.greyDark),
                   ),
                 ),
               ],
@@ -133,7 +137,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 : ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.all(16),
-                    itemCount: messages.length +
+                    itemCount:
+                        messages.length +
                         (state.isLoading ? 1 : 0) +
                         (state.errorMessage != null ? 1 : 0),
                     itemBuilder: (_, i) {
@@ -156,14 +161,14 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       }
                       if (state.errorMessage != null) {
                         return Padding(
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 8),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Center(
                             child: Text(
                               state.errorMessage!,
                               style: const TextStyle(
-                                  color: AppColors.danger,
-                                  fontSize: 12),
+                                color: AppColors.danger,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         );
@@ -204,7 +209,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                       ),
                       filled: true,
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                     ),
                   ),
                 ),
@@ -233,15 +240,15 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final clubRegex = RegExp(r'\[CLUB:([^:\]]+):([^\]]+)\]');
     for (final m in clubRegex.allMatches(content)) {
       // Strip any stray brackets/spaces the model may have added around the ID
-      final clubId =
-          m.group(1)!.replaceAll(RegExp(r'[\[\]\s]'), '');
+      final clubId = m.group(1)!.replaceAll(RegExp(r'[\[\]\s]'), '');
       cards.add(RecommendationCard(clubId: clubId, clubName: m.group(2)!));
     }
     final eventRegex = RegExp(r'\[EVENT:([^:\]]+):([^\]]+)\]');
     for (final m in eventRegex.allMatches(content)) {
-      final eventId =
-          m.group(1)!.replaceAll(RegExp(r'[\[\]\s]'), '');
-      cards.add(EventRecommendationCard(eventId: eventId, eventName: m.group(2)!));
+      final eventId = m.group(1)!.replaceAll(RegExp(r'[\[\]\s]'), '');
+      cards.add(
+        EventRecommendationCard(eventId: eventId, eventName: m.group(2)!),
+      );
     }
     return cards;
   }
@@ -255,18 +262,21 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.smart_toy_outlined,
-              size: 64, color: AppColors.grey),
+          const Icon(Icons.smart_toy_outlined, size: 64, color: AppColors.grey),
           const SizedBox(height: 12),
-          Text('Hi! I\'m your CLUBSO assistant',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            'Hi! I\'m your CLUBSO assistant',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 4),
           Text(
             'Ask me about clubs, events, or get personalized recommendations.',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: AppColors.greyDark),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
           const SizedBox(height: 24),
           Wrap(
@@ -294,8 +304,7 @@ class _SuggestionChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ActionChip(
       label: Text(text, style: const TextStyle(fontSize: 12)),
-      onPressed: () =>
-          ref.read(chatProvider.notifier).sendMessage(text),
+      onPressed: () => ref.read(chatProvider.notifier).sendMessage(text),
       backgroundColor: AppColors.brandLight,
       side: const BorderSide(color: AppColors.brand, width: 0.5),
     );
@@ -314,13 +323,15 @@ class _TypingIndicator extends StatelessWidget {
           const CircleAvatar(
             radius: 14,
             backgroundColor: AppColors.brandLight,
-            child: Icon(Icons.smart_toy_outlined,
-                size: 16, color: AppColors.brandDark),
+            child: Icon(
+              Icons.smart_toy_outlined,
+              size: 16,
+              color: AppColors.brandDark,
+            ),
           ),
           const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: AppColors.brandLight,
               borderRadius: const BorderRadius.only(

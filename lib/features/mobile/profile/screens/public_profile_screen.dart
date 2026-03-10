@@ -21,16 +21,19 @@ class PublicProfileScreen extends ConsumerWidget {
     return Scaffold(
       body: profileAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline,
-                  color: AppColors.danger, size: 48),
+              const Icon(
+                Icons.error_outline,
+                color: AppColors.danger,
+                size: 48,
+              ),
               const SizedBox(height: 8),
-              Text('Could not load profile',
-                  style: theme.textTheme.bodyLarge),
+              Text('Could not load profile', style: theme.textTheme.bodyLarge),
             ],
           ),
         ),
@@ -71,9 +74,10 @@ class PublicProfileScreen extends ConsumerWidget {
                                         ? profile.fullName[0].toUpperCase()
                                         : '?',
                                     style: const TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.white),
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.white,
+                                    ),
                                   )
                                 : null,
                           ),
@@ -82,15 +86,18 @@ class PublicProfileScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(profile.fullName,
-                                    style: theme.textTheme.headlineSmall
-                                        ?.copyWith(
-                                            fontWeight: FontWeight.bold)),
+                                Text(
+                                  profile.fullName,
+                                  style: theme.textTheme.headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
                                 if (profile.studentId.isNotEmpty)
-                                  Text(profile.studentId,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                              color: AppColors.greyDark)),
+                                  Text(
+                                    profile.studentId,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppColors.greyDark,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -98,8 +105,7 @@ class PublicProfileScreen extends ConsumerWidget {
                       ),
                       if (profile.bio != null && profile.bio!.isNotEmpty) ...[
                         const SizedBox(height: 16),
-                        Text(profile.bio!,
-                            style: theme.textTheme.bodyMedium),
+                        Text(profile.bio!, style: theme.textTheme.bodyMedium),
                       ],
                       const SizedBox(height: 16),
                       Wrap(
@@ -108,23 +114,29 @@ class PublicProfileScreen extends ConsumerWidget {
                         children: [
                           if (profile.faculty != null)
                             _InfoChip(
-                                icon: Icons.school_outlined,
-                                label: profile.faculty!),
+                              icon: Icons.school_outlined,
+                              label: profile.faculty!,
+                            ),
                           if (profile.programme != null)
                             _InfoChip(
-                                icon: Icons.book_outlined,
-                                label: profile.programme!),
+                              icon: Icons.book_outlined,
+                              label: profile.programme!,
+                            ),
                           if (profile.yearOfStudy != null)
                             _InfoChip(
-                                icon: Icons.calendar_today_outlined,
-                                label: 'Year ${profile.yearOfStudy}'),
+                              icon: Icons.calendar_today_outlined,
+                              label: 'Year ${profile.yearOfStudy}',
+                            ),
                         ],
                       ),
                       if (profile.showcaseBadgeIds.isNotEmpty) ...[
                         const SizedBox(height: 20),
-                        Text('Showcase Badges',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold)),
+                        Text(
+                          'Showcase Badges',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         _ShowcaseBadges(profileId: profileId),
                       ],
@@ -150,8 +162,10 @@ class _InfoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Chip(
       avatar: Icon(icon, size: 14, color: AppColors.brandDark),
-      label: Text(label,
-          style: const TextStyle(fontSize: 12, color: AppColors.brandDark)),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 12, color: AppColors.brandDark),
+      ),
       backgroundColor: AppColors.brandLight,
       side: BorderSide.none,
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -169,10 +183,15 @@ class _ShowcaseBadges extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final badgesAsync = ref.watch(earnedBadgesProvider(profileId));
     return badgesAsync.when(
-      loading: () => const SizedBox(height: 40,
-          child: Center(
-              child: CircularProgressIndicator(
-                  color: AppColors.brand, strokeWidth: 2))),
+      loading: () => const SizedBox(
+        height: 40,
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.brand,
+            strokeWidth: 2,
+          ),
+        ),
+      ),
       error: (_, _) => const SizedBox.shrink(),
       data: (badges) {
         if (badges.isEmpty) return const SizedBox.shrink();

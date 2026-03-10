@@ -23,40 +23,49 @@ class MyEventsScreen extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(title: const Text('My Events')),
         body: const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
       );
     }
 
-    final registrationsAsync =
-        ref.watch(myEventsProvider(profile.profileId));
+    final registrationsAsync = ref.watch(myEventsProvider(profile.profileId));
 
     return Scaffold(
       appBar: AppBar(title: const Text('My Events')),
       body: registrationsAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-            child: Text('Failed to load events',
-                style: theme.textTheme.bodyLarge)),
+          child: Text(
+            'Failed to load events',
+            style: theme.textTheme.bodyLarge,
+          ),
+        ),
         data: (regs) => regs.isEmpty
             ? Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.event_busy,
-                        size: 64, color: AppColors.grey),
+                    const Icon(
+                      Icons.event_busy,
+                      size: 64,
+                      color: AppColors.grey,
+                    ),
                     const SizedBox(height: 12),
-                    Text('No events registered',
-                        style: theme.textTheme.bodyLarge
-                            ?.copyWith(color: AppColors.greyDark)),
+                    Text(
+                      'No events registered',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
                   ],
                 ),
               )
             : ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: regs.length,
-                itemBuilder: (_, i) =>
-                    _RegistrationCard(registration: regs[i]),
+                itemBuilder: (_, i) => _RegistrationCard(registration: regs[i]),
               ),
       ),
     );
@@ -103,20 +112,25 @@ class _RegistrationCard extends StatelessWidget {
             color: color,
           ),
         ),
-        title: Text(registration.eventTitle ?? 'Event',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w600)),
+        title: Text(
+          registration.eventTitle ?? 'Event',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (registration.eventStartTime != null)
               Text(
-                DateFormat('E, d MMM · HH:mm')
-                    .format(registration.eventStartTime!.toLocal()),
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.greyDark),
+                DateFormat(
+                  'E, d MMM · HH:mm',
+                ).format(registration.eventStartTime!.toLocal()),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
               ),
             const SizedBox(height: 2),
             Container(
@@ -125,11 +139,14 @@ class _RegistrationCard extends StatelessWidget {
                 color: color.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: Text(status.displayLabel,
-                  style: TextStyle(
-                      fontSize: 10,
-                      color: color,
-                      fontWeight: FontWeight.bold)),
+              child: Text(
+                status.displayLabel,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: color,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ],
         ),

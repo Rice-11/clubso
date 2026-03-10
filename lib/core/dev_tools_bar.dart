@@ -182,7 +182,9 @@ class DevCheckInSheetState extends State<DevCheckInSheet> {
       if (!mounted) return;
       setState(() => _regs = _regs!.where((r) => r.id != reg.id).toList());
       AppToast.showSuccess(
-          context, 'Checked in ${reg.studentName ?? 'Student'}');
+        context,
+        'Checked in ${reg.studentName ?? 'Student'}',
+      );
     } catch (e) {
       if (mounted) AppToast.showError(context, 'Check-in failed: $e');
     }
@@ -213,61 +215,77 @@ class DevCheckInSheetState extends State<DevCheckInSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(children: [
-            const Icon(Icons.bug_report, size: 16, color: Colors.amber),
-            const SizedBox(width: 6),
-            Text('DEV — Force Check-in',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-          ]),
+          Row(
+            children: [
+              const Icon(Icons.bug_report, size: 16, color: Colors.amber),
+              const SizedBox(width: 6),
+              Text(
+                'DEV — Force Check-in',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 3),
           Text(
             'Bypasses the ±30 min time window. Registered attendees only.',
-            style:
-                theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
           const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                decoration: InputDecoration(
-                  hintText: 'Paste Event ID (UUID)',
-                  hintStyle: const TextStyle(fontSize: 12),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 10),
-                  isDense: true,
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  decoration: InputDecoration(
+                    hintText: 'Paste Event ID (UUID)',
+                    hintStyle: const TextStyle(fontSize: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    isDense: true,
+                  ),
+                  style: const TextStyle(fontSize: 13),
+                  onSubmitted: (_) => _load(),
                 ),
-                style: const TextStyle(fontSize: 13),
-                onSubmitted: (_) => _load(),
               ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: _loading ? null : _load,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.amber.shade800,
-                foregroundColor: Colors.black87,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 12),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _loading ? null : _load,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.amber.shade800,
+                  foregroundColor: Colors.black87,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                ),
+                child: _loading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.black87,
+                        ),
+                      )
+                    : const Text('Load', style: TextStyle(fontSize: 13)),
               ),
-              child: _loading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.black87),
-                    )
-                  : const Text('Load', style: TextStyle(fontSize: 13)),
-            ),
-          ]),
+            ],
+          ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(_error!,
-                style: const TextStyle(
-                    color: AppColors.danger, fontSize: 12)),
+            Text(
+              _error!,
+              style: const TextStyle(color: AppColors.danger, fontSize: 12),
+            ),
           ],
           if (_regs != null) ...[
             const SizedBox(height: 10),
@@ -289,13 +307,19 @@ class DevCheckInSheetState extends State<DevCheckInSheet> {
                     return ListTile(
                       dense: true,
                       leading: const Icon(Icons.person_outline, size: 20),
-                      title: Text(reg.studentName ?? 'Student',
-                          style: theme.textTheme.bodyMedium),
+                      title: Text(
+                        reg.studentName ?? 'Student',
+                        style: theme.textTheme.bodyMedium,
+                      ),
                       subtitle: Text(
-                          reg.studentId ?? reg.studentEmail ?? '',
-                          style: theme.textTheme.bodySmall),
-                      trailing: const Icon(Icons.check_circle_outline,
-                          size: 18, color: AppColors.brandDark),
+                        reg.studentId ?? reg.studentEmail ?? '',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      trailing: const Icon(
+                        Icons.check_circle_outline,
+                        size: 18,
+                        color: AppColors.brandDark,
+                      ),
                       onTap: () => _forceCheckIn(reg),
                     );
                   },
@@ -323,18 +347,42 @@ class DevNotificationSheet extends ConsumerStatefulWidget {
 
 class _DevNotificationSheetState extends ConsumerState<DevNotificationSheet> {
   static const _types = [
-    (NotificationType.eventReminder, '📅', 'Event Reminder',
-        'Your event starts in 1 hour.'),
-    (NotificationType.applicationApproved, '✅', 'Application Approved',
-        'Your club application has been approved!'),
-    (NotificationType.applicationRejected, '❌', 'Application Rejected',
-        'Your club application was not successful this time.'),
-    (NotificationType.badgeEarned, '🏅', 'Badge Earned',
-        'You earned the First Steps badge!'),
-    (NotificationType.announcementPosted, '📣', 'Announcement',
-        'Your club just posted a new announcement.'),
-    (NotificationType.emergencyAlert, '🚨', 'Emergency Alert',
-        'This is a test emergency alert.'),
+    (
+      NotificationType.eventReminder,
+      '📅',
+      'Event Reminder',
+      'Your event starts in 1 hour.',
+    ),
+    (
+      NotificationType.applicationApproved,
+      '✅',
+      'Application Approved',
+      'Your club application has been approved!',
+    ),
+    (
+      NotificationType.applicationRejected,
+      '❌',
+      'Application Rejected',
+      'Your club application was not successful this time.',
+    ),
+    (
+      NotificationType.badgeEarned,
+      '🏅',
+      'Badge Earned',
+      'You earned the First Steps badge!',
+    ),
+    (
+      NotificationType.announcementPosted,
+      '📣',
+      'Announcement',
+      'Your club just posted a new announcement.',
+    ),
+    (
+      NotificationType.emergencyAlert,
+      '🚨',
+      'Emergency Alert',
+      'This is a test emergency alert.',
+    ),
   ];
 
   String? _sendingType;
@@ -384,18 +432,24 @@ class _DevNotificationSheetState extends ConsumerState<DevNotificationSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(children: [
-            const Icon(Icons.bug_report, size: 16, color: Colors.amber),
-            const SizedBox(width: 6),
-            Text('DEV — Send Test Notification',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-          ]),
+          Row(
+            children: [
+              const Icon(Icons.bug_report, size: 16, color: Colors.amber),
+              const SizedBox(width: 6),
+              Text(
+                'DEV — Send Test Notification',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 3),
           Text(
             'Delivers directly to your notification centre.',
-            style:
-                theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
           const SizedBox(height: 14),
           for (final (type, emoji, title, body) in _types)
@@ -408,10 +462,15 @@ class _DevNotificationSheetState extends ConsumerState<DevNotificationSheet> {
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.amber),
+                        strokeWidth: 2,
+                        color: Colors.amber,
+                      ),
                     )
-                  : const Icon(Icons.send_outlined,
-                      size: 18, color: AppColors.brandDark),
+                  : const Icon(
+                      Icons.send_outlined,
+                      size: 18,
+                      color: AppColors.brandDark,
+                    ),
               onTap: _sendingType != null
                   ? null
                   : () => _send(type, title, body),
@@ -478,31 +537,41 @@ class _DevBadgeSheetState extends ConsumerState<_DevBadgeSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(children: [
-            const Icon(Icons.bug_report, size: 16, color: Colors.amber),
-            const SizedBox(width: 6),
-            Text('DEV — Award Badge',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-          ]),
+          Row(
+            children: [
+              const Icon(Icons.bug_report, size: 16, color: Colors.amber),
+              const SizedBox(width: 6),
+              Text(
+                'DEV — Award Badge',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 3),
           Text(
             'Award any badge directly to your account. Skips if already earned.',
-            style:
-                theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
           const SizedBox(height: 14),
           badgesAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(
-                  child: CircularProgressIndicator(color: Colors.amber)),
+                child: CircularProgressIndicator(color: Colors.amber),
+              ),
             ),
             error: (e, _) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Center(
-                  child: Text('Failed to load badges: $e',
-                      style: const TextStyle(color: AppColors.danger))),
+                child: Text(
+                  'Failed to load badges: $e',
+                  style: const TextStyle(color: AppColors.danger),
+                ),
+              ),
             ),
             data: (badges) => ConstrainedBox(
               constraints: BoxConstraints(
@@ -516,22 +585,31 @@ class _DevBadgeSheetState extends ConsumerState<_DevBadgeSheet> {
                   final isAwarding = _awardingId == badge.id;
                   return ListTile(
                     dense: true,
-                    leading: Text(badge.category.emoji,
-                        style: const TextStyle(fontSize: 20)),
-                    title: Text(badge.name,
-                        style: theme.textTheme.bodyMedium),
-                    subtitle: Text(badge.category.displayLabel,
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: AppColors.greyDark)),
+                    leading: Text(
+                      badge.category.emoji,
+                      style: const TextStyle(fontSize: 20),
+                    ),
+                    title: Text(badge.name, style: theme.textTheme.bodyMedium),
+                    subtitle: Text(
+                      badge.category.displayLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
                     trailing: isAwarding
                         ? const SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.amber),
+                              strokeWidth: 2,
+                              color: Colors.amber,
+                            ),
                           )
-                        : const Icon(Icons.add_circle_outline,
-                            size: 20, color: AppColors.brandDark),
+                        : const Icon(
+                            Icons.add_circle_outline,
+                            size: 20,
+                            color: AppColors.brandDark,
+                          ),
                     onTap: (_awardingId != null) ? null : () => _award(badge),
                   );
                 },

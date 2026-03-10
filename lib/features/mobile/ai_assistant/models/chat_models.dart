@@ -6,15 +6,15 @@ enum ChatRole {
   assistant;
 
   String get value => switch (this) {
-        user => 'user',
-        assistant => 'assistant',
-      };
+    user => 'user',
+    assistant => 'assistant',
+  };
 
   static ChatRole fromString(String value) => switch (value) {
-        'user' => user,
-        'assistant' => assistant,
-        _ => user,
-      };
+    'user' => user,
+    'assistant' => assistant,
+    _ => user,
+  };
 }
 
 @immutable
@@ -35,11 +35,11 @@ class ChatMessage {
   bool get isAssistant => role == ChatRole.assistant;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'role': role.value,
-        'content': content,
-        'timestamp': timestamp.toIso8601String(),
-      };
+    'id': id,
+    'role': role.value,
+    'content': content,
+    'timestamp': timestamp.toIso8601String(),
+  };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     return ChatMessage(
@@ -85,16 +85,17 @@ class ChatSession {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'messages': messages.map((m) => m.toJson()).toList(),
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt.toIso8601String(),
-      };
+    'id': id,
+    'messages': messages.map((m) => m.toJson()).toList(),
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
+  };
 
   factory ChatSession.fromJson(Map<String, dynamic> json) {
     return ChatSession(
       id: json['id'] as String,
-      messages: (json['messages'] as List<dynamic>?)
+      messages:
+          (json['messages'] as List<dynamic>?)
               ?.map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],

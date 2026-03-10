@@ -20,10 +20,7 @@ class MyBadgesScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('My Badges'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('My Badges'), centerTitle: true),
       body: badgesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -32,17 +29,24 @@ class MyBadgesScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline,
-                    size: 48, color: AppColors.danger),
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: AppColors.danger,
+                ),
                 const SizedBox(height: 12),
-                Text('Failed to load badges',
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(color: AppColors.danger)),
+                Text(
+                  'Failed to load badges',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: AppColors.danger,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   e.toString(),
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: AppColors.greyDark),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -73,14 +77,18 @@ class _EmptyState extends StatelessWidget {
         children: [
           Text('🏅', style: const TextStyle(fontSize: 64)),
           const SizedBox(height: 16),
-          Text('No badges yet',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: AppColors.greyDark)),
+          Text(
+            'No badges yet',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: AppColors.greyDark,
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             'Attend events and join clubs to earn badges',
-            style:
-                theme.textTheme.bodyMedium?.copyWith(color: AppColors.greyDark),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.greyDark,
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -113,17 +121,19 @@ class _BadgeList extends StatelessWidget {
       children: [
         _SummaryCard(total: badges.length, theme: theme),
         const SizedBox(height: 20),
-        ...grouped.entries.expand((entry) => [
-              _CategoryHeader(
-                label: entry.key,
-                emoji: entry.value.first.badgeCategory?.emoji ?? '🏅',
-                count: entry.value.length,
-                theme: theme,
-              ),
-              const SizedBox(height: 10),
-              _BadgeGrid(badges: entry.value),
-              const SizedBox(height: 24),
-            ]),
+        ...grouped.entries.expand(
+          (entry) => [
+            _CategoryHeader(
+              label: entry.key,
+              emoji: entry.value.first.badgeCategory?.emoji ?? '🏅',
+              count: entry.value.length,
+              theme: theme,
+            ),
+            const SizedBox(height: 10),
+            _BadgeGrid(badges: entry.value),
+            const SizedBox(height: 24),
+          ],
+        ),
       ],
     );
   }
@@ -156,13 +166,15 @@ class _SummaryCard extends StatelessWidget {
             children: [
               Text(
                 '$total badge${total != 1 ? 's' : ''} earned',
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               Text(
                 'Keep attending events to earn more!',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.greyDark),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
               ),
             ],
           ),
@@ -212,8 +224,9 @@ class _CategoryHeader extends StatelessWidget {
           ),
           child: Text(
             '$count',
-            style: theme.textTheme.labelSmall
-                ?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],
@@ -255,18 +268,18 @@ class _BadgeTile extends StatelessWidget {
   final EarnedBadgeModel earned;
 
   Color _rarityColor(BadgeRarity? rarity) => switch (rarity) {
-        BadgeRarity.legendary => const Color(0xFFB8860B),
-        BadgeRarity.epic => const Color(0xFF7B2FBE),
-        BadgeRarity.rare => const Color(0xFF1565C0),
-        _ => AppColors.greyDark,
-      };
+    BadgeRarity.legendary => const Color(0xFFB8860B),
+    BadgeRarity.epic => const Color(0xFF7B2FBE),
+    BadgeRarity.rare => const Color(0xFF1565C0),
+    _ => AppColors.greyDark,
+  };
 
   Color _rarityBg(BadgeRarity? rarity) => switch (rarity) {
-        BadgeRarity.legendary => const Color(0xFFFFF8E1),
-        BadgeRarity.epic => const Color(0xFFF3E5F5),
-        BadgeRarity.rare => const Color(0xFFE3F2FD),
-        _ => AppColors.white,
-      };
+    BadgeRarity.legendary => const Color(0xFFFFF8E1),
+    BadgeRarity.epic => const Color(0xFFF3E5F5),
+    BadgeRarity.rare => const Color(0xFFE3F2FD),
+    _ => AppColors.white,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -291,16 +304,20 @@ class _BadgeTile extends StatelessWidget {
           children: [
             // Icon / emoji
             earned.badgeIconUrl != null
-                ? Image.network(earned.badgeIconUrl!,
-                    height: 36, width: 36, errorBuilder: (_, _, _) =>
-                        _categoryEmoji())
+                ? Image.network(
+                    earned.badgeIconUrl!,
+                    height: 36,
+                    width: 36,
+                    errorBuilder: (_, _, _) => _categoryEmoji(),
+                  )
                 : _categoryEmoji(),
             const SizedBox(height: 6),
             // Name
             Text(
               earned.badgeName ?? 'Badge',
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -309,8 +326,7 @@ class _BadgeTile extends StatelessWidget {
             // Rarity chip
             if (rarity != null)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: _rarityColor(rarity).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
@@ -329,8 +345,9 @@ class _BadgeTile extends StatelessWidget {
             // Date
             Text(
               dateStr,
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(color: AppColors.greyDark),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -367,20 +384,25 @@ class _BadgeTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text(earned.badgeCategory?.emoji ?? '🏅',
-                style: const TextStyle(fontSize: 56)),
+            Text(
+              earned.badgeCategory?.emoji ?? '🏅',
+              style: const TextStyle(fontSize: 56),
+            ),
             const SizedBox(height: 12),
             Text(
               earned.badgeName ?? 'Badge',
-              style: theme.textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
               textAlign: TextAlign.center,
             ),
             if (rarity != null) ...[
               const SizedBox(height: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: _rarityColor(rarity).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
@@ -400,16 +422,18 @@ class _BadgeTile extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 earned.badgeDescription!,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: AppColors.greyDark),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.greyDark,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
             const SizedBox(height: 16),
             Text(
               'Earned on ${DateFormat('d MMMM yyyy').format(earned.awardedAt.toLocal())}',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: AppColors.greyDark),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
             ),
           ],
         ),

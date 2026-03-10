@@ -30,134 +30,160 @@ class PostCard extends ConsumerWidget {
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => context.pushNamed(RouteNames.postDetail,
-                pathParameters: {'id': post.id}),
+            onTap: () => context.pushNamed(
+              RouteNames.postDetail,
+              pathParameters: {'id': post.id},
+            ),
             child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header: club name + avatar + time
-              Row(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppColors.brandLight,
-                    backgroundImage: post.clubLogoUrl != null
-                        ? CachedNetworkImageProvider(post.clubLogoUrl!)
-                        : null,
-                    child: post.clubLogoUrl == null
-                        ? Text(
-                            (post.clubName?.isNotEmpty == true)
-                                ? post.clubName![0].toUpperCase()
-                                : '?',
-                            style: const TextStyle(
+                  // Header: club name + avatar + time
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: AppColors.brandLight,
+                        backgroundImage: post.clubLogoUrl != null
+                            ? CachedNetworkImageProvider(post.clubLogoUrl!)
+                            : null,
+                        child: post.clubLogoUrl == null
+                            ? Text(
+                                (post.clubName?.isNotEmpty == true)
+                                    ? post.clubName![0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.brandDark,
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              post.clubName ?? 'Club',
+                              style: theme.textTheme.labelLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.brandDark),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(post.clubName ?? 'Club',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.bold)),
-                        Text(
-                          DateFormat('d MMM · h:mm a')
-                              .format(post.createdAt.toLocal()),
-                          style: theme.textTheme.labelSmall
-                              ?.copyWith(color: AppColors.greyDark),
+                              ),
+                            ),
+                            Text(
+                              DateFormat(
+                                'd MMM · h:mm a',
+                              ).format(post.createdAt.toLocal()),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: AppColors.greyDark,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      _PostTypeBadge(type: post.postType),
+                    ],
                   ),
-                  _PostTypeBadge(type: post.postType),
-                ],
-              ),
 
-              const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-              // Caption
-              Text(post.caption,
-                  style: theme.textTheme.bodyMedium,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis),
+                  // Caption
+                  Text(
+                    post.caption,
+                    style: theme.textTheme.bodyMedium,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
 
-              // Gallery carousel
-              if (post.postType == PostType.gallery &&
-                  post.galleryUrls.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 200,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: post.galleryUrls.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (_, i) => ClipRRect(
+                  // Gallery carousel
+                  if (post.postType == PostType.gallery &&
+                      post.galleryUrls.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 200,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: post.galleryUrls.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 6),
+                        itemBuilder: (_, i) => ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: CachedNetworkImage(
+                            imageUrl: post.galleryUrls[i],
+                            width: 260,
+                            height: 200,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ]
+                  // Poll options
+                  else if (post.postType == PostType.poll &&
+                      post.pollOptions.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _PollOptionsWidget(post: post),
+                  ]
+                  // Single image
+                  else if (post.imageUrl != null) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: CachedNetworkImage(
-                        imageUrl: post.galleryUrls[i],
-                        width: 260,
+                        imageUrl: post.imageUrl!,
                         height: 200,
+                        width: double.infinity,
                         fit: BoxFit.cover,
                       ),
                     ),
-                  ),
-                ),
-              ]
-              // Poll options
-              else if (post.postType == PostType.poll &&
-                  post.pollOptions.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _PollOptionsWidget(post: post),
-              ]
-              // Single image
-              else if (post.imageUrl != null) ...[
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: CachedNetworkImage(
-                    imageUrl: post.imageUrl!,
-                    height: 200,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ],
+                  ],
 
-              const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-              // Footer: likes + comments
-              Row(
-                children: [
-                  Icon(Icons.favorite_border,
-                      size: 18, color: AppColors.greyDark),
-                  const SizedBox(width: 4),
-                  Text('${post.likeCount}',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: AppColors.greyDark)),
-                  const SizedBox(width: 16),
-                  Icon(Icons.chat_bubble_outline,
-                      size: 18, color: AppColors.greyDark),
-                  const SizedBox(width: 4),
-                  Text('${post.commentCount}',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: AppColors.greyDark)),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () => SocialRepository.instance.likePost(post.id),
-                    child: const Icon(Icons.thumb_up_outlined,
-                        size: 20, color: AppColors.greyDark),
+                  // Footer: likes + comments
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.favorite_border,
+                        size: 18,
+                        color: AppColors.greyDark,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${post.likeCount}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Icon(
+                        Icons.chat_bubble_outline,
+                        size: 18,
+                        color: AppColors.greyDark,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${post.commentCount}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () =>
+                            SocialRepository.instance.likePost(post.id),
+                        child: const Icon(
+                          Icons.thumb_up_outlined,
+                          size: 20,
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
           // Private indicator dot — top-left corner
           if (isPrivate)
             Positioned(
@@ -187,18 +213,18 @@ class _PostTypeBadge extends StatelessWidget {
   final PostType type;
 
   Color get _color => switch (type) {
-        PostType.announcement => AppColors.info,
-        PostType.update => AppColors.brand,
-        PostType.gallery => AppColors.award,
-        PostType.poll => AppColors.greyDark,
-      };
+    PostType.announcement => AppColors.info,
+    PostType.update => AppColors.brand,
+    PostType.gallery => AppColors.award,
+    PostType.poll => AppColors.greyDark,
+  };
 
   String get _label => switch (type) {
-        PostType.announcement => 'Announcement',
-        PostType.update => 'Update',
-        PostType.gallery => 'Gallery',
-        PostType.poll => 'Poll',
-      };
+    PostType.announcement => 'Announcement',
+    PostType.update => 'Update',
+    PostType.gallery => 'Gallery',
+    PostType.poll => 'Poll',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +272,12 @@ class _PollOptionsWidgetState extends State<_PollOptionsWidget> {
   Future<void> _loadVote() async {
     final prefs = await SharedPreferences.getInstance();
     final idx = prefs.getInt(_prefsKey);
-    if (mounted) setState(() { _votedIndex = idx; _loaded = true; });
+    if (mounted) {
+      setState(() {
+        _votedIndex = idx;
+        _loaded = true;
+      });
+    }
   }
 
   Future<void> _vote(int index) async {
@@ -262,7 +293,8 @@ class _PollOptionsWidgetState extends State<_PollOptionsWidget> {
 
     final options = widget.post.pollOptions;
     final totalVotes =
-        options.fold<int>(0, (sum, o) => sum + o.votes) + (_votedIndex != null ? 1 : 0);
+        options.fold<int>(0, (sum, o) => sum + o.votes) +
+        (_votedIndex != null ? 1 : 0);
 
     return Column(
       children: List.generate(options.length, (i) {
@@ -307,8 +339,9 @@ class _PollOptionsWidgetState extends State<_PollOptionsWidget> {
                           option.text,
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight:
-                                isVoted ? FontWeight.w600 : FontWeight.normal,
+                            fontWeight: isVoted
+                                ? FontWeight.w600
+                                : FontWeight.normal,
                           ),
                         ),
                       ),

@@ -7,19 +7,19 @@ enum ClubStatus {
   dissolved;
 
   static ClubStatus fromString(String value) => switch (value) {
-        'active' => active,
-        'pending' => pending,
-        'suspended' => suspended,
-        'dissolved' => dissolved,
-        _ => pending,
-      };
+    'active' => active,
+    'pending' => pending,
+    'suspended' => suspended,
+    'dissolved' => dissolved,
+    _ => pending,
+  };
 
   String get value => switch (this) {
-        active => 'active',
-        pending => 'pending',
-        suspended => 'suspended',
-        dissolved => 'dissolved',
-      };
+    active => 'active',
+    pending => 'pending',
+    suspended => 'suspended',
+    dissolved => 'dissolved',
+  };
 }
 
 @immutable
@@ -78,20 +78,20 @@ class ClubModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'university_id': universityId,
-        'owner_id': ownerId,
-        'name': name,
-        'description': description,
-        'category': category,
-        'status': status.value,
-        'logo_url': logoUrl,
-        'banner_url': bannerUrl,
-        'health_score': healthScore,
-        'member_count': memberCount,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'university_id': universityId,
+    'owner_id': ownerId,
+    'name': name,
+    'description': description,
+    'category': category,
+    'status': status.value,
+    'logo_url': logoUrl,
+    'banner_url': bannerUrl,
+    'health_score': healthScore,
+    'member_count': memberCount,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
 
   ClubModel copyWith({
     String? id,

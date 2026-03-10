@@ -21,14 +21,11 @@ class VenueModel {
   final bool isAvailable;
 
   /// e.g. "Tutorial Room A101 · Block A"
-  String get displayName =>
-      building != null ? '$name · $building' : name;
+  String get displayName => building != null ? '$name · $building' : name;
 
   /// e.g. "Block A / A101"
-  String get locationInfo => [
-        if (building != null) building!,
-        if (room != null) room!,
-      ].join(' / ');
+  String get locationInfo =>
+      [if (building != null) building!, if (room != null) room!].join(' / ');
 
   factory VenueModel.fromJson(Map<String, dynamic> json) {
     return VenueModel(

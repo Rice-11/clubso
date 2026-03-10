@@ -35,21 +35,22 @@ class MomentPhotoModel {
       photoUrl: json['photo_url'] as String,
       isApproved: json['is_approved'] as bool? ?? false,
       uploadedAt: DateTime.parse(json['uploaded_at'] as String),
-      uploaderName: json['uploader_name'] as String? ??
-          uploader?['full_name'] as String?,
-      uploaderAvatarUrl: json['uploader_avatar_url'] as String? ??
+      uploaderName:
+          json['uploader_name'] as String? ?? uploader?['full_name'] as String?,
+      uploaderAvatarUrl:
+          json['uploader_avatar_url'] as String? ??
           uploader?['avatar_url'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'moment_bucket_id': momentBucketId,
-        'uploaded_by_id': uploadedById,
-        'photo_url': photoUrl,
-        'is_approved': isApproved,
-        'uploaded_at': uploadedAt.toIso8601String(),
-      };
+    'id': id,
+    'moment_bucket_id': momentBucketId,
+    'uploaded_by_id': uploadedById,
+    'photo_url': photoUrl,
+    'is_approved': isApproved,
+    'uploaded_at': uploadedAt.toIso8601String(),
+  };
 }
 
 @immutable
@@ -101,28 +102,27 @@ class MomentBucketModel {
       createdById: json['created_by_id'] as String,
       isEnabled: json['is_enabled'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
-      photos: (json['photos'] as List<dynamic>?)
-              ?.map((e) =>
-                  MomentPhotoModel.fromJson(e as Map<String, dynamic>))
+      photos:
+          (json['photos'] as List<dynamic>?)
+              ?.map((e) => MomentPhotoModel.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
-      eventTitle:
-          json['event_title'] as String? ?? event?['title'] as String?,
+      eventTitle: json['event_title'] as String? ?? event?['title'] as String?,
       eventEndTime: json['event_end_time'] != null
           ? DateTime.parse(json['event_end_time'] as String)
           : event?['end_time'] != null
-              ? DateTime.parse(event!['end_time'] as String)
-              : null,
+          ? DateTime.parse(event!['end_time'] as String)
+          : null,
       clubId: json['club_id'] as String? ?? event?['club_id'] as String?,
       clubName: json['club_name'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'event_id': eventId,
-        'created_by_id': createdById,
-        'is_enabled': isEnabled,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'event_id': eventId,
+    'created_by_id': createdById,
+    'is_enabled': isEnabled,
+    'created_at': createdAt.toIso8601String(),
+  };
 }

@@ -94,7 +94,9 @@ class UserProfileModel {
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
     dynamic rawStudent = json['student'];
     final student = rawStudent is List
-        ? (rawStudent.isNotEmpty ? rawStudent.first as Map<String, dynamic> : null)
+        ? (rawStudent.isNotEmpty
+              ? rawStudent.first as Map<String, dynamic>
+              : null)
         : rawStudent as Map<String, dynamic>?;
 
     final universityMap = student?['university'] as Map<String, dynamic>?;
@@ -128,15 +130,18 @@ class UserProfileModel {
       yearOfStudy: storedYear ?? calcYear,
       semester: storedSem ?? calcSem,
       portfolioUrl: student?['portfolio_url'] as String?,
-      interests: (json['interests'] as List<dynamic>?)
+      interests:
+          (json['interests'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
           [],
-      skillTags: (student?['skill_tags'] as List<dynamic>?)
+      skillTags:
+          (student?['skill_tags'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
           [],
-      showcaseBadgeIds: (json['showcase_badge_ids'] as List<dynamic>?)
+      showcaseBadgeIds:
+          (json['showcase_badge_ids'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
           [],
@@ -150,21 +155,21 @@ class UserProfileModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': profileId,
-        'user_id': userId,
-        'email': email,
-        'full_name': fullName,
-        'avatar_url': avatarUrl,
-        'phone_number': phoneNumber,
-        'bio': bio,
-        'university_id': universityId,
-        'interests': interests,
-        'showcase_badge_ids': showcaseBadgeIds,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-        'is_active': isActive,
-        'is_2fa_enabled': is2FAEnabled,
-      };
+    'id': profileId,
+    'user_id': userId,
+    'email': email,
+    'full_name': fullName,
+    'avatar_url': avatarUrl,
+    'phone_number': phoneNumber,
+    'bio': bio,
+    'university_id': universityId,
+    'interests': interests,
+    'showcase_badge_ids': showcaseBadgeIds,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+    'is_active': isActive,
+    'is_2fa_enabled': is2FAEnabled,
+  };
 
   UserProfileModel copyWith({
     String? profileId,

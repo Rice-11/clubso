@@ -68,8 +68,8 @@ abstract final class _Keys {
 
 final notificationPrefsProvider =
     NotifierProvider<NotificationPrefsNotifier, NotificationPrefsState>(
-  NotificationPrefsNotifier.new,
-);
+      NotificationPrefsNotifier.new,
+    );
 
 class NotificationPrefsNotifier extends Notifier<NotificationPrefsState> {
   @override

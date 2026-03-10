@@ -20,8 +20,7 @@ class PresenceMarkingScreen extends ConsumerStatefulWidget {
       _PresenceMarkingScreenState();
 }
 
-class _PresenceMarkingScreenState
-    extends ConsumerState<PresenceMarkingScreen> {
+class _PresenceMarkingScreenState extends ConsumerState<PresenceMarkingScreen> {
   final Set<String> _markedIds = {};
   bool _isSaving = false;
 
@@ -31,7 +30,9 @@ class _PresenceMarkingScreenState
       _isSaving = true;
     });
     try {
-      await EventRepository.instance.markPresence(registrationId: registrationId);
+      await EventRepository.instance.markPresence(
+        registrationId: registrationId,
+      );
     } catch (_) {
       setState(() => _markedIds.remove(registrationId));
       if (mounted) {
@@ -58,29 +59,38 @@ class _PresenceMarkingScreenState
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                    color: AppColors.brand, strokeWidth: 2),
+                  color: AppColors.brand,
+                  strokeWidth: 2,
+                ),
               ),
             ),
         ],
       ),
       body: regsAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-          child: Text('Failed to load registrations',
-              style: theme.textTheme.bodyLarge),
+          child: Text(
+            'Failed to load registrations',
+            style: theme.textTheme.bodyLarge,
+          ),
         ),
         data: (regs) {
           final eligible = regs
-              .where((r) =>
-                  r.status == RegistrationStatus.registered ||
-                  r.status == RegistrationStatus.attended)
+              .where(
+                (r) =>
+                    r.status == RegistrationStatus.registered ||
+                    r.status == RegistrationStatus.attended,
+              )
               .toList();
 
           if (eligible.isEmpty) {
             return const Center(
-              child: Text('No registrations to mark',
-                  style: TextStyle(color: AppColors.greyDark)),
+              child: Text(
+                'No registrations to mark',
+                style: TextStyle(color: AppColors.greyDark),
+              ),
             );
           }
 
@@ -88,8 +98,7 @@ class _PresenceMarkingScreenState
             itemCount: eligible.length,
             itemBuilder: (_, i) {
               final reg = eligible[i];
-              final isMarked = reg.hasCheckedIn ||
-                  _markedIds.contains(reg.id);
+              final isMarked = reg.hasCheckedIn || _markedIds.contains(reg.id);
 
               return ListTile(
                 leading: CircleAvatar(
@@ -104,31 +113,43 @@ class _PresenceMarkingScreenState
                               ? reg.studentName![0].toUpperCase()
                               : '?',
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.brand))
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.brand,
+                          ),
+                        )
                       : null,
                 ),
-                title: Text(reg.studentName ?? 'Student',
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-                subtitle: Text(reg.studentId ?? reg.studentEmail ?? '',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: AppColors.greyDark)),
+                title: Text(
+                  reg.studentName ?? 'Student',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  reg.studentId ?? reg.studentEmail ?? '',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
+                ),
                 trailing: isMarked
-                    ? const Icon(Icons.check_circle,
-                        color: AppColors.success)
+                    ? const Icon(Icons.check_circle, color: AppColors.success)
                     : FilledButton(
                         onPressed: () => _mark(reg.id),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.brand,
                           foregroundColor: AppColors.black,
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        child: const Text('Mark',
-                            style: TextStyle(fontSize: 12)),
+                        child: const Text(
+                          'Mark',
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ),
               );
             },

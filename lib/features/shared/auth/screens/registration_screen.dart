@@ -54,6 +54,20 @@ const _kInterests = [
 const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
 
+/// TAR UMT faculty list (used when the registered university is TAR UMT).
+/// Shown as a picker so the user selects rather than free-types.
+const _kFaculties = [
+  'Faculty of Accountancy, Finance and Business',
+  'Faculty of Applied Sciences and Computing',
+  'Faculty of Built Environment',
+  'Faculty of Communication and Creative Industries',
+  'Faculty of Engineering and Technology',
+  'Faculty of Liberal Arts and Social Sciences',
+  'Faculty of Pharmacy and Health Sciences',
+  'Centre for Extension and Continuing Education',
+  'Preparatory Centre for Science and Technology',
+];
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Step enum
 // ─────────────────────────────────────────────────────────────────────────────
@@ -91,6 +105,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   String _password = '';
   String _academicYear = '';
   String _semester = '';
+  String _faculty = '';
   String _programme = '';
   List<String> _interests = const [];
   String? _universityId;
@@ -106,7 +121,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _programmeCtrl = TextEditingController();
 
   bool _obscurePassword = true;
-  bool _obscureConfirm = true;
+  final bool _obscureConfirm = true;
 
   @override
   void initState() {
@@ -194,8 +209,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       _email = email;
 
       // 2. Check if this email already has an auth account.
-      final status =
-          await AuthRepository.instance.checkRegistrationStatus(email);
+      final status = await AuthRepository.instance.checkRegistrationStatus(
+        email,
+      );
 
       if (!mounted) return;
 
@@ -301,7 +317,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   static String? _validatePassword(String p) {
     if (p.length < 8) return 'Password must be at least 8 characters';
-    if (!RegExp(r'[A-Z]').hasMatch(p)) return 'Must include an uppercase letter';
+    if (!RegExp(r'[A-Z]').hasMatch(p)) {
+      return 'Must include an uppercase letter';
+    }
     if (!RegExp(r'[a-z]').hasMatch(p)) return 'Must include a lowercase letter';
     if (!RegExp(r'[0-9]').hasMatch(p)) return 'Must include a digit';
     if (!RegExp(r'[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\\/~`]').hasMatch(p)) {
@@ -312,7 +330,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   void _onAcademicNext() {
     _programme = _programmeCtrl.text.trim();
-    if (_academicYear.isEmpty || _semester.isEmpty || _programme.isEmpty) {
+    if (_academicYear.isEmpty ||
+        _semester.isEmpty ||
+        _faculty.isEmpty ||
+        _programme.isEmpty) {
       AppToast.showError(context, 'Please fill in all fields');
       return;
     }
@@ -360,11 +381,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     // Update profile with name, username, and interests.
     // username lives in the profile table — also stored in auth metadata below
     // for any code that reads it from userMetadata.
-    await client.from(Tables.profile).update({
-      'full_name': '$_firstName $_lastName',
-      'username': _username,
-      'interests': _interests,
-    }).eq('id', profileId);
+    await client
+        .from(Tables.profile)
+        .update({
+          'full_name': '$_firstName $_lastName',
+          'username': _username,
+          'interests': _interests,
+        })
+        .eq('id', profileId);
 
     // Upsert student record — handles both first-time and returning users who
     // may already have a partial student row from a previous attempt.
@@ -373,28 +397,22 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final semNum =
         int.tryParse(_semester.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1;
 
-    await client.from(Tables.student).upsert(
-      {
-        'profile_id': profileId,
-        'student_id_number': '',
-        'faculty': '',
-        'program': _programme,
-        'academic_year': yearNum,
-        'semester': semNum,
-        'university_id': _universityId,
-      },
-      onConflict: 'profile_id',
-    );
+    await client.from(Tables.student).upsert({
+      'profile_id': profileId,
+      'student_id_number': '',
+      'faculty': _faculty,
+      'program': _programme,
+      'academic_year': yearNum,
+      'semester': semNum,
+      'university_id': _universityId,
+    }, onConflict: 'profile_id');
 
     // Set password + mark registration complete in auth metadata.
     // This is the ONLY place the password is set, so it triggers exactly
     // one "password changed" email at the very end.
     await AuthRepository.instance.updateUser(
       password: _password,
-      data: {
-        'username': _username,
-        'registration_complete': true,
-      },
+      data: {'username': _username, 'registration_complete': true},
     );
   }
 
@@ -607,11 +625,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   Widget _buildAcademicStep() {
     return _StepLayout(
-      headline: 'Year • Semester\n• Major',
+      headline: 'Academic\nDetails',
       subtitleParts: const [
-        ('Recommend something you\'ll ', false),
-        ('vibe', true),
-        (' with', false),
+        ('Tell us about your ', false),
+        ('studies', true),
+        (' at your university.', false),
       ],
       children: [
         _DropdownField(
@@ -636,9 +654,20 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        _DropdownField(
+          hint: 'Faculty',
+          value: _faculty,
+          onTap: () => _showPicker(
+            'Faculty',
+            _kFaculties,
+            _faculty,
+            (v) => setState(() => _faculty = v),
+          ),
+        ),
+        const SizedBox(height: 12),
         _RegField(
           controller: _programmeCtrl,
-          hint: 'Major',
+          hint: 'Programme / Major',
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _onAcademicNext(),
@@ -670,8 +699,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                     : (List.of(_interests)..add(interest));
               }),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   color: selected ? AppColors.brand : Colors.transparent,
@@ -700,9 +731,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             onPressed: _isLoading ? null : _onInterestsDone,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              shape: const StadiumBorder(),
             ),
             child: _isLoading
                 ? const SizedBox(
@@ -837,10 +866,7 @@ class _RegField extends StatelessWidget {
         style: const TextStyle(fontSize: 15, color: AppColors.black),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(
-            fontSize: 14,
-            color: AppColors.greyDark,
-          ),
+          hintStyle: const TextStyle(fontSize: 14, color: AppColors.greyDark),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,

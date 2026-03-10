@@ -51,7 +51,10 @@ class _LeadershipTransferScreenState
         toProfileId: _selectedMemberId!,
       );
       if (mounted) {
-        AppToast.showSuccess(context, 'Leadership transfer initiated successfully');
+        AppToast.showSuccess(
+          context,
+          'Leadership transfer initiated successfully',
+        );
         context.pop();
       }
     } catch (e) {
@@ -80,18 +83,22 @@ class _LeadershipTransferScreenState
                 color: AppColors.warning.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                    color: AppColors.warning.withValues(alpha: 0.3)),
+                  color: AppColors.warning.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber_outlined,
-                      color: AppColors.warning),
+                  const Icon(
+                    Icons.warning_amber_outlined,
+                    color: AppColors.warning,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'This will transfer your president role to the selected member. This action requires 2FA verification.',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: AppColors.warning),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.warning,
+                      ),
                     ),
                   ),
                 ],
@@ -101,20 +108,31 @@ class _LeadershipTransferScreenState
           Expanded(
             child: membersAsync.when(
               loading: () => const Center(
-                  child: CircularProgressIndicator(color: AppColors.brand)),
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
               error: (e, _) => Center(
-                  child: Text('Failed to load members',
-                      style: theme.textTheme.bodyLarge)),
+                child: Text(
+                  'Failed to load members',
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
               data: (members) {
-                final eligible = members.where((m) =>
-                    m.profileId != profile?.profileId &&
-                    m.status == MembershipStatus.active).toList();
+                final eligible = members
+                    .where(
+                      (m) =>
+                          m.profileId != profile?.profileId &&
+                          m.status == MembershipStatus.active,
+                    )
+                    .toList();
 
                 if (eligible.isEmpty) {
                   return Center(
-                    child: Text('No eligible members to transfer to',
-                        style: theme.textTheme.bodyLarge
-                            ?.copyWith(color: AppColors.greyDark)),
+                    child: Text(
+                      'No eligible members to transfer to',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
                   );
                 }
 
@@ -136,21 +154,30 @@ class _LeadershipTransferScreenState
                                     ? m.memberName![0].toUpperCase()
                                     : '?',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.brand))
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.brand,
+                                ),
+                              )
                             : null,
                       ),
                       title: Text(m.memberName ?? 'Member'),
-                      subtitle: Text(m.role.displayName,
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.greyDark)),
+                      subtitle: Text(
+                        m.role.displayName,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.greyDark,
+                        ),
+                      ),
                       trailing: selected
-                          ? const Icon(Icons.check_circle,
-                              color: AppColors.brand)
+                          ? const Icon(
+                              Icons.check_circle,
+                              color: AppColors.brand,
+                            )
                           : null,
                       selected: selected,
-                      selectedTileColor:
-                          AppColors.brandLight.withValues(alpha: 0.3),
+                      selectedTileColor: AppColors.brandLight.withValues(
+                        alpha: 0.3,
+                      ),
                       onTap: () =>
                           setState(() => _selectedMemberId = m.profileId),
                     );
@@ -173,15 +200,19 @@ class _LeadershipTransferScreenState
                   disabledBackgroundColor: AppColors.grey,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: _isLoading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Transfer Leadership',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Transfer Leadership',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
               ),
             ),
           ),

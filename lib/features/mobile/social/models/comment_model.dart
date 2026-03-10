@@ -46,25 +46,27 @@ class CommentModel {
       authorId: json['author_id'] as String,
       content: json['content'] as String? ?? '',
       moderationStatus: ModerationStatus.fromString(
-          json['moderation_status'] as String? ?? 'approved'),
+        json['moderation_status'] as String? ?? 'approved',
+      ),
       isHidden: json['is_hidden'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
       authorName:
           json['author_name'] as String? ?? author?['full_name'] as String?,
-      authorAvatarUrl: json['author_avatar_url'] as String? ??
+      authorAvatarUrl:
+          json['author_avatar_url'] as String? ??
           author?['avatar_url'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'post_id': postId,
-        'author_id': authorId,
-        'content': content,
-        'moderation_status': moderationStatus.value,
-        'is_hidden': isHidden,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'post_id': postId,
+    'author_id': authorId,
+    'content': content,
+    'moderation_status': moderationStatus.value,
+    'is_hidden': isHidden,
+    'created_at': createdAt.toIso8601String(),
+  };
 
   CommentModel copyWith({
     String? id,

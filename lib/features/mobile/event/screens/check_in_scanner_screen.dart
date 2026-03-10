@@ -7,7 +7,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../../core/dev_tools_bar.dart';
 import '../../../../core/theme/theme.dart';
 import '../models/event_model.dart';
-import '../models/event_registration_model.dart';
 import '../repositories/event_repository.dart';
 
 class CheckInScannerScreen extends StatefulWidget {
@@ -50,8 +49,8 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
       _showOverlay(false, 'Invalid QR code');
       return;
     }
-    final scannedId = uri.pathSegments.firstOrNull;
-    if (scannedId == null || scannedId.isEmpty) {
+    final scannedStudentId = uri.pathSegments.firstOrNull;
+    if (scannedStudentId == null || scannedStudentId.isEmpty) {
       _showOverlay(false, 'Invalid QR code');
       return;
     }
@@ -59,9 +58,17 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
     setState(() => _isProcessing = true);
 
     try {
+      // QR encodes the university student ID number — resolve to profile UUID.
+      final profileId = await EventRepository.instance
+          .getProfileIdByStudentNumber(scannedStudentId);
+      if (profileId == null) {
+        _showOverlay(false, 'Student not found');
+        return;
+      }
+
       final reg = await EventRepository.instance.getMyRegistration(
         eventId: widget.eventId,
-        profileId: scannedId,
+        profileId: profileId,
       );
       if (reg == null) {
         _showOverlay(false, 'Not registered for this event');
@@ -100,14 +107,15 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
         actions: [
           if (kDebugMode)
             IconButton(
-              icon: const Icon(Icons.notifications_active_outlined,
-                  color: Colors.amber),
+              icon: const Icon(
+                Icons.notifications_active_outlined,
+                color: Colors.amber,
+              ),
               tooltip: 'DEV: Send notification',
               onPressed: () => showModalBottomSheet(
                 context: context,
                 shape: const RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(20)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                 ),
                 builder: (_) => const DevNotificationSheet(),
               ),
@@ -120,11 +128,9 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
                 context: context,
                 isScrollControlled: true,
                 shape: const RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(20)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                 ),
-                builder: (_) =>
-                    DevCheckInSheet(initialEventId: widget.eventId),
+                builder: (_) => DevCheckInSheet(initialEventId: widget.eventId),
               ),
             ),
           IconButton(
@@ -139,10 +145,7 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
       ),
       body: Stack(
         children: [
-          MobileScanner(
-            controller: _controller,
-            onDetect: _onDetect,
-          ),
+          MobileScanner(controller: _controller, onDetect: _onDetect),
           // Scan frame
           Center(
             child: Container(
@@ -161,8 +164,10 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
             right: 0,
             child: Center(
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black54,
                   borderRadius: BorderRadius.circular(20),
@@ -217,7 +222,11 @@ class _ResultOverlay extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: success ? AppColors.black : AppColors.white, size: 28),
+          Icon(
+            icon,
+            color: success ? AppColors.black : AppColors.white,
+            size: 28,
+          ),
           const SizedBox(width: 12),
           Text(
             message,

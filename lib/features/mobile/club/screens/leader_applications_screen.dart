@@ -46,13 +46,15 @@ class _LeaderApplicationsScreenState
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black),
+              backgroundColor: AppColors.brand,
+              foregroundColor: AppColors.black,
+            ),
             child: const Text('Approve'),
           ),
         ],
@@ -89,8 +91,9 @@ class _LeaderApplicationsScreenState
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               final text = controller.text.trim();
@@ -98,8 +101,9 @@ class _LeaderApplicationsScreenState
               Navigator.of(dialogContext).pop(text);
             },
             style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white),
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+            ),
             child: const Text('Reject'),
           ),
         ],
@@ -128,70 +132,82 @@ class _LeaderApplicationsScreenState
       appBar: AppBar(title: const Text('Applications')),
       body: state.isLoading && state.applications.isEmpty
           ? const Center(
-              child: CircularProgressIndicator(color: AppColors.brand))
+              child: CircularProgressIndicator(color: AppColors.brand),
+            )
           : state.errorMessage != null && state.applications.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.error_outline,
-                          size: 64, color: AppColors.danger),
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(
-                          state.errorMessage!,
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.greyDark),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () => ref
-                            .read(leaderApplicationsProvider.notifier)
-                            .load(widget.clubId),
-                        style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.brand,
-                            foregroundColor: AppColors.black),
-                        child: const Text('Retry'),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    size: 64,
+                    color: AppColors.danger,
                   ),
-                )
-              : state.applications.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.people_outline,
-                              size: 64, color: AppColors.grey),
-                          const SizedBox(height: 12),
-                          Text('No pending applications',
-                              style: theme.textTheme.bodyLarge
-                                  ?.copyWith(color: AppColors.greyDark)),
-                        ],
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      state.errorMessage!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.greyDark,
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () => ref
-                          .read(leaderApplicationsProvider.notifier)
-                          .load(widget.clubId),
-                      color: AppColors.brand,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: state.applications.length,
-                        itemBuilder: (_, i) {
-                          final app = state.applications[i];
-                          return _ApplicationReviewCard(
-                            app: app,
-                            onApprovePressed: () =>
-                                _handleApprove(app.id, app.applicantName),
-                            onRejectPressed: () => _handleReject(app.id),
-                          );
-                        },
-                      ),
+                      textAlign: TextAlign.center,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => ref
+                        .read(leaderApplicationsProvider.notifier)
+                        .load(widget.clubId),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.brand,
+                      foregroundColor: AppColors.black,
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          : state.applications.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.people_outline,
+                    size: 64,
+                    color: AppColors.grey,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No pending applications',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: () => ref
+                  .read(leaderApplicationsProvider.notifier)
+                  .load(widget.clubId),
+              color: AppColors.brand,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: state.applications.length,
+                itemBuilder: (_, i) {
+                  final app = state.applications[i];
+                  return _ApplicationReviewCard(
+                    app: app,
+                    onApprovePressed: () =>
+                        _handleApprove(app.id, app.applicantName),
+                    onRejectPressed: () => _handleReject(app.id),
+                  );
+                },
+              ),
+            ),
     );
   }
 }
@@ -233,8 +249,10 @@ class _ApplicationReviewCard extends StatelessWidget {
                               ? app.applicantName![0].toUpperCase()
                               : '?',
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.brand))
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.brand,
+                          ),
+                        )
                       : null,
                 ),
                 const SizedBox(width: 10),
@@ -242,13 +260,18 @@ class _ApplicationReviewCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(app.applicantName ?? 'Applicant',
-                          style: theme.textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.bold)),
                       Text(
-                          'Applied ${DateFormat('d MMM yyyy').format(app.appliedAt)}',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: AppColors.greyDark)),
+                        app.applicantName ?? 'Applicant',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'Applied ${DateFormat('d MMM yyyy').format(app.appliedAt)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -290,7 +313,8 @@ class _ApplicationReviewCard extends StatelessWidget {
                       foregroundColor: AppColors.danger,
                       side: const BorderSide(color: AppColors.danger),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: const Text('Reject'),
                   ),
@@ -303,7 +327,8 @@ class _ApplicationReviewCard extends StatelessWidget {
                       backgroundColor: AppColors.brand,
                       foregroundColor: AppColors.black,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: const Text('Approve'),
                   ),

@@ -46,7 +46,9 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
     final profile = ref.read(profileProvider).profile;
     if (profile == null) return;
 
-    final ok = await ref.read(clubApplyProvider.notifier).apply(
+    final ok = await ref
+        .read(clubApplyProvider.notifier)
+        .apply(
           clubId: widget.clubId,
           profileId: profile.profileId,
           reason: _reasonController.text.trim(),
@@ -68,7 +70,8 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
     final theme = Theme.of(context);
 
     ref.listen(clubApplyProvider, (prev, next) {
-      if (next.errorMessage != null && next.errorMessage != prev?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
         AppToast.showError(context, next.errorMessage!);
       }
     });
@@ -80,24 +83,31 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Why do you want to join?',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Why do you want to join?',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _reasonController,
               maxLines: 4,
               decoration: InputDecoration(
                 hintText: 'Tell us about yourself and why you want to join…',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 20),
 
-            Text('Skills & Tags',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Skills & Tags',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -107,9 +117,12 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
                     decoration: InputDecoration(
                       hintText: 'Add a skill tag',
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
                     onSubmitted: (_) => _addSkill(),
                   ),
@@ -118,8 +131,9 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
                 FilledButton(
                   onPressed: _addSkill,
                   style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand,
-                      foregroundColor: AppColors.black),
+                    backgroundColor: AppColors.brand,
+                    foregroundColor: AppColors.black,
+                  ),
                   child: const Text('Add'),
                 ),
               ],
@@ -140,9 +154,12 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
             ],
             const SizedBox(height: 20),
 
-            Text('Portfolio URL (optional)',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Portfolio URL (optional)',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _portfolioController,
@@ -150,8 +167,9 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
               decoration: InputDecoration(
                 hintText: 'https://…',
                 prefixIcon: const Icon(Icons.link),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 32),
@@ -165,16 +183,18 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
                   foregroundColor: AppColors.black,
                   disabledBackgroundColor: AppColors.grey,
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                  shape: const StadiumBorder(),
                 ),
                 child: state.isLoading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Submit Application',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Submit Application',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
               ),
             ),
           ],

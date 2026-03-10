@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/errors.dart';
+import '../../../../edge/tflite_moderator/moderator.dart';
 import '../models/club_application_model.dart';
 import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
@@ -31,7 +32,8 @@ class DiscoverClubsState {
   List<ClubModel> get filtered {
     if (searchQuery.isEmpty && selectedCategory == null) return clubs;
     return clubs.where((c) {
-      final matchesQuery = searchQuery.isEmpty ||
+      final matchesQuery =
+          searchQuery.isEmpty ||
           c.name.toLowerCase().contains(searchQuery.toLowerCase()) ||
           (c.description.toLowerCase().contains(searchQuery.toLowerCase()));
       final matchesCategory =
@@ -54,16 +56,17 @@ class DiscoverClubsState {
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       searchQuery: searchQuery ?? this.searchQuery,
-      selectedCategory:
-          clearCategory ? null : (selectedCategory ?? this.selectedCategory),
+      selectedCategory: clearCategory
+          ? null
+          : (selectedCategory ?? this.selectedCategory),
     );
   }
 }
 
 final discoverClubsProvider =
     NotifierProvider<DiscoverClubsNotifier, DiscoverClubsState>(
-  DiscoverClubsNotifier.new,
-);
+      DiscoverClubsNotifier.new,
+    );
 
 class DiscoverClubsNotifier extends Notifier<DiscoverClubsState> {
   ClubRepository get _repo => ClubRepository.instance;
@@ -97,8 +100,10 @@ class DiscoverClubsNotifier extends Notifier<DiscoverClubsState> {
 // Club detail
 // ─────────────────────────────────────────
 
-final clubDetailProvider =
-    FutureProvider.family<ClubModel, String>((ref, clubId) {
+final clubDetailProvider = FutureProvider.family<ClubModel, String>((
+  ref,
+  clubId,
+) {
   return ClubRepository.instance.getClub(clubId);
 });
 
@@ -131,8 +136,9 @@ class MyClubsState {
   }
 }
 
-final myClubsProvider =
-    NotifierProvider<MyClubsNotifier, MyClubsState>(MyClubsNotifier.new);
+final myClubsProvider = NotifierProvider<MyClubsNotifier, MyClubsState>(
+  MyClubsNotifier.new,
+);
 
 class MyClubsNotifier extends Notifier<MyClubsState> {
   ClubRepository get _repo => ClubRepository.instance;
@@ -157,14 +163,13 @@ class MyClubsNotifier extends Notifier<MyClubsState> {
 
 /// Returns only active memberships — used for feed filter tabs (max 3 shown).
 final myActiveMembershipsProvider =
-    FutureProvider.family<List<ClubMembershipModel>, String>(
-  (ref, profileId) async {
-    final all = await ClubRepository.instance.getMyMemberships(profileId);
-    return all
-        .where((m) => m.status == MembershipStatus.active)
-        .toList();
-  },
-);
+    FutureProvider.family<List<ClubMembershipModel>, String>((
+      ref,
+      profileId,
+    ) async {
+      final all = await ClubRepository.instance.getMyMemberships(profileId);
+      return all.where((m) => m.status == MembershipStatus.active).toList();
+    });
 
 // ─────────────────────────────────────────
 // My applications
@@ -172,20 +177,23 @@ final myActiveMembershipsProvider =
 
 final myApplicationsProvider =
     FutureProvider.family<List<ClubApplicationModel>, String>(
-  (ref, profileId) => ClubRepository.instance.getMyApplications(profileId),
-);
+      (ref, profileId) => ClubRepository.instance.getMyApplications(profileId),
+    );
 
 // ─────────────────────────────────────────
 // Membership for a specific club
 // ─────────────────────────────────────────
 
-final clubMembershipProvider = FutureProvider.family<ClubMembershipModel?,
-    ({String clubId, String profileId})>((ref, args) {
-  return ClubRepository.instance.getMembership(
-    clubId: args.clubId,
-    profileId: args.profileId,
-  );
-});
+final clubMembershipProvider =
+    FutureProvider.family<
+      ClubMembershipModel?,
+      ({String clubId, String profileId})
+    >((ref, args) {
+      return ClubRepository.instance.getMembership(
+        clubId: args.clubId,
+        profileId: args.profileId,
+      );
+    });
 
 // ─────────────────────────────────────────
 // Club members list (leader view)
@@ -193,8 +201,8 @@ final clubMembershipProvider = FutureProvider.family<ClubMembershipModel?,
 
 final clubMembersProvider =
     FutureProvider.family<List<ClubMembershipModel>, String>((ref, clubId) {
-  return ClubRepository.instance.getMembers(clubId);
-});
+      return ClubRepository.instance.getMembers(clubId);
+    });
 
 // ─────────────────────────────────────────
 // Leader: pending applications
@@ -227,8 +235,8 @@ class LeaderApplicationsState {
 
 final leaderApplicationsProvider =
     NotifierProvider<LeaderApplicationsNotifier, LeaderApplicationsState>(
-  LeaderApplicationsNotifier.new,
-);
+      LeaderApplicationsNotifier.new,
+    );
 
 class LeaderApplicationsNotifier extends Notifier<LeaderApplicationsState> {
   ClubRepository get _repo => ClubRepository.instance;
@@ -292,13 +300,16 @@ class LeaderApplicationsNotifier extends Notifier<LeaderApplicationsState> {
 
 /// Returns the pending/approved_pending_student application for [profileId]
 /// in [clubId], or null if none. Used for the C2 "Application Pending" check.
-final clubApplicationForClubProvider = FutureProvider.family<
-    ClubApplicationModel?, ({String clubId, String profileId})>((ref, args) {
-  return ClubRepository.instance.getApplicationForClub(
-    clubId: args.clubId,
-    profileId: args.profileId,
-  );
-});
+final clubApplicationForClubProvider =
+    FutureProvider.family<
+      ClubApplicationModel?,
+      ({String clubId, String profileId})
+    >((ref, args) {
+      return ClubRepository.instance.getApplicationForClub(
+        clubId: args.clubId,
+        profileId: args.profileId,
+      );
+    });
 
 // ─────────────────────────────────────────
 // Club documents
@@ -306,8 +317,8 @@ final clubApplicationForClubProvider = FutureProvider.family<
 
 final clubDocumentsProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String>(
-  (ref, clubId) => ClubRepository.instance.getDocuments(clubId),
-);
+      (ref, clubId) => ClubRepository.instance.getDocuments(clubId),
+    );
 
 // ─────────────────────────────────────────
 // Apply to club
@@ -338,8 +349,9 @@ class ClubApplyState {
   }
 }
 
-final clubApplyProvider =
-    NotifierProvider<ClubApplyNotifier, ClubApplyState>(ClubApplyNotifier.new);
+final clubApplyProvider = NotifierProvider<ClubApplyNotifier, ClubApplyState>(
+  ClubApplyNotifier.new,
+);
 
 class ClubApplyNotifier extends Notifier<ClubApplyState> {
   ClubRepository get _repo => ClubRepository.instance;
@@ -356,6 +368,18 @@ class ClubApplyNotifier extends Notifier<ClubApplyState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      if (reason != null && reason.trim().isNotEmpty) {
+        final modResult = await Moderator.moderateText(reason);
+        if (!modResult.isApproved) {
+          state = state.copyWith(
+            isLoading: false,
+            errorMessage:
+                'Your application couldn\'t be submitted. Please review the reason field and try again.',
+          );
+          return false;
+        }
+      }
+
       await _repo.applyToClub(
         clubId: clubId,
         profileId: profileId,

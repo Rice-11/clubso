@@ -29,8 +29,9 @@ enum BadgeCategory {
       'leadership' => leadership,
       'membership' => membership,
       'academic' => academic,
-      'arts & culture' || 'arts_and_culture' || 'arts_&_culture' =>
-        artsAndCulture,
+      'arts & culture' ||
+      'arts_and_culture' ||
+      'arts_&_culture' => artsAndCulture,
       'sports' => sports,
       'volunteering' => volunteering,
       'religious' => religious,
@@ -43,58 +44,58 @@ enum BadgeCategory {
   }
 
   String get value => switch (this) {
-        eventAttendance => 'event_attendance',
-        committeeService => 'committee_service',
-        clubAchievement => 'club_achievement',
-        systemMilestone => 'system_milestone',
-        leadership => 'leadership',
-        membership => 'membership',
-        academic => 'academic',
-        artsAndCulture => 'arts_and_culture',
-        sports => 'sports',
-        volunteering => 'volunteering',
-        religious => 'religious',
-        specialInterest => 'special_interest',
-        uniformBodies => 'uniform_bodies',
-        events => 'events',
-        milestone => 'milestone',
-      };
+    eventAttendance => 'event_attendance',
+    committeeService => 'committee_service',
+    clubAchievement => 'club_achievement',
+    systemMilestone => 'system_milestone',
+    leadership => 'leadership',
+    membership => 'membership',
+    academic => 'academic',
+    artsAndCulture => 'arts_and_culture',
+    sports => 'sports',
+    volunteering => 'volunteering',
+    religious => 'religious',
+    specialInterest => 'special_interest',
+    uniformBodies => 'uniform_bodies',
+    events => 'events',
+    milestone => 'milestone',
+  };
 
   String get displayLabel => switch (this) {
-        eventAttendance => 'Event Attendance',
-        committeeService => 'Committee Service',
-        clubAchievement => 'Club Achievement',
-        systemMilestone => 'Milestone',
-        leadership => 'Leadership',
-        membership => 'Membership',
-        academic => 'Academic',
-        artsAndCulture => 'Arts & Culture',
-        sports => 'Sports',
-        volunteering => 'Volunteering',
-        religious => 'Religious',
-        specialInterest => 'Special Interest',
-        uniformBodies => 'Uniform Bodies',
-        events => 'Events',
-        milestone => 'Milestone',
-      };
+    eventAttendance => 'Event Attendance',
+    committeeService => 'Committee Service',
+    clubAchievement => 'Club Achievement',
+    systemMilestone => 'Milestone',
+    leadership => 'Leadership',
+    membership => 'Membership',
+    academic => 'Academic',
+    artsAndCulture => 'Arts & Culture',
+    sports => 'Sports',
+    volunteering => 'Volunteering',
+    religious => 'Religious',
+    specialInterest => 'Special Interest',
+    uniformBodies => 'Uniform Bodies',
+    events => 'Events',
+    milestone => 'Milestone',
+  };
 
   String get emoji => switch (this) {
-        eventAttendance => '📅',
-        committeeService => '🛡️',
-        clubAchievement => '⭐',
-        systemMilestone => '🏅',
-        leadership => '👑',
-        membership => '🎓',
-        academic => '📚',
-        artsAndCulture => '🎭',
-        sports => '🏃',
-        volunteering => '🤝',
-        religious => '🕊️',
-        specialInterest => '💡',
-        uniformBodies => '🎖️',
-        events => '🎪',
-        milestone => '🏆',
-      };
+    eventAttendance => '📅',
+    committeeService => '🛡️',
+    clubAchievement => '⭐',
+    systemMilestone => '🏅',
+    leadership => '👑',
+    membership => '🎓',
+    academic => '📚',
+    artsAndCulture => '🎭',
+    sports => '🏃',
+    volunteering => '🤝',
+    religious => '🕊️',
+    specialInterest => '💡',
+    uniformBodies => '🎖️',
+    events => '🎪',
+    milestone => '🏆',
+  };
 }
 
 enum BadgeRarity {
@@ -113,11 +114,11 @@ enum BadgeRarity {
       };
 
   String get label => switch (this) {
-        common => 'Common',
-        rare => 'Rare',
-        epic => 'Epic',
-        legendary => 'Legendary',
-      };
+    common => 'Common',
+    rare => 'Rare',
+    epic => 'Epic',
+    legendary => 'Legendary',
+  };
 }
 
 @immutable
@@ -130,6 +131,7 @@ class BadgeModel {
     this.iconUrl,
     this.criteria,
     required this.createdAt,
+    this.isStackable = false,
   });
 
   final String id;
@@ -139,6 +141,7 @@ class BadgeModel {
   final String? iconUrl;
   final String? criteria;
   final DateTime createdAt;
+  final bool isStackable;
 
   factory BadgeModel.fromJson(Map<String, dynamic> json) {
     return BadgeModel(
@@ -149,18 +152,20 @@ class BadgeModel {
       iconUrl: json['icon_url'] as String?,
       criteria: json['criteria'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
+      isStackable: json['is_stackable'] as bool? ?? false,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'description': description,
-        'category': category.value,
-        'icon_url': iconUrl,
-        'criteria': criteria,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'description': description,
+    'category': category.value,
+    'icon_url': iconUrl,
+    'criteria': criteria,
+    'created_at': createdAt.toIso8601String(),
+    'is_stackable': isStackable,
+  };
 }
 
 @immutable
@@ -177,6 +182,8 @@ class EarnedBadgeModel {
     this.badgeIconUrl,
     this.badgeCategory,
     this.badgeRarity,
+    this.count = 1,
+    this.isStackable = false,
   });
 
   final String id;
@@ -193,6 +200,10 @@ class EarnedBadgeModel {
   final BadgeCategory? badgeCategory;
   final BadgeRarity? badgeRarity;
 
+  /// How many times this badge has been earned (stackable badges only).
+  final int count;
+  final bool isStackable;
+
   factory EarnedBadgeModel.fromJson(Map<String, dynamic> json) {
     final badge = json['badge'] as Map<String, dynamic>?;
 
@@ -200,11 +211,12 @@ class EarnedBadgeModel {
         json['profile_id'] as String? ?? json['student_id'] as String? ?? '';
     final rawDate =
         json['awarded_at'] as String? ?? json['earned_at'] as String?;
-    final awardedAt =
-        rawDate != null ? DateTime.parse(rawDate) : DateTime.now();
+    final awardedAt = rawDate != null
+        ? DateTime.parse(rawDate)
+        : DateTime.now();
 
-    final rawCategory = json['badge_category'] as String? ??
-        badge?['category'] as String?;
+    final rawCategory =
+        json['badge_category'] as String? ?? badge?['category'] as String?;
     final rawRarity =
         json['badge_rarity'] as String? ?? badge?['rarity'] as String?;
 
@@ -216,23 +228,26 @@ class EarnedBadgeModel {
       awardedForId: json['awarded_for_id'] as String?,
       awardedForType: json['awarded_for_type'] as String?,
       badgeName: json['badge_name'] as String? ?? badge?['name'] as String?,
-      badgeDescription: json['badge_description'] as String? ??
+      badgeDescription:
+          json['badge_description'] as String? ??
           badge?['description'] as String?,
       badgeIconUrl:
           json['badge_icon_url'] as String? ?? badge?['icon_url'] as String?,
-      badgeCategory:
-          rawCategory != null ? BadgeCategory.fromString(rawCategory) : null,
-      badgeRarity:
-          rawRarity != null ? BadgeRarity.fromString(rawRarity) : null,
+      badgeCategory: rawCategory != null
+          ? BadgeCategory.fromString(rawCategory)
+          : null,
+      badgeRarity: rawRarity != null ? BadgeRarity.fromString(rawRarity) : null,
+      count: json['count'] as int? ?? 1,
+      isStackable: badge?['is_stackable'] as bool? ?? false,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'badge_id': badgeId,
-        'profile_id': profileId,
-        'awarded_at': awardedAt.toIso8601String(),
-        'awarded_for_id': awardedForId,
-        'awarded_for_type': awardedForType,
-      };
+    'id': id,
+    'badge_id': badgeId,
+    'profile_id': profileId,
+    'awarded_at': awardedAt.toIso8601String(),
+    'awarded_for_id': awardedForId,
+    'awarded_for_type': awardedForType,
+  };
 }

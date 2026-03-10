@@ -23,7 +23,11 @@ abstract class AppToast {
   }
 
   static void _insert(
-      BuildContext context, String message, Color color, IconData icon) {
+    BuildContext context,
+    String message,
+    Color color,
+    IconData icon,
+  ) {
     final overlay = Overlay.of(context, rootOverlay: true);
     late OverlayEntry entry;
     entry = OverlayEntry(
@@ -117,8 +121,10 @@ class _ToastWidgetState extends State<_ToastWidget>
             child: GestureDetector(
               onTap: _dismiss,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 13,
+                ),
                 decoration: BoxDecoration(
                   color: widget.color,
                   borderRadius: BorderRadius.circular(100),

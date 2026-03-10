@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/errors/errors.dart';
+import '../../../../edge/tflite_moderator/moderator.dart';
 import '../models/comment_model.dart';
 import '../models/post_model.dart';
 import '../repositories/social_repository.dart';
@@ -33,6 +34,7 @@ class FeedState {
   final String? errorMessage;
   final int page;
   final bool hasMore;
+
   /// Club IDs the current user is an active member of. Used to include
   /// private posts from joined clubs while hiding others.
   final List<String> memberClubIds;
@@ -59,8 +61,9 @@ class FeedState {
   }
 }
 
-final feedProvider =
-    NotifierProvider<FeedNotifier, FeedState>(FeedNotifier.new);
+final feedProvider = NotifierProvider<FeedNotifier, FeedState>(
+  FeedNotifier.new,
+);
 
 class FeedNotifier extends Notifier<FeedState> {
   SocialRepository get _repo => SocialRepository.instance;
@@ -136,8 +139,10 @@ class FeedNotifier extends Notifier<FeedState> {
 // Post detail
 // ─────────────────────────────────────────
 
-final postDetailProvider =
-    FutureProvider.family<PostModel, String>((ref, postId) {
+final postDetailProvider = FutureProvider.family<PostModel, String>((
+  ref,
+  postId,
+) {
   return SocialRepository.instance.getPost(postId);
 });
 
@@ -174,8 +179,9 @@ class CommentsState {
   }
 }
 
-final commentsProvider =
-    NotifierProvider<CommentsNotifier, CommentsState>(CommentsNotifier.new);
+final commentsProvider = NotifierProvider<CommentsNotifier, CommentsState>(
+  CommentsNotifier.new,
+);
 
 class CommentsNotifier extends Notifier<CommentsState> {
   SocialRepository get _repo => SocialRepository.instance;
@@ -200,6 +206,16 @@ class CommentsNotifier extends Notifier<CommentsState> {
   }) async {
     state = state.copyWith(isSubmitting: true, clearError: true);
     try {
+      final modResult = await Moderator.moderateText(content);
+      if (!modResult.isApproved) {
+        state = state.copyWith(
+          isSubmitting: false,
+          errorMessage:
+              'Your comment couldn\'t be posted. Please review the content and try again.',
+        );
+        return false;
+      }
+
       final comment = await _repo.addComment(
         postId: postId,
         authorId: authorId,
@@ -271,8 +287,8 @@ class CreatePostState {
 
 final createPostProvider =
     NotifierProvider<CreatePostNotifier, CreatePostState>(
-  CreatePostNotifier.new,
-);
+      CreatePostNotifier.new,
+    );
 
 class CreatePostNotifier extends Notifier<CreatePostState> {
   SocialRepository get _repo => SocialRepository.instance;
@@ -293,10 +309,38 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      // ── Moderation ──────────────────────────────────────────────
+      // Check caption text (+ poll option JSON if present).
+      final textToCheck = contentJson != null
+          ? '$caption\n$contentJson'
+          : caption;
+      final textResult = await Moderator.moderateText(textToCheck);
+      if (!textResult.isApproved) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Your post couldn\'t be submitted. Please review the content and try again.',
+        );
+        return null;
+      }
+
       String? imageUrl;
 
-      // For gallery posts, upload all images and build content JSON
-      if (postType == PostType.gallery && galleryFiles != null && galleryFiles.isNotEmpty) {
+      // For gallery posts, scan each image then upload all.
+      if (postType == PostType.gallery &&
+          galleryFiles != null &&
+          galleryFiles.isNotEmpty) {
+        for (final file in galleryFiles) {
+          final imgResult = await Moderator.scanImage(file);
+          if (!imgResult.isApproved) {
+            state = state.copyWith(
+              isLoading: false,
+              errorMessage:
+                  'One or more images couldn\'t be uploaded. Please choose different images.',
+            );
+            return null;
+          }
+        }
         final urls = <String>[];
         for (final file in galleryFiles) {
           final tempId = const Uuid().v4();
@@ -306,12 +350,19 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
         imageUrl = urls.first; // Cover image
         contentJson = jsonEncode({'images': urls});
       } else if (imageFile != null) {
+        final imgResult = await Moderator.scanImage(imageFile);
+        if (!imgResult.isApproved) {
+          state = state.copyWith(
+            isLoading: false,
+            errorMessage:
+                'This image couldn\'t be uploaded. Please choose a different image.',
+          );
+          return null;
+        }
         final tempId = const Uuid().v4();
-        imageUrl = await _repo.uploadPostImage(
-          postId: tempId,
-          file: imageFile,
-        );
+        imageUrl = await _repo.uploadPostImage(postId: tempId, file: imageFile);
       }
+      // ── End moderation ──────────────────────────────────────────
 
       final post = await _repo.createPost(
         clubId: clubId,
@@ -339,18 +390,23 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
 /// Family key: `(clubId, isMember)`.
 /// Pass `isMember: true` when the viewer has an active membership so that
 /// private posts are included. Non-members only see public posts.
-final clubFeedProvider =
-    FutureProvider.family<List<PostModel>, (String, bool)>((ref, params) {
-  final (clubId, isMember) = params;
-  return SocialRepository.instance
-      .getClubFeed(clubId: clubId, isMember: isMember);
-});
+final clubFeedProvider = FutureProvider.family<List<PostModel>, (String, bool)>(
+  (ref, params) {
+    final (clubId, isMember) = params;
+    return SocialRepository.instance.getClubFeed(
+      clubId: clubId,
+      isMember: isMember,
+    );
+  },
+);
 
 // ─────────────────────────────────────────
 // Club comments moderation (leader)
 // ─────────────────────────────────────────
 
-final clubCommentsProvider =
-    FutureProvider.family<List<CommentModel>, String>((ref, clubId) {
+final clubCommentsProvider = FutureProvider.family<List<CommentModel>, String>((
+  ref,
+  clubId,
+) {
   return SocialRepository.instance.getClubComments(clubId);
 });

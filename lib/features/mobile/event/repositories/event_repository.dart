@@ -3,12 +3,15 @@ library;
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
+import '../../notification/models/notification_model.dart';
+import '../../notification/repositories/notification_repository.dart';
 import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../models/venue_model.dart';
@@ -36,12 +39,10 @@ class EventRepository {
     try {
       var query = _client
           .from(Tables.event)
-          .select(
-            '''
+          .select('''
             *,
             club:club(id, name, logo_url)
-            ''',
-          )
+            ''')
           .eq('university_id', universityId)
           .eq('status', 'published');
 
@@ -49,7 +50,9 @@ class EventRepository {
       if (eventType != null) query = query.eq('event_type', eventType.value);
       if (upcomingOnly) {
         query = query.gte(
-            'start_time', DateTime.now().toUtc().toIso8601String());
+          'start_time',
+          DateTime.now().toUtc().toIso8601String(),
+        );
       }
 
       final data = await query.order('start_time');
@@ -64,12 +67,10 @@ class EventRepository {
     try {
       final data = await _client
           .from(Tables.event)
-          .select(
-            '''
+          .select('''
             *,
             club:club(id, name, logo_url)
-            ''',
-          )
+            ''')
           .eq('id', eventId)
           .single();
 
@@ -101,20 +102,19 @@ class EventRepository {
 
   /// Returns events the student [profileId] has registered for.
   Future<List<EventRegistrationModel>> getMyRegistrations(
-      String profileId) async {
+    String profileId,
+  ) async {
     try {
       final data = await _client
           .from(Tables.eventRegistrations)
-          .select(
-            '''
+          .select('''
             *,
             event:event(
               id, title, start_time, end_time, status, event_type,
               venue_name, is_online, image_url,
               club:club(id, name, logo_url)
             )
-            ''',
-          )
+            ''')
           .eq('profile_id', profileId)
           .neq('status', 'cancelled')
           .order('registered_at', ascending: false);
@@ -122,6 +122,21 @@ class EventRepository {
       return (data as List)
           .map((e) => EventRegistrationModel.fromJson(e))
           .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Resolves a university-issued student ID number (e.g. "22WMR13405") to
+  /// the internal profile UUID. Returns null if not found.
+  Future<String?> getProfileIdByStudentNumber(String studentIdNumber) async {
+    try {
+      final data = await _client
+          .from(Tables.student)
+          .select('profile_id')
+          .eq('student_id_number', studentIdNumber)
+          .maybeSingle();
+      return data?['profile_id'] as String?;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -165,8 +180,10 @@ class EventRepository {
     }
 
     // Check existing registration
-    final existing =
-        await getMyRegistration(eventId: eventId, profileId: profileId);
+    final existing = await getMyRegistration(
+      eventId: eventId,
+      profileId: profileId,
+    );
     if (existing != null && existing.status != RegistrationStatus.cancelled) {
       throw BusinessRuleException('You are already registered for this event');
     }
@@ -219,7 +236,42 @@ class EventRepository {
   }
 
   /// Cancels the registration with [registrationId].
+  ///
+  /// Blocks cancellation if the event has already started (rule E4).
+  /// After cancellation, auto-promotes the next waitlisted registrant (if any)
+  /// and sends them a [NotificationType.waitlistPromotion] notification.
   Future<void> cancelRegistration(String registrationId) async {
+    // Fetch registration + event data to validate and get context.
+    late final String eventId;
+    late final String? eventTitle;
+    try {
+      final regData = await _client
+          .from(Tables.eventRegistrations)
+          .select('event_id, event:event(id, start_time, title)')
+          .eq('id', registrationId)
+          .single();
+
+      eventId = regData['event_id'] as String;
+      final eventRow = regData['event'] as Map<String, dynamic>?;
+      eventTitle = eventRow?['title'] as String?;
+
+      // Rule E4: block cancellation after event has started.
+      final startTimeStr = eventRow?['start_time'] as String?;
+      if (startTimeStr != null) {
+        final startTime = DateTime.parse(startTimeStr);
+        if (DateTime.now().toUtc().isAfter(startTime.toUtc())) {
+          throw const BusinessRuleException(
+            'You cannot cancel your registration after the event has started.',
+          );
+        }
+      }
+    } on BusinessRuleException {
+      rethrow;
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+
+    // Cancel the registration.
     try {
       await _client
           .from(Tables.eventRegistrations)
@@ -227,6 +279,60 @@ class EventRepository {
           .eq('id', registrationId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    }
+
+    // Auto-promote the next person on the waitlist.
+    try {
+      final waitlisted = await _client
+          .from(Tables.eventRegistrations)
+          .select('id, profile_id')
+          .eq('event_id', eventId)
+          .eq('status', 'waitlisted')
+          .order('waitlist_position')
+          .limit(1);
+
+      if (waitlisted.isEmpty) return;
+
+      final next = waitlisted.first;
+      final nextRegId = next['id'] as String;
+      final nextProfileId = next['profile_id'] as String;
+
+      // Promote to registered.
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({'status': 'registered', 'waitlist_position': null})
+          .eq('id', nextRegId);
+
+      // Renumber remaining waitlisted positions sequentially.
+      final remaining = await _client
+          .from(Tables.eventRegistrations)
+          .select('id')
+          .eq('event_id', eventId)
+          .eq('status', 'waitlisted')
+          .order('waitlist_position');
+
+      for (var i = 0; i < remaining.length; i++) {
+        await _client
+            .from(Tables.eventRegistrations)
+            .update({'waitlist_position': i + 1})
+            .eq('id', remaining[i]['id'] as String);
+      }
+
+      // Notify the promoted student (best-effort — never blocks the cancel).
+      await NotificationRepository.instance.sendNotification(
+        recipientProfileId: nextProfileId,
+        type: NotificationType.waitlistPromotion,
+        title: 'You\'re off the waitlist!',
+        body:
+            'A spot opened up in "${eventTitle ?? 'an event'}". '
+            'You\'re now registered.',
+        referenceId: eventId,
+        referenceType: 'event',
+      );
+    } catch (e) {
+      // Waitlist promotion / notification failure is non-fatal.
+      // The cancellation itself already succeeded.
+      debugPrint('[EventRepository] Waitlist promotion error: $e');
     }
   }
 
@@ -243,10 +349,12 @@ class EventRepository {
     required DateTime eventStart,
   }) async {
     final now = DateTime.now().toUtc();
-    final windowStart = eventStart
-        .subtract(Duration(minutes: AppConstants.checkInBufferBefore));
-    final windowEnd =
-        eventStart.add(Duration(minutes: AppConstants.checkInBufferAfter));
+    final windowStart = eventStart.subtract(
+      Duration(minutes: AppConstants.checkInBufferBefore),
+    );
+    final windowEnd = eventStart.add(
+      Duration(minutes: AppConstants.checkInBufferAfter),
+    );
 
     if (now.isBefore(windowStart) || now.isAfter(windowEnd)) {
       throw BusinessRuleException(
@@ -256,10 +364,13 @@ class EventRepository {
     }
 
     try {
-      await _client.from(Tables.eventRegistrations).update({
-        'status': 'attended',
-        'checked_in_at': now.toIso8601String(),
-      }).eq('id', registrationId);
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({
+            'status': 'attended',
+            'checked_in_at': now.toIso8601String(),
+          })
+          .eq('id', registrationId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -268,24 +379,55 @@ class EventRepository {
   /// DEV ONLY: Force check-in bypassing the time window restriction.
   Future<void> devForceCheckIn(String registrationId) async {
     try {
-      await _client.from(Tables.eventRegistrations).update({
-        'status': 'attended',
-        'checked_in_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', registrationId);
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({
+            'status': 'attended',
+            'checked_in_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', registrationId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
   }
 
   /// Manually marks presence for a volunteer event (leader/volunteer action).
-  Future<void> markPresence({
-    required String registrationId,
-  }) async {
+  Future<void> markPresence({required String registrationId}) async {
     try {
-      await _client.from(Tables.eventRegistrations).update({
-        'status': 'attended',
-        'checked_in_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', registrationId);
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({
+            'status': 'attended',
+            'checked_in_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', registrationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Waitlist (public — name + position only)
+  // ─────────────────────────────────────────
+
+  /// Returns the waitlisted registrations for [eventId] ordered by position.
+  ///
+  /// Used by students to see who is ahead of them and how long the queue is.
+  Future<List<EventRegistrationModel>> getEventWaitlist(String eventId) async {
+    try {
+      final data = await _client
+          .from(Tables.eventRegistrations)
+          .select('''
+            *,
+            profile:profile(id, full_name, avatar_url)
+            ''')
+          .eq('event_id', eventId)
+          .eq('status', 'waitlisted')
+          .order('waitlist_position');
+
+      return (data as List)
+          .map((e) => EventRegistrationModel.fromJson(e))
+          .toList();
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -297,17 +439,16 @@ class EventRepository {
 
   /// Returns all registrations for [eventId] (leader view).
   Future<List<EventRegistrationModel>> getEventRegistrations(
-      String eventId) async {
+    String eventId,
+  ) async {
     try {
       final data = await _client
           .from(Tables.eventRegistrations)
-          .select(
-            '''
+          .select('''
             *,
             profile:profile(id, full_name, avatar_url, email),
             student:student(student_id_number, faculty)
-            ''',
-          )
+            ''')
           .eq('event_id', eventId)
           .order('registered_at');
 
@@ -351,17 +492,21 @@ class EventRepository {
     required DateTime endTime,
   }) async {
     const bufferMins = 15;
-    final bufStart = startTime.toUtc()
-        .subtract(const Duration(minutes: bufferMins));
-    final bufEnd =
-        endTime.toUtc().add(const Duration(minutes: bufferMins));
+    final bufStart = startTime.toUtc().subtract(
+      const Duration(minutes: bufferMins),
+    );
+    final bufEnd = endTime.toUtc().add(const Duration(minutes: bufferMins));
     try {
       final data = await _client
           .from(Tables.event)
           .select('title')
           .eq('venue_id', venueId)
-          .inFilter('status',
-              ['pending_approval', 'approved', 'published', 'delayed'])
+          .inFilter('status', [
+            'pending_approval',
+            'approved',
+            'published',
+            'delayed',
+          ])
           .lt('start_time', bufEnd.toIso8601String())
           .gt('end_time', bufStart.toIso8601String());
       return (data as List).map((e) => e['title'] as String).toList();
@@ -504,25 +649,76 @@ class EventRepository {
     required String reason,
   }) async {
     try {
-      await _client.from(Tables.event).update({
-        'status': EventStatus.pendingApproval.value,
-        'delay_minutes': delayMinutes,
-        'delay_reason': reason,
-      }).eq('id', eventId);
+      await _client
+          .from(Tables.event)
+          .update({
+            'status': EventStatus.pendingApproval.value,
+            'delay_minutes': delayMinutes,
+            'delay_reason': reason,
+          })
+          .eq('id', eventId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
   }
 
-  /// Cancels an event.
-  Future<void> cancelEvent(String eventId) async {
+  /// Cancels an event and notifies all active registrants.
+  ///
+  /// [reason] is required (spec E15) and stored on the event row so it is
+  /// visible to admins and can be included in notification bodies.
+  Future<void> cancelEvent({
+    required String eventId,
+    required String reason,
+  }) async {
+    // Fetch event title and all active registrant profile IDs in one pass.
+    late final String eventTitle;
+    late final List<String> registrantProfileIds;
     try {
-      await _client
+      final eventRow = await _client
           .from(Tables.event)
-          .update({'status': EventStatus.cancelled.value})
-          .eq('id', eventId);
+          .select('title')
+          .eq('id', eventId)
+          .single();
+      eventTitle = eventRow['title'] as String? ?? 'Event';
+
+      final regs = await _client
+          .from(Tables.eventRegistrations)
+          .select('profile_id')
+          .eq('event_id', eventId)
+          .inFilter('status', ['registered', 'waitlisted']);
+
+      registrantProfileIds = (regs as List)
+          .map((r) => r['profile_id'] as String?)
+          .whereType<String>()
+          .toList();
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    }
+
+    // Persist the cancellation.
+    try {
+      await _client.from(Tables.event).update({
+        'status': EventStatus.cancelled.value,
+        'cancel_reason': reason,
+      }).eq('id', eventId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+
+    // Notify every active registrant (best-effort — failure is non-fatal).
+    for (final profileId in registrantProfileIds) {
+      try {
+        await NotificationRepository.instance.sendNotification(
+          recipientProfileId: profileId,
+          type: NotificationType.eventCancelled,
+          title: 'Event Cancelled',
+          body: '"$eventTitle" has been cancelled. Reason: $reason',
+          referenceId: eventId,
+          referenceType: 'event',
+        );
+      } catch (e) {
+        debugPrint('[EventRepository] Cancel notification failed: $e');
+      }
     }
   }
 
@@ -569,15 +765,13 @@ class EventRepository {
     try {
       return await _client
           .from(Tables.momentBucket)
-          .select(
-            '''
+          .select('''
             *,
             photos:moment_photos(
               *,
               uploader:profile!uploaded_by_id(id, full_name, avatar_url)
             )
-            ''',
-          )
+            ''')
           .eq('event_id', eventId)
           .maybeSingle();
     } on PostgrestException catch (e) {
@@ -687,9 +881,9 @@ class EventRepository {
     // Best-effort storage cleanup — non-fatal if it fails.
     if (storagePath != null) {
       try {
-        await SupabaseService.storage
-            .from(AppConstants.momentsBucket)
-            .remove([storagePath]);
+        await SupabaseService.storage.from(AppConstants.momentsBucket).remove([
+          storagePath,
+        ]);
       } catch (_) {}
     }
   }

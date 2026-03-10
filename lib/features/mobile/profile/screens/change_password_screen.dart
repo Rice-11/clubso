@@ -92,14 +92,17 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                 labelText: 'Current Password',
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
-                  icon: Icon(_isObscureCurrent
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined),
+                  icon: Icon(
+                    _isObscureCurrent
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
                   onPressed: () =>
                       setState(() => _isObscureCurrent = !_isObscureCurrent),
                 ),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -115,22 +118,25 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                 hintText: 'At least 8 characters',
                 prefixIcon: const Icon(Icons.lock_reset_outlined),
                 suffixIcon: IconButton(
-                  icon: Icon(_isObscureNew
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined),
+                  icon: Icon(
+                    _isObscureNew
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
                   onPressed: () =>
                       setState(() => _isObscureNew = !_isObscureNew),
                 ),
                 errorText: _newPasswordController.text.isNotEmpty
                     ? _newPasswordController.text.length < 8
-                        ? 'Password must be at least 8 characters'
-                        : _newPasswordController.text ==
+                          ? 'Password must be at least 8 characters'
+                          : _newPasswordController.text ==
                                 _currentPasswordController.text
-                            ? 'New password must differ from current password'
-                            : null
+                          ? 'New password must differ from current password'
+                          : null
                     : null,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -146,18 +152,22 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                 labelText: 'Confirm New Password',
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
-                  icon: Icon(_isObscureConfirm
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined),
+                  icon: Icon(
+                    _isObscureConfirm
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
                   onPressed: () =>
                       setState(() => _isObscureConfirm = !_isObscureConfirm),
                 ),
-                errorText: _confirmController.text.isNotEmpty &&
+                errorText:
+                    _confirmController.text.isNotEmpty &&
                         _confirmController.text != _newPasswordController.text
                     ? 'Passwords do not match'
                     : null,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -169,16 +179,18 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                 foregroundColor: AppColors.black,
                 disabledBackgroundColor: AppColors.grey,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                shape: const StadiumBorder(),
               ),
               child: _isLoading
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Change Password',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text(
+                      'Change Password',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
             ),
           ],
         ),

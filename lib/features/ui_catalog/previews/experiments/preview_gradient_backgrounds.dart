@@ -56,6 +56,12 @@ class PreviewGradientBackgrounds extends StatelessWidget {
       tag: 'NO DEPS',
       builder: _AuroraDemo.new,
     ),
+    _GradientOption(
+      title: 'ShaderGradient Replica',
+      subtitle: 'Animated water plane gradient with custom colors',
+      tag: 'NEW',
+      builder: _ShaderGradientReplicaDemo.new,
+    ),
   ];
 
   @override
@@ -268,107 +274,166 @@ class _FullScreenPreview extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Mock login card overlay (glassmorphic)
+// Mock login card overlay (glassmorphic) - Interactive & Stable Layout
 // ═══════════════════════════════════════════════════════════════════════════
 
-class _MockLoginCard extends StatelessWidget {
+class _MockLoginCard extends StatefulWidget {
+  @override
+  State<_MockLoginCard> createState() => _MockLoginCardState();
+}
+
+class _MockLoginCardState extends State<_MockLoginCard> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
+  String? _emailError;
+  String? _passwordError;
+  bool _obscurePassword = true;
+
+  void _submit() {
+    setState(() {
+      _emailError = _emailController.text.isEmpty ? 'Email is required' : null;
+      _passwordError = _passwordController.text.isEmpty
+          ? 'Password is required'
+          : null;
+    });
+
+    if (_emailError == null && _passwordError == null) {
+      setState(() => _isLoading = true);
+      // Simulate network request
+      Future.delayed(const Duration(seconds: 1), () {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            // Deliberately trigger an error to demonstrate layout stability
+            _emailError = 'Invalid credentials. Please try again.';
+          });
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
-          width: 320,
-          padding: const EdgeInsets.all(28),
+          width: 340,
+          padding: const EdgeInsets.all(32),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.15),
+            color: theme.scaffoldBackgroundColor.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+            border: Border.all(color: AppColors.grey.withValues(alpha: 0.5)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 Icons.account_balance_rounded,
                 size: 48,
-                color: Colors.white.withValues(alpha: 0.9),
+                color: AppColors.brandDark,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Text(
                 'Welcome back',
-                style: TextStyle(
-                  fontSize: 22,
+                style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.95),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text(
                 'Sign in to your CLUBSO account',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.white.withValues(alpha: 0.7),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.greyDark,
                 ),
               ),
-              const SizedBox(height: 24),
-              // Email field mock
-              Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
-                  ),
+              const SizedBox(height: 32),
+              // Email Field
+              TextFormField(
+                controller: _emailController,
+                decoration: InputDecoration(
+                  labelText: 'University Email',
+                  hintText: 'student@university.edu.my',
+                  prefixIcon: const Icon(Icons.email_outlined),
+                  // CRITICAL: Reserve space for error text to prevent layout shifts
+                  errorText: _emailError,
+                  helperText: _emailError == null ? ' ' : null,
                 ),
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Text(
-                  'student@university.edu.my',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.5),
-                  ),
-                ),
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 12),
-              // Password field mock
-              Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
+              // Password Field
+              TextFormField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
                   ),
+                  // CRITICAL: Reserve space for error text to prevent layout shifts
+                  errorText: _passwordError,
+                  helperText: _passwordError == null ? ' ' : null,
                 ),
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Text(
-                  '••••••••',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.5),
-                  ),
-                ),
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: 20),
-              // Button mock
-              Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'Sign In',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.95),
+              const SizedBox(height: 24),
+              // Submit Button
+              SizedBox(
+                width: double.infinity,
+                height: 52, // Standard Bottom CTA height
+                child: FilledButton(
+                  onPressed: _isLoading ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    backgroundColor: AppColors.brand,
+                    foregroundColor: AppColors.black,
+                    disabledBackgroundColor: AppColors.brand.withValues(
+                      alpha: 0.6,
+                    ),
+                    disabledForegroundColor: AppColors.black.withValues(
+                      alpha: 0.5,
+                    ),
                   ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.black,
+                          ),
+                        )
+                      : const Text(
+                          'Sign In',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -859,4 +924,29 @@ class _AuroraPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AuroraPainter old) => old.t != t;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 7. ShaderGradient.co Replica (mesh_gradient package)
+// ═══════════════════════════════════════════════════════════════════════════
+
+class _ShaderGradientReplicaDemo extends StatelessWidget {
+  const _ShaderGradientReplicaDemo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedMeshGradient(
+      colors: [
+        AppColors.brandLight, // Light Green
+        AppColors.white, // Off-white/Surface
+        AppColors.backgroundLight, // Pure white (or off-white)
+        AppColors.brandLight.withValues(alpha: 0.5), // Subtle light green
+      ],
+      options: AnimatedMeshGradientOptions(
+        speed: 0.3, // Much slower
+        frequency: 1.0, // Broader, less busy
+        amplitude: 10, // More subtle movement
+      ),
+    );
+  }
 }

@@ -12,29 +12,29 @@ enum NotificationType {
   emergencyAlert;
 
   static NotificationType fromString(String value) => switch (value) {
-        'event_reminder' => eventReminder,
-        'event_cancelled' => eventCancelled,
-        'event_delayed' => eventDelayed,
-        'application_approved' => applicationApproved,
-        'application_rejected' => applicationRejected,
-        'waitlist_promotion' => waitlistPromotion,
-        'badge_earned' => badgeEarned,
-        'announcement_posted' => announcementPosted,
-        'emergency_alert' => emergencyAlert,
-        _ => announcementPosted,
-      };
+    'event_reminder' => eventReminder,
+    'event_cancelled' => eventCancelled,
+    'event_delayed' => eventDelayed,
+    'application_approved' => applicationApproved,
+    'application_rejected' => applicationRejected,
+    'waitlist_promotion' => waitlistPromotion,
+    'badge_earned' => badgeEarned,
+    'announcement_posted' => announcementPosted,
+    'emergency_alert' => emergencyAlert,
+    _ => announcementPosted,
+  };
 
   String get value => switch (this) {
-        eventReminder => 'event_reminder',
-        eventCancelled => 'event_cancelled',
-        eventDelayed => 'event_delayed',
-        applicationApproved => 'application_approved',
-        applicationRejected => 'application_rejected',
-        waitlistPromotion => 'waitlist_promotion',
-        badgeEarned => 'badge_earned',
-        announcementPosted => 'announcement_posted',
-        emergencyAlert => 'emergency_alert',
-      };
+    eventReminder => 'event_reminder',
+    eventCancelled => 'event_cancelled',
+    eventDelayed => 'event_delayed',
+    applicationApproved => 'application_approved',
+    applicationRejected => 'application_rejected',
+    waitlistPromotion => 'waitlist_promotion',
+    badgeEarned => 'badge_earned',
+    announcementPosted => 'announcement_posted',
+    emergencyAlert => 'emergency_alert',
+  };
 }
 
 @immutable
@@ -111,17 +111,17 @@ class NotificationModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'recipient_id': recipientId,
-        'type': type.value,
-        'title': title,
-        'body': body,
-        'reference_id': referenceId,
-        'reference_type': referenceType,
-        'is_read': isRead,
-        'read_at': readAt?.toIso8601String(),
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'recipient_id': recipientId,
+    'type': type.value,
+    'title': title,
+    'body': body,
+    'reference_id': referenceId,
+    'reference_type': referenceType,
+    'is_read': isRead,
+    'read_at': readAt?.toIso8601String(),
+    'created_at': createdAt.toIso8601String(),
+  };
 
   NotificationModel copyWith({
     String? id,

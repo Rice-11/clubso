@@ -36,68 +36,64 @@ class ParticipationSummary {
 
 final participationSummaryProvider =
     FutureProvider.family<ParticipationSummary, String>((ref, profileId) async {
-  final client = SupabaseService.client;
+      final client = SupabaseService.client;
 
-  try {
-    // Fetch attended event registrations
-    final registrationData = await client
-        .from(Tables.eventRegistrations)
-        .select(
-          '''
+      try {
+        // Fetch attended event registrations
+        final registrationData = await client
+            .from(Tables.eventRegistrations)
+            .select('''
           *,
           event:event(
             id, title, start_time, end_time, event_type,
             club:club(id, name)
           )
-          ''',
-        )
-        .eq('profile_id', profileId)
-        .eq('status', 'attended')
-        .order('checked_in_at', ascending: false);
+          ''')
+            .eq('profile_id', profileId)
+            .eq('status', 'attended')
+            .order('checked_in_at', ascending: false);
 
-    final registrations = (registrationData as List)
-        .map((e) => EventRegistrationModel.fromJson(e))
-        .toList();
+        final registrations = (registrationData as List)
+            .map((e) => EventRegistrationModel.fromJson(e))
+            .toList();
 
-    // Count volunteer event hours (approximate: assume 2h per volunteer event)
-    final volunteerCount = registrations
-        .where((r) => r.eventType == 'volunteer')
-        .length;
+        // Count volunteer event hours (approximate: assume 2h per volunteer event)
+        final volunteerCount = registrations
+            .where((r) => r.eventType == 'volunteer')
+            .length;
 
-    // Fetch earned badges
-    final badgeData = await client
-        .from(Tables.earnedBadges)
-        .select(
-          '''
+        // Fetch earned badges
+        final badgeData = await client
+            .from(Tables.earnedBadges)
+            .select('''
           *,
           badge:badges(id, name, description, category, icon_url)
-          ''',
-        )
-        .eq('profile_id', profileId)
-        .order('earned_at', ascending: false);
+          ''')
+            .eq('profile_id', profileId)
+            .order('earned_at', ascending: false);
 
-    final badges = (badgeData as List)
-        .map((e) => EarnedBadgeModel.fromJson(e))
-        .toList();
+        final badges = (badgeData as List)
+            .map((e) => EarnedBadgeModel.fromJson(e))
+            .toList();
 
-    // Count active memberships
-    final membershipData = await client
-        .from(Tables.clubMemberships)
-        .select('id')
-        .eq('profile_id', profileId)
-        .eq('status', 'active')
-        .count(CountOption.exact);
+        // Count active memberships
+        final membershipData = await client
+            .from(Tables.clubMemberships)
+            .select('id')
+            .eq('profile_id', profileId)
+            .eq('status', 'active')
+            .count(CountOption.exact);
 
-    return ParticipationSummary(
-      eventsAttended: registrations
-          .where((r) => r.eventType == 'event')
-          .length,
-      volunteerHours: volunteerCount * 2,
-      clubsJoined: membershipData.count,
-      badgesEarned: badges,
-      registrations: registrations,
-    );
-  } on PostgrestException catch (e) {
-    throw NetworkException.serverError(e.message);
-  }
-});
+        return ParticipationSummary(
+          eventsAttended: registrations
+              .where((r) => r.eventType == 'event')
+              .length,
+          volunteerHours: volunteerCount * 2,
+          clubsJoined: membershipData.count,
+          badgesEarned: badges,
+          registrations: registrations,
+        );
+      } on PostgrestException catch (e) {
+        throw NetworkException.serverError(e.message);
+      }
+    });

@@ -354,10 +354,7 @@ class _ActionTile extends StatelessWidget {
 }
 
 class _NotificationsTile extends StatelessWidget {
-  const _NotificationsTile({
-    required this.unreadCount,
-    required this.onTap,
-  });
+  const _NotificationsTile({required this.unreadCount, required this.onTap});
 
   final int unreadCount;
   final VoidCallback onTap;
@@ -365,7 +362,10 @@ class _NotificationsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: const Icon(Icons.notifications_outlined, color: AppColors.greyDark),
+      leading: const Icon(
+        Icons.notifications_outlined,
+        color: AppColors.greyDark,
+      ),
       title: const Text('Notifications'),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

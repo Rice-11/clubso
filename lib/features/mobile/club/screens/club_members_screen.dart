@@ -62,8 +62,12 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
     final theme = Theme.of(context);
 
     final myMembershipAsync = profile != null
-        ? ref.watch(clubMembershipProvider(
-            (clubId: widget.clubId, profileId: profile.profileId)))
+        ? ref.watch(
+            clubMembershipProvider((
+              clubId: widget.clubId,
+              profileId: profile.profileId,
+            )),
+          )
         : null;
     final myMembership = myMembershipAsync?.asData?.value;
     final canManage = myMembership?.role.isLeadership == true;
@@ -72,10 +76,13 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
       appBar: AppBar(title: const Text('Members')),
       body: membersAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-          child: Text('Failed to load members',
-              style: theme.textTheme.bodyLarge),
+          child: Text(
+            'Failed to load members',
+            style: theme.textTheme.bodyLarge,
+          ),
         ),
         data: (members) {
           // Client-side filter by name or email.
@@ -91,8 +98,10 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
             children: [
               // ── Search bar ────────────────────────────────────────────
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 child: TextField(
                   controller: _searchController,
                   onChanged: (v) => setState(() => _query = v.trim()),
@@ -129,8 +138,9 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                       _query.isEmpty
                           ? '${members.length} member${members.length == 1 ? '' : 's'}'
                           : '${filtered.length} of ${members.length}',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: AppColors.greyDark),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
                     ),
                   ],
                 ),
@@ -144,8 +154,9 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                           _query.isEmpty
                               ? 'No members yet'
                               : 'No members match "$_query"',
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.greyDark),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
                         ),
                       )
                     : RefreshIndicator(
@@ -163,7 +174,8 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                                 backgroundColor: AppColors.brandLight,
                                 backgroundImage: m.memberAvatarUrl != null
                                     ? CachedNetworkImageProvider(
-                                        m.memberAvatarUrl!)
+                                        m.memberAvatarUrl!,
+                                      )
                                     : null,
                                 child: m.memberAvatarUrl == null
                                     ? Text(
@@ -171,31 +183,41 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                                             ? m.memberName![0].toUpperCase()
                                             : '?',
                                         style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            color: AppColors.brand))
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.brand,
+                                        ),
+                                      )
                                     : null,
                               ),
-                              title: Text(m.memberName ?? 'Member',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600)),
-                              subtitle: Text(m.memberEmail ?? '',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppColors.greyDark)),
+                              title: Text(
+                                m.memberName ?? 'Member',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                m.memberEmail ?? '',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppColors.greyDark,
+                                ),
+                              ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   _RoleChip(role: m.role),
                                   if (canManage &&
-                                      m.profileId !=
-                                          profile?.profileId) ...[
+                                      m.profileId != profile?.profileId) ...[
                                     const SizedBox(width: 4),
                                     IconButton(
-                                      icon: const Icon(Icons.more_vert,
-                                          color: AppColors.greyDark),
+                                      icon: const Icon(
+                                        Icons.more_vert,
+                                        color: AppColors.greyDark,
+                                      ),
                                       onPressed: () => _openManageSheet(
-                                          m,
-                                          myMembership!.role,
-                                          profile?.profileId),
+                                        m,
+                                        myMembership!.role,
+                                        profile?.profileId,
+                                      ),
                                     ),
                                   ],
                                 ],
@@ -224,16 +246,18 @@ class _RoleChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: (isLeader ? AppColors.brand : AppColors.grey)
-            .withValues(alpha: 0.15),
+        color: (isLeader ? AppColors.brand : AppColors.grey).withValues(
+          alpha: 0.15,
+        ),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         role.displayName,
         style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: isLeader ? AppColors.brandDark : AppColors.greyDark),
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: isLeader ? AppColors.brandDark : AppColors.greyDark,
+        ),
       ),
     );
   }

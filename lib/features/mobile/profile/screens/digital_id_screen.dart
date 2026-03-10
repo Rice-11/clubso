@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../notification/models/notification_model.dart';
@@ -46,8 +49,7 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
   Future<void> _restoreBrightness() async {
     try {
       if (_previousBrightness != null) {
-        await ScreenBrightness()
-            .setScreenBrightness(_previousBrightness!);
+        await ScreenBrightness().setScreenBrightness(_previousBrightness!);
       }
     } catch (_) {}
   }
@@ -65,14 +67,15 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
         actions: [
           if (kDebugMode && profile != null)
             IconButton(
-              icon: const Icon(Icons.notifications_active_outlined,
-                  color: Colors.amber),
+              icon: const Icon(
+                Icons.notifications_active_outlined,
+                color: Colors.amber,
+              ),
               tooltip: 'DEV: Send test notification',
               onPressed: () => showModalBottomSheet(
                 context: context,
                 shape: const RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(20)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                 ),
                 builder: (_) =>
                     _DevNotificationSheet(profileId: profile.profileId),
@@ -82,10 +85,9 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
       ),
       body: profile == null
           ? const Center(
-              child: CircularProgressIndicator(color: AppColors.brand))
-          : Center(
-              child: _IdCard(profile: profile),
-            ),
+              child: CircularProgressIndicator(color: AppColors.brand),
+            )
+          : Center(child: _IdCard(profile: profile)),
     );
   }
 }
@@ -106,9 +108,10 @@ class _IdCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-              color: AppColors.brand.withValues(alpha: 0.3),
-              blurRadius: 20,
-              spreadRadius: 2),
+            color: AppColors.brand.withValues(alpha: 0.3),
+            blurRadius: 20,
+            spreadRadius: 2,
+          ),
         ],
       ),
       child: Column(
@@ -119,8 +122,7 @@ class _IdCard extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             decoration: const BoxDecoration(
               color: AppColors.brand,
-              borderRadius:
-                  BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
             ),
             child: Row(
               children: [
@@ -129,7 +131,9 @@ class _IdCard extends StatelessWidget {
                 Text(
                   profile.universityName ?? 'University',
                   style: theme.textTheme.titleMedium?.copyWith(
-                      color: AppColors.black, fontWeight: FontWeight.bold),
+                    color: AppColors.black,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -154,9 +158,10 @@ class _IdCard extends StatelessWidget {
                               ? profile.fullName[0].toUpperCase()
                               : '?',
                           style: const TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.white),
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.white,
+                          ),
                         )
                       : null,
                 ),
@@ -167,9 +172,12 @@ class _IdCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(profile.fullName,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold)),
+                      Text(
+                        profile.fullName,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       if (profile.studentId.isNotEmpty)
                         _Field(label: 'Student ID', value: profile.studentId),
@@ -179,8 +187,9 @@ class _IdCard extends StatelessWidget {
                         _Field(label: 'Programme', value: profile.programme!),
                       if (profile.yearOfStudy != null)
                         _Field(
-                            label: 'Year',
-                            value: 'Year ${profile.yearOfStudy}'),
+                          label: 'Year',
+                          value: 'Year ${profile.yearOfStudy}',
+                        ),
                     ],
                   ),
                 ),
@@ -188,15 +197,17 @@ class _IdCard extends StatelessWidget {
             ),
           ),
 
-          // QR
+          // QR (or prompt if student ID not yet set)
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
-            child: QrImageView(
-              data: 'clubso://student/${profile.profileId}',
-              version: QrVersions.auto,
-              size: 140,
-              backgroundColor: AppColors.white,
-            ),
+            child: profile.studentId.isEmpty
+                ? _MissingStudentIdPrompt()
+                : QrImageView(
+                    data: 'clubso://student/${profile.studentId}',
+                    version: QrVersions.auto,
+                    size: 140,
+                    backgroundColor: AppColors.white,
+                  ),
           ),
 
           // Footer
@@ -204,13 +215,70 @@ class _IdCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: const BoxDecoration(
               color: AppColors.brandLight,
-              borderRadius:
-                  BorderRadius.vertical(bottom: Radius.circular(20)),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
             ),
             child: Center(
-              child: Text('CLUBSO · Student Card',
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: AppColors.brandDark)),
+              child: Text(
+                'CLUBSO · Student Card',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.brandDark,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown in place of the QR when the student hasn't set their university ID.
+class _MissingStudentIdPrompt extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 200,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.badge_outlined, color: AppColors.warning, size: 32),
+          const SizedBox(height: 8),
+          Text(
+            'University ID required',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.greyDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Add your student ID number to generate your check-in QR.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonal(
+            onPressed: () => context.pushNamed(RouteNames.editProfile),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.warning.withValues(alpha: 0.2),
+              foregroundColor: AppColors.greyDark,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              'Add Student ID',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -237,7 +305,9 @@ class _Field extends StatelessWidget {
             TextSpan(
               text: value,
               style: const TextStyle(
-                  color: AppColors.black, fontWeight: FontWeight.w600),
+                color: AppColors.black,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -261,18 +331,42 @@ class _DevNotificationSheet extends StatefulWidget {
 
 class _DevNotificationSheetState extends State<_DevNotificationSheet> {
   static const _types = [
-    (NotificationType.eventReminder, '📅', 'Event Reminder',
-        'Your event starts in 1 hour.'),
-    (NotificationType.applicationApproved, '✅', 'Application Approved',
-        'Your club application has been approved!'),
-    (NotificationType.applicationRejected, '❌', 'Application Rejected',
-        'Your club application was not successful this time.'),
-    (NotificationType.badgeEarned, '🏅', 'Badge Earned',
-        'You earned the First Steps badge!'),
-    (NotificationType.announcementPosted, '📣', 'Announcement',
-        'Your club just posted a new announcement.'),
-    (NotificationType.emergencyAlert, '🚨', 'Emergency Alert',
-        'This is a test emergency alert.'),
+    (
+      NotificationType.eventReminder,
+      '📅',
+      'Event Reminder',
+      'Your event starts in 1 hour.',
+    ),
+    (
+      NotificationType.applicationApproved,
+      '✅',
+      'Application Approved',
+      'Your club application has been approved!',
+    ),
+    (
+      NotificationType.applicationRejected,
+      '❌',
+      'Application Rejected',
+      'Your club application was not successful this time.',
+    ),
+    (
+      NotificationType.badgeEarned,
+      '🏅',
+      'Badge Earned',
+      'You earned the First Steps badge!',
+    ),
+    (
+      NotificationType.announcementPosted,
+      '📣',
+      'Announcement',
+      'Your club just posted a new announcement.',
+    ),
+    (
+      NotificationType.emergencyAlert,
+      '🚨',
+      'Emergency Alert',
+      'This is a test emergency alert.',
+    ),
   ];
 
   String? _sendingType;
@@ -318,18 +412,24 @@ class _DevNotificationSheetState extends State<_DevNotificationSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(children: [
-            const Icon(Icons.bug_report, size: 16, color: Colors.amber),
-            const SizedBox(width: 6),
-            Text('DEV — Send Test Notification',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-          ]),
+          Row(
+            children: [
+              const Icon(Icons.bug_report, size: 16, color: Colors.amber),
+              const SizedBox(width: 6),
+              Text(
+                'DEV — Send Test Notification',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 3),
           Text(
             'Delivers directly to your notification centre.',
-            style:
-                theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
           const SizedBox(height: 14),
           for (final (type, emoji, title, body) in _types)
@@ -342,10 +442,15 @@ class _DevNotificationSheetState extends State<_DevNotificationSheet> {
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.amber),
+                        strokeWidth: 2,
+                        color: Colors.amber,
+                      ),
                     )
-                  : const Icon(Icons.send_outlined,
-                      size: 18, color: AppColors.brandDark),
+                  : const Icon(
+                      Icons.send_outlined,
+                      size: 18,
+                      color: AppColors.brandDark,
+                    ),
               onTap: _sendingType != null
                   ? null
                   : () => _send(type, title, body),

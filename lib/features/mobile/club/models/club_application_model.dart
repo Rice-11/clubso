@@ -14,32 +14,32 @@ enum ApplicationStatus {
   expired;
 
   static ApplicationStatus fromString(String value) => switch (value) {
-        'pending' => pending,
-        'approved_pending_student' => approvedPendingStudent,
-        'accepted' => accepted,
-        'rejected_by_leader' => rejectedByLeader,
-        'rejected_by_student' => rejectedByStudent,
-        'expired' => expired,
-        _ => pending,
-      };
+    'pending' => pending,
+    'approved_pending_student' => approvedPendingStudent,
+    'accepted' => accepted,
+    'rejected_by_leader' => rejectedByLeader,
+    'rejected_by_student' => rejectedByStudent,
+    'expired' => expired,
+    _ => pending,
+  };
 
   String get value => switch (this) {
-        pending => 'pending',
-        approvedPendingStudent => 'approved_pending_student',
-        accepted => 'accepted',
-        rejectedByLeader => 'rejected_by_leader',
-        rejectedByStudent => 'rejected_by_student',
-        expired => 'expired',
-      };
+    pending => 'pending',
+    approvedPendingStudent => 'approved_pending_student',
+    accepted => 'accepted',
+    rejectedByLeader => 'rejected_by_leader',
+    rejectedByStudent => 'rejected_by_student',
+    expired => 'expired',
+  };
 
   String get displayLabel => switch (this) {
-        pending => 'Pending Review',
-        approvedPendingStudent => 'Awaiting Your Response',
-        accepted => 'Accepted',
-        rejectedByLeader => 'Not Accepted',
-        rejectedByStudent => 'Declined',
-        expired => 'Expired',
-      };
+    pending => 'Pending Review',
+    approvedPendingStudent => 'Awaiting Your Response',
+    accepted => 'Accepted',
+    rejectedByLeader => 'Not Accepted',
+    rejectedByStudent => 'Declined',
+    expired => 'Expired',
+  };
 
   bool get isActive => this == pending || this == approvedPendingStudent;
   bool get isTerminal =>
@@ -108,8 +108,7 @@ class ClubApplicationModel {
   final String? applicantStudentId;
 
   bool get isExpired =>
-      status == ApplicationStatus.pending &&
-      DateTime.now().isAfter(expiresAt);
+      status == ApplicationStatus.pending && DateTime.now().isAfter(expiresAt);
 
   ApplicationStatus get effectiveStatus =>
       isExpired ? ApplicationStatus.expired : status;
@@ -123,9 +122,11 @@ class ClubApplicationModel {
       clubId: json['club_id'] as String,
       applicantProfileId: json['profile_id'] as String? ?? '',
       status: ApplicationStatus.fromString(
-          json['status'] as String? ?? 'pending'),
+        json['status'] as String? ?? 'pending',
+      ),
       reason: json['reason'] as String? ?? '',
-      skillTags: (json['skill_tags'] as List<dynamic>?)
+      skillTags:
+          (json['skill_tags'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
           [],
@@ -141,9 +142,10 @@ class ClubApplicationModel {
           json['club_logo_url'] as String? ?? club?['logo_url'] as String?,
       clubCategory:
           json['club_category'] as String? ?? club?['category'] as String?,
-      applicantName: json['applicant_name'] as String? ??
-          profile?['full_name'] as String?,
-      applicantAvatarUrl: json['applicant_avatar_url'] as String? ??
+      applicantName:
+          json['applicant_name'] as String? ?? profile?['full_name'] as String?,
+      applicantAvatarUrl:
+          json['applicant_avatar_url'] as String? ??
           profile?['avatar_url'] as String?,
       applicantEmail:
           json['applicant_email'] as String? ?? profile?['email'] as String?,
@@ -152,18 +154,18 @@ class ClubApplicationModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'club_id': clubId,
-        'applicant_profile_id': applicantProfileId,
-        'status': status.value,
-        'reason': reason,
-        'skill_tags': skillTags,
-        'portfolio_url': portfolioUrl,
-        'rejection_reason': rejectionReason,
-        'applied_at': appliedAt.toIso8601String(),
-        'reviewed_at': reviewedAt?.toIso8601String(),
-        'expires_at': expiresAt.toIso8601String(),
-      };
+    'id': id,
+    'club_id': clubId,
+    'applicant_profile_id': applicantProfileId,
+    'status': status.value,
+    'reason': reason,
+    'skill_tags': skillTags,
+    'portfolio_url': portfolioUrl,
+    'rejection_reason': rejectionReason,
+    'applied_at': appliedAt.toIso8601String(),
+    'reviewed_at': reviewedAt?.toIso8601String(),
+    'expires_at': expiresAt.toIso8601String(),
+  };
 
   ClubApplicationModel copyWith({
     String? id,

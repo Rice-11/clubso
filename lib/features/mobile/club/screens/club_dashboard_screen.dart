@@ -23,7 +23,8 @@ class ClubDashboardScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Club Dashboard')),
       body: clubAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
           child: Text('Failed to load club', style: theme.textTheme.bodyLarge),
         ),
@@ -32,9 +33,12 @@ class ClubDashboardScreen extends ConsumerWidget {
           children: [
             _HealthCard(club: club),
             const SizedBox(height: 16),
-            Text('Management',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Management',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             _DashboardTile(
               icon: Icons.people_outlined,
@@ -73,9 +77,12 @@ class ClubDashboardScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Text('Events',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Events',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             _DashboardTile(
               icon: Icons.event_note_outlined,
@@ -88,9 +95,12 @@ class ClubDashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             if (club.status == ClubStatus.active) ...[
-              Text('Leadership',
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                'Leadership',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 8),
               _DashboardTile(
                 icon: Icons.swap_horiz,
@@ -120,8 +130,8 @@ class _HealthCard extends StatelessWidget {
     final color = score >= 70
         ? AppColors.success
         : score >= 40
-            ? AppColors.warning
-            : AppColors.danger;
+        ? AppColors.warning
+        : AppColors.danger;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -144,11 +154,14 @@ class _HealthCard extends StatelessWidget {
                   backgroundColor: color.withValues(alpha: 0.2),
                   valueColor: AlwaysStoppedAnimation(color),
                 ),
-                Text('$score',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: color)),
+                Text(
+                  '$score',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
               ],
             ),
           ),
@@ -157,17 +170,18 @@ class _HealthCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Club Health Score',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.bold)),
+                Text(
+                  'Club Health Score',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
                 Text(
                   score >= 70
                       ? 'Excellent — Keep it up!'
                       : score >= 40
-                          ? 'Moderate — Host more events'
-                          : 'Low — Needs attention',
+                      ? 'Moderate — Host more events'
+                      : 'Low — Needs attention',
                   style: TextStyle(fontSize: 12, color: color),
                 ),
               ],
@@ -206,16 +220,18 @@ class _DashboardTile extends StatelessWidget {
           ),
           child: Icon(icon, color: AppColors.brandDark, size: 20),
         ),
-        title: Text(title,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: AppColors.greyDark)),
+        title: Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+        ),
         trailing: const Icon(Icons.chevron_right, color: AppColors.grey),
         onTap: onTap,
       ),

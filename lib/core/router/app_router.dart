@@ -48,6 +48,7 @@ import 'package:clubso/features/mobile/event/screens/create_event_screen.dart';
 import 'package:clubso/features/mobile/event/screens/check_in_scanner_screen.dart';
 import 'package:clubso/features/mobile/event/screens/event_registrations_screen.dart';
 import 'package:clubso/features/mobile/event/screens/event_delay_screen.dart';
+import 'package:clubso/features/mobile/event/screens/event_cancel_screen.dart';
 import 'package:clubso/features/mobile/event/screens/presence_marking_screen.dart';
 import 'package:clubso/features/mobile/event/screens/my_events_screen.dart';
 import 'package:clubso/features/mobile/event/screens/club_events_screen.dart';
@@ -115,6 +116,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(navBlockedProvider, (_, _) => notifier.notify());
   ref.listen(pendingTwoFactorEmailProvider, (_, _) => notifier.notify());
 
+  // Re-evaluate when the profile loads or clears. Without this, the router
+  // evaluates on cold start / session restore BEFORE profileProvider has
+  // finished its async load, which causes registered users to be redirected
+  // to /register because profileComplete reads as false (profile still null).
+  ref.listen<ProfileState>(profileProvider, (prev, next) {
+    if (prev?.profile != next.profile) notifier.notify();
+  });
+
   return GoRouter(
     initialLocation: RoutePaths.home,
     debugLogDiagnostics: true,
@@ -173,6 +182,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
 
         if (isLoggedIn) {
+          // Don't evaluate the registration guard while profileProvider is still
+          // performing its initial async fetch. Seeded/test accounts lack the
+          // registration_complete metadata flag, so the only reliable check is
+          // profileComplete — but that requires the profile to have loaded first.
+          // Without this guard those accounts flash /register on every cold
+          // start. The profileProvider listener (above) re-triggers this redirect
+          // as soon as isLoading flips to false.
+          final profileState = ref.read(profileProvider);
+          if (profileState.isLoading && profileState.profile == null) {
+            return null;
+          }
+
           // Registration is complete if the metadata flag is set OR the profile
           // already has a student record (fallback for accounts created before
           // the wizard was implemented).
@@ -184,7 +205,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           final isRegistered = metaComplete || profileComplete;
 
           // Incomplete registration — send to /register (unless already there).
-          if (!isRegistered && path != RoutePaths.register && !isMaintenancePath) {
+          if (!isRegistered &&
+              path != RoutePaths.register &&
+              !isMaintenancePath) {
             return RoutePaths.register;
           }
 
@@ -511,7 +534,17 @@ final routerProvider = Provider<GoRouter>((ref) {
             name: RouteNames.eventDelay,
             builder: (context, state) {
               final eventId = state.pathParameters['id']!;
-              return EventDelayScreen(eventId: eventId);
+              final clubId = state.extra as String? ?? '';
+              return EventDelayScreen(eventId: eventId, clubId: clubId);
+            },
+          ),
+          GoRoute(
+            path: 'cancel',
+            name: RouteNames.eventCancel,
+            builder: (context, state) {
+              final eventId = state.pathParameters['id']!;
+              final clubId = state.extra as String? ?? '';
+              return EventCancelScreen(eventId: eventId, clubId: clubId);
             },
           ),
           GoRoute(
@@ -626,8 +659,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       final profile = ref.read(profileProvider).profile;
       if (profile != null) {
         ref.read(notificationsProvider.notifier).load(profile.profileId);
-        NotificationRepository.instance
-            .checkAndSendEventReminders(profile.profileId);
+        NotificationRepository.instance.checkAndSendEventReminders(
+          profile.profileId,
+        );
       }
     });
   }
@@ -639,8 +673,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       if (next.profile != null &&
           prev?.profile?.profileId != next.profile?.profileId) {
         ref.read(notificationsProvider.notifier).load(next.profile!.profileId);
-        NotificationRepository.instance
-            .checkAndSendEventReminders(next.profile!.profileId);
+        NotificationRepository.instance.checkAndSendEventReminders(
+          next.profile!.profileId,
+        );
       }
     });
 

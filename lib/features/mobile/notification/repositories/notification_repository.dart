@@ -25,14 +25,12 @@ class NotificationRepository {
     try {
       final data = await _client
           .from(Tables.notificationRecipient)
-          .select(
-            '''
+          .select('''
             *,
             notification:notification(
               id, type, title, content, reference_id, reference_type, created_at
             )
-            ''',
-          )
+            ''')
           .eq('profile_id', profileId)
           .order('created_at', ascending: false);
 

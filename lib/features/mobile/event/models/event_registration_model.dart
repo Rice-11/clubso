@@ -7,26 +7,26 @@ enum RegistrationStatus {
   attended;
 
   static RegistrationStatus fromString(String value) => switch (value) {
-        'registered' => registered,
-        'waitlisted' => waitlisted,
-        'cancelled' => cancelled,
-        'attended' => attended,
-        _ => registered,
-      };
+    'registered' => registered,
+    'waitlisted' => waitlisted,
+    'cancelled' => cancelled,
+    'attended' => attended,
+    _ => registered,
+  };
 
   String get value => switch (this) {
-        registered => 'registered',
-        waitlisted => 'waitlisted',
-        cancelled => 'cancelled',
-        attended => 'attended',
-      };
+    registered => 'registered',
+    waitlisted => 'waitlisted',
+    cancelled => 'cancelled',
+    attended => 'attended',
+  };
 
   String get displayLabel => switch (this) {
-        registered => 'Registered',
-        waitlisted => 'Waitlisted',
-        cancelled => 'Cancelled',
-        attended => 'Attended',
-      };
+    registered => 'Registered',
+    waitlisted => 'Waitlisted',
+    cancelled => 'Cancelled',
+    attended => 'Attended',
+  };
 
   bool get isActive => this == registered || this == waitlisted;
 }
@@ -102,24 +102,24 @@ class EventRegistrationModel {
       eventId: json['event_id'] as String,
       profileId: json['profile_id'] as String,
       status: RegistrationStatus.fromString(
-          json['status'] as String? ?? 'registered'),
+        json['status'] as String? ?? 'registered',
+      ),
       registeredAt: DateTime.parse(json['registered_at'] as String),
       checkedInAt: json['checked_in_at'] != null
           ? DateTime.parse(json['checked_in_at'] as String)
           : null,
       waitlistPosition: json['waitlist_position'] as int?,
-      eventTitle:
-          json['event_title'] as String? ?? event?['title'] as String?,
+      eventTitle: json['event_title'] as String? ?? event?['title'] as String?,
       eventStartTime: json['event_start_time'] != null
           ? DateTime.parse(json['event_start_time'] as String)
           : event?['start_time'] != null
-              ? DateTime.parse(event!['start_time'] as String)
-              : null,
+          ? DateTime.parse(event!['start_time'] as String)
+          : null,
       eventEndTime: json['event_end_time'] != null
           ? DateTime.parse(json['event_end_time'] as String)
           : event?['end_time'] != null
-              ? DateTime.parse(event!['end_time'] as String)
-              : null,
+          ? DateTime.parse(event!['end_time'] as String)
+          : null,
       eventImageUrl:
           json['event_image_url'] as String? ?? event?['image_url'] as String?,
       eventType:
@@ -127,27 +127,29 @@ class EventRegistrationModel {
       clubName: json['club_name'] as String? ?? club?['name'] as String?,
       clubLogoUrl:
           json['club_logo_url'] as String? ?? club?['logo_url'] as String?,
-      studentName: json['student_name'] as String? ??
-          profile?['full_name'] as String?,
-      studentAvatarUrl: json['student_avatar_url'] as String? ??
+      studentName:
+          json['student_name'] as String? ?? profile?['full_name'] as String?,
+      studentAvatarUrl:
+          json['student_avatar_url'] as String? ??
           profile?['avatar_url'] as String?,
       studentEmail:
           json['student_email'] as String? ?? profile?['email'] as String?,
       // student_id_number from the joined student row (display ID like "24WMR10907")
-      studentId: studentRow?['student_id_number'] as String? ??
+      studentId:
+          studentRow?['student_id_number'] as String? ??
           json['student_id_number'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'event_id': eventId,
-        'profile_id': profileId,
-        'status': status.value,
-        'registered_at': registeredAt.toIso8601String(),
-        'checked_in_at': checkedInAt?.toIso8601String(),
-        'waitlist_position': waitlistPosition,
-      };
+    'id': id,
+    'event_id': eventId,
+    'profile_id': profileId,
+    'status': status.value,
+    'registered_at': registeredAt.toIso8601String(),
+    'checked_in_at': checkedInAt?.toIso8601String(),
+    'waitlist_position': waitlistPosition,
+  };
 
   EventRegistrationModel copyWith({
     String? id,

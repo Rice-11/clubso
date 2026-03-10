@@ -22,10 +22,13 @@ class EventRegistrationsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Registrations')),
       body: regsAsync.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand)),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         error: (e, _) => Center(
-          child: Text('Failed to load registrations',
-              style: theme.textTheme.bodyLarge),
+          child: Text(
+            'Failed to load registrations',
+            style: theme.textTheme.bodyLarge,
+          ),
         ),
         data: (regs) {
           final registered = regs
@@ -41,8 +44,7 @@ class EventRegistrationsScreen extends ConsumerWidget {
           return ListView(
             children: [
               if (registered.isNotEmpty) ...[
-                _SectionHeader(
-                    title: 'Registered', count: registered.length),
+                _SectionHeader(title: 'Registered', count: registered.length),
                 ...registered.map((r) => _RegTile(reg: r)),
               ],
               if (attended.isNotEmpty) ...[
@@ -50,8 +52,7 @@ class EventRegistrationsScreen extends ConsumerWidget {
                 ...attended.map((r) => _RegTile(reg: r)),
               ],
               if (waitlisted.isNotEmpty) ...[
-                _SectionHeader(
-                    title: 'Waitlist', count: waitlisted.length),
+                _SectionHeader(title: 'Waitlist', count: waitlisted.length),
                 ...waitlisted.map((r) => _RegTile(reg: r)),
               ],
             ],
@@ -72,13 +73,13 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Text('$title ($count)',
-          style: Theme.of(context)
-              .textTheme
-              .labelLarge
-              ?.copyWith(
-                  color: AppColors.greyDark,
-                  fontWeight: FontWeight.bold)),
+      child: Text(
+        '$title ($count)',
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: AppColors.greyDark,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 }
@@ -104,16 +105,21 @@ class _RegTile extends StatelessWidget {
                     ? reg.studentName![0].toUpperCase()
                     : '?',
                 style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.brand,
-                    fontSize: 12))
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brand,
+                  fontSize: 12,
+                ),
+              )
             : null,
       ),
-      title: Text(reg.studentName ?? 'Student',
-          style: theme.textTheme.bodyMedium),
-      subtitle: Text(reg.studentId ?? reg.studentEmail ?? '',
-          style:
-              theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark)),
+      title: Text(
+        reg.studentName ?? 'Student',
+        style: theme.textTheme.bodyMedium,
+      ),
+      subtitle: Text(
+        reg.studentId ?? reg.studentEmail ?? '',
+        style: theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+      ),
       trailing: reg.hasCheckedIn
           ? const Icon(Icons.check_circle, color: AppColors.success, size: 20)
           : null,

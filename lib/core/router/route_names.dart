@@ -115,6 +115,9 @@ abstract final class RouteNames {
   /// Event delay screen.
   static const String eventDelay = 'event-delay';
 
+  /// Event cancel screen.
+  static const String eventCancel = 'event-cancel';
+
   /// Presence marking screen (volunteer events).
   static const String presenceMarking = 'presence-marking';
 
@@ -237,6 +240,7 @@ abstract final class RoutePaths {
   static const String createEvent = '/event/create';
   static const String eventRegistrations = '/event/:id/registrations';
   static const String eventDelay = '/event/:id/delay';
+  static const String eventCancel = '/event/:id/cancel';
   static const String presenceMarking = '/event/:id/presence';
   static const String myEvents = '/my-events';
   static const String momentBucket = '/event/:id/moments';

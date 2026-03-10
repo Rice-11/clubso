@@ -63,28 +63,31 @@ class _DiscoverEventsTabState extends ConsumerState<DiscoverEventsTab>
         Expanded(
           child: state.isLoading && state.events.isEmpty
               ? const Center(
-                  child: CircularProgressIndicator(color: AppColors.brand))
+                  child: CircularProgressIndicator(color: AppColors.brand),
+                )
               : state.events.isEmpty
-                  ? const Center(
-                      child: Text('No events found',
-                          style: TextStyle(color: AppColors.greyDark)))
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        final profile = ref.read(profileProvider).profile;
-                        if (profile != null) {
-                          await ref
-                              .read(discoverEventsProvider.notifier)
-                              .load(profile.universityId);
-                        }
-                      },
-                      color: AppColors.brand,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: state.events.length,
-                        itemBuilder: (_, i) =>
-                            _EventCard(event: state.events[i]),
-                      ),
-                    ),
+              ? const Center(
+                  child: Text(
+                    'No events found',
+                    style: TextStyle(color: AppColors.greyDark),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: () async {
+                    final profile = ref.read(profileProvider).profile;
+                    if (profile != null) {
+                      await ref
+                          .read(discoverEventsProvider.notifier)
+                          .load(profile.universityId);
+                    }
+                  },
+                  color: AppColors.brand,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: state.events.length,
+                    itemBuilder: (_, i) => _EventCard(event: state.events[i]),
+                  ),
+                ),
         ),
       ],
     );
@@ -143,52 +146,70 @@ class _EventCard extends StatelessWidget {
                       if (isVolunteer)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.info.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text('Volunteer',
-                              style: TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.info,
-                                  fontWeight: FontWeight.bold)),
+                          child: const Text(
+                            'Volunteer',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppColors.info,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       if (event.status == EventStatus.delayed) ...[
                         const SizedBox(width: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.warning.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text('Delayed',
-                              style: TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.warning,
-                                  fontWeight: FontWeight.bold)),
+                          child: const Text(
+                            'Delayed',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppColors.warning,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ],
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(event.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(
+                    event.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.access_time,
-                          size: 12, color: AppColors.greyDark),
+                      const Icon(
+                        Icons.access_time,
+                        size: 12,
+                        color: AppColors.greyDark,
+                      ),
                       const SizedBox(width: 4),
                       Text(
-                        DateFormat('E, d MMM · HH:mm')
-                            .format(event.startTime.toLocal()),
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: AppColors.greyDark),
+                        DateFormat(
+                          'E, d MMM · HH:mm',
+                        ).format(event.startTime.toLocal()),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
                       ),
                     ],
                   ),
@@ -196,15 +217,21 @@ class _EventCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined,
-                            size: 12, color: AppColors.greyDark),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 12,
+                          color: AppColors.greyDark,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
-                          child: Text(event.venueName!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.greyDark)),
+                          child: Text(
+                            event.venueName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.greyDark,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -213,17 +240,21 @@ class _EventCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(event.clubName ?? '',
-                          style: theme.textTheme.labelSmall
-                              ?.copyWith(color: AppColors.brandDark)),
+                      Text(
+                        event.clubName ?? '',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: AppColors.brandDark,
+                        ),
+                      ),
                       Text(
                         event.isFull
                             ? 'Full'
                             : '${event.availableSpots} spots left',
                         style: theme.textTheme.labelSmall?.copyWith(
-                            color: event.isFull
-                                ? AppColors.danger
-                                : AppColors.success),
+                          color: event.isFull
+                              ? AppColors.danger
+                              : AppColors.success,
+                        ),
                       ),
                     ],
                   ),

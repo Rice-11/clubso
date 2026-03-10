@@ -9,9 +9,10 @@ import '../../../../core/widgets/app_toast.dart';
 import '../providers/providers.dart';
 
 class EventDelayScreen extends ConsumerStatefulWidget {
-  const EventDelayScreen({super.key, required this.eventId});
+  const EventDelayScreen({super.key, required this.eventId, this.clubId = ''});
 
   final String eventId;
+  final String clubId;
 
   @override
   ConsumerState<EventDelayScreen> createState() => _EventDelayScreenState();
@@ -30,8 +31,11 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
   }
 
   Future<void> _submit() async {
-    final ok = await ref.read(eventActionProvider.notifier).delay(
+    final ok = await ref
+        .read(eventActionProvider.notifier)
+        .delay(
           eventId: widget.eventId,
+          clubId: widget.clubId,
           delayMinutes: _delayMinutes,
           reason: _reasonController.text.trim().isEmpty
               ? null
@@ -39,8 +43,10 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
         );
 
     if (ok && mounted) {
-      AppToast.showSuccess(context,
-          'Event delayed by $_delayMinutes minutes. Registrants notified.');
+      AppToast.showSuccess(
+        context,
+        'Event delayed by $_delayMinutes minutes. Registrants notified.',
+      );
       context.pop();
     }
   }
@@ -51,7 +57,8 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
     final theme = Theme.of(context);
 
     ref.listen(eventActionProvider, (prev, next) {
-      if (next.errorMessage != null && next.errorMessage != prev?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
         AppToast.showError(context, next.errorMessage!);
       }
     });
@@ -63,9 +70,12 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Delay Duration',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Delay Duration',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -74,13 +84,12 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
                 return FilterChip(
                   label: Text('$mins min'),
                   selected: selected,
-                  onSelected: (_) =>
-                      setState(() => _delayMinutes = mins),
+                  onSelected: (_) => setState(() => _delayMinutes = mins),
                   selectedColor: AppColors.brandLight,
                   checkmarkColor: AppColors.brandDark,
                   side: BorderSide(
-                      color:
-                          selected ? AppColors.brand : AppColors.grey),
+                    color: selected ? AppColors.brand : AppColors.grey,
+                  ),
                 );
               }).toList(),
             ),
@@ -96,8 +105,7 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
                     divisions: 23,
                     label: '$_delayMinutes min',
                     activeColor: AppColors.brand,
-                    onChanged: (v) =>
-                        setState(() => _delayMinutes = v.round()),
+                    onChanged: (v) => setState(() => _delayMinutes = v.round()),
                   ),
                 ),
                 SizedBox(
@@ -105,16 +113,20 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
                   child: Text(
                     '$_delayMinutes min',
                     style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.brandDark),
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.brandDark,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 20),
-            Text('Reason (optional)',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Reason (optional)',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _reasonController,
@@ -122,7 +134,8 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
               decoration: InputDecoration(
                 hintText: 'e.g. Speaker running late',
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -134,14 +147,16 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.notifications_outlined,
-                      color: AppColors.info, size: 18),
+                  Icon(
+                    Icons.notifications_outlined,
+                    color: AppColors.info,
+                    size: 18,
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'All registered attendees will be notified of the delay.',
-                      style:
-                          TextStyle(fontSize: 12, color: AppColors.info),
+                      style: TextStyle(fontSize: 12, color: AppColors.info),
                     ),
                   ),
                 ],
@@ -158,15 +173,19 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
                   disabledBackgroundColor: AppColors.grey,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: state.isLoading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Delay Event & Notify',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Delay Event & Notify',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
               ),
             ),
           ],
