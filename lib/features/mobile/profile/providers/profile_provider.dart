@@ -85,10 +85,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
     String? phoneNumber,
     String? bio,
     List<String>? interests,
-    String? faculty,
-    String? program,
+    String? studentIdNumber,
     List<String>? skillTags,
     String? portfolioUrl,
+    int? yearOfStudy,
+    int? semester,
   }) async {
     final current = state.profile;
     if (current == null) return false;
@@ -113,10 +114,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
         phoneNumber: phoneNumber,
         bio: bio,
         interests: interests,
-        faculty: faculty,
-        program: program,
+        studentIdNumber: studentIdNumber,
         skillTags: skillTags,
         portfolioUrl: portfolioUrl,
+        yearOfStudy: yearOfStudy,
+        semester: semester,
       );
       state = state.copyWith(isLoading: false, profile: updated);
       return true;

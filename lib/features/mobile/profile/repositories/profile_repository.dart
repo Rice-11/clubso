@@ -84,10 +84,11 @@ class ProfileRepository {
     String? bio,
     List<String>? interests,
     // Student fields
-    String? faculty,
-    String? program,
+    String? studentIdNumber,
     List<String>? skillTags,
     String? portfolioUrl,
+    int? yearOfStudy,
+    int? semester,
   }) async {
     try {
       // ── profile table ────────────────────────────────────────────────────────
@@ -104,30 +105,12 @@ class ProfileRepository {
           .eq('id', profileId);
 
       // ── student table ────────────────────────────────────────────────────────
-      // Re-calculate academic year/semester from the original enrolment date.
-      final studentRow = await _client
-          .from(Tables.student)
-          .select('created_at')
-          .eq('profile_id', profileId)
-          .single();
-
-      final enrolledAt = DateTime.tryParse(
-        studentRow['created_at'] as String? ?? '',
-      );
-      int? calcYear, calcSem;
-      if (enrolledAt != null) {
-        final months = DateTime.now().difference(enrolledAt).inDays ~/ 30;
-        calcYear = (months ~/ 12).clamp(0, 9) + 1;
-        calcSem = ((months % 12) ~/ 4).clamp(0, 2) + 1;
-      }
-
       final studentUpdates = <String, dynamic>{
-        if (faculty != null) 'faculty': faculty,
-        if (program != null) 'program': program,
+        if (studentIdNumber != null) 'student_id_number': studentIdNumber,
         if (skillTags != null) 'skill_tags': skillTags,
         if (portfolioUrl != null) 'portfolio_url': portfolioUrl,
-        if (calcYear != null) 'academic_year': calcYear,
-        if (calcSem != null) 'semester': calcSem,
+        if (yearOfStudy != null) 'academic_year': yearOfStudy,
+        if (semester != null) 'semester': semester,
       };
       if (studentUpdates.isNotEmpty) {
         await _client

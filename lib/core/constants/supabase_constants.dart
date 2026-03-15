@@ -106,6 +106,9 @@ abstract final class Tables {
   /// Post type lookup table.
   static const String postTypes = 'post_types';
 
+  /// Poll votes — one row per (voter, post).
+  static const String postVotes = 'post_votes';
+
   // ============================================================
   // Gamification Domain (3 tables)
   // ============================================================

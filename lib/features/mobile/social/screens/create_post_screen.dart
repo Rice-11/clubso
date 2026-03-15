@@ -11,6 +11,7 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/post_model.dart';
 import '../providers/social_providers.dart';
+import '../widgets/pin_confirmation_sheet.dart';
 
 class CreatePostScreen extends ConsumerStatefulWidget {
   const CreatePostScreen({
@@ -32,6 +33,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   final _captionController = TextEditingController();
   PostType _postType = PostType.announcement;
   PostVisibility _visibility = PostVisibility.public;
+  bool _isPinned = false;
 
   // Single image (announcement / update)
   File? _selectedImage;
@@ -278,6 +280,42 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 );
               }).toList(),
             ),
+            const SizedBox(height: 16),
+
+            // Pin toggle
+            Container(
+              decoration: BoxDecoration(
+                color: _isPinned
+                    ? AppColors.brand.withValues(alpha: 0.08)
+                    : theme.cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _isPinned
+                      ? AppColors.brand.withValues(alpha: 0.4)
+                      : AppColors.grey,
+                ),
+              ),
+              child: SwitchListTile(
+                title: Row(
+                  children: [
+                    Icon(
+                      _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      size: 18,
+                      color: _isPinned ? AppColors.brand : AppColors.greyDark,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Pin this post'),
+                  ],
+                ),
+                subtitle: const Text('Pinned posts appear at the top of the feed'),
+                value: _isPinned,
+                onChanged: (v) => setState(() => _isPinned = v),
+                activeColor: AppColors.brand,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -418,15 +456,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       return;
     }
 
-    String? contentJson;
-
-    // Gallery: must have at least 1 image
     if (_postType == PostType.gallery && _galleryImages.isEmpty) {
       AppToast.showInfo(context, 'Add at least one photo for a gallery post');
       return;
     }
 
-    // Poll: must have at least 2 non-empty options
+    String? contentJson;
     if (_postType == PostType.poll) {
       final options = _pollControllers
           .map((c) => c.text.trim())
@@ -441,6 +476,23 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       });
     }
 
+    if (_isPinned) {
+      // Show the pin confirmation sheet so existing pins can be managed.
+      await PinConfirmationSheet.show(
+        context,
+        clubId: widget.clubId,
+        onConfirmPin: () => _doCreate(contentJson: contentJson, isPinned: true),
+      );
+    } else {
+      await _doCreate(contentJson: contentJson, isPinned: false);
+    }
+  }
+
+  Future<void> _doCreate({
+    required bool isPinned,
+    String? contentJson,
+  }) async {
+    final caption = _captionController.text.trim();
     final post = await ref
         .read(createPostProvider.notifier)
         .create(
@@ -453,6 +505,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           imageFile: _postType != PostType.gallery ? _selectedImage : null,
           galleryFiles: _postType == PostType.gallery ? _galleryImages : null,
           contentJson: contentJson,
+          isPinned: isPinned,
         );
 
     if (post != null && mounted) {

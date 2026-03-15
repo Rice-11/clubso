@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../club/providers/providers.dart';
 import '../models/event_model.dart';
 import '../models/venue_model.dart';
 import '../providers/providers.dart';
@@ -229,6 +230,55 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(createEventProvider);
     final theme = Theme.of(context);
+
+    // ── Role guard: committee and above only ─────────────────────────────
+    final profile = ref.watch(profileProvider).profile;
+    final membershipAsync = profile != null
+        ? ref.watch(
+            clubMembershipProvider((
+              clubId: widget.clubId,
+              profileId: profile.profileId,
+            )),
+          )
+        : null;
+    final membership = membershipAsync?.asData?.value;
+    final isLoading = membershipAsync == null ||
+        (membershipAsync.isLoading && membership == null);
+    final canCreate = membership?.role.canManageClub ?? false;
+
+    if (isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator(color: AppColors.brand)),
+      );
+    }
+    if (!canCreate) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Create Event')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.lock_outline,
+                  size: 56,
+                  color: AppColors.greyDark,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Committee members and above can create events.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     ref.listen(createEventProvider, (prev, next) {
       if (next.errorMessage != null &&

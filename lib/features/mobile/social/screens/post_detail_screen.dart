@@ -11,6 +11,7 @@ import '../../profile/providers/profile_provider.dart';
 import '../models/post_model.dart';
 import '../models/report_model.dart';
 import '../providers/social_providers.dart';
+import '../widgets/poll_vote_section.dart';
 import '../widgets/report_sheet.dart';
 
 class PostDetailScreen extends ConsumerStatefulWidget {
@@ -266,6 +267,12 @@ class _PostBody extends StatelessWidget {
               fit: BoxFit.cover,
             ),
           ),
+        ],
+        // Poll options
+        if (post.postType == PostType.poll &&
+            post.pollOptions.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          PollVoteSection(post: post),
         ],
         const SizedBox(height: 12),
         Row(

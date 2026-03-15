@@ -11,7 +11,9 @@ import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/ai_config.dart';
+import '../../club/models/club_model.dart';
 import '../../club/providers/club_providers.dart';
+import '../../club/repositories/club_repository.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../models/chat_models.dart';
 import '../repositories/chat_repository.dart';
@@ -66,9 +68,23 @@ final chatProvider = NotifierProvider<ChatNotifier, ChatState>(
 class ChatNotifier extends Notifier<ChatState> {
   ChatRepository get _repo => ChatRepository.instance;
 
+  /// Active clubs at the current user's university.
+  /// Populated on init and refreshed when the user's university changes
+  /// (e.g. after switching accounts). All AI recommendations are constrained
+  /// to this list — any club marker not in here is stripped before storage.
+  List<ClubModel> _cachedUniversityClubs = [];
+
   @override
   ChatState build() {
-    // Load session from local storage on first build
+    // When the signed-in user's university changes (login / account switch),
+    // reload the club catalog so recommendations stay scoped to their uni.
+    ref.listen<ProfileState>(profileProvider, (prev, next) {
+      if (next.profile != null &&
+          next.profile?.universityId != prev?.profile?.universityId) {
+        _loadUniversityClubs();
+      }
+    });
+
     Future.microtask(_initSession);
     return const ChatState();
   }
@@ -76,6 +92,24 @@ class ChatNotifier extends Notifier<ChatState> {
   Future<void> _initSession() async {
     final session = await _repo.loadSession();
     state = state.copyWith(session: session, isInitialized: true);
+    // Profile may already be loaded at this point — try to fetch clubs now.
+    await _loadUniversityClubs();
+  }
+
+  /// Fetches all active clubs for the current user's university and caches
+  /// them. Fails silently — the AI keeps working, it just cannot show
+  /// recommendation cards.
+  Future<void> _loadUniversityClubs() async {
+    final universityId = ref.read(profileProvider).profile?.universityId;
+    if (universityId == null || universityId.isEmpty) return;
+
+    try {
+      _cachedUniversityClubs = await ClubRepository.instance.getClubs(
+        universityId: universityId,
+      );
+    } catch (_) {
+      // Fail silently.
+    }
   }
 
   // ─────────────────────────────────────
@@ -86,6 +120,13 @@ class ChatNotifier extends Notifier<ChatState> {
   /// the assistant reply to the session.
   Future<void> sendMessage(String text) async {
     if (!state.canSend || text.trim().isEmpty) return;
+
+    // If the club catalog hasn't loaded yet, try once before sending.
+    // This covers the edge case where the user opens chat very quickly
+    // before the async init has completed.
+    if (_cachedUniversityClubs.isEmpty) {
+      await _loadUniversityClubs();
+    }
 
     final userMsg = ChatMessage(
       id: const Uuid().v4(),
@@ -103,7 +144,11 @@ class ChatNotifier extends Notifier<ChatState> {
     );
 
     try {
-      final reply = await _callGemini(withUser.messages);
+      final rawReply = await _callGemini(withUser.messages);
+      // Strip any hallucinated or cross-university club/event IDs before
+      // storing. This is the hard enforcement layer — Gemini's instructions
+      // are the soft layer.
+      final reply = _validateRecommendations(rawReply);
       final assistantMsg = ChatMessage(
         id: const Uuid().v4(),
         role: ChatRole.assistant,
@@ -118,6 +163,42 @@ class ChatNotifier extends Notifier<ChatState> {
         errorMessage: 'Failed to get a response. Please try again.',
       );
     }
+  }
+
+  // ─────────────────────────────────────
+  // Recommendation validation
+  // ─────────────────────────────────────
+
+  /// Strips recommendation markers that would show the student content they
+  /// cannot access:
+  /// - [EVENT:...] markers are always removed (events are not supported in AI
+  ///   recommendations — too risky without a real event catalog).
+  /// - [CLUB:id:name] markers are kept only if the ID exists in the cached
+  ///   university club catalog. Any ID that was hallucinated or belongs to a
+  ///   different university is removed.
+  String _validateRecommendations(String response) {
+    var result = response;
+
+    // Event markers are not supported — direct the student to the Events tab.
+    result = result.replaceAll(RegExp(r'\[EVENT:[^\]]*\]'), '');
+
+    if (_cachedUniversityClubs.isEmpty) {
+      // No catalog available — strip all club markers to prevent hallucinated
+      // recommendation cards from rendering.
+      return result.replaceAll(RegExp(r'\[CLUB:[^\]]*\]'), '');
+    }
+
+    final validIds = _cachedUniversityClubs.map((c) => c.id).toSet();
+    result = result.replaceAllMapped(
+      RegExp(r'\[CLUB:([^:\]]+):([^\]]+)\]'),
+      (match) {
+        final id = match.group(1)!.trim();
+        // Only keep markers whose ID is in the verified university catalog.
+        return validIds.contains(id) ? match.group(0)! : '';
+      },
+    );
+
+    return result;
   }
 
   // ─────────────────────────────────────
@@ -138,25 +219,43 @@ class ChatNotifier extends Notifier<ChatState> {
     final interests = profile?.interests.isNotEmpty == true
         ? profile!.interests.join(', ')
         : 'not specified';
-    final joinedClubs = myClubs.isNotEmpty
+
+    final joinedClubIds = myClubs.map((m) => m.clubId).toSet();
+    final joinedClubNames = myClubs.isNotEmpty
         ? myClubs.map((m) => m.clubName).join(', ')
         : 'none';
 
-    return '''You are CLUBSO Assistant, a friendly chat assistant for university students at $university.
+    // Build the available-clubs catalog, excluding clubs the student already
+    // belongs to. These are the ONLY clubs the AI is allowed to recommend.
+    final availableClubs = _cachedUniversityClubs
+        .where((c) => !joinedClubIds.contains(c.id))
+        .toList();
 
-Student context:
+    final clubCatalog = availableClubs.isNotEmpty
+        ? availableClubs
+            .map((c) => '• [CLUB:${c.id}:${c.name}] (${c.category})')
+            .join('\n')
+        : '(no clubs are currently available at $university)';
+
+    return '''You are CLUBSO Assistant, a helpful assistant for students at $university.
+
+Student:
 - Name: $name
 - Faculty: $faculty, $programme $year
 - Interests: $interests
-- Already in: $joinedClubs (never recommend these) 
+- Already a member of: $joinedClubNames
 
-Rules:
-- Keep replies SHORT and conversational — 2 to 4 sentences max unless the student asks for a list.
-- Never write long paragraphs. Break information into very short sentences.
-- When recommending clubs or events, just name them naturally in your reply then embed the marker: [CLUB:uuid:Club Name] or [EVENT:uuid:Event Name]. Do NOT write "For your interest in X:**" style headers.
-- Recommend at most 3 clubs or events at a time.
-- Only recommend clubs/events from $university.
-- Use plain language. Avoid markdown headers (##). Bullet points are OK for lists but keep each point to one line.''';
+Clubs available at $university that this student can join:
+$clubCatalog
+
+RULES — follow these exactly every time:
+1. Keep replies SHORT and conversational — 2 to 4 sentences max unless a list is explicitly requested.
+2. When recommending clubs, copy the EXACT marker from the list above (e.g. [CLUB:uuid:Club Name]). Never invent club names or IDs that are not in the list.
+3. Recommend at most 3 clubs at a time.
+4. If no clubs in the list match the student's interests, say so honestly. Never make up alternatives.
+5. You only know about clubs at $university. Never mention or suggest clubs from any other university.
+6. Do not embed event markers. For events, tell the student to check the Events tab in the app.
+7. Use plain language. No markdown headers (##). Bullet points are fine but keep each item to one line.''';
   }
 
   // ─────────────────────────────────────
@@ -186,7 +285,9 @@ Rules:
       'contents': contents,
       'generationConfig': {
         'maxOutputTokens': AiConfig.maxTokens,
-        'temperature': 0.7,
+        // Lowered from 0.7 — more deterministic output means more consistent
+        // rule-following (crucial for university scoping and marker format).
+        'temperature': 0.35,
       },
       'systemInstruction': {
         'parts': [

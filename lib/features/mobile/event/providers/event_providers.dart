@@ -69,6 +69,8 @@ class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
         upcomingOnly: true,
       );
       state = state.copyWith(isLoading: false, events: events);
+      // Fire-and-forget: ensure any elapsed events are marked completed in DB.
+      _repo.autoCompleteExpiredEvents(universityId).ignore();
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
     }
@@ -442,6 +444,20 @@ class EventActionNotifier extends Notifier<EventActionState> {
         delayMinutes: delayMinutes,
         reason: reason ?? '',
       );
+      state = state.copyWith(isLoading: false);
+      ref.invalidate(eventDetailProvider(eventId));
+      ref.invalidate(clubEventsProvider(clubId));
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+
+  Future<bool> complete(String eventId, {required String clubId}) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _repo.completeEvent(eventId);
       state = state.copyWith(isLoading: false);
       ref.invalidate(eventDetailProvider(eventId));
       ref.invalidate(clubEventsProvider(clubId));

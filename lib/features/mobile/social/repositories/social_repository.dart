@@ -94,6 +94,21 @@ class SocialRepository {
     }
   }
 
+  /// Returns all pinned posts for [clubId], titles only (for the pin dialog).
+  Future<List<PostModel>> getPinnedPosts(String clubId) async {
+    try {
+      final data = await _client
+          .from(Tables.posts)
+          .select('id, title, post_type, is_pinned, created_at, club_id, posts_by_id')
+          .eq('club_id', clubId)
+          .eq('is_pinned', true)
+          .order('created_at', ascending: false);
+      return (data as List).map((e) => PostModel.fromJson(e)).toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   /// Returns a single post by [postId].
   Future<PostModel> getPost(String postId) async {
     try {
@@ -133,21 +148,21 @@ class SocialRepository {
     PostVisibility visibility = PostVisibility.public,
     String? imageUrl,
     String? contentJson,
+    bool isPinned = false,
   }) async {
     try {
       final data = await _client
           .from(Tables.posts)
           .insert({
             'club_id': clubId,
-            'posts_by_id': postedById, // DB uses posts_by_id
-            'title': caption, // DB uses title (NOT NULL)
+            'posts_by_id': postedById,
+            'title': caption,
             'post_type': postType.value,
-            'is_private':
-                visibility ==
-                PostVisibility.membersOnly, // DB uses is_private boolean
-            'post_image_url': imageUrl, // DB uses post_image_url
-            'content': contentJson, // Structured data for gallery/poll
+            'is_private': visibility == PostVisibility.membersOnly,
+            'post_image_url': imageUrl,
+            'content': contentJson,
             'moderation_status': ModerationStatus.clean.value,
+            'is_pinned': isPinned,
           })
           .select('''
             *,
@@ -193,6 +208,52 @@ class SocialRepository {
   // ─────────────────────────────────────────
   // Likes
   // ─────────────────────────────────────────
+
+  // ─────────────────────────────────────────
+  // Poll voting
+  // ─────────────────────────────────────────
+
+  /// Atomically casts a vote on poll post [postId] for [optionIndex].
+  ///
+  /// Calls the `cast_poll_vote` RPC which increments the vote count in the
+  /// post's JSON content and records the vote in `post_votes`.
+  /// Idempotent: re-voting returns current options unchanged.
+  /// Returns the updated [PollOption] list reflecting server-side counts.
+  Future<List<PollOption>> votePoll({
+    required String postId,
+    required int optionIndex,
+    required String voterProfileId,
+  }) async {
+    try {
+      final result = await _client.rpc('cast_poll_vote', params: {
+        'p_post_id': postId,
+        'p_option_index': optionIndex,
+        'p_voter_profile_id': voterProfileId,
+      });
+      final list = result as List;
+      return list
+          .map((e) => PollOption.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns the option index the user voted for, or `null` if not voted.
+  Future<int?> getUserPollVote({
+    required String postId,
+    required String voterProfileId,
+  }) async {
+    try {
+      final result = await _client.rpc('get_poll_vote', params: {
+        'p_post_id': postId,
+        'p_voter_profile_id': voterProfileId,
+      });
+      return result as int?;
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
 
   /// Increments like count for [postId].
   Future<void> likePost(String postId) async {
@@ -325,6 +386,21 @@ class SocialRepository {
         'details': details,
         'status': ReportStatus.pending.value,
       });
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Pins or unpins a post. Only applicable to members-only posts.
+  Future<void> togglePinPost({
+    required String postId,
+    required bool pin,
+  }) async {
+    try {
+      await _client
+          .from(Tables.posts)
+          .update({'is_pinned': pin})
+          .eq('id', postId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

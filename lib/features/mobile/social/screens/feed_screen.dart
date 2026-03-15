@@ -10,6 +10,7 @@ import '../../club/providers/club_providers.dart';
 import '../../notification/providers/notification_providers.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../providers/social_providers.dart';
+import '../repositories/social_repository.dart';
 import '../widgets/post_card.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
@@ -88,8 +89,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     if (tabMemberships.isEmpty) {
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Feed'),
-          centerTitle: false,
+          title: const Text('CLUBSO'),
+          centerTitle: true,
           actions: [bellButton],
         ),
         body: _AllFeedBody(
@@ -107,8 +108,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       length: tabMemberships.length + 1,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Feed'),
-          centerTitle: false,
+          title: const Text('CLUBSO'),
+          centerTitle: true,
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
@@ -129,7 +130,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             ),
             // Per-club tabs: user IS a member, so include private posts.
             ...tabMemberships.map(
-              (m) => _ClubFeedTab(clubId: m.clubId, isMember: true),
+              (m) => _ClubFeedTab(
+                clubId: m.clubId,
+                isMember: true,
+                isManager: m.role.canManageClub,
+              ),
             ),
           ],
         ),
@@ -182,7 +187,7 @@ class _AllFeedBody extends ConsumerWidget {
             )
           : ListView.builder(
               controller: scrollController,
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: EdgeInsets.zero,
               itemCount: state.posts.length + (state.isLoadingMore ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index == state.posts.length) {
@@ -203,10 +208,15 @@ class _AllFeedBody extends ConsumerWidget {
 // ─────────────────────────────────────────
 
 class _ClubFeedTab extends ConsumerWidget {
-  const _ClubFeedTab({required this.clubId, required this.isMember});
+  const _ClubFeedTab({
+    required this.clubId,
+    required this.isMember,
+    this.isManager = false,
+  });
 
   final String clubId;
   final bool isMember;
+  final bool isManager;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -247,9 +257,21 @@ class _ClubFeedTab extends ConsumerWidget {
                 ),
               )
             : ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: EdgeInsets.zero,
                 itemCount: posts.length,
-                itemBuilder: (context, index) => PostCard(post: posts[index]),
+                itemBuilder: (context, index) => PostCard(
+                  post: posts[index],
+                  canPin: isManager,
+                  onPinToggle: isManager
+                      ? (pin) async {
+                          await SocialRepository.instance.togglePinPost(
+                            postId: posts[index].id,
+                            pin: pin,
+                          );
+                          ref.invalidate(clubFeedProvider((clubId, isMember)));
+                        }
+                      : null,
+                ),
               ),
       ),
     );

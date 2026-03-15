@@ -419,21 +419,40 @@ class ClubRepository {
           .from(AppConstants.documentsBucket)
           .upload(path, file);
 
-      final url = SupabaseService.storage
-          .from(AppConstants.documentsBucket)
-          .getPublicUrl(path);
-
+      // Store the storage path (not a public URL) — the bucket is private.
+      // A signed URL is generated on-demand when the file is opened.
       await _client.from(Tables.clubDocuments).insert({
         'club_id': clubId,
         'uploaded_by': uploadedById,
         'document_type': documentType,
         'file_name': title,
-        'file_url': url,
+        'file_url': path,
         'file_size_mb': sizeInMB,
       });
     } on StorageException catch (e) {
       throw NetworkException.serverError(e.message);
     } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns a signed URL (1-hour expiry) for a private document.
+  ///
+  /// Accepts either a raw storage path (new rows) or a full Supabase Storage
+  /// URL (legacy rows that were stored before this fix).
+  Future<String> getDocumentSignedUrl(String fileUrlOrPath) async {
+    // Extract bare storage path whether the field holds a full URL or a path.
+    String path = fileUrlOrPath;
+    const marker = '/object/public/${AppConstants.documentsBucket}/';
+    if (fileUrlOrPath.contains(marker)) {
+      path = fileUrlOrPath.split(marker).last;
+    }
+
+    try {
+      return await SupabaseService.storage
+          .from(AppConstants.documentsBucket)
+          .createSignedUrl(path, 3600); // 1 hour
+    } on StorageException catch (e) {
       throw NetworkException.serverError(e.message);
     }
   }

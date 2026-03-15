@@ -1,8 +1,10 @@
 library;
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../../../core/dev_tools_provider.dart';
 
 import '../../../../core/dev_tools_bar.dart';
 import '../../../../core/theme/theme.dart';
@@ -81,6 +83,8 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
       await EventRepository.instance.checkIn(
         registrationId: reg.id,
         eventStart: _event!.startTime,
+        eventEnd: _event!.endTime,
+        checkInWindowMins: _event!.checkInWindowMins,
       );
       _showOverlay(true, 'Checked in!');
     } catch (e) {
@@ -105,34 +109,43 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
       appBar: AppBar(
         title: const Text('Scan Check-Ins'),
         actions: [
-          if (kDebugMode)
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_active_outlined,
-                color: Colors.amber,
-              ),
-              tooltip: 'DEV: Send notification',
-              onPressed: () => showModalBottomSheet(
-                context: context,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                builder: (_) => const DevNotificationSheet(),
-              ),
-            ),
-          if (kDebugMode)
-            IconButton(
-              icon: const Icon(Icons.list_alt, color: Colors.amber),
-              tooltip: 'DEV: Pick attendee',
-              onPressed: () => showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                builder: (_) => DevCheckInSheet(initialEventId: widget.eventId),
-              ),
-            ),
+          Consumer(
+            builder: (_, ref, __) => ref.watch(devToolsEnabledProvider)
+                ? IconButton(
+                    icon: const Icon(
+                      Icons.notifications_active_outlined,
+                      color: Colors.amber,
+                    ),
+                    tooltip: 'DEV: Send notification',
+                    onPressed: () => showModalBottomSheet(
+                      context: context,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                      builder: (_) => const DevNotificationSheet(),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          Consumer(
+            builder: (_, ref, __) => ref.watch(devToolsEnabledProvider)
+                ? IconButton(
+                    icon: const Icon(Icons.list_alt, color: Colors.amber),
+                    tooltip: 'DEV: Pick attendee',
+                    onPressed: () => showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                      builder: (_) =>
+                          DevCheckInSheet(initialEventId: widget.eventId),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
           IconButton(
             icon: const Icon(Icons.flash_on),
             onPressed: () => _controller.toggleTorch(),

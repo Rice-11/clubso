@@ -17,6 +17,7 @@ import 'previews/auth/preview_two_factor.dart';
 import 'previews/feed/preview_feed.dart';
 import 'previews/feed/preview_post_detail.dart';
 import 'previews/feed/preview_create_post.dart';
+import 'previews/feed/preview_poll_post.dart';
 
 // Previews — Club
 import 'previews/club/preview_discover.dart';
@@ -178,6 +179,12 @@ class UiCatalogScreen extends StatelessWidget {
             subtitle: '/post/create',
             icon: Icons.edit_note,
             builder: () => const PreviewCreatePost(),
+          ),
+          _ScreenTile(
+            title: 'Poll Post',
+            subtitle: 'interactive mock — vote, see results, reset',
+            icon: Icons.poll_outlined,
+            builder: () => const PreviewPollPost(),
           ),
 
           // ── Club ──────────────────────────────────────────────

@@ -366,14 +366,11 @@ class _MockLoginCardState extends State<_MockLoginCard> {
                   labelText: 'University Email',
                   hintText: 'student@university.edu.my',
                   prefixIcon: const Icon(Icons.email_outlined),
-                  // CRITICAL: Reserve space for error text to prevent layout shifts
-                  errorText: _emailError,
-                  helperText: _emailError == null ? ' ' : null,
                 ),
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               // Password Field
               TextFormField(
                 controller: _passwordController,
@@ -393,14 +390,34 @@ class _MockLoginCardState extends State<_MockLoginCard> {
                       });
                     },
                   ),
-                  // CRITICAL: Reserve space for error text to prevent layout shifts
-                  errorText: _passwordError,
-                  helperText: _passwordError == null ? ' ' : null,
                 ),
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              // Centralized Error Message Area
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                child: SizedBox(
+                  width: double.infinity,
+                  // Ensure we always reserve a minimum height so the button doesn't jump
+                  child: (_emailError != null || _passwordError != null)
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Text(
+                            _emailError ?? _passwordError ?? '',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.danger,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      : const SizedBox(
+                          height: 32,
+                        ), // 16 min height + 16 bottom padding equivalent
+                ),
+              ),
               // Submit Button
               SizedBox(
                 width: double.infinity,
@@ -935,17 +952,20 @@ class _ShaderGradientReplicaDemo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedMeshGradient(
-      colors: [
-        AppColors.brandLight, // Light Green
-        AppColors.white, // Off-white/Surface
-        AppColors.backgroundLight, // Pure white (or off-white)
-        AppColors.brandLight.withValues(alpha: 0.5), // Subtle light green
-      ],
-      options: AnimatedMeshGradientOptions(
-        speed: 0.3, // Much slower
-        frequency: 1.0, // Broader, less busy
-        amplitude: 10, // More subtle movement
+    return ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
+      child: AnimatedMeshGradient(
+        colors: [
+          AppColors.brandLight,
+          AppColors.white,
+          AppColors.brandLight,
+          AppColors.white,
+        ],
+        options: AnimatedMeshGradientOptions(
+          speed: 0.1, // Even slower
+          frequency: 0.5, // Broad sweeping motion
+          amplitude: 5, // Tiny amplitude to prevent distinct 'ball' shapes
+        ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -25,6 +26,28 @@ class ClubDocumentsScreen extends ConsumerStatefulWidget {
 
 class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
   bool _isUploading = false;
+  bool _isOpening = false;
+
+  Future<void> _openDocument(String? fileUrlOrPath) async {
+    if (fileUrlOrPath == null || fileUrlOrPath.isEmpty) {
+      AppToast.showError(context, 'Document not available');
+      return;
+    }
+    setState(() => _isOpening = true);
+    try {
+      final signed = await ClubRepository.instance
+          .getDocumentSignedUrl(fileUrlOrPath);
+      final uri = Uri.parse(signed);
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        AppToast.showError(context, 'Could not open document');
+      }
+    } catch (_) {
+      if (mounted) AppToast.showError(context, 'Could not open document');
+    } finally {
+      if (mounted) setState(() => _isOpening = false);
+    }
+  }
 
   Future<void> _uploadDocument() async {
     final profile = ref.read(profileProvider).profile;
@@ -106,6 +129,7 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
         .asData
         ?.value;
     final canUpload = myMembership?.role.isExco == true;
+    final canDownload = myMembership?.role.canManageClub == true;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -166,12 +190,19 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
                 itemCount: docs.length,
                 itemBuilder: (_, i) {
                   final doc = docs[i];
+                  final fileUrl = doc['file_url'] as String?;
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: ListTile(
+                      onTap: canDownload
+                          ? () => _openDocument(fileUrl)
+                          : () => AppToast.showInfo(
+                                context,
+                                'Only committee members can open documents',
+                              ),
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
@@ -202,17 +233,41 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
                           color: AppColors.greyDark,
                         ),
                       ),
-                      trailing: canUpload
-                          ? IconButton(
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (canDownload)
+                            _isOpening
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.brand,
+                                    ),
+                                  )
+                                : IconButton(
+                                    icon: const Icon(
+                                      Icons.open_in_new,
+                                      size: 20,
+                                      color: AppColors.brand,
+                                    ),
+                                    tooltip: 'Open document',
+                                    onPressed: () => _openDocument(fileUrl),
+                                  ),
+                          if (canUpload)
+                            IconButton(
                               icon: const Icon(
                                 Icons.delete_outline,
                                 size: 20,
                                 color: AppColors.danger,
                               ),
+                              tooltip: 'Delete',
                               onPressed: () =>
                                   _confirmDelete(doc['id'] as String),
-                            )
-                          : null,
+                            ),
+                        ],
+                      ),
                     ),
                   );
                 },

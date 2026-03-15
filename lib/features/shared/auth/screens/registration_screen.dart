@@ -119,6 +119,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   final _programmeCtrl = TextEditingController();
+  final _studentIdCtrl = TextEditingController();
 
   bool _obscurePassword = true;
   final bool _obscureConfirm = true;
@@ -147,6 +148,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
     _programmeCtrl.dispose();
+    _studentIdCtrl.dispose();
     super.dispose();
   }
 
@@ -333,7 +335,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     if (_academicYear.isEmpty ||
         _semester.isEmpty ||
         _faculty.isEmpty ||
-        _programme.isEmpty) {
+        _programme.isEmpty ||
+        _studentIdCtrl.text.trim().isEmpty) {
       AppToast.showError(context, 'Please fill in all fields');
       return;
     }
@@ -399,7 +402,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
     await client.from(Tables.student).upsert({
       'profile_id': profileId,
-      'student_id_number': '',
+      'student_id_number': _studentIdCtrl.text.trim(),
       'faculty': _faculty,
       'program': _programme,
       'academic_year': yearNum,
@@ -446,9 +449,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: const Color(0xFFFEFEFA),
       appBar: AppBar(
-        backgroundColor: AppColors.white,
+        backgroundColor: const Color(0xFFFEFEFA),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
@@ -669,6 +672,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           controller: _programmeCtrl,
           hint: 'Programme / Major',
           textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 12),
+        _RegField(
+          controller: _studentIdCtrl,
+          hint: 'Student ID Number',
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _onAcademicNext(),
           suffixIcon: _ArrowIcon(onTap: _onAcademicNext),
@@ -850,30 +859,38 @@ class _RegField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey, width: 1.5),
-      ),
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        keyboardType: keyboardType,
-        textInputAction: textInputAction,
-        textCapitalization: textCapitalization,
-        inputFormatters: inputFormatters,
-        onSubmitted: onSubmitted,
-        style: const TextStyle(fontSize: 15, color: AppColors.black),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: const TextStyle(fontSize: 14, color: AppColors.greyDark),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 17,
-          ),
-          suffixIcon: suffixIcon,
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Colors.black, width: 0.5),
+    );
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      textCapitalization: textCapitalization,
+      inputFormatters: inputFormatters,
+      onSubmitted: onSubmitted,
+      style: const TextStyle(fontSize: 15, color: AppColors.black),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(
+          fontSize: 14,
+          color: AppColors.greyDark.withValues(alpha: 0.7),
         ),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 17,
+        ),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: AppColors.brand, width: 1.5),
+        ),
+        suffixIcon: suffixIcon,
       ),
     );
   }
@@ -902,8 +919,9 @@ class _DropdownField extends StatelessWidget {
       child: Container(
         height: 54,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.grey, width: 1.5),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.black, width: 0.5),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(

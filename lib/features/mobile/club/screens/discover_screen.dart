@@ -101,7 +101,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     ),
                   ),
                   SizedBox(
-                    height: 168,
+                    height: 184,
                     child: clubState.isLoading && clubState.clubs.isEmpty
                         ? const Center(
                             child: CircularProgressIndicator(
@@ -227,9 +227,9 @@ class _ClubCard extends StatelessWidget {
                         ),
                       ),
               ),
-              // Name + category
+              // Name + category + member count
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -249,6 +249,24 @@ class _ClubCard extends StatelessWidget {
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: AppColors.greyDark,
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.people_outline,
+                          size: 11,
+                          color: AppColors.greyDark,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${club.memberCount}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.greyDark,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

@@ -133,6 +133,17 @@ class FeedNotifier extends Notifier<FeedState> {
       posts: state.posts.where((p) => p.id != postId).toList(),
     );
   }
+
+  /// Updates the poll options for [postId] after a vote is cast.
+  /// Called by [PollVoteSection] after a successful `cast_poll_vote` RPC.
+  void updatePollVote(String postId, List<PollOption> updatedOptions) {
+    state = state.copyWith(
+      posts: state.posts.map((p) {
+        if (p.id == postId) return p.copyWith(pollOptions: updatedOptions);
+        return p;
+      }).toList(),
+    );
+  }
 }
 
 // ─────────────────────────────────────────
@@ -306,6 +317,7 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
     File? imageFile,
     List<File>? galleryFiles,
     String? contentJson,
+    bool isPinned = false,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -373,6 +385,7 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
         visibility: visibility,
         imageUrl: imageUrl,
         contentJson: contentJson,
+        isPinned: isPinned,
       );
       state = state.copyWith(isLoading: false, isSuccess: true);
       return post;

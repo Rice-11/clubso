@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
+import 'pulse_loading_button.dart';
 
 class PreviewDesignComponents extends StatelessWidget {
   const PreviewDesignComponents({super.key});
@@ -435,40 +436,15 @@ class _ShowcaseButtons extends StatelessWidget {
         const SizedBox(height: 16),
 
         // Loading
-        const _Label('Loading state — keep label, add spinner'),
+        const _Label('Loading state — pulse expanding & removing fill'),
         const SizedBox(height: 6),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: null,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: const StadiumBorder(),
-              backgroundColor: AppColors.brand,
-              disabledBackgroundColor: AppColors.brand,
-              disabledForegroundColor: AppColors.black,
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.black,
-                  ),
-                ),
-                SizedBox(width: 10),
-                Text(
-                  'Submitting…',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
+        PulseLoadingButton(
+          text: 'Simulate Loading',
+          onPressed: () async {
+            await Future.delayed(const Duration(seconds: 2));
+            return false; // Returns false to reverse the animation
+          },
         ),
-
         const SizedBox(height: 20),
 
         // Bottom CTA pill
@@ -1098,36 +1074,15 @@ class _ShowcaseBottomCtaBar extends StatelessWidget {
         ),
 
         const SizedBox(height: 12),
-        const _Label('Loading state'),
+        const _Label('Loading state — pulse removing fill'),
         const SizedBox(height: 6),
         _CtaBarPreview(
-          button: FilledButton(
-            onPressed: null,
-            style: FilledButton.styleFrom(
-              shape: const StadiumBorder(),
-              backgroundColor: AppColors.brand,
-              disabledBackgroundColor: AppColors.brand,
-              disabledForegroundColor: AppColors.black,
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.black,
-                  ),
-                ),
-                SizedBox(width: 10),
-                Text(
-                  'Submitting…',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
+          button: PulseLoadingButton(
+            text: 'Submitting…',
+            onPressed: () async {
+              await Future.delayed(const Duration(seconds: 2));
+              return false;
+            },
           ),
         ),
       ],

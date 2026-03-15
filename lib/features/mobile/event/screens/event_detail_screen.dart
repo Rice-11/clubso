@@ -1,7 +1,7 @@
 library;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import '../../../../core/dev_tools_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +10,11 @@ import 'package:intl/intl.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../edge/schedule_engine/schedule_engine.dart';
 import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../providers/providers.dart';
+import '../../club/providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 
 class EventDetailScreen extends ConsumerWidget {
@@ -43,12 +45,26 @@ class EventDetailScreen extends ConsumerWidget {
           )
         : null;
     final myReg = myRegAsync?.asData?.value;
+
+    // Pre-fetch all registrations so the schedule engine can check conflicts
+    // without a round-trip at the moment the Register button is tapped.
+    final myRegs = profile != null
+        ? (ref.watch(myEventsProvider(profile.profileId)).asData?.value ?? [])
+        : <EventRegistrationModel>[];
     final event = eventAsync.asData?.value;
     final isRegistered =
         myReg?.status == RegistrationStatus.registered ||
         myReg?.status == RegistrationStatus.waitlisted;
+    final membershipAsync = profile != null && event?.clubId != null
+        ? ref.watch(clubMembershipProvider((
+            clubId: event!.clubId!,
+            profileId: profile.profileId,
+          )))
+        : null;
     final isCreator = event?.createdById == profile?.profileId;
-    final isLeader = isCreator;
+    final isLeader =
+        isCreator ||
+        (membershipAsync?.asData?.value?.role.canManageClub ?? false);
 
     return Scaffold(
       // ── Fixed bottom action bar ───────────────────────────────────────
@@ -62,6 +78,7 @@ class EventDetailScreen extends ConsumerWidget {
                   event: event,
                   profile: profile,
                   myReg: myReg,
+                  myRegs: myRegs,
                   isRegistered: isRegistered,
                   isCreator: isCreator,
                   isLeader: isLeader,
@@ -107,7 +124,7 @@ class EventDetailScreen extends ConsumerWidget {
                       pathParameters: {'id': eventId},
                     ),
                   ),
-                if (kDebugMode &&
+                if (ref.watch(devToolsEnabledProvider) &&
                     isLeader &&
                     event.eventType == EventType.event)
                   IconButton(
@@ -119,6 +136,17 @@ class EventDetailScreen extends ConsumerWidget {
                     onPressed: () => context.pushNamed(
                       RouteNames.eventCheckIn,
                       pathParameters: {'id': eventId},
+                    ),
+                  ),
+                if (ref.watch(devToolsEnabledProvider) &&
+                    isLeader &&
+                    event.eventType == EventType.volunteer)
+                  IconButton(
+                    icon: const Icon(Icons.checklist, color: Colors.amber),
+                    tooltip: 'DEV: Mark attendance',
+                    onPressed: () => context.pushNamed(
+                      RouteNames.presenceMarking,
+                      pathParameters: {'id': event.id},
                     ),
                   ),
               ],
@@ -270,21 +298,22 @@ class EventDetailScreen extends ConsumerWidget {
     required EventModel event,
     required dynamic profile,
     required dynamic myReg,
+    required List<EventRegistrationModel> myRegs,
     required bool isRegistered,
     required bool isCreator,
     required bool isLeader,
   }) {
-    // Draft — creator can submit for approval
+    // 1. Draft — creator can submit for approval
     if (event.status == EventStatus.draft && isCreator) {
       return _SubmitForApprovalButton(event: event);
     }
 
-    // Approved — creator can publish to make it visible to students
+    // 2. Approved — creator can publish to make it visible to students
     if (event.status == EventStatus.approved && isCreator) {
       return _PublishEventButton(event: event);
     }
 
-    // Leader with a QR check-in event within check-in window → scan button
+    // 3. Leader + regular event + QR check-in within window → scan button
     if (isLeader &&
         event.eventType == EventType.event &&
         event.requiresCheckIn &&
@@ -305,8 +334,58 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // Leader — delay / cancel controls
-    if (isLeader && event.status.canLeaderModify) {
+    // 4. Leader + volunteer event — show Mark Attendance during the event
+    if (isLeader &&
+        event.eventType == EventType.volunteer &&
+        event.hasStarted &&
+        !event.hasEnded &&
+        event.status == EventStatus.published) {
+      return FilledButton.icon(
+        icon: const Icon(Icons.checklist),
+        label: const Text('Mark Attendance'),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.brand,
+          foregroundColor: AppColors.black,
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(50),
+        ),
+        onPressed: () => context.pushNamed(
+          RouteNames.presenceMarking,
+          pathParameters: {'id': eventId},
+        ),
+      );
+    }
+
+    // 5. Leader + event has ended (published or delayed) → post-event actions.
+    //    Volunteer: Mark Attendance + Complete side by side (E19: can mark after).
+    //    Regular:   Complete alone.
+    if (isLeader &&
+        (event.status == EventStatus.published ||
+            event.status == EventStatus.delayed) &&
+        event.hasEnded) {
+      if (event.eventType == EventType.volunteer) {
+        return Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.checklist),
+                label: const Text('Attendance'),
+                onPressed: () => context.pushNamed(
+                  RouteNames.presenceMarking,
+                  pathParameters: {'id': eventId},
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: _CompleteEventButton(event: event)),
+          ],
+        );
+      }
+      return _CompleteEventButton(event: event);
+    }
+
+    // 6. Leader — delay / cancel (only while event hasn't ended)
+    if (isLeader && event.status.canLeaderModify && !event.hasEnded) {
       return Row(
         children: [
           Expanded(
@@ -340,7 +419,7 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // Student registered but not yet checked in → prompt to show their QR
+    // 7. Student registered but not yet checked in → prompt to show their QR
     if (!isLeader &&
         myReg != null &&
         myReg.status == RegistrationStatus.registered &&
@@ -358,8 +437,8 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // Attendee — register / cancel registration
-    if (event.status.isVisible && !isLeader) {
+    // 8. Student — register / cancel (published events that haven't ended)
+    if (event.status == EventStatus.published && !event.hasEnded && !isLeader) {
       return isRegistered
           ? OutlinedButton(
               onPressed: myReg?.id != null
@@ -383,8 +462,7 @@ class EventDetailScreen extends ConsumerWidget {
             )
           : FilledButton(
               onPressed: () async {
-                // QR check-in requires an official university student ID.
-                // Prompt the user to add it if it hasn't been filled in yet.
+                // 1. QR check-in requires an official university student ID.
                 if (profile.studentId.isEmpty) {
                   if (!context.mounted) return;
                   await showDialog<void>(
@@ -412,6 +490,29 @@ class EventDetailScreen extends ConsumerWidget {
                   );
                   return;
                 }
+
+                // 2. Schedule conflict check — runs on-device, no round-trip.
+                final conflict = ScheduleEngine.checkConflict(event, myRegs);
+                if (conflict.hasConflict && context.mounted) {
+                  final shouldSwitch = await _showScheduleConflictSheet(
+                    context,
+                    conflictingReg: conflict.conflictingRegistration!,
+                  );
+                  if (!shouldSwitch || !context.mounted) return;
+
+                  // Cancel the conflicting registration before registering.
+                  final cr = conflict.conflictingRegistration!;
+                  await ref
+                      .read(eventRegisterProvider.notifier)
+                      .cancel(
+                        cr.id,
+                        eventId: cr.eventId,
+                        profileId: profile.profileId,
+                      );
+                  if (!context.mounted) return;
+                }
+
+                // 3. Register (or join waitlist).
                 final joiningWaitlist = event.isFull;
                 final ok = await ref
                     .read(eventRegisterProvider.notifier)
@@ -440,6 +541,42 @@ class EventDetailScreen extends ConsumerWidget {
     }
 
     return null;
+  }
+}
+
+class _CompleteEventButton extends ConsumerWidget {
+  const _CompleteEventButton({required this.event});
+
+  final EventModel event;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(eventActionProvider);
+    return FilledButton.icon(
+      onPressed: state.isLoading
+          ? null
+          : () async {
+              final ok = await ref
+                  .read(eventActionProvider.notifier)
+                  .complete(event.id, clubId: event.clubId ?? '');
+              if (context.mounted) {
+                if (ok) {
+                  AppToast.showSuccess(context, 'Event marked as completed');
+                } else {
+                  final msg = ref.read(eventActionProvider).errorMessage;
+                  if (msg != null) AppToast.showError(context, msg);
+                }
+              }
+            },
+      icon: const Icon(Icons.check_circle_outline),
+      label: const Text('Complete'),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.success,
+        foregroundColor: AppColors.white,
+        shape: const StadiumBorder(),
+        minimumSize: const Size.fromHeight(50),
+      ),
+    );
   }
 }
 
@@ -849,6 +986,221 @@ class _WaitlistSheet extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 16),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Schedule conflict bottom sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Shows a bottom sheet informing the student of a schedule conflict.
+/// Returns true if they want to cancel the conflicting registration and
+/// register for the new event, false if they want to keep the existing one.
+Future<bool> _showScheduleConflictSheet(
+  BuildContext context, {
+  required EventRegistrationModel conflictingReg,
+}) async {
+  final result = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (_) => _ScheduleConflictSheet(conflictingReg: conflictingReg),
+  );
+  return result == true;
+}
+
+class _ScheduleConflictSheet extends StatelessWidget {
+  const _ScheduleConflictSheet({required this.conflictingReg});
+
+  final EventRegistrationModel conflictingReg;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final start = conflictingReg.eventStartTime;
+    final end = conflictingReg.eventEndTime;
+    final timeRange = (start != null && end != null)
+        ? '${DateFormat('E, d MMM · HH:mm').format(start.toLocal())} – '
+              '${DateFormat('HH:mm').format(end.toLocal())}'
+        : 'Time unavailable';
+    final isWaitlisted =
+        conflictingReg.status == RegistrationStatus.waitlisted;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Handle bar
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.grey,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Title
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.schedule,
+                  color: AppColors.warning,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Schedule Conflict',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Registering for this event overlaps with one you\'re already '
+            '${isWaitlisted ? 'waitlisted for' : 'registered for'}:',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Conflicting event card
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  conflictingReg.eventTitle ?? 'Event',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time,
+                      size: 13,
+                      color: AppColors.greyDark,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        timeRange,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (conflictingReg.clubName != null) ...[
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.group_outlined,
+                        size: 13,
+                        color: AppColors.greyDark,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        conflictingReg.clubName!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    isWaitlisted ? 'Waitlisted' : 'Registered',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Action buttons
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: AppColors.black,
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text(
+                'Cancel That & Register Here',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(context, false),
+              style: OutlinedButton.styleFrom(
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text('Keep My Existing Registration'),
+            ),
+          ),
         ],
       ),
     );

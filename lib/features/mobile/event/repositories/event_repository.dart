@@ -49,8 +49,9 @@ class EventRepository {
       if (clubId != null) query = query.eq('club_id', clubId);
       if (eventType != null) query = query.eq('event_type', eventType.value);
       if (upcomingOnly) {
+        // Filter by end_time (not start_time) so ongoing events remain visible.
         query = query.gte(
-          'start_time',
+          'end_time',
           DateTime.now().toUtc().toIso8601String(),
         );
       }
@@ -83,6 +84,9 @@ class EventRepository {
 
   /// Returns events created by clubs where [profileId] is a leader.
   Future<List<EventModel>> getClubEvents(String clubId) async {
+    // Auto-complete any published events whose end time has passed.
+    autoCompleteExpiredClubEvents(clubId).ignore();
+
     try {
       final data = await _client
           .from(Tables.event)
@@ -93,6 +97,48 @@ class EventRepository {
       return (data as List).map((e) => EventModel.fromJson(e)).toList();
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Marks [eventId] as completed.
+  Future<void> completeEvent(String eventId) async {
+    try {
+      await _client
+          .from(Tables.event)
+          .update({'status': EventStatus.completed.value})
+          .eq('id', eventId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Silently auto-completes published events for [clubId] whose end time has
+  /// passed. Never throws — intended for fire-and-forget calls.
+  Future<void> autoCompleteExpiredClubEvents(String clubId) async {
+    try {
+      await _client
+          .from(Tables.event)
+          .update({'status': EventStatus.completed.value})
+          .eq('club_id', clubId)
+          .eq('status', EventStatus.published.value)
+          .lt('end_time', DateTime.now().toUtc().toIso8601String());
+    } catch (e) {
+      debugPrint('[EventRepository] autoCompleteExpiredClubEvents: $e');
+    }
+  }
+
+  /// Silently auto-completes all published events for [universityId] whose end
+  /// time has passed. Never throws — intended for fire-and-forget calls.
+  Future<void> autoCompleteExpiredEvents(String universityId) async {
+    try {
+      await _client
+          .from(Tables.event)
+          .update({'status': EventStatus.completed.value})
+          .eq('university_id', universityId)
+          .eq('status', EventStatus.published.value)
+          .lt('end_time', DateTime.now().toUtc().toIso8601String());
+    } catch (e) {
+      debugPrint('[EventRepository] autoCompleteExpiredEvents: $e');
     }
   }
 
@@ -177,6 +223,11 @@ class EventRepository {
 
     if (event.status != EventStatus.published) {
       throw BusinessRuleException.registrationClosed();
+    }
+    if (event.hasEnded) {
+      throw const BusinessRuleException(
+        'Registration is closed — this event has already ended.',
+      );
     }
 
     // Check existing registration
@@ -342,24 +393,28 @@ class EventRepository {
 
   /// Records check-in for [registrationId].
   ///
-  /// Validates the check-in window ([AppConstants.checkInBufferBefore] /
-  /// [AppConstants.checkInBufferAfter] minutes around event start).
+  /// Validates the check-in window using the same bounds as
+  /// [EventModel.isWithinCheckInWindow]: [startTime - windowMins] to
+  /// [endTime + windowMins]. Defaults to [AppConstants.checkInBufferBefore]
+  /// minutes on each side when no per-event override is supplied.
   Future<void> checkIn({
     required String registrationId,
     required DateTime eventStart,
+    required DateTime eventEnd,
+    int checkInWindowMins = AppConstants.checkInBufferBefore,
   }) async {
     final now = DateTime.now().toUtc();
     final windowStart = eventStart.subtract(
-      Duration(minutes: AppConstants.checkInBufferBefore),
+      Duration(minutes: checkInWindowMins),
     );
-    final windowEnd = eventStart.add(
-      Duration(minutes: AppConstants.checkInBufferAfter),
+    final windowEnd = eventEnd.add(
+      Duration(minutes: checkInWindowMins),
     );
 
     if (now.isBefore(windowStart) || now.isAfter(windowEnd)) {
       throw BusinessRuleException(
-        'Check-in is only available ${AppConstants.checkInBufferBefore} minutes '
-        'before and ${AppConstants.checkInBufferAfter} minutes after the event starts.',
+        'Check-in is only available $checkInWindowMins minutes '
+        'before the start and $checkInWindowMins minutes after the event ends.',
       );
     }
 

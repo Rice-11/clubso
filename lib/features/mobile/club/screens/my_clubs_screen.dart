@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
@@ -95,54 +96,105 @@ class _MembershipCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isLeader = membership.role.isLeadership;
+    final isExco = membership.role.isExco;
+    final accentColor = isLeader
+        ? AppColors.award
+        : isExco
+        ? AppColors.brand
+        : AppColors.greyDark;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        leading: CircleAvatar(
-          radius: 24,
-          backgroundColor: AppColors.brandLight,
-          backgroundImage: membership.clubLogoUrl != null
-              ? CachedNetworkImageProvider(membership.clubLogoUrl!)
-              : null,
-          child: membership.clubLogoUrl == null
-              ? Text(
-                  (membership.clubName?.isNotEmpty == true)
-                      ? membership.clubName![0]
-                      : '?',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.brand,
-                  ),
-                )
-              : null,
+    return GestureDetector(
+      onTap: () => context.pushNamed(
+        RouteNames.clubDetail,
+        pathParameters: {'id': membership.clubId},
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.grey),
         ),
-        title: Text(
-          membership.clubName ?? 'Club',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text(
-              membership.clubCategory ?? '',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.greyDark,
+            // Colored left accent bar
+            Container(
+              width: 4,
+              height: 80,
+              decoration: BoxDecoration(
+                color: accentColor,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  bottomLeft: Radius.circular(16),
+                ),
               ),
             ),
-            const SizedBox(height: 2),
-            _RoleBadge(role: membership.role),
+            const SizedBox(width: 14),
+            // Club logo
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: AppColors.brandLight,
+              backgroundImage: membership.clubLogoUrl != null
+                  ? CachedNetworkImageProvider(membership.clubLogoUrl!)
+                  : null,
+              child: membership.clubLogoUrl == null
+                  ? Text(
+                      (membership.clubName?.isNotEmpty == true)
+                          ? membership.clubName![0]
+                          : '?',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brand,
+                        fontSize: 18,
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 14),
+            // Text info
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      membership.clubName ?? 'Club',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      membership.clubCategory ?? '',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        _RoleBadge(role: membership.role),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Since ${DateFormat('MMM yyyy').format(membership.joinedAt)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: Icon(Icons.chevron_right, color: AppColors.grey),
+            ),
           ],
-        ),
-        isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right, color: AppColors.grey),
-        onTap: () => context.pushNamed(
-          RouteNames.clubDetail,
-          pathParameters: {'id': membership.clubId},
         ),
       ),
     );

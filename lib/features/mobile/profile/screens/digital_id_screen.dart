@@ -1,7 +1,7 @@
 library;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import '../../../../core/dev_tools_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -65,7 +65,7 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
         foregroundColor: AppColors.white,
         title: const Text('Digital Student ID'),
         actions: [
-          if (kDebugMode && profile != null)
+          if (ref.watch(devToolsEnabledProvider) && profile != null)
             IconButton(
               icon: const Icon(
                 Icons.notifications_active_outlined,

@@ -173,6 +173,30 @@ class AuthRepository {
   }
 
   // ============================================================
+  // Admin detection
+  // ============================================================
+
+  /// Returns true if the currently signed-in user has [is_admin = true]
+  /// on their profile row.
+  ///
+  /// Only meaningful after a successful [signInWithEmail] call.
+  /// Fails silently to false so a DB hiccup never blocks login.
+  Future<bool> isAdminAccount() async {
+    final userId = currentUser?.id;
+    if (userId == null) return false;
+    try {
+      final result = await SupabaseService.client
+          .from('profile')
+          .select('is_admin')
+          .eq('user_id', userId)
+          .maybeSingle();
+      return result?['is_admin'] as bool? ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ============================================================
   // OTP Sign-In (passwordless / 2FA / password recovery)
   // ============================================================
 

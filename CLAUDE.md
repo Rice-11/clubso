@@ -112,6 +112,7 @@ SupabaseService.from(Tables.club).select();
 
 Database schema: 28 tables across 5 domains (Core, Club, Event, Social, Gamification, Admin). Full schema documented in `materials/documentation/SPEC_DATABASE.md`.
 
+
 ### Error Handling
 
 Sealed `AppException` hierarchy with named constructors: `AuthException`, `NetworkException`, `ValidationException`, `DataException`, `RepositoryException`.

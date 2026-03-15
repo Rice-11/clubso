@@ -1,6 +1,6 @@
 /// Persistent DEV tools strip rendered below the bottom nav bar.
 ///
-/// Only intended for debug builds — wrap usage in [kDebugMode] guards.
+/// Enabled via --dart-define=SHOW_DEV_TOOLS=true — wrap usage in [kShowDevTools] guards.
 library;
 
 import 'package:flutter/material.dart';

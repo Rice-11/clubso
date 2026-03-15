@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../club/models/club_membership_model.dart';
+import '../../club/providers/providers.dart';
+import '../../profile/providers/profile_provider.dart';
 import '../models/event_model.dart';
 import '../providers/providers.dart';
 
@@ -84,6 +87,19 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
   Widget build(BuildContext context) {
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));
 
+    // ── Role check: only committee and above can create events ───────────
+    final profile = ref.watch(profileProvider).profile;
+    final membershipAsync = profile != null
+        ? ref.watch(
+            clubMembershipProvider((
+              clubId: widget.clubId,
+              profileId: profile.profileId,
+            )),
+          )
+        : null;
+    final canCreate =
+        membershipAsync?.asData?.value?.role.canManageClub ?? false;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_pastEventsMode ? 'Past Events' : 'Event Management'),
@@ -98,31 +114,33 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
           ),
         ],
       ),
-      // ── Fixed "Create Event" button at bottom (matches mockup) ─────────
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: FilledButton.icon(
-            onPressed: () => context.pushNamed(
-              RouteNames.createEvent,
-              queryParameters: {'clubId': widget.clubId},
-            ),
-            icon: const Icon(Icons.add),
-            label: const Text(
-              'Create Event',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              foregroundColor: AppColors.black,
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
+      // ── "Create Event" only for committee and above ──────────────────────
+      bottomNavigationBar: canCreate
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton.icon(
+                  onPressed: () => context.pushNamed(
+                    RouteNames.createEvent,
+                    queryParameters: {'clubId': widget.clubId},
+                  ),
+                  icon: const Icon(Icons.add),
+                  label: const Text(
+                    'Create Event',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.brand,
+                    foregroundColor: AppColors.black,
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
-      ),
+            )
+          : null,
       body: Column(
         children: [
           // ── Search + filter row ───────────────────────────────────────
@@ -206,6 +224,7 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                   searchQuery: _searchQuery,
                   typeFilter: _typeFilter,
                   pastEventsMode: _pastEventsMode,
+                  canCreate: canCreate,
                 ),
               ),
             ),
@@ -268,6 +287,7 @@ class _EventList extends StatelessWidget {
     required this.searchQuery,
     required this.typeFilter,
     required this.pastEventsMode,
+    required this.canCreate,
   });
 
   final String clubId;
@@ -275,6 +295,7 @@ class _EventList extends StatelessWidget {
   final String searchQuery;
   final EventType? typeFilter;
   final bool pastEventsMode;
+  final bool canCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +311,7 @@ class _EventList extends StatelessWidget {
     if (pastEventsMode) {
       return _buildPastEventsView(context, filtered);
     }
-    return _buildActiveView(context, filtered);
+    return _buildActiveView(context, filtered, canCreate: canCreate);
   }
 
   // ── Past Events view ──────────────────────────────────────────────────
@@ -322,7 +343,11 @@ class _EventList extends StatelessWidget {
 
   // ── Active Events view (grouped sections) ─────────────────────────────
 
-  Widget _buildActiveView(BuildContext context, List<EventModel> filtered) {
+  Widget _buildActiveView(
+    BuildContext context,
+    List<EventModel> filtered, {
+    bool canCreate = false,
+  }) {
     final accepted = filtered.where((e) => e.status.isAccepted).toList()
       ..sort((a, b) => b.startTime.compareTo(a.startTime));
     final underReview =
@@ -341,7 +366,9 @@ class _EventList extends StatelessWidget {
             ? 'No events match your filters'
             : 'No events yet',
         subtitle: searchQuery.isEmpty && typeFilter == null
-            ? 'Tap "+ Create Event" to schedule your first event.'
+            ? canCreate
+                ? 'Tap "+ Create Event" to schedule your first event.'
+                : 'No events have been organised yet.'
             : null,
       );
     }

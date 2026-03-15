@@ -52,6 +52,9 @@ const _kSkillTags = [
   'UI/UX Design',
 ];
 
+const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
+const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -65,12 +68,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _usernameController;
   late final TextEditingController _phoneController;
   late final TextEditingController _bioController;
-  late final TextEditingController _facultyController;
-  late final TextEditingController _programController;
   late final TextEditingController _portfolioController;
+  late final TextEditingController _studentIdController;
 
   late List<String> _selectedInterests;
   late List<String> _selectedSkillTags;
+
+  int? _selectedYear;
+  int? _selectedSemester;
 
   bool _isUploadingAvatar = false;
 
@@ -95,13 +100,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _usernameController = TextEditingController(text: profile?.username ?? '');
     _phoneController = TextEditingController(text: profile?.phoneNumber ?? '');
     _bioController = TextEditingController(text: profile?.bio ?? '');
-    _facultyController = TextEditingController(text: profile?.faculty ?? '');
-    _programController = TextEditingController(text: profile?.programme ?? '');
     _portfolioController = TextEditingController(
       text: profile?.portfolioUrl ?? '',
     );
+    _studentIdController = TextEditingController(
+      text: profile?.studentId ?? '',
+    );
     _selectedInterests = List.of(profile?.interests ?? []);
     _selectedSkillTags = List.of(profile?.skillTags ?? []);
+    _selectedYear = profile?.yearOfStudy;
+    _selectedSemester = profile?.semester;
   }
 
   @override
@@ -109,9 +117,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _usernameController.dispose();
     _phoneController.dispose();
     _bioController.dispose();
-    _facultyController.dispose();
-    _programController.dispose();
     _portfolioController.dispose();
+    _studentIdController.dispose();
     super.dispose();
   }
 
@@ -140,8 +147,57 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
+  Future<void> _showPicker(
+    String title,
+    List<String> options,
+    String current,
+    ValueChanged<String> onPick,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.grey,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          ...options.map(
+            (opt) => ListTile(
+              title: Text(opt),
+              trailing: opt == current
+                  ? const Icon(Icons.check, color: AppColors.brand, size: 18)
+                  : null,
+              onTap: () {
+                onPick(opt);
+                Navigator.pop(ctx);
+              },
+            ),
+          ),
+          SizedBox(height: MediaQuery.of(ctx).viewInsets.bottom + 16),
+        ],
+      ),
+    );
+  }
+
   Future<void> _save() async {
     if (!_isFormValid) return;
+
+    final studentId = _studentIdController.text.trim();
     final ok = await ref
         .read(profileProvider.notifier)
         .updateProfile(
@@ -150,17 +206,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               : _usernameController.text.trim(),
           phoneNumber: _phoneController.text.trim(),
           bio: _bioController.text.trim(),
-          faculty: _facultyController.text.trim().isEmpty
-              ? null
-              : _facultyController.text.trim(),
-          program: _programController.text.trim().isEmpty
-              ? null
-              : _programController.text.trim(),
+          studentIdNumber: studentId.isEmpty ? null : studentId,
           portfolioUrl: _portfolioController.text.trim().isEmpty
               ? null
               : _portfolioController.text.trim(),
           interests: _selectedInterests,
           skillTags: _selectedSkillTags,
+          yearOfStudy: _selectedYear,
+          semester: _selectedSemester,
         );
     if (ok && mounted) Navigator.pop(context);
   }
@@ -298,53 +351,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     'Lowercase letters, numbers, underscores · 3–20 chars',
               ),
             ),
-            const SizedBox(height: 24),
-
-            // ── Academic info (read-only) ────────────────────────────────────
-            if (profile?.yearOfStudy != null) ...[
-              _SectionLabel('Academic Status'),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ReadOnlyChip(
-                      label: 'Year ${profile!.yearOfStudy}',
-                      icon: Icons.school_outlined,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _ReadOnlyChip(
-                      label: 'Semester ${profile.semester ?? '—'}',
-                      icon: Icons.calendar_today_outlined,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Auto-calculated from your enrolment date.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.greyDark,
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
-
-            // ── Bio ──────────────────────────────────────────────────────────
-            _SectionLabel('About'),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _bioController,
-              maxLines: 3,
-              maxLength: 200,
-              decoration: InputDecoration(
-                hintText: 'Tell others about yourself',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
             const SizedBox(height: 16),
 
             // ── Phone ────────────────────────────────────────────────────────
@@ -354,6 +360,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Phone Number',
                 prefixIcon: const Icon(Icons.phone_outlined),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Bio ──────────────────────────────────────────────────────────
+            TextField(
+              controller: _bioController,
+              maxLines: 3,
+              maxLength: 200,
+              decoration: InputDecoration(
+                labelText: 'About',
+                hintText: 'Tell others about yourself',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -375,60 +396,83 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ── Faculty & Program ────────────────────────────────────────────
-            _SectionLabel('Academic Details'),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.08),
-                border: Border.all(
-                  color: AppColors.warning.withValues(alpha: 0.4),
-                ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.info_outline,
-                    size: 16,
-                    color: AppColors.warning,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'We advise against changing faculty or program — '
-                      'these are set during registration.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            // ── Academic Info ────────────────────────────────────────────────
+            _SectionLabel('Academic Info'),
             const SizedBox(height: 12),
+
+            // Student ID (editable)
             TextField(
-              controller: _facultyController,
+              controller: _studentIdController,
               decoration: InputDecoration(
-                labelText: 'Faculty',
-                prefixIcon: const Icon(Icons.account_balance_outlined),
+                labelText: 'Student ID Number',
+                prefixIcon: const Icon(Icons.badge_outlined),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _programController,
-              decoration: InputDecoration(
-                labelText: 'Program',
-                prefixIcon: const Icon(Icons.menu_book_outlined),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+
+            // Year (editable dropdown)
+            _DropdownTile(
+              label: 'Academic Year',
+              value: _selectedYear != null ? 'Year $_selectedYear' : null,
+              icon: Icons.school_outlined,
+              onTap: () => _showPicker(
+                'Academic Year',
+                _kYears,
+                _selectedYear != null ? 'Year $_selectedYear' : '',
+                (v) {
+                  final n = int.tryParse(v.replaceAll(RegExp(r'[^0-9]'), ''));
+                  setState(() => _selectedYear = n);
+                },
               ),
             ),
+            const SizedBox(height: 12),
+
+            // Semester (editable dropdown)
+            _DropdownTile(
+              label: 'Semester',
+              value: _selectedSemester != null
+                  ? 'Semester $_selectedSemester'
+                  : null,
+              icon: Icons.calendar_today_outlined,
+              onTap: () => _showPicker(
+                'Semester',
+                _kSemesters,
+                _selectedSemester != null ? 'Semester $_selectedSemester' : '',
+                (v) {
+                  final n = int.tryParse(v.replaceAll(RegExp(r'[^0-9]'), ''));
+                  setState(() => _selectedSemester = n);
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Faculty & Programme (read-only — immutable per C8)
+            if (profile?.faculty != null && profile!.faculty!.isNotEmpty) ...[
+              _ReadOnlyField(
+                label: 'Faculty',
+                value: profile.faculty!,
+                icon: Icons.account_balance_outlined,
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (profile?.programme != null &&
+                profile!.programme!.isNotEmpty) ...[
+              _ReadOnlyField(
+                label: 'Programme',
+                value: profile.programme!,
+                icon: Icons.menu_book_outlined,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Faculty and programme cannot be changed after registration.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
 
             // ── Interests ────────────────────────────────────────────────────
@@ -497,32 +541,101 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _ReadOnlyChip extends StatelessWidget {
-  const _ReadOnlyChip({required this.label, required this.icon});
+/// Tap-to-open dropdown tile for year/semester selection.
+class _DropdownTile extends StatelessWidget {
+  const _DropdownTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+  });
+
   final String label;
+  final String? value;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasValue = value != null;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.grey),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: hasValue ? AppColors.greyDark : AppColors.grey,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                hasValue ? value! : label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: hasValue ? null : AppColors.greyDark,
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.keyboard_arrow_down,
+              size: 20,
+              color: AppColors.greyDark,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Read-only display for locked fields (faculty, programme).
+class _ReadOnlyField extends StatelessWidget {
+  const _ReadOnlyField({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.brandLight,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.brand.withValues(alpha: 0.3)),
+        color: AppColors.grey.withValues(alpha: 0.4),
+        border: Border.all(color: AppColors.grey),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 14, color: AppColors.brand),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.brand,
-              fontWeight: FontWeight.w600,
+          Icon(icon, size: 20, color: AppColors.greyDark),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
+                ),
+                Text(value, style: theme.textTheme.bodyMedium),
+              ],
             ),
           ),
+          const Icon(Icons.lock_outline, size: 16, color: AppColors.greyDark),
         ],
       ),
     );

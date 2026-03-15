@@ -7,7 +7,9 @@
 ///   C18 — Deactivated accounts: "Your account has been deactivated."
 library;
 
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'dart:math' as math;
+
+import '../../../../core/dev_tools_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +21,7 @@ import '../providers/auth_providers.dart';
 import '../repositories/auth_repository.dart';
 import '../../../mobile/profile/providers/profile_provider.dart';
 import '../../../mobile/profile/repositories/profile_repository.dart';
+import 'registration_screen.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // State
@@ -34,11 +37,7 @@ class _LoginState {
 
   final bool isLoading;
   final String? errorMessage;
-
-  /// Number of consecutive failed login attempts in the current lock window.
   final int failedAttempts;
-
-  /// Non-null while the account is locked (5 failed attempts → 5-min cooldown).
   final DateTime? lockedUntil;
 
   bool get isLocked =>
@@ -72,12 +71,8 @@ class _LoginController extends Notifier<_LoginState> {
     if (state.isLocked) return;
 
     state = state.copyWith(isLoading: true, clearError: true);
-
-    // Block GoRouter redirect during the async post-login checks so the router
-    // doesn't jump to home before we've finished the 2FA / isActive checks.
     ref.read(navBlockedProvider.notifier).set(true);
 
-    // ── Step 1: Authenticate — only this step counts as a failed attempt ────
     try {
       await AuthRepository.instance.signInWithEmail(
         email: email,
@@ -87,7 +82,6 @@ class _LoginController extends Notifier<_LoginState> {
       ref.read(navBlockedProvider.notifier).set(false);
       final attempts = state.failedAttempts + 1;
       if (attempts >= 5) {
-        // C6 — 5-minute lockout after 5 consecutive failures.
         state = state.copyWith(
           isLoading: false,
           errorMessage: 'Too many failed attempts. Try again in 5 minutes.',
@@ -104,8 +98,22 @@ class _LoginController extends Notifier<_LoginState> {
       return;
     }
 
-    // ── Step 2: Post-login checks (separate catch — not a failed attempt) ───
     try {
+      // Admin detection — only runs after credentials are verified correct,
+      // so we never leak whether an email belongs to an admin.
+      final isAdmin = await AuthRepository.instance.isAdminAccount();
+      if (isAdmin) {
+        await AuthRepository.instance.signOut();
+        ref.read(navBlockedProvider.notifier).set(false);
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'This email is registered as an administrator. Please use the Admin Portal.',
+          failedAttempts: 0,
+        );
+        return;
+      }
+
       final profile = await ProfileRepository.instance.getMyProfile();
 
       if (profile == null) {
@@ -120,7 +128,6 @@ class _LoginController extends Notifier<_LoginState> {
         return;
       }
 
-      // C18 — Deactivated accounts cannot log in.
       if (!profile.isActive) {
         await AuthRepository.instance.signOut();
         ref.read(navBlockedProvider.notifier).set(false);
@@ -132,26 +139,17 @@ class _LoginController extends Notifier<_LoginState> {
         return;
       }
 
-      // One-time metadata normalisation for accounts that bypassed the
-      // registration wizard (e.g. seeded/test data). Once stamped, future
-      // cold starts pass the fast-path metaComplete check immediately without
-      // waiting for profileProvider to finish its async fetch.
       final meta = AuthRepository.instance.currentUser?.userMetadata;
       if (meta?['registration_complete'] != true) {
         try {
           await AuthRepository.instance.updateUser(
             data: {'registration_complete': true},
           );
-        } catch (_) {} // best-effort — non-fatal
+        } catch (_) {}
       }
 
-      // Hydrate profileProvider before unblocking the router so the redirect
-      // re-evaluation sees the loaded profile and skips the /register guard.
-      // (profileProvider has its own independent load from the signedIn event,
-      // but that may not have completed yet when navBlocked is cleared.)
       ref.read(profileProvider.notifier).setProfile(profile);
 
-      // C5 — 2FA gate.
       if (profile.is2FAEnabled) {
         ref.read(pendingTwoFactorEmailProvider.notifier).set(email);
       }
@@ -163,8 +161,6 @@ class _LoginController extends Notifier<_LoginState> {
         failedAttempts: 0,
       );
     } catch (e) {
-      // Profile / network error after a successful sign-in — sign out cleanly
-      // so the user isn't left in a half-authenticated state.
       ref.read(navBlockedProvider.notifier).set(false);
       await AuthRepository.instance.signOut();
       state = state.copyWith(
@@ -174,10 +170,7 @@ class _LoginController extends Notifier<_LoginState> {
     }
   }
 
-  /// DEV ONLY — resets the lockout so you can attempt login again immediately.
-  void resetLockout() {
-    state = const _LoginState();
-  }
+  void resetLockout() => state = const _LoginState();
 
   String _mapError(String raw) {
     final lower = raw.toLowerCase();
@@ -186,12 +179,12 @@ class _LoginController extends Notifier<_LoginState> {
         lower.contains('wrong') ||
         lower.contains('email') ||
         lower.contains('password')) {
-      return 'Invalid email or password.';
+      return 'Incorrect email or password';
     }
     if (lower.contains('deactivated') || lower.contains('disabled')) {
-      return 'Your account has been deactivated. Contact support.';
+      return 'Your account has been deactivated — contact support';
     }
-    return 'Invalid email or password.';
+    return 'Incorrect email or password';
   }
 }
 
@@ -209,33 +202,121 @@ class StudentLoginScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentLoginScreen> createState() => _StudentLoginScreenState();
 }
 
-class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
+class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
+  double _pullStartY = 0;
+  double _pullCurrentY = 0;
+
+  late final PageController _pageController;
+  late final AnimationController _arrowController;
+  late final Animation<double> _arrowAnim;
+  late final ScrollController _scrollCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl = ScrollController();
+    WidgetsBinding.instance.addObserver(this);
+    _pageController = PageController();
+    _arrowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..repeat(reverse: true);
+    _arrowAnim = Tween<double>(begin: 0, end: 6).animate(
+      CurvedAnimation(parent: _arrowController, curve: Curves.easeInOut),
+    );
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scrollCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _pageController.dispose();
+    _arrowController.dispose();
     super.dispose();
   }
 
+  // Tracks the keyboard during ascent by jumping to maxScrollExtent on every
+  // frame — mirroring exactly what Flutter's ClampingScrollPhysics does for
+  // descent (it snaps the position to maxScrollExtent whenever the position
+  // would exceed it as the keyboard shrinks). No animation needed: the
+  // per-frame jumps are already frame-rate smooth.
+  @override
+  void didChangeMetrics() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollCtrl.hasClients) return;
+      final kbHeight = MediaQuery.of(context).viewInsets.bottom;
+      if (kbHeight > 0) {
+        _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+      }
+      // Descent: Flutter's scroll clamping automatically corrects the
+      // position as maxScrollExtent shrinks each frame — nothing to do here.
+    });
+  }
+
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text;
+
+    // Validate without touching the layout — use floating toast per design rules.
+    if (email.isEmpty || password.isEmpty) {
+      if (!mounted) return;
+      AppToast.showError(
+        context,
+        email.isEmpty && password.isEmpty
+            ? 'Please fill in your email and password'
+            : email.isEmpty
+            ? 'Please enter your email'
+            : 'Please enter your password',
+      );
+      return;
+    }
+    if (!email.contains('@')) {
+      if (!mounted) return;
+      AppToast.showError(
+        context,
+        'Use your university email (e.g. name@tarumt.edu.my)',
+      );
+      return;
+    }
+
     FocusScope.of(context).unfocus();
     await ref
         .read(_loginControllerProvider.notifier)
-        .signIn(email: _emailCtrl.text.trim(), password: _passwordCtrl.text);
+        .signIn(email: email, password: password);
+  }
+
+  // Animate the PageView to show the registration screen.
+  // Used by both the hint-text tap and can be called programmatically.
+  void _goToRegister() {
+    _pageController.animateToPage(
+      1,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(_loginControllerProvider);
-    final theme = Theme.of(context);
+    final loginState = ref.watch(_loginControllerProvider);
+    // Top of screen → headline is at Figma Y:243.
+    // SafeArea consumes the status bar, so padding inside SafeArea = 243 - safeTop.
+    final safeTop = MediaQuery.of(context).padding.top;
+    final safeBottom = MediaQuery.of(context).padding.bottom;
+    // Use a fraction of available height rather than subtracting a fixed Figma
+    // pixel value — avoids drift when the OS reports a slightly different safeTop
+    // on simulator vs physical device (same model, different iOS builds).
+    // 0.242 ≈ 184 / 759 (target 184pt inside SafeArea on the 852pt reference).
+    final double availableHeight =
+        MediaQuery.of(context).size.height - safeTop - safeBottom;
+    final headlinePad = (availableHeight * 0.242).clamp(140.0, 210.0);
 
-    // Show error / lockout toasts instead of shifting the layout.
     ref.listen<_LoginState>(_loginControllerProvider, (prev, next) {
       if (next.errorMessage != null &&
           next.errorMessage != prev?.errorMessage) {
@@ -243,9 +324,14 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
       }
     });
 
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final keyboardOpen = bottomInset > 0;
+
     return Scaffold(
-      // ── DEV PANEL (debug builds only) ─────────────────────────────────────
-      floatingActionButton: kDebugMode
+      // Don't resize — background stays fixed; we handle scroll manually.
+      resizeToAvoidBottomInset: false,
+      backgroundColor: const Color(0xFFFEFEFA),
+      floatingActionButton: ref.watch(devToolsEnabledProvider)
           ? FloatingActionButton.small(
               heroTag: 'dev-panel',
               backgroundColor: Colors.deepPurple,
@@ -258,173 +344,446 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
               ),
             )
           : null,
-      body: SafeArea(
-        child: Stack(
+      // PopScope: back button on page 1 (registration) slides back to login
+      // instead of popping the route. Page 0 (login) is the root auth screen
+      // so there is nothing to pop to anyway.
+      body: Listener(
+        // Raw pointer tracking — never enters the gesture arena so there is
+        // zero conflict with PageView swipes or the form's scroll view.
+        // Pull down ≥ 80 px on the login page (page 0) toggles dev mode.
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) {
+          _pullStartY = e.localPosition.dy;
+          _pullCurrentY = e.localPosition.dy;
+        },
+        onPointerMove: (e) => _pullCurrentY = e.localPosition.dy,
+        onPointerUp: (_) {
+          if (_pullCurrentY - _pullStartY > 80 &&
+              (_pageController.page ?? 0) < 0.5 &&
+              (!_scrollCtrl.hasClients || _scrollCtrl.offset < 5)) {
+            final wasEnabled = ref.read(devToolsEnabledProvider);
+            ref.read(devToolsEnabledProvider.notifier).toggle();
+            AppToast.showInfo(
+              context,
+              wasEnabled ? 'Dev mode disabled' : 'Dev mode enabled',
+            );
+          }
+          _pullStartY = 0;
+          _pullCurrentY = 0;
+        },
+        child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && (_pageController.page ?? 0) > 0.5) {
+            _pageController.animateToPage(
+              0,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        },
+        child: PageView(
+          controller: _pageController,
+          // NeverScrollableScrollPhysics on the PageView so it doesn't
+          // fight with the inner SingleChildScrollView's vertical scroll.
+          // The PageView still responds to horizontal flings via its own
+          // physics — we use BouncingScrollPhysics for the swipe feel.
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
           children: [
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 32,
+            // ── Page 0: Login ───────────────────────────────────────────
+            Stack(
+              children: [
+                // Background watermark
+                const _ClubsoBackground(),
+
+                // Form with scroll
+                _buildFormPage(loginState, headlinePad, bottomInset),
+
+                // Mascot — slides up with the page as keyboard opens.
+                // Driven by the actual scroll controller offset (not a formula)
+                // so it stays in sync even when the keyboard height changes
+                // mid-session (e.g. autofill / password bar appearing).
+                ListenableBuilder(
+                  listenable: _scrollCtrl,
+                  builder: (_, __) {
+                    final offset =
+                        _scrollCtrl.hasClients ? _scrollCtrl.offset : 0.0;
+                    return Positioned(
+                      left: 286,
+                      top: (safeTop - 22) - offset * 1.5,
+                      width: 70,
+                      height: 732,
+                      child: Image.asset(
+                        'mascot_waving.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    );
+                  },
                 ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 16),
 
-                        // ── Logo ─────────────────────────────────────────────
-                        Icon(
-                          Icons.account_balance_rounded,
-                          size: 72,
-                          color: AppColors.brand,
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Welcome back',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                // Swipe hint — hidden when keyboard is open
+                if (!keyboardOpen)
+                  Positioned(
+                    left: 274,
+                    top: 112,
+                    child: GestureDetector(
+                      onTap: _goToRegister,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Swipe left\nto register',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontFamily: 'Pretendard',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.black,
+                              height: 1.25,
+                            ),
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Sign in to your CLUBSO account',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.greyDark,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 40),
-
-                        // ── Email ─────────────────────────────────────────────
-                        TextFormField(
-                          controller: _emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          autocorrect: false,
-                          enabled: !state.isLoading && !state.isLocked,
-                          decoration: const InputDecoration(
-                            labelText: 'University Email',
-                            hintText: 'student@university.edu.my',
-                            prefixIcon: Icon(Icons.email_outlined),
-                          ),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) {
-                              return 'Email is required';
-                            }
-                            if (!v.trim().contains('@')) {
-                              return 'Enter a valid email';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // ── Password ──────────────────────────────────────────
-                        TextFormField(
-                          controller: _passwordCtrl,
-                          obscureText: _obscure,
-                          textInputAction: TextInputAction.done,
-                          enabled: !state.isLoading && !state.isLocked,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            hintText: '••••••••',
-                            prefixIcon: const Icon(Icons.lock_outlined),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscure
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                          const SizedBox(width: 6),
+                          AnimatedBuilder(
+                            animation: _arrowAnim,
+                            builder: (_, _) => Transform.translate(
+                              offset: Offset(_arrowAnim.value, 0),
+                              child: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 16,
+                                color: AppColors.black,
                               ),
-                              onPressed: () =>
-                                  setState(() => _obscure = !_obscure),
                             ),
                           ),
-                          validator: (v) {
-                            if (v == null || v.isEmpty) {
-                              return 'Password is required';
-                            }
-                            return null;
-                          },
-                        ),
+                        ],
+                      ),
+                    ),
+                  ),
 
-                        // ── Forgot password link ──────────────────────────────
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () =>
-                                context.pushNamed(RouteNames.forgotPassword),
-                            child: const Text('Forgot password?'),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
+                // DEV UI catalog icon
+                if (ref.watch(devToolsEnabledProvider))
+                  SafeArea(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: IconButton(
+                        icon: const Icon(Icons.palette_outlined),
+                        tooltip: 'UI Preview Catalog',
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.uiCatalog),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
 
-                        // ── Sign in button ────────────────────────────────────
-                        FilledButton(
-                          onPressed: (state.isLoading || state.isLocked)
-                              ? null
-                              : _submit,
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: const StadiumBorder(),
-                          ),
-                          child: state.isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text(
-                                  'Sign In',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                        ),
-                        const SizedBox(height: 32),
+            // ── Page 1: Registration — live widget, already in tree ─────
+            // GoRouter auth redirects handle navigation away after
+            // registration completes; no onPageChanged push needed.
+            const RegistrationScreen(),
+          ],
+        ),
+      ),
+      ),
+    );
+  }
 
-                        // ── Sign up row ───────────────────────────────────────
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              "Don't have an account?",
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                            TextButton(
-                              onPressed: () =>
-                                  context.pushNamed(RouteNames.register),
-                              child: const Text('Sign Up'),
-                            ),
-                          ],
+  Widget _buildFormPage(
+    _LoginState loginState,
+    double headlinePad,
+    double bottomInset,
+  ) {
+    final theme = Theme.of(context);
+    final safeTop = MediaQuery.of(context).padding.top;
+    final safeBottom = MediaQuery.of(context).padding.bottom;
+    // Height available inside SafeArea — used as ConstrainedBox minHeight so
+    // the Spacer below the fields pushes the button to the very bottom.
+    final availableHeight =
+        MediaQuery.of(context).size.height - safeTop - safeBottom;
+
+    // t = 0 → full open layout; t = 1 → compact layout.
+    // Driven directly by bottomInset so compression tracks the keyboard
+    // frame-for-frame at the same speed — no separate AnimationController.
+    // 300 px is reached mid-travel on every iPhone, ensuring the layout is
+    // fully compact by the time the keyboard settles.
+    final double t = (bottomInset / 300.0).clamp(0.0, 1.0);
+    // Mascot gap: 106 → 52 px
+    final double mascotGap = 106.0 + (52.0 - 106.0) * t;
+    // ConstrainedBox minHeight: availableHeight → compact
+    // (headlinePad + 320 fixed + 52 mascot + 24 spacer budget = headlinePad+396)
+    // The Spacer fills whatever remains — it smoothly shrinks from ~137 → 24 px.
+    final double compactMinH = headlinePad + 396.0;
+    final double minH = availableHeight + (compactMinH - availableHeight) * t;
+
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Colors.black, width: 0.5),
+    );
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        controller: _scrollCtrl,
+        physics: const ClampingScrollPhysics(),
+        // Bottom padding = full keyboard height so the whole compact cluster
+        // scrolls to just above the keyboard.
+        padding: EdgeInsets.only(left: 27, right: 26, bottom: bottomInset),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: minH.clamp(0.0, double.infinity),
+          ),
+          child: IntrinsicHeight(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Headline at Figma Y:243 from screen top
+                  SizedBox(height: headlinePad),
+
+                  // ── "Join the Fray" ─────────────────────────────────────────
+                  RichText(
+                    text: TextSpan(
+                      style: const TextStyle(
+                        fontFamily: 'Pretendard',
+                        fontSize: 40,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.black,
+                        height: 1.0,
+                      ),
+                      children: [
+                        const TextSpan(text: 'Join the '),
+                        TextSpan(
+                          text: 'Fray',
+                          style: TextStyle(color: AppColors.brand),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
+                  const SizedBox(height: 8),
+
+                  // ── Subheading ──────────────────────────────────────────────
+                  Text(
+                    'Less paperwork. More passion',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.greyDark,
+                      height: 1.75,
+                    ),
+                  ),
+
+                  // Gap where the mascot floats. Smoothly collapses as the
+                  // keyboard opens (106 → 52 px) via _compactAnim.
+                  SizedBox(height: mascotGap),
+
+                  // ── Email ────────────────────────────────────────────────────
+                  TextFormField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
+                    enabled: !loginState.isLoading && !loginState.isLocked,
+                    style: const TextStyle(
+                      fontFamily: 'Pretendard',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Email',
+                      hintStyle: TextStyle(
+                        color: AppColors.greyDark.withValues(alpha: 0.7),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 15,
+                      ),
+                      border: inputBorder,
+                      enabledBorder: inputBorder,
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: AppColors.brand,
+                          width: 1.5,
+                        ),
+                      ),
+                      errorBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: AppColors.danger,
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // ── Password ─────────────────────────────────────────────────
+                  TextFormField(
+                    controller: _passwordCtrl,
+                    obscureText: _obscure,
+                    textInputAction: TextInputAction.done,
+                    enabled: !loginState.isLoading && !loginState.isLocked,
+                    onFieldSubmitted: (_) => _submit(),
+                    style: const TextStyle(
+                      fontFamily: 'Pretendard',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Password',
+                      hintStyle: TextStyle(
+                        color: AppColors.greyDark.withValues(alpha: 0.7),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 15,
+                      ),
+                      border: inputBorder,
+                      enabledBorder: inputBorder,
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: AppColors.brand,
+                          width: 1.5,
+                        ),
+                      ),
+                      errorBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: AppColors.danger,
+                          width: 1,
+                        ),
+                      ),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: AppColors.greyDark,
+                          size: 20,
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                  ),
+
+                  // ── Forgot password ───────────────────────────────────────────
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () =>
+                          context.pushNamed(RouteNames.forgotPassword),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.greyDark,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 0,
+                          vertical: 8,
+                        ),
+                      ),
+                      child: const Text(
+                        'Forgot Password?',
+                        style: TextStyle(
+                          fontFamily: 'Pretendard',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // ── DEV: Quick Login ──────────────────────────────────────────
+                  if (ref.watch(devToolsEnabledProvider)) ...[
+                    const SizedBox(height: 4),
+                    OutlinedButton.icon(
+                      onPressed: (loginState.isLoading || loginState.isLocked)
+                          ? null
+                          : () async {
+                              _emailCtrl.text =
+                                  'tane-wp23@student.tarc.edu.my';
+                              _passwordCtrl.text = 'Password123@';
+                              await _submit();
+                            },
+                      icon: const Icon(
+                        Icons.bolt,
+                        size: 18,
+                        color: Colors.deepPurple,
+                      ),
+                      label: const Text(
+                        'DEV: Quick Login (Tane)',
+                        style: TextStyle(color: Colors.deepPurple),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(color: Colors.deepPurple),
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                  ],
+
+                  // Spacer fills remaining space. As _compactAnim advances,
+                  // minH shrinks and the Spacer naturally collapses from ~137 → 24 px.
+                  const Spacer(),
+
+                  // ── Log In button (same Figma spec: pill, brand green) ──────
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 28),
+                    child: _LoginButton(
+                      isLoading: loginState.isLoading,
+                      isLocked: loginState.isLocked,
+                      onTap: _submit,
+                    ),
+                  ),
+                ],
+              ), // Column
+            ), // Form
+          ), // IntrinsicHeight
+        ), // ConstrainedBox
+      ), // SingleChildScrollView
+    ); // SafeArea
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CLUBSO background watermark
+// Figma: Pretendard Thin 100, 192px, #E8EAED 60%, rotation -90°
+// Positioned so bounding box (after rotation) is at X:-35 Y:72 in 393×852 frame.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ClubsoBackground extends StatelessWidget {
+  const _ClubsoBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    // Figma rotated bounding box: X:-35 Y:72 W:123 H:809
+    // Explicit positioning so text center sits at (26.5, 476.5) on screen.
+    // +pi/2 (CW) → C at top, reads C-L-U-B-S-O downward.
+    return Positioned(
+      left: -312,
+      top: 20,
+      width: 123,
+      height: 809,
+      child: OverflowBox(
+        maxWidth: double.infinity,
+        maxHeight: double.infinity,
+        alignment: Alignment.center,
+        child: Transform.rotate(
+          angle: math.pi / 2,
+          child: Text(
+            'CLUBSO',
+            style: TextStyle(
+              fontFamily: 'Pretendard',
+              fontSize: 184,
+              fontWeight: FontWeight.w100,
+              color: const Color(0xFFE8EAED).withValues(alpha: 0.9),
+              letterSpacing: 0,
+              height: 1,
             ),
-            // ── UI Catalog icon (debug only) ─────────────────────────
-            if (kDebugMode)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton(
-                  icon: const Icon(Icons.palette_outlined),
-                  tooltip: 'UI Preview Catalog',
-                  onPressed: () => context.pushNamed(RouteNames.uiCatalog),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -432,7 +791,60 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DEV panel (debug builds only)
+// Pinned Log In button
+// Figma: W:340 H:50, corner radius 50 (pill), fill #8AB8A0, white text Bold 16
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _LoginButton extends StatelessWidget {
+  const _LoginButton({
+    required this.isLoading,
+    required this.isLocked,
+    required this.onTap,
+  });
+
+  final bool isLoading;
+  final bool isLocked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 50,
+      child: FilledButton(
+        onPressed: (isLoading || isLocked) ? null : onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.brand,
+          disabledBackgroundColor: AppColors.brand.withValues(alpha: 0.5),
+          foregroundColor: Colors.white,
+          shape: const StadiumBorder(),
+          elevation: 0,
+          padding: EdgeInsets.zero,
+        ),
+        child: isLoading
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              )
+            : const Text(
+                'Log In',
+                style: TextStyle(
+                  fontFamily: 'Pretendard',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DEV panel
 // ─────────────────────────────────────────────────────────────────────────────
 
 void _showDevPanel(BuildContext context, WidgetRef ref) {
@@ -449,7 +861,6 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle
             Center(
               child: Container(
                 width: 40,
@@ -482,8 +893,6 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
               ).textTheme.bodySmall?.copyWith(color: Colors.grey),
             ),
             const Divider(height: 24),
-
-            // Status
             _DevRow(
               label: 'Failed attempts',
               value: '${state.failedAttempts} / 5',
@@ -496,8 +905,6 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
               valueColor: state.isLocked ? Colors.red : Colors.green,
             ),
             const SizedBox(height: 16),
-
-            // Actions
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(

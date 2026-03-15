@@ -55,12 +55,25 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+
+# ── Temporary override: sqflite 2.4.x switched iOS to Dart-native ObjC FFI
+# (sqflite_darwin → package:objective_c).  iOS 26 simulator has a broken
+# dylib path (missing / between RuntimeRoot and the framework), so every
+# flutter_cache_manager / CachedNetworkImage call crashes with
+# "Couldn't resolve native function 'DOBJC_initializeApi'".
+# Pinning to 2.3.x keeps the MethodChannel implementation on iOS 26 sim.
+# Remove this override once Flutter/Dart ships a fix for the iOS 26 path bug.
+dependency_overrides:
+  sqflite: 2.3.3+1
+  sqflite_common: 2.5.4+1
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/ml_models/
+    - mascot_waving.png
   
   fonts:
     - family: Pretendard
@@ -83,3 +96,10 @@ flutter:
           weight: 800
         - asset: font/Pretendard-Black.otf
           weight: 900
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true
