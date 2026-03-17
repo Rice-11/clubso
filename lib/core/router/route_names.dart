@@ -12,6 +12,13 @@ library;
 /// ```
 abstract final class RouteNames {
   // ============================================================
+  // Bootstrap / Splash
+  // ============================================================
+
+  /// App splash screen (bootstrap gate).
+  static const String splash = 'splash';
+
+  // ============================================================
   // Authentication
   // ============================================================
 
@@ -200,12 +207,18 @@ abstract final class RouteNames {
 
   /// Admin - Health scores.
   static const String adminHealth = 'admin-health';
+
+  /// Admin - Login screen.
+  static const String adminLogin = 'admin-login';
 }
 
 /// Route paths (for use in GoRoute definitions).
 ///
 /// These are the actual URL paths, not the route names.
 abstract final class RoutePaths {
+  // Bootstrap
+  static const String splash = '/splash';
+
   // Auth
   static const String login = '/login';
   static const String register = '/register';
@@ -275,4 +288,5 @@ abstract final class RoutePaths {
   static const String adminUsers = '/admin/users';
   static const String adminReports = '/admin/reports';
   static const String adminHealth = '/admin/health';
+  static const String adminLogin = '/admin/login';
 }

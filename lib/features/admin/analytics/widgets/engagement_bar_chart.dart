@@ -147,7 +147,7 @@ class EngagementBarChart extends StatelessWidget {
                   touchTooltipData: BarTouchTooltipData(
                     getTooltipItem: (group, groupIdx, rod, rodIdx) {
                       return BarTooltipItem(
-                        '${entries[group.x].key}\n${rod.toY.toInt()} attendees',
+                        '${entries[group.x].key}\n${rod.toY.toInt()} events',
                         const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

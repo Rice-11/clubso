@@ -11,15 +11,19 @@ import '../../../../core/models/event_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../edge/venue_engine/event_with_conflict.dart';
 import '../../../../edge/venue_engine/venue_engine.dart';
+import '../services/event_management_service.dart';
 
 // ============================================================
 // Tier 3 — Raw Data Providers
 // ============================================================
 
-/// Fetches all events with status = 'pending'.
+/// Fetches all events with status = 'pending_approval'.
+///
+/// Joins the `club` table via the `club_id` FK so [EventModel.clubName]
+/// is populated with zero extra round-trips.
 final pendingEventsProvider = FutureProvider<List<EventModel>>((ref) async {
   final response = await SupabaseService.from(Tables.event)
-      .select()
+      .select('*, club!club_id(name)')
       .eq('status', 'pending_approval')
       .order('start_time', ascending: true);
 
@@ -39,18 +43,16 @@ final approvedEventsProvider = FutureProvider<List<EventModel>>((ref) async {
 // Tier 2 — Conflict-Enriched Provider
 // ============================================================
 
-/// Fetches pending events and runs each through the [ConflictEngine] against
-/// all approved events.
+/// Fetches pending events (with club name) and runs each through the
+/// [ConflictEngine] against all approved events.
 ///
 /// Returns [List<EventWithConflict>] so the UI can display conflict badges
 /// without knowing how conflicts are calculated.
 final pendingEventsWithConflictsProvider =
     FutureProvider<List<EventWithConflict>>((ref) async {
-      // Wait for both data sets
       final pending = await ref.watch(pendingEventsProvider.future);
       final approved = await ref.watch(approvedEventsProvider.future);
 
-      // Run each pending event through the engine (pure Dart, no I/O)
       return pending.map((event) {
         final result = ConflictEngine.checkConflict(event, approved);
         return EventWithConflict(event: event, conflictResult: result);
@@ -58,15 +60,106 @@ final pendingEventsWithConflictsProvider =
     });
 
 // ============================================================
-// Mutations
+// Tier 2 — Pending-vs-Pending Conflict Risk (for UI highlighting)
 // ============================================================
 
-/// Updates an event's status in Supabase and invalidates cached providers.
+/// Returns the set of pending event IDs that share a venue AND an overlapping
+/// time window with at least one OTHER pending event.
+///
+/// This is distinct from [pendingEventsWithConflictsProvider], which checks
+/// pending events against APPROVED events. This provider checks pending events
+/// against each other — i.e. "if I approve one, the other will be auto-denied."
+///
+/// Used by [EventApprovalScreen] to render an amber warning border on
+/// conflicting pairs so the admin knows approving one will auto-deny the other.
+///
+/// Pure Dart — no extra Supabase call. Derives from [pendingEventsProvider]
+/// which is already in cache.
+final pendingConflictRiskIdsProvider = Provider<Set<String>>((ref) {
+  final asyncEvents = ref.watch(pendingEventsProvider);
+
+  return asyncEvents.maybeWhen(
+    data: (events) {
+      final riskIds = <String>{};
+
+      for (var i = 0; i < events.length; i++) {
+        for (var j = i + 1; j < events.length; j++) {
+          final a = events[i];
+          final b = events[j];
+
+          // Only flag if both have a venue assigned and it is the same venue.
+          if (a.venueId == null || b.venueId == null) continue;
+          if (a.venueId != b.venueId) continue;
+
+          // Standard interval overlap: start_A < end_B AND end_A > start_B
+          if (a.startTime.isBefore(b.endTime) &&
+              a.endTime.isAfter(b.startTime)) {
+            riskIds.add(a.id);
+            riskIds.add(b.id);
+          }
+        }
+      }
+
+      return riskIds;
+    },
+    orElse: () => <String>{},
+  );
+});
+
+// ============================================================
+// Mutations — FR 3.2 Adjudication
+// ============================================================
+
+/// Approves a pending event and immediately invalidates all related providers
+/// so the card disappears from the queue without a manual refresh.
 ///
 /// Usage:
 /// ```dart
-/// await ref.read(updateEventStatusProvider)(eventId, 'approved');
+/// await ref.read(approveEventProvider)(eventId, eventTitle: title);
 /// ```
+final approveEventProvider =
+    Provider<Future<void> Function(String, {String? eventTitle})>((ref) {
+      return (String eventId, {String? eventTitle}) async {
+        await EventManagementService.instance.approveEvent(
+          eventId,
+          eventTitle: eventTitle,
+        );
+        ref.invalidate(pendingEventsProvider);
+        ref.invalidate(approvedEventsProvider);
+        ref.invalidate(pendingEventsWithConflictsProvider);
+      };
+    });
+
+/// Rejects a pending event with a reason and immediately invalidates all
+/// related providers so the card is removed from the queue.
+///
+/// Usage:
+/// ```dart
+/// await ref.read(rejectEventProvider)(eventId, reason, eventTitle: title);
+/// ```
+final rejectEventProvider =
+    Provider<Future<void> Function(String, String, {String? eventTitle})>(
+      (ref) {
+        return (
+          String eventId,
+          String reason, {
+          String? eventTitle,
+        }) async {
+          await EventManagementService.instance.rejectEvent(
+            eventId,
+            reason,
+            eventTitle: eventTitle,
+          );
+          ref.invalidate(pendingEventsProvider);
+          ref.invalidate(approvedEventsProvider);
+          ref.invalidate(pendingEventsWithConflictsProvider);
+        };
+      },
+    );
+
+/// Updates an event's status in Supabase and invalidates cached providers.
+///
+/// Kept for backward compatibility with [EventQueueScreen].
 final updateEventStatusProvider =
     Provider<Future<void> Function(String eventId, String newStatus)>((ref) {
       return (String eventId, String newStatus) async {
@@ -74,7 +167,6 @@ final updateEventStatusProvider =
           Tables.event,
         ).update({'status': newStatus}).eq('id', eventId);
 
-        // Invalidate to trigger a fresh fetch
         ref.invalidate(pendingEventsProvider);
         ref.invalidate(approvedEventsProvider);
         ref.invalidate(pendingEventsWithConflictsProvider);

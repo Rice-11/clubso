@@ -12,12 +12,13 @@ import 'package:clubso/features/admin/dashboard/widgets/dashboard_header.dart';
 import 'package:clubso/features/admin/dashboard/widgets/dashboard_sidebar.dart';
 import 'dashboard_overview_screen.dart';
 import 'club_registry_screen.dart';
-import 'event_queue_screen.dart';
 import 'safety_center_screen.dart';
 import 'club_health_screen.dart';
 import 'audit_logs_screen.dart';
 import 'moderator_test_screen.dart';
 import 'package:clubso/features/admin/analytics/screens/analytics_screen.dart';
+import 'package:clubso/features/admin/event_management/screens/event_approval_screen.dart';
+import '../widgets/create_announcement_dialog.dart';
 
 /// Main dashboard shell with sidebar navigation.
 class DashboardShell extends ConsumerWidget {
@@ -49,6 +50,40 @@ class DashboardShell extends ConsumerWidget {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          final success = await showDialog<bool>(
+            context: context,
+            builder: (_) => const CreateAnnouncementDialog(),
+          );
+          if (success == true && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Row(
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: Colors.white),
+                    SizedBox(width: 12),
+                    Text('Announcement published successfully.'),
+                  ],
+                ),
+                backgroundColor: const Color(0xFF4F46E5),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            );
+          }
+        },
+        icon: const Icon(Icons.campaign_rounded),
+        label: const Text(
+          'New Announcement',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: const Color(0xFF4F46E5),
+        foregroundColor: Colors.white,
+        elevation: 4,
+      ),
     );
   }
 
@@ -60,7 +95,7 @@ class DashboardShell extends ConsumerWidget {
       case DashboardDestination.clubRegistry:
         return const ClubRegistryScreen();
       case DashboardDestination.eventQueue:
-        return const EventQueueScreen();
+        return const EventApprovalScreen();
       case DashboardDestination.safetyCenter:
         return const SafetyCenterScreen();
       case DashboardDestination.clubHealth:

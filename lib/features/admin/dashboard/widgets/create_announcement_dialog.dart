@@ -1,0 +1,360 @@
+/// Create Official Announcement Dialog — FR 3.5.
+///
+/// Premium enterprise communication aesthetic.
+/// Published posts bypass the approval queue (status = 'approved').
+library;
+
+import 'package:flutter/material.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../services/admin_content_service.dart';
+
+// ── Design tokens ─────────────────────────────────────────────────────────────
+const _kAccent = Color(0xFF4F46E5);       // indigo-600
+const _kAccentBg = Color(0xFFEEF2FF);    // indigo-50
+const _kOfficialFg = Color(0xFF3730A3);  // indigo-800
+const _kDivider = Color(0xFFE2E8F0);     // slate-200
+const _kSubtext = Color(0xFF64748B);     // slate-500
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Dialog for composing and publishing an official university announcement.
+///
+/// Returns `true` via `Navigator.pop` on successful publish so the caller
+/// can display a confirmation snackbar.
+class CreateAnnouncementDialog extends StatefulWidget {
+  const CreateAnnouncementDialog({super.key});
+
+  @override
+  State<CreateAnnouncementDialog> createState() =>
+      _CreateAnnouncementDialogState();
+}
+
+class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _contentController = TextEditingController();
+  bool _isSticky = true;
+  bool _isPublishing = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _publish() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isPublishing = true);
+
+    try {
+      await AdminContentService.instance.createOfficialAnnouncement(
+        title: _titleController.text.trim(),
+        content: _contentController.text.trim(),
+        isSticky: _isSticky,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to publish: $e'),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isPublishing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Header bar ─────────────────────────────────────────────────
+            Container(
+              padding: const EdgeInsets.fromLTRB(24, 20, 12, 20),
+              color: _kAccent,
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.campaign_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'New Official Announcement',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Published immediately — bypasses approval queue',
+                          style: TextStyle(fontSize: 12, color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white70,
+                    ),
+                    tooltip: 'Cancel',
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Official badge strip ────────────────────────────────────────
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+              color: _kAccentBg,
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.verified_rounded,
+                    size: 14,
+                    color: _kOfficialFg,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'OFFICIAL — University Administration',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _kOfficialFg,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Form ────────────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Title field
+                    TextFormField(
+                      controller: _titleController,
+                      autofocus: true,
+                      textInputAction: TextInputAction.next,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      decoration: InputDecoration(
+                        labelText: 'Announcement Title',
+                        hintText:
+                            'e.g. Campus Facilities Update — March 2026',
+                        prefixIcon: const Icon(
+                          Icons.title_rounded,
+                          size: 20,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: _kAccent, width: 2),
+                        ),
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return 'A title is required.';
+                        }
+                        if (v.trim().length < 5) {
+                          return 'Title must be at least 5 characters.';
+                        }
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Content textarea
+                    TextFormField(
+                      controller: _contentController,
+                      maxLines: 5,
+                      textInputAction: TextInputAction.newline,
+                      decoration: InputDecoration(
+                        labelText: 'Announcement Body',
+                        hintText:
+                            'Write the full announcement text here. '
+                            'Be clear and concise for students.',
+                        alignLabelWithHint: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: _kAccent, width: 2),
+                        ),
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return 'Announcement body is required.';
+                        }
+                        if (v.trim().length < 10) {
+                          return 'Body must be at least 10 characters.';
+                        }
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Sticky toggle
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      decoration: BoxDecoration(
+                        color: _isSticky
+                            ? _kAccentBg
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: _isSticky
+                              ? _kAccent.withValues(alpha: 0.35)
+                              : _kDivider,
+                        ),
+                      ),
+                      child: SwitchListTile(
+                        value: _isSticky,
+                        onChanged: (v) => setState(() => _isSticky = v),
+                        title: const Text(
+                          'Pin to top of student feed',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          _isSticky
+                              ? 'Appears first for all students until unpinned.'
+                              : 'Appears in chronological order.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: _kSubtext,
+                          ),
+                        ),
+                        secondary: Icon(
+                          _isSticky
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                          color: _isSticky ? _kAccent : _kSubtext,
+                          size: 20,
+                        ),
+                        activeColor: _kAccent,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+                  ],
+                ),
+              ),
+            ),
+
+            // ── Divider ─────────────────────────────────────────────────────
+            const Divider(height: 1, color: _kDivider),
+
+            // ── Actions ─────────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'This post is visible to all students immediately.',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _kSubtext,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  TextButton(
+                    onPressed:
+                        _isPublishing ? null : () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _isPublishing ? null : _publish,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _kAccent,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: _kAccent.withValues(alpha: 0.4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    icon: _isPublishing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.send_rounded, size: 16),
+                    label: Text(
+                      _isPublishing ? 'Publishing...' : 'Publish Now',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

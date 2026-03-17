@@ -28,7 +28,9 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: colorScheme,
-      textTheme: AppTypography.textTheme,
+      textTheme: AppTypography.textTheme.apply(
+        fontFamilyFallback: ['Roboto'],
+      ),
       fontFamily: AppTypography.fontFamily,
 
       // Disable Android ripple effect app-wide
@@ -156,7 +158,9 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: colorScheme,
-      textTheme: AppTypography.textTheme,
+      textTheme: AppTypography.textTheme.apply(
+        fontFamilyFallback: ['Roboto'],
+      ),
       fontFamily: AppTypography.fontFamily,
 
       // Disable Android ripple effect app-wide

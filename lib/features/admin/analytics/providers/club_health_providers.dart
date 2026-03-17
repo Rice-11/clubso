@@ -1,95 +1,84 @@
-/// Club health providers for the Admin Analytics dashboard.
+/// Club health providers for the Admin Analytics dashboard — Optimized.
 ///
-/// Tier 3 Data — fetches club statistics from Supabase,
-/// then delegates scoring to the HealthScoreEngine (Tier 2).
+/// Now delegates to [analyticsDataProvider] to avoid duplicate queries.
+/// The health score calculation still happens in Tier 2 (HealthScoreEngine),
+/// but the data is fetched only once.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/supabase_constants.dart';
+import '../../../../core/models/club_model.dart';
 import '../../../../core/services/supabase_service.dart';
-import '../../../../edge/health_score/club_stats.dart';
-import '../../../../edge/health_score/health_score.dart';
 import '../../../../edge/health_score/health_score_result.dart';
+import '../../../mobile/club/providers/club_registry_providers.dart';
+import 'analytics_providers.dart';
 
-/// Fetches all clubs, computes statistics, and returns scored results.
+/// Fetches all club health results by reusing [analyticsDataProvider].
 ///
-/// The provider handles all Supabase queries, then hands off pure data
-/// to [HealthScoreEngine.calculateAll] — keeping math in Tier 2.
+/// Eliminates the duplicate pattern of fetching the full club + event tables
+/// a second time — the analytics provider already computes health scores.
 final clubHealthProvider = FutureProvider<List<HealthScoreResult>>((ref) async {
-  // 1. Fetch all clubs
-  final clubs = await SupabaseService.from(Tables.club).select('id, name');
+  final analyticsData = await ref.watch(analyticsDataProvider.future);
+  return analyticsData.allClubResults;
+});
 
-  // 2. Semester window: last 6 months
-  final now = DateTime.now();
-  final semesterStart = DateTime(now.year, now.month - 6, now.day);
-  final thirtyDaysAgo = now.subtract(const Duration(days: 30));
+/// Extended result combining HealthScoreResult and ClubModel properties for the dashboard widget.
+class AtRiskClubData {
+  final HealthScoreResult healthResult;
+  final ClubModel club;
+  final DateTime? lastEventDate;
 
-  // 3. Fetch all approved events in the semester window once
-  final allEvents = await SupabaseService.from(Tables.event)
-      .select('id, club_id, start_time')
-      .eq('status', 'approved')
-      .gte('start_time', semesterStart.toIso8601String());
+  AtRiskClubData({
+    required this.healthResult,
+    required this.club,
+    this.lastEventDate,
+  });
+}
 
-  // 4. Fetch all event registrations for those events
-  final eventIds = (allEvents as List).map((e) => e['id'] as String).toList();
+/// Fetches at-risk clubs (< 30 score) that are currently active,
+/// and includes their most recent event date.
+final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
+  final healthResults = await ref.watch(clubHealthProvider.future);
+  final allClubs = await ref.watch(adminClubListProvider.future);
 
-  List<dynamic> allRegistrations = [];
-  if (eventIds.isNotEmpty) {
-    // TODO: Add 'attended' column to event_registrations when attendance
-    // tracking is implemented. For now, only fetch event_id.
-    allRegistrations = await SupabaseService.from(
-      Tables.eventRegistrations,
-    ).select('event_id').inFilter('event_id', eventIds);
-  }
+  // Filter for health score < 30
+  final lowScoreIds = healthResults
+      .where((r) => r.score < 30)
+      .map((r) => r.clubId)
+      .toSet();
 
-  // 5. Build stats for each club
-  final statsList = <ClubStats>[];
+  // Cross-reference with active clubs in Supabase
+  final activeAtRiskClubs = allClubs
+      .where((c) => c.status == 'active' && lowScoreIds.contains(c.id))
+      .toList();
 
-  for (final club in (clubs as List)) {
-    final clubId = club['id'] as String;
-    final clubName = (club['name'] as String?) ?? 'Unknown Club';
+  if (activeAtRiskClubs.isEmpty) return [];
 
-    // Filter events for this club
-    final clubEvents = (allEvents as List)
-        .where((e) => e['club_id'] == clubId)
-        .toList();
+  final clubIds = activeAtRiskClubs.map((c) => c.id).toList();
 
-    // Recency: events in last 30 days
-    final recentEvents = clubEvents.where((e) {
-      final startTime = DateTime.parse(e['start_time'] as String);
-      return startTime.isAfter(thirtyDaysAgo);
-    }).length;
+  // Fetch the latest event for each club
+  final eventsResponse = await SupabaseService.client
+      .from('event')
+      .select('club_id, start_time')
+      .inFilter('club_id', clubIds)
+      .order('start_time', ascending: false);
 
-    // Consistency: distinct months with ≥ 1 event
-    final activeMonthSet = <String>{};
-    for (final e in clubEvents) {
-      final startTime = DateTime.parse(e['start_time'] as String);
-      activeMonthSet.add('${startTime.year}-${startTime.month}');
+  final latestEvents = <String, DateTime>{};
+  for (final row in eventsResponse as List) {
+    final cId = row['club_id'] as String;
+    if (!latestEvents.containsKey(cId)) {
+      latestEvents[cId] = DateTime.parse(row['start_time'] as String);
     }
-
-    // Engagement: registrations and attendances for this club's events
-    final clubEventIds = clubEvents.map((e) => e['id'] as String).toSet();
-    final clubRegistrations = allRegistrations.where(
-      (r) => clubEventIds.contains(r['event_id'] as String),
-    );
-
-    final totalRegistrations = clubRegistrations.length;
-    // No 'attended' column yet — assume all registrants attended
-    final totalAttendances = totalRegistrations;
-
-    statsList.add(
-      ClubStats(
-        clubId: clubId,
-        clubName: clubName,
-        totalEventsLast30Days: recentEvents,
-        totalRegistrations: totalRegistrations,
-        totalAttendances: totalAttendances,
-        activeMonths: activeMonthSet.length,
-      ),
-    );
   }
 
-  // 6. Delegate to the engine (Tier 2) — returns sorted by score desc
-  return HealthScoreEngine.calculateAll(statsList);
+  // Build O(1) lookup map — avoids O(N²) firstWhere scan per club.
+  final healthByClubId = {for (final r in healthResults) r.clubId: r};
+
+  return activeAtRiskClubs.map((club) {
+    return AtRiskClubData(
+      healthResult: healthByClubId[club.id]!,
+      club: club,
+      lastEventDate: latestEvents[club.id],
+    );
+  }).toList();
 });

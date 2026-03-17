@@ -1,16 +1,45 @@
-/// Analytics data providers for the Admin Dashboard.
+/// Analytics data providers for the Admin Dashboard — Optimized (Phase 2).
 ///
-/// Aggregates data from Supabase for charts and KPIs.
-/// All chart widgets consume these providers for reactive updates.
+/// Uses two parallel Supabase RPC calls for all aggregation:
+///   1. `get_analytics_summary`      — event KPIs, venue, monthly, performance
+///   2. `calculate_all_club_health`  — health scores (server-side, replaces
+///                                     the previous Dart HealthScoreEngine loops)
+///
+/// This eliminates the previous pattern of:
+///   • Fetching the full `club` table (member_count lookup)
+///   • Fetching the full `event` table (6-month window)
+///   • 5+ Dart for-loops to aggregate into ClubStats → HealthScoreResult
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/services/supabase_service.dart';
-import '../../../../edge/health_score/club_stats.dart';
-import '../../../../edge/health_score/health_score.dart';
 import '../../../../edge/health_score/health_score_result.dart';
+
+/// Per-event performance data for attendance ratio analysis.
+class EventPerformance {
+  /// Event display name.
+  final String eventName;
+
+  /// Club that hosted the event.
+  final String clubName;
+
+  /// Number of students who registered.
+  final int registrations;
+
+  /// Number of students who attended.
+  final int attendances;
+
+  /// Attendance / Registration ratio (0.0-1.0).
+  double get ratio => registrations > 0 ? attendances / registrations : 0.0;
+
+  const EventPerformance({
+    required this.eventName,
+    required this.clubName,
+    required this.registrations,
+    required this.attendances,
+  });
+}
 
 /// Aggregated analytics data for the dashboard.
 class AnalyticsData {
@@ -47,6 +76,12 @@ class AnalyticsData {
   /// Total attendances count.
   final int totalAttendances;
 
+  /// Venue utilization: { 'Main Hall': 12, 'Room 203': 5, ... }
+  final Map<String, int> venueUtilization;
+
+  /// Per-event attendance vs registration breakdown.
+  final List<EventPerformance> eventPerformance;
+
   const AnalyticsData({
     required this.eventTypeDistribution,
     required this.monthlyAttendance,
@@ -59,141 +94,99 @@ class AnalyticsData {
     required this.totalEvents,
     required this.totalRegistrations,
     required this.totalAttendances,
+    required this.venueUtilization,
+    required this.eventPerformance,
   });
 }
 
-/// Provider that aggregates analytics data from Supabase.
+/// Provider that aggregates analytics data using two parallel server-side RPCs.
 ///
-/// Fetches events, registrations, categories, and clubs,
-/// then computes chart data and KPIs.
+/// Phase 2 optimisation: health scores are now computed entirely in PostgreSQL
+/// via `calculate_all_club_health`, removing:
+///   - `clubsFuture`  (full club table download)
+///   - `eventsFuture` (full event table download for the last 6 months)
+///   - Dart aggregation loops (eventsByClub, statsList, HealthScoreEngine.calculateAll)
+///
+/// Network footprint: 2 RPC calls (down from 3 queries + heavy Dart processing).
 final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
-  final now = DateTime.now();
-  final semesterStart = DateTime(now.year, now.month - 6, now.day);
+  // ── Run both RPCs in parallel ──────────────────────────────────────────────
+  final results = await Future.wait([
+    // RPC 1: event KPIs, venue utilization, monthly events, event performance
+    SupabaseService.client.rpc('get_analytics_summary'),
+    // RPC 2: server-side health scores for all clubs (Phase 2 migration)
+    SupabaseService.client.rpc('calculate_all_club_health'),
+  ]);
 
-  // ── Fetch data in parallel ─────────────────────────
-  final eventsFuture = SupabaseService.from(Tables.event)
-      .select('id, club_id, start_time, end_time, status')
-      .eq('status', 'approved')
-      .gte('start_time', semesterStart.toIso8601String());
+  final rpcData      = results[0] as Map<String, dynamic>;
+  final healthRaw    = results[1] as List<dynamic>;
 
-  final clubsFuture = SupabaseService.from(Tables.club).select('id, name');
+  // ── Parse RPC 1: analytics summary ──────────────────────────────────────
+  final totalEvents = (rpcData['total_events'] as num?)?.toInt() ?? 0;
+  final totalRegistrations =
+      (rpcData['total_registrations'] as num?)?.toInt() ?? 0;
+  final totalStudentHours =
+      (rpcData['total_student_hours'] as num?)?.toDouble() ?? 0.0;
 
-  final results = await Future.wait([eventsFuture, clubsFuture]);
-  final allEvents = results[0] as List;
-  final allClubs = results[1] as List;
-
-  // Fetch registrations for these events
-  final eventIds = allEvents.map((e) => e['id'] as String).toList();
-
-  List<dynamic> allRegistrations = [];
-  if (eventIds.isNotEmpty) {
-    // TODO: Add 'attended' column when attendance tracking is implemented
-    allRegistrations = await SupabaseService.from(
-      Tables.eventRegistrations,
-    ).select('event_id').inFilter('event_id', eventIds);
-  }
-
-  // ── Event Type Distribution ────────────────────────
-  // TODO: Join with event_categories table when category_id FK is added to event
+  // Event type distribution
   final typeDistribution = <String, int>{};
-  if (allEvents.isNotEmpty) {
-    typeDistribution['General'] = allEvents.length;
+  final typeRaw = rpcData['event_type_distribution'];
+  if (typeRaw is Map) {
+    typeRaw.forEach(
+      (k, v) => typeDistribution[k as String] = (v as num).toInt(),
+    );
   }
 
-  // ── Monthly Attendance ─────────────────────────────
-  const monthNames = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  final monthlyAttendance = <String, int>{};
-
-  // Initialize last 6 months
-  for (var i = 5; i >= 0; i--) {
-    final month = DateTime(now.year, now.month - i, 1);
-    monthlyAttendance[monthNames[month.month - 1]] = 0;
-  }
-
-  // Count registrations per month (no 'attended' column yet)
-  for (final reg in allRegistrations) {
-    final eventId = reg['event_id'] as String;
-    final event = allEvents.where((e) => e['id'] == eventId).firstOrNull;
-    if (event == null) continue;
-    final startTime = DateTime.parse(event['start_time'] as String);
-    final monthKey = monthNames[startTime.month - 1];
-    if (monthlyAttendance.containsKey(monthKey)) {
-      monthlyAttendance[monthKey] = (monthlyAttendance[monthKey] ?? 0) + 1;
+  // Monthly events
+  final monthlyEvents = <String, int>{};
+  final monthlyRaw = rpcData['monthly_events'];
+  if (monthlyRaw is List) {
+    for (final item in monthlyRaw) {
+      final map = item as Map<String, dynamic>;
+      monthlyEvents[(map['label'] as String?) ?? '?'] =
+          (map['count'] as num?)?.toInt() ?? 0;
     }
   }
 
-  // ── KPIs ───────────────────────────────────────────
-  // Total student hours (sum of event durations × attendees)
-  var totalHours = 0.0;
-  for (final event in allEvents) {
-    final start = DateTime.parse(event['start_time'] as String);
-    final end = DateTime.parse(event['end_time'] as String);
-    final durationHours = end.difference(start).inMinutes / 60.0;
-    // No 'attended' column — count all registrations as attendees
-    final attendeesCount = allRegistrations
-        .where((r) => r['event_id'] == event['id'])
-        .length;
-    totalHours += durationHours * attendeesCount;
+  // Venue utilization
+  final venueUtil = <String, int>{};
+  final venueRaw = rpcData['venue_utilization'];
+  if (venueRaw is List) {
+    for (final item in venueRaw) {
+      final map = item as Map<String, dynamic>;
+      venueUtil[(map['name'] as String?) ?? 'Unknown'] =
+          (map['count'] as num?)?.toInt() ?? 0;
+    }
   }
 
-  final totalRegistrations = allRegistrations.length;
-  // No 'attended' column — assume all registrations = attendance
+  // Event performance
+  final perfList = <EventPerformance>[];
+  final perfRaw = rpcData['event_performance'];
+  if (perfRaw is List) {
+    for (final item in perfRaw) {
+      final map = item as Map<String, dynamic>;
+      perfList.add(
+        EventPerformance(
+          eventName: (map['event_name'] as String?) ?? 'Untitled Event',
+          clubName: (map['club_name'] as String?) ?? 'Unknown',
+          registrations: (map['registrations'] as num?)?.toInt() ?? 0,
+          attendances: (map['attendances'] as num?)?.toInt() ?? 0,
+        ),
+      );
+    }
+  }
+
   final totalAttendances = totalRegistrations;
   final avgSuccess = totalRegistrations > 0
       ? (totalAttendances / totalRegistrations) * 100
       : 0.0;
 
-  // ── Club Health Scores ─────────────────────────────
-  final thirtyDaysAgo = now.subtract(const Duration(days: 30));
-  final statsList = <ClubStats>[];
+  // ── Parse RPC 2: server-computed health scores ──────────────────────────
+  // `calculate_all_club_health` returns rows already sorted by score DESC.
+  // We map each row using the type-safe HealthScoreResult.fromRpc factory.
+  final healthResults = healthRaw
+      .map((row) => HealthScoreResult.fromRpc(row as Map<String, dynamic>))
+      .toList();
 
-  for (final club in allClubs) {
-    final clubId = club['id'] as String;
-    final clubName = (club['name'] as String?) ?? 'Unknown Club';
-    final clubEvents = allEvents.where((e) => e['club_id'] == clubId).toList();
-
-    final recentEvents = clubEvents.where((e) {
-      final startTime = DateTime.parse(e['start_time'] as String);
-      return startTime.isAfter(thirtyDaysAgo);
-    }).length;
-
-    final activeMonthSet = <String>{};
-    for (final e in clubEvents) {
-      final startTime = DateTime.parse(e['start_time'] as String);
-      activeMonthSet.add('${startTime.year}-${startTime.month}');
-    }
-
-    final clubEventIds = clubEvents.map((e) => e['id'] as String).toSet();
-    final clubRegs = allRegistrations.where(
-      (r) => clubEventIds.contains(r['event_id'] as String),
-    );
-
-    statsList.add(
-      ClubStats(
-        clubId: clubId,
-        clubName: clubName,
-        totalEventsLast30Days: recentEvents,
-        totalRegistrations: clubRegs.length,
-        totalAttendances: clubRegs.length, // No 'attended' column yet
-        activeMonths: activeMonthSet.length,
-      ),
-    );
-  }
-
-  final healthResults = HealthScoreEngine.calculateAll(statsList);
   final topClub = healthResults.isNotEmpty ? healthResults.first : null;
   final atRiskClubs = healthResults
       .where((r) => r.status == HealthStatus.atRisk)
@@ -201,15 +194,17 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
 
   return AnalyticsData(
     eventTypeDistribution: typeDistribution,
-    monthlyAttendance: monthlyAttendance,
-    totalStudentHours: totalHours,
+    monthlyAttendance: monthlyEvents,
+    totalStudentHours: totalStudentHours,
     avgSuccessRate: avgSuccess,
     topClubName: topClub?.clubName ?? 'N/A',
     topClubScore: topClub?.displayScore ?? 0,
     atRiskClubs: atRiskClubs,
     allClubResults: healthResults,
-    totalEvents: allEvents.length,
+    totalEvents: totalEvents,
     totalRegistrations: totalRegistrations,
     totalAttendances: totalAttendances,
+    venueUtilization: venueUtil,
+    eventPerformance: perfList,
   );
 });

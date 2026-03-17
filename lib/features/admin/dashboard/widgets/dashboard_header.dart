@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/core/controllers/navigation_controller.dart';
 import '../providers/notification_providers.dart';
 
@@ -195,12 +196,12 @@ class DashboardHeader extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: navigationState.isEmergencyLockdownActive
-                  ? colorScheme.errorContainer
+                  ? AppColors.danger
                   : colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: navigationState.isEmergencyLockdownActive
-                    ? colorScheme.error
+                    ? AppColors.danger
                     : colorScheme.outline.withValues(alpha: 0.5),
                 width: 1.5,
               ),
@@ -213,7 +214,7 @@ class DashboardHeader extends ConsumerWidget {
                       ? Icons.emergency
                       : Icons.shield_outlined,
                   color: navigationState.isEmergencyLockdownActive
-                      ? colorScheme.error
+                      ? AppColors.white
                       : colorScheme.onSurfaceVariant,
                   size: 20,
                 ),
@@ -224,7 +225,7 @@ class DashboardHeader extends ConsumerWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: navigationState.isEmergencyLockdownActive
-                        ? colorScheme.error
+                        ? AppColors.white
                         : colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -236,7 +237,9 @@ class DashboardHeader extends ConsumerWidget {
                     ref,
                     navigationState.isEmergencyLockdownActive,
                   ),
-                  activeTrackColor: colorScheme.error.withValues(alpha: 0.7),
+                  activeTrackColor: AppColors.white.withValues(alpha: 0.4),
+                  activeColor: AppColors.white,
+                  inactiveTrackColor: colorScheme.onSurface.withValues(alpha: 0.1),
                 ),
               ],
             ),

@@ -6,7 +6,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/services/audit_service.dart';
 import '../../../admin/event_management/providers/event_providers.dart';
 import '../widgets/event_card.dart';
 
@@ -33,13 +36,23 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
       final updateStatus = ref.read(updateEventStatusProvider);
       await updateStatus(eventId, newStatus);
 
+      // FR 1.3 — Audit Trail (fire-and-forget)
+      AuditService.instance.logAction(
+        action: newStatus == 'approved'
+            ? 'EVENT_APPROVAL'
+            : 'EVENT_CANCELLATION',
+        entity: 'event',
+        description: 'Event $newStatus',
+        metadata: {'event_id': eventId, 'new_status': newStatus},
+      );
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               newStatus == 'approved'
                   ? 'Event approved successfully'
-                  : 'Event rejected',
+                  : 'Event cancelled',
             ),
             backgroundColor: newStatus == 'approved'
                 ? Colors.green[700]
@@ -166,25 +179,71 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
                 // ── Header ──────────────────────────────
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
+                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Event Queue',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${events.length} pending event${events.length == 1 ? '' : 's'}'
-                          '${conflictCount > 0 ? ' · $conflictCount conflict${conflictCount == 1 ? '' : 's'}' : ''}',
-                          style: Theme.of(context).textTheme.bodyMedium
+                          'Event Approvals',
+                          style: Theme.of(context).textTheme.headlineMedium
                               ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.6),
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -1.0,
+                                color: AppColors.black,
                               ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.brand.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '${events.length} pending',
+                                style: const TextStyle(
+                                  color: AppColors.brandDark,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (conflictCount > 0) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.danger.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '$conflictCount conflict${conflictCount == 1 ? '' : 's'}',
+                                  style: const TextStyle(
+                                    color: AppColors.danger,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const Spacer(),
+                            Text(
+                              'Last updated: ${DateFormat('HH:mm').format(DateTime.now())}',
+                              style: TextStyle(
+                                color: AppColors.black.withValues(alpha: 0.4),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -204,7 +263,7 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
                         onApprove: () =>
                             _handleAction(item.event.id, 'approved'),
                         onReject: () =>
-                            _handleAction(item.event.id, 'rejected'),
+                            _handleAction(item.event.id, 'cancelled'),
                       );
                     },
                   ),

@@ -40,74 +40,77 @@ class ConflictBadge extends StatelessWidget {
   Widget _buildConflictBadge(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.danger.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.danger.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: AppColors.danger.withValues(alpha: 0.3),
+          color: AppColors.danger.withValues(alpha: 0.15),
           width: 1,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header row
           Row(
             children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                color: AppColors.danger,
-                size: 18,
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.danger,
+                  size: 14,
+                ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Text(
-                '⚠️ Conflict Detected',
+                'Conflict Detected',
                 style: TextStyle(
                   color: AppColors.danger,
                   fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  fontSize: 12,
+                  letterSpacing: 0.2,
                 ),
               ),
             ],
           ),
-
           const SizedBox(height: 8),
-
-          // Conflict detail
           Text(
             message,
             style: TextStyle(
-              color: AppColors.danger.withValues(alpha: 0.85),
+              color: AppColors.black.withValues(alpha: 0.7),
               fontSize: 12,
-              height: 1.4,
+              height: 1.5,
+              fontWeight: FontWeight.w400,
             ),
           ),
-
-          // 15-minute buffer callout
           if (isBufferConflict) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.12),
+                color: AppColors.warning.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.timer_outlined,
                     color: AppColors.warning,
-                    size: 14,
+                    size: 12,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     '15-minute buffer requirement',
                     style: TextStyle(
-                      color: AppColors.warning,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                      color: AppColors.warning.withValues(alpha: 0.9),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -122,29 +125,46 @@ class ConflictBadge extends StatelessWidget {
   Widget _buildClearBadge(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.success.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.success.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: AppColors.success.withValues(alpha: 0.3),
+          color: AppColors.success.withValues(alpha: 0.15),
           width: 1,
         ),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.check_circle_outline_rounded,
-            color: AppColors.success,
-            size: 18,
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.success.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              color: AppColors.success,
+              size: 14,
+            ),
           ),
-          const SizedBox(width: 6),
-          Text(
-            '✅ Venue Clear',
+          const SizedBox(width: 8),
+          const Text(
+            'Venue Available',
             style: TextStyle(
               color: AppColors.success,
               fontWeight: FontWeight.w700,
-              fontSize: 13,
+              fontSize: 12,
+              letterSpacing: 0.2,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            'Ready to approve',
+            style: TextStyle(
+              color: AppColors.success.withValues(alpha: 0.6),
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],

@@ -24,18 +24,23 @@ abstract final class SupabaseService {
 
   /// Initializes the Supabase client.
   ///
-  /// Must be called once in main.dart before runApp().
-  /// Throws if called more than once.
+  /// Called from [AppSplashScreen] after `runApp()` — safe to call multiple
+  /// times (idempotent). Subsequent calls are a no-op.
   static Future<void> initialize() async {
-    if (_initialized) {
-      throw StateError('SupabaseService already initialized');
-    }
+    if (_initialized) return; // Already initialized — no-op
 
+    // SharedPreferencesGotrueAsyncStorage persists the session token to
+    // device storage, so on subsequent cold starts the auth session is
+    // restored from disk — skipping the Supabase auth round-trip entirely.
+    // Constructor takes no args — SharedPreferences are initialised lazily.
     await Supabase.initialize(
       url: SupabaseConfig.url,
       anonKey: SupabaseConfig.anonKey,
-      // Enable debug logging in development
       debug: false,
+      authOptions: FlutterAuthClientOptions(
+        autoRefreshToken: true,
+        pkceAsyncStorage: SharedPreferencesGotrueAsyncStorage(),
+      ),
     );
 
     _initialized = true;

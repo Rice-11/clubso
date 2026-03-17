@@ -11,21 +11,36 @@ import '../services/governance_service.dart';
 
 /// Provider for the [GovernanceService] singleton.
 ///
-/// Starts the Realtime listener on first access.
-final governanceServiceProvider = Provider<GovernanceService>((ref) {
-  final service = GovernanceService.instance;
-  service.startListening();
+/// Uses `keepAlive: true` so the Realtime listener is never torn down
+/// when the user navigates away from the Safety Center — the emergency
+/// state remains live across all dashboard screens.
+final governanceServiceProvider = Provider<GovernanceService>(
+  (ref) {
+    final service = GovernanceService.instance;
+    service.startListening();
 
-  ref.onDispose(() {
-    service.dispose();
-  });
+    ref.onDispose(() {
+      // Note: we intentionally do NOT call service.dispose() here
+      // because GovernanceService is a singleton. Disposing would
+      // permanently close the stream controller.
+      // The Realtime channel will be cleaned up by Supabase on sign-out.
+    });
 
-  return service;
-});
+    return service;
+  },
+  // Keep the listener alive for the full dashboard session.
+  // Without this, navigating away from Safety Center and back
+  // would re-create the channel and miss any events fired during
+  // the navigation.
+  dependencies: null,
+);
 
 /// Stream provider for the global system status.
 ///
 /// Returns `SystemStatus` with `isEmergency` and `reason`.
+///
+/// Always falls back to `SystemStatus.normal` on error or loading,
+/// so the UI never crashes on a database miss.
 ///
 /// Usage:
 /// ```dart

@@ -13,7 +13,13 @@ import 'package:go_router/go_router.dart';
 import 'route_names.dart';
 import 'package:clubso/core/services/governance_service.dart';
 import 'package:clubso/core/services/supabase_service.dart';
-import 'package:clubso/features/admin/dashboard/screens/dashboard_shell.dart';
+// Deferred import for the entire admin dashboard module.
+// This creates a separate JS chunk that is only downloaded when a user
+// actually reaches the /admin route — i.e. after successful login.
+// Unauthenticated users (who only see the Login screen) never pay
+// the cost of downloading all admin widget code.
+import 'package:clubso/features/admin/dashboard/screens/dashboard_shell.dart'
+    deferred as admin_shell;
 import 'package:clubso/features/shared/auth/screens/maintenance_screen.dart';
 import 'package:clubso/features/shared/auth/screens/student_login_screen.dart';
 import 'package:clubso/features/shared/auth/screens/registration_screen.dart';
@@ -41,6 +47,8 @@ import 'package:clubso/features/mobile/club/screens/my_clubs_screen.dart';
 import 'package:clubso/features/mobile/club/screens/my_applications_screen.dart';
 import 'package:clubso/features/mobile/club/screens/leader_applications_screen.dart';
 import 'package:clubso/features/mobile/club/screens/leadership_transfer_screen.dart';
+import 'package:clubso/features/mobile/club/screens/club_directory_screen.dart';
+import 'package:clubso/features/mobile/club/screens/club_profile_screen.dart';
 
 // Mobile - Event
 import 'package:clubso/features/mobile/event/screens/event_detail_screen.dart';
@@ -76,6 +84,10 @@ import 'package:clubso/features/mobile/ai_assistant/screens/ai_assistant_screen.
 
 // UI Catalog (debug only)
 import 'package:clubso/features/ui_catalog/ui_catalog_screen.dart';
+
+// Admin
+import 'package:clubso/features/shared/auth/screens/login_screen.dart';
+import 'package:clubso/features/shared/splash/app_splash_screen.dart';
 
 // ============================================================
 // Auth refresh notifier — triggers GoRouter re-evaluation when
@@ -125,8 +137,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
 
   return GoRouter(
-    initialLocation: RoutePaths.home,
-    debugLogDiagnostics: true,
+    initialLocation: RoutePaths.splash,
+    // PERF: Disabled — was generating thousands of log lines per session.
+    debugLogDiagnostics: false,
     refreshListenable: notifier,
 
     // ──────────────────────────────────────────────────────
@@ -134,6 +147,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     // ──────────────────────────────────────────────────────
     redirect: (context, state) {
       final path = state.matchedLocation;
+
+      // Always allow the splash route through — it bootstraps the app.
+      if (path == RoutePaths.splash) return null;
+
       final isAdminRoute = path.startsWith('/admin');
       final isMaintenancePath = path == RoutePaths.maintenance;
       final isAuthPath =
@@ -152,11 +169,30 @@ final routerProvider = Provider<GoRouter>((ref) {
         return RoutePaths.home;
       }
 
-      // Platform enforcement
-      if (kIsWeb && !isAdminRoute && !isMaintenancePath) {
-        return RoutePaths.adminDashboard;
+      // ── Web (Admin) Platform Routing ────────────────────────────────────
+      if (kIsWeb) {
+        final isLoggedIn = SupabaseService.isInitialized &&
+            SupabaseService.currentUser != null;
+        final isLoginPath =
+            path == RoutePaths.login || path == RoutePaths.adminLogin;
+
+        // Unauthenticated → admin login page
+        if (!isLoggedIn && !isLoginPath && !isMaintenancePath) {
+          return RoutePaths.adminLogin;
+        }
+        // Authenticated on non-admin route → dashboard
+        if (isLoggedIn && !isAdminRoute && !isMaintenancePath) {
+          return RoutePaths.adminDashboard;
+        }
+        // Already on login page while authenticated → dashboard
+        if (isLoggedIn && isLoginPath) {
+          return RoutePaths.adminDashboard;
+        }
+        return null;
       }
-      if (!kIsWeb && isAdminRoute) {
+
+      // Mobile: block admin routes
+      if (isAdminRoute) {
         return RoutePaths.home;
       }
 
@@ -224,6 +260,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     errorBuilder: (context, state) => _ErrorScreen(error: state.error),
 
     routes: [
+      // ============================================================
+      // Splash / Bootstrap Route
+      // ============================================================
+      GoRoute(
+        path: RoutePaths.splash,
+        name: RouteNames.splash,
+        builder: (context, state) => const AppSplashScreen(),
+      ),
+
       // ======================================================
       // System Route
       // ======================================================
@@ -308,7 +353,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.discover,
                 name: RouteNames.discover,
-                builder: (context, state) => const DiscoverScreen(),
+                builder: (context, state) => const ClubDirectoryScreen(),
               ),
             ],
           ),
@@ -620,13 +665,41 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // ======================================================
-      // Admin Routes
-      // ======================================================
+      // ============================================================
+      // Admin Routes — Deferred Loading
+      // ============================================================
+
+      // Admin Login (top-level so DashboardShell doesn't wrap it)
+      GoRoute(
+        path: RoutePaths.adminLogin,
+        name: RouteNames.adminLogin,
+        builder: (context, state) => const LoginScreen(),
+      ),
+
       GoRoute(
         path: RoutePaths.adminDashboard,
         name: RouteNames.adminDashboard,
-        builder: (context, state) => const DashboardShell(),
+
+        // PERF: Deferred loading — the admin JS chunk is only downloaded
+        // when a user actually reaches this route (post-login).
+        builder: (context, state) {
+          return FutureBuilder<void>(
+            future: admin_shell.loadLibrary(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const _AdminLoadingScreen();
+              }
+              if (snapshot.hasError) {
+                return _ErrorScreen(
+                  error: Exception(
+                    'Failed to load admin module: ${snapshot.error}',
+                  ),
+                );
+              }
+              return admin_shell.DashboardShell();
+            },
+          );
+        },
         routes: [
           GoRoute(
             path: 'clubs',
@@ -651,6 +724,39 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+// ============================================================
+// Admin Deferred Loading Screen
+// ============================================================
+
+/// Shown briefly while the admin JS chunk downloads (post-login).
+/// Typically 0.5–1.5s on a fast connection.
+class _AdminLoadingScreen extends StatelessWidget {
+  const _AdminLoadingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(color: scheme.primary),
+            const SizedBox(height: 16),
+            Text(
+              'Loading Admin Dashboard...',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurface.withValues(alpha: 0.55),
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 // ============================================================
 // Mobile Shell with Bottom Navigation

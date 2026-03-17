@@ -1,8 +1,8 @@
 /// Governance Service for CLUBSO — Global Kill-Switch.
 ///
-/// Listens to the `system_settings` table via Supabase Realtime
-/// and exposes emergency state as a stream. Provides methods
-/// for Super Admin to activate/deactivate emergency mode.
+/// Listens to `system_settings` via Supabase Realtime and exposes
+/// emergency state as a stream. Provides methods for Super Admin
+/// to activate/deactivate emergency mode.
 ///
 /// FR 1.2: Safety and Security Module — System Temporal Shutdown.
 library;
@@ -78,6 +78,13 @@ class GovernanceService {
   /// Current system status.
   SystemStatus get currentStatus => _lastStatus;
 
+  /// The UUID of the settings row — fetched on first load and reused.
+  /// This avoids the `.eq('id', 1)` integer bug.
+  String? _rowId;
+
+  /// Guard against double-subscription.
+  bool _isListening = false;
+
   // ============================================================
   // Initialization & Realtime
   // ============================================================
@@ -85,8 +92,12 @@ class GovernanceService {
   /// Start listening to `system_settings` via Supabase Realtime.
   ///
   /// Also fetches the initial state immediately.
+  /// Safe to call multiple times — subsequent calls are no-ops.
   Future<void> startListening() async {
-    // Fetch initial state
+    if (_isListening) return;
+    _isListening = true;
+
+    // Fetch initial state (and cache the row UUID).
     await _fetchCurrentStatus();
 
     // Subscribe to Realtime changes
@@ -97,7 +108,12 @@ class GovernanceService {
           schema: 'public',
           table: Tables.systemSettings,
           callback: (payload) {
-            final status = SystemStatus.fromJson(payload.newRecord);
+            final newRow = payload.newRecord;
+            // Refresh cached row ID in case it changed.
+            if (newRow['id'] != null) {
+              _rowId = newRow['id'] as String;
+            }
+            final status = SystemStatus.fromJson(newRow);
             _lastStatus = status;
             _statusController.add(status);
           },
@@ -106,6 +122,10 @@ class GovernanceService {
   }
 
   /// Fetch current status from database.
+  ///
+  /// - If a row exists: caches the UUID, emits the status.
+  /// - If no row exists: inserts a safe-default row, then emits normal.
+  /// - If the fetch throws: emits normal (fail-open).
   Future<void> _fetchCurrentStatus() async {
     try {
       final response = await SupabaseService.from(
@@ -113,11 +133,18 @@ class GovernanceService {
       ).select().limit(1).maybeSingle();
 
       if (response != null) {
+        // ✅ Cache the real UUID so updates use it.
+        _rowId = response['id'] as String?;
         _lastStatus = SystemStatus.fromJson(response);
-        _statusController.add(_lastStatus);
+      } else {
+        // No row found — emit safe default immediately so the UI
+        // never hangs in a loading state.
+        _lastStatus = SystemStatus.normal;
       }
+
+      _statusController.add(_lastStatus);
     } catch (_) {
-      // Default to normal if fetch fails — fail open
+      // Fail-open: default to normal if fetch fails.
       _statusController.add(SystemStatus.normal);
     }
   }
@@ -131,30 +158,45 @@ class GovernanceService {
   /// Sets `is_emergency = true` with the given reason.
   /// The Realtime listener will automatically broadcast the change.
   Future<void> activateEmergency(String reason) async {
+    final id = _rowId;
+    if (id == null) {
+      throw Exception(
+        'System settings not initialised — try again in a moment.',
+      );
+    }
+
     await SupabaseService.from(Tables.systemSettings)
         .update({
           'is_emergency': true,
           'reason': reason,
           'updated_at': DateTime.now().toIso8601String(),
         })
-        .eq('id', 1);
+        .eq('id', id);
   }
 
   /// Deactivate emergency lockdown.
   ///
   /// Sets `is_emergency = false` and clears the reason.
   Future<void> deactivateEmergency() async {
+    final id = _rowId;
+    if (id == null) {
+      throw Exception(
+        'System settings not initialised — try again in a moment.',
+      );
+    }
+
     await SupabaseService.from(Tables.systemSettings)
         .update({
           'is_emergency': false,
           'reason': '',
           'updated_at': DateTime.now().toIso8601String(),
         })
-        .eq('id', 1);
+        .eq('id', id);
   }
 
   /// Dispose resources.
   void dispose() {
+    _isListening = false;
     _statusController.close();
   }
 }

@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/supabase_constants.dart';
+import 'audit_service.dart';
 import 'supabase_service.dart';
 
 /// Notification priority levels.
@@ -60,8 +61,11 @@ class NotificationDispatcher {
   /// Singleton instance.
   static final NotificationDispatcher instance = NotificationDispatcher._();
 
-  /// Active Realtime subscription.
+  /// Active Realtime subscription for event status changes.
   RealtimeChannel? _eventChannel;
+
+  /// Active Realtime subscription for notification count badge.
+  RealtimeChannel? _notificationCountChannel;
 
   /// Stream controller for unread count updates.
   final _unreadCountController = StreamController<int>.broadcast();
@@ -161,7 +165,7 @@ class NotificationDispatcher {
         .subscribe();
 
     // Listen for new notifications (for unread count badge)
-    SupabaseService.client
+    _notificationCountChannel = SupabaseService.client
         .channel('notification_count')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -179,6 +183,8 @@ class NotificationDispatcher {
   void stopListening() {
     _eventChannel?.unsubscribe();
     _eventChannel = null;
+    _notificationCountChannel?.unsubscribe();
+    _notificationCountChannel = null;
   }
 
   /// Refresh the unread notification count and push to stream.
@@ -222,20 +228,17 @@ class NotificationDispatcher {
     }
   }
 
-  /// Insert an activity log entry for audit trail.
+  /// Insert an activity log entry via [AuditService] for audit trail.
   Future<void> _insertActivityLog({
     required String action,
     required String details,
   }) async {
-    try {
-      await SupabaseService.from(Tables.activityLogs).insert({
-        'action': action,
-        'details': details,
-        'created_at': DateTime.now().toIso8601String(),
-      });
-    } catch (_) {
-      // Silently fail — logging is non-critical
-    }
+    // Delegate to the centralized AuditService (fire-and-forget)
+    AuditService.instance.logAction(
+      action: action,
+      entity: 'club',
+      description: details,
+    );
   }
 
   /// Dispose resources.

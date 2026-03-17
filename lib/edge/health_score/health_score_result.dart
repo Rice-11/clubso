@@ -68,4 +68,38 @@ class HealthScoreResult {
     required this.engagementScore,
     required this.consistencyScore,
   });
+
+  /// Deserializes a row returned by the `calculate_all_club_health` RPC.
+  ///
+  /// Expected JSON shape:
+  /// ```json
+  /// {
+  ///   "club_id": "...",
+  ///   "club_name": "...",
+  ///   "score": 48.3,
+  ///   "status": "Stagnant",
+  ///   "recency_score": 25.0,
+  ///   "engagement_score": 89.5,
+  ///   "consistency_score": 16.67
+  /// }
+  /// ```
+  factory HealthScoreResult.fromRpc(Map<String, dynamic> json) {
+    // Map the server status string to the local enum.
+    final statusStr = (json['status'] as String? ?? 'At-Risk');
+    final status = HealthStatus.values.firstWhere(
+      (s) => s.label == statusStr,
+      orElse: () => HealthStatus.atRisk,
+    );
+
+    return HealthScoreResult(
+      clubId:           (json['club_id']           as String?) ?? '',
+      clubName:         (json['club_name']          as String?) ?? 'Unknown Club',
+      score:            (json['score']              as num?)?.toDouble() ?? 0.0,
+      status:           status,
+      trend:            HealthTrend.stable, // server does not compute trend
+      recencyScore:     (json['recency_score']      as num?)?.toDouble() ?? 0.0,
+      engagementScore:  (json['engagement_score']   as num?)?.toDouble() ?? 0.0,
+      consistencyScore: (json['consistency_score']  as num?)?.toDouble() ?? 0.0,
+    );
+  }
 }

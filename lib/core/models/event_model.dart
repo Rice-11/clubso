@@ -26,13 +26,20 @@ class EventModel {
   /// Club ID for club-event association.
   final String? clubId;
 
+  /// Club name — populated when the query joins club!club_id(name).
+  final String? clubName;
+
+  /// Event description.
+  final String? description;
+
   /// Event start time.
   final DateTime startTime;
 
   /// Event end time.
   final DateTime endTime;
 
-  /// Event status: 'approved', 'pending', 'cancelled', 'rejected'.
+  /// Event status: 'draft', 'pending_approval', 'approved', 'published',
+  /// 'delayed', 'cancelled', 'completed', 'rejected'.
   final String status;
 
   EventModel({
@@ -40,6 +47,8 @@ class EventModel {
     required this.title,
     this.venueId,
     this.clubId,
+    this.clubName,
+    this.description,
     required this.startTime,
     required this.endTime,
     required this.status,
@@ -49,19 +58,33 @@ class EventModel {
   ///
   /// All fields use defensive null handling because the Supabase schema
   /// may contain NULL values for columns the app treats as required.
+  ///
+  /// Supports the PostgREST nested join for club name:
+  /// ```dart
+  /// SupabaseService.from(Tables.event).select('*, club!club_id(name)')
+  /// ```
   factory EventModel.fromJson(Map<String, dynamic> json) {
+    // Extract club name from the optional nested Supabase join result.
+    String? clubName;
+    final clubData = json['club'];
+    if (clubData is Map<String, dynamic>) {
+      clubName = clubData['name'] as String?;
+    }
+
     return EventModel(
       id: json['id'] as String,
       title: (json['title'] as String?) ?? 'Untitled Event',
       venueId: json['venue_id'] as String?,
       clubId: json['club_id'] as String?,
+      clubName: clubName,
+      description: json['description'] as String?,
       startTime: json['start_time'] != null
           ? DateTime.parse(json['start_time'] as String)
           : DateTime.now(),
       endTime: json['end_time'] != null
           ? DateTime.parse(json['end_time'] as String)
           : DateTime.now(),
-      status: (json['status'] as String?) ?? 'pending',
+      status: (json['status'] as String?) ?? 'pending_approval',
     );
   }
 
@@ -80,5 +103,5 @@ class EventModel {
 
   /// Check if event should be considered for conflict checking.
   /// Active events are those not cancelled or rejected.
-  bool get isActive => status != 'cancelled' && status != 'rejected';
+  bool get isActive => status != 'cancelled' && status != 'delayed';
 }

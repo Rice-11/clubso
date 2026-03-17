@@ -135,8 +135,8 @@ abstract final class Tables {
   /// User reports/moderation.
   static const String reports = 'reports';
 
-  /// Activity audit logs.
-  static const String activityLogs = 'activity_logs';
+  /// Administrative audit logs (FR 1.3).
+  static const String auditLogs = 'audit_logs';
 
   /// Document type lookup table.
   static const String documentTypes = 'document_types';
