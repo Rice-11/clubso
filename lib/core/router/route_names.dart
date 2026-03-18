@@ -138,9 +138,6 @@ abstract final class RouteNames {
   // Mobile App - Social
   // ============================================================
 
-  /// Post detail screen.
-  static const String postDetail = 'post-detail';
-
   /// Create post screen.
   static const String createPost = 'create-post';
 
@@ -178,6 +175,16 @@ abstract final class RouteNames {
 
   /// Notification centre.
   static const String notifications = 'notifications';
+
+  // ============================================================
+  // Mobile App - Timetable
+  // ============================================================
+
+  /// My timetable weekly view.
+  static const String timetable = 'timetable';
+
+  /// Timetable sync / import (WebView extractor).
+  static const String timetableImport = 'timetable-import';
 
   // ============================================================
   // Mobile App - AI Assistant
@@ -259,7 +266,6 @@ abstract final class RoutePaths {
   static const String momentBucket = '/event/:id/moments';
 
   // Mobile - Social
-  static const String postDetail = '/post/:id';
   static const String createPost = '/post/create';
 
   // Mobile - Profile subroutes
@@ -277,6 +283,10 @@ abstract final class RoutePaths {
 
   // Mobile - AI Assistant
   static const String aiAssistant = '/ai-assistant';
+
+  // Mobile - Timetable
+  static const String timetable = '/timetable';
+  static const String timetableImport = '/timetable/import';
 
   // Debug
   static const String uiCatalog = '/ui-catalog';

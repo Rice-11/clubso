@@ -4,9 +4,12 @@
 library;
 
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:clubso/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,13 +33,11 @@ import 'package:clubso/features/mobile/profile/providers/profile_provider.dart';
 
 // Mobile - Social
 import 'package:clubso/features/mobile/social/screens/feed_screen.dart';
-import 'package:clubso/features/mobile/social/screens/post_detail_screen.dart';
 import 'package:clubso/features/mobile/social/screens/create_post_screen.dart';
 import 'package:clubso/features/mobile/social/screens/moment_bucket_screen.dart';
 import 'package:clubso/features/mobile/social/screens/comment_moderation_screen.dart';
 
 // Mobile - Club
-import 'package:clubso/features/mobile/club/screens/discover_screen.dart';
 import 'package:clubso/features/mobile/club/screens/discover_search_screen.dart';
 import 'package:clubso/features/mobile/club/screens/club_detail_screen.dart';
 import 'package:clubso/features/mobile/club/screens/club_apply_screen.dart';
@@ -48,9 +49,9 @@ import 'package:clubso/features/mobile/club/screens/my_applications_screen.dart'
 import 'package:clubso/features/mobile/club/screens/leader_applications_screen.dart';
 import 'package:clubso/features/mobile/club/screens/leadership_transfer_screen.dart';
 import 'package:clubso/features/mobile/club/screens/club_directory_screen.dart';
-import 'package:clubso/features/mobile/club/screens/club_profile_screen.dart';
 
 // Mobile - Event
+import 'package:clubso/features/mobile/event/models/event_model.dart';
 import 'package:clubso/features/mobile/event/screens/event_detail_screen.dart';
 import 'package:clubso/features/mobile/event/screens/create_event_screen.dart';
 import 'package:clubso/features/mobile/event/screens/check_in_scanner_screen.dart';
@@ -81,6 +82,9 @@ import 'package:clubso/features/mobile/notification/repositories/notification_re
 
 // Mobile - AI Assistant
 import 'package:clubso/features/mobile/ai_assistant/screens/ai_assistant_screen.dart';
+
+// Mobile - Timetable
+import 'package:clubso/features/mobile/timetable/screens/screens.dart';
 
 // UI Catalog (debug only)
 import 'package:clubso/features/ui_catalog/ui_catalog_screen.dart';
@@ -456,6 +460,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // ======================================================
+      // Timetable
+      // ======================================================
+      GoRoute(
+        path: RoutePaths.timetable,
+        name: RouteNames.timetable,
+        builder: (context, state) => const TimetableScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.timetableImport,
+        name: RouteNames.timetableImport,
+        builder: (context, state) => const TimetableWebViewScreen(),
+      ),
+
+      // ======================================================
       // My Lists
       // ======================================================
       GoRoute(
@@ -562,7 +580,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: RouteNames.createEvent,
         builder: (context, state) {
           final clubId = state.uri.queryParameters['clubId'] ?? '';
-          return CreateEventScreen(clubId: clubId);
+          final templateEvent = state.extra is EventModel
+              ? state.extra as EventModel
+              : null;
+          return CreateEventScreen(
+            clubId: clubId,
+            templateEvent: templateEvent,
+          );
         },
       ),
       GoRoute(
@@ -626,7 +650,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 eventTitle: state.uri.queryParameters['title'] ?? '',
                 profileId: ref.read(profileProvider).profile?.profileId ?? '',
                 isLeader: extra?['isLeader'] as bool? ?? false,
-                isCheckedIn: extra?['isCheckedIn'] as bool? ?? false,
+                isAttended: extra?['isAttended'] as bool? ?? false,
+                eventStartTime: extra?['eventStartTime'] != null
+                    ? DateTime.parse(extra!['eventStartTime'] as String)
+                    : DateTime.now().subtract(const Duration(hours: 1)),
                 eventEndTime: extra?['eventEndTime'] != null
                     ? DateTime.parse(extra!['eventEndTime'] as String)
                     : DateTime.now(),
@@ -656,15 +683,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
-      GoRoute(
-        path: RoutePaths.postDetail,
-        name: RouteNames.postDetail,
-        builder: (context, state) {
-          final postId = state.pathParameters['id']!;
-          return PostDetailScreen(postId: postId);
-        },
-      ),
-
       // ============================================================
       // Admin Routes — Deferred Loading
       // ============================================================
@@ -772,11 +790,17 @@ class _MobileShell extends ConsumerStatefulWidget {
 }
 
 class _MobileShellState extends ConsumerState<_MobileShell> {
+  final _bodyKey = GlobalKey();
+  bool _isBackgroundDark = false;
+  Timer? _debounceTimer;
+  int _lastIndex = 0;
+
   @override
   void initState() {
     super.initState();
-    // Load notifications and check event reminders on app start.
+    _lastIndex = widget.navigationShell.currentIndex;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Load notifications and check event reminders on app start.
       final profile = ref.read(profileProvider).profile;
       if (profile != null) {
         ref.read(notificationsProvider.notifier).load(profile.profileId);
@@ -784,7 +808,63 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
           profile.profileId,
         );
       }
+      // Initial brightness sample once content has rendered.
+      _sampleBrightness();
     });
+  }
+
+  @override
+  void didUpdateWidget(_MobileShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final newIndex = widget.navigationShell.currentIndex;
+    if (newIndex != _lastIndex) {
+      _lastIndex = newIndex;
+      // Delay slightly so the new tab's content has time to render.
+      Future.delayed(const Duration(milliseconds: 300), _sampleBrightness);
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onScrollEnd() {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 250), _sampleBrightness);
+  }
+
+  Future<void> _sampleBrightness() async {
+    if (!mounted) return;
+    final ro = _bodyKey.currentContext?.findRenderObject();
+    if (ro is! RenderRepaintBoundary) return;
+    try {
+      // Very low pixel ratio keeps capture fast (~31×67 px on a typical phone).
+      final image = await ro.toImage(pixelRatio: 0.08);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      if (byteData == null || !mounted) return;
+
+      final bytes = byteData.buffer.asUint8List();
+      final w = image.width;
+      final h = image.height;
+      if (w == 0 || h == 0) return;
+
+      // Sample the bottom 25 % of the screen — where the nav bar hovers.
+      final startRow = (h * 0.75).toInt().clamp(0, h - 1);
+      var luma = 0.0;
+      var n = 0;
+      for (var y = startRow; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final o = (y * w + x) * 4;
+          luma += (0.299 * bytes[o] + 0.587 * bytes[o + 1] + 0.114 * bytes[o + 2]) / 255;
+          n++;
+        }
+      }
+      final dark = n > 0 && (luma / n) < 0.5;
+      if (mounted && dark != _isBackgroundDark) setState(() => _isBackgroundDark = dark);
+    } catch (_) {}
   }
 
   @override
@@ -800,34 +880,116 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       }
     });
 
-    final navBar = NavigationBar(
-      selectedIndex: widget.navigationShell.currentIndex,
-      onDestinationSelected: (index) {
-        widget.navigationShell.goBranch(
-          index,
-          initialLocation: index == widget.navigationShell.currentIndex,
+    final safeBottom = MediaQuery.of(context).padding.bottom;
+
+    return Scaffold(
+      extendBody: true,
+      body: RepaintBoundary(
+        key: _bodyKey,
+        child: NotificationListener<ScrollEndNotification>(
+          onNotification: (_) {
+            _onScrollEnd();
+            return false;
+          },
+          child: widget.navigationShell,
+        ),
+      ),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.fromLTRB(28, 0, 28, safeBottom),
+        child: _GlassNavPill(
+          currentIndex: widget.navigationShell.currentIndex,
+          isDark: _isBackgroundDark,
+          onTap: (index) => widget.navigationShell.goBranch(
+            index,
+            initialLocation: index == widget.navigationShell.currentIndex,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// Glass Pill Navigation Bar
+// ============================================================
+
+class _GlassNavPill extends StatelessWidget {
+  const _GlassNavPill({
+    required this.currentIndex,
+    required this.onTap,
+    required this.isDark,
+  });
+
+  final int currentIndex;
+  final void Function(int) onTap;
+  final bool isDark;
+
+  static const _icons = [
+    (Icons.home_outlined, Icons.home_rounded),
+    (Icons.explore_outlined, Icons.explore_rounded),
+    (Icons.person_outline_rounded, Icons.person_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    // t = 0 → bright background (white bar, dark icons)
+    // t = 1 → dark background  (grey bar,  white icons)
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: isDark ? 1.0 : 0.0),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeInOut,
+      builder: (context, t, _) {
+        final barColor = Color.lerp(
+          Colors.white.withValues(alpha: 0.72),
+          const Color(0xFF9E9E9E).withValues(alpha: 0.40),
+          t,
+        )!;
+        final inactiveColor = Color.lerp(
+          AppColors.black.withValues(alpha: 0.70),
+          AppColors.white,
+          t,
+        )!;
+        final borderColor = Color.lerp(
+          Colors.black.withValues(alpha: 0.08),
+          Colors.white.withValues(alpha: 0.35),
+          t,
+        )!;
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(100),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              height: 56,
+              decoration: BoxDecoration(
+                color: barColor,
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(color: borderColor, width: 0.8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: List.generate(_icons.length, (i) {
+                  final selected = i == currentIndex;
+                  return GestureDetector(
+                    onTap: () => onTap(i),
+                    behavior: HitTestBehavior.opaque,
+                    child: SizedBox(
+                      width: 72,
+                      height: 56,
+                      child: Icon(
+                        selected ? _icons[i].$2 : _icons[i].$1,
+                        color: selected ? AppColors.brand : inactiveColor,
+                        size: 30,
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
         );
       },
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Feed',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.explore_outlined),
-          selectedIcon: Icon(Icons.explore),
-          label: 'Discover',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
-          label: 'Profile',
-        ),
-      ],
     );
-
-    return Scaffold(body: widget.navigationShell, bottomNavigationBar: navBar);
   }
 }
 

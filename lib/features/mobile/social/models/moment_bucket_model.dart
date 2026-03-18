@@ -101,7 +101,9 @@ class MomentBucketModel {
       eventId: json['event_id'] as String,
       createdById: json['created_by_id'] as String,
       isEnabled: json['is_enabled'] as bool? ?? false,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'] as String)
+          : DateTime.now(),
       photos:
           (json['photos'] as List<dynamic>?)
               ?.map((e) => MomentPhotoModel.fromJson(e as Map<String, dynamic>))

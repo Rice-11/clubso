@@ -171,9 +171,13 @@ class ProfileRepository {
       );
     }
 
+    // Storage RLS policies use auth.uid() as the top-level folder.
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null) throw const AuthException('Not authenticated');
+
     try {
-      final ext = file.path.split('.').last;
-      final path = '$profileId/avatar.$ext';
+      final ext = file.path.split('.').last.toLowerCase();
+      final path = '$userId/avatar.$ext';
 
       await SupabaseService.storage
           .from(AppConstants.avatarsBucket)

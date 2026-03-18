@@ -77,13 +77,40 @@ class _MyClubsScreenState extends ConsumerState<MyClubsScreen> {
           : RefreshIndicator(
               onRefresh: () async => _load(),
               color: AppColors.brand,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: state.memberships.length,
-                itemBuilder: (_, i) =>
-                    _MembershipCard(membership: state.memberships[i]),
+              child: _MyClubsBody(
+                memberships: state.memberships,
+                profileId: profile.profileId,
               ),
             ),
+    );
+  }
+}
+
+class _MyClubsBody extends ConsumerWidget {
+  const _MyClubsBody({
+    required this.memberships,
+    required this.profileId,
+  });
+
+  final List<ClubMembershipModel> memberships;
+  final String profileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'My Clubs',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final m in memberships) _MembershipCard(membership: m),
+      ],
     );
   }
 }

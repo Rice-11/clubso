@@ -46,6 +46,9 @@ dependencies:
   # Markdown
   flutter_markdown: ^0.7.6        # Markdown rendering (AI chat)
 
+  # WebView (timetable sync)
+  flutter_inappwebview: ^6.1.5
+
   # Edge AI / ML
   tflite_flutter: ^0.12.1          # TFLite inference
   image: ^4.5.3                    # Image pre-processing

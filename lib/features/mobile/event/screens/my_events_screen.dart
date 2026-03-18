@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
@@ -30,44 +31,139 @@ class MyEventsScreen extends ConsumerWidget {
 
     final registrationsAsync = ref.watch(myEventsProvider(profile.profileId));
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Events')),
-      body: registrationsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
-        ),
-        error: (e, _) => Center(
-          child: Text(
-            'Failed to load events',
-            style: theme.textTheme.bodyLarge,
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('My Events'),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            indicatorColor: AppColors.brand,
+            labelColor: AppColors.brand,
+            unselectedLabelColor: AppColors.greyDark,
+            tabs: [
+              Tab(text: 'Upcoming'),
+              Tab(text: 'Ongoing'),
+              Tab(text: 'Past'),
+              Tab(text: 'Cancelled'),
+            ],
           ),
         ),
-        data: (regs) => regs.isEmpty
-            ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.event_busy,
-                      size: 64,
-                      color: AppColors.grey,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No events registered',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: AppColors.greyDark,
-                      ),
-                    ),
-                  ],
+        body: registrationsAsync.when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.brand),
+          ),
+          error: (e, _) => Center(
+            child: Text(
+              'Failed to load events',
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
+          data: (regs) {
+            // Upcoming: holds a seat, event hasn't started yet
+            final upcoming = regs.where((r) {
+              if (!r.status.isActive) return false;
+              if (r.eventStatus == EventStatus.cancelled) return false;
+              return r.isEventUpcoming;
+            }).toList();
+
+            // Ongoing: event currently running, registration not cancelled.
+            // Includes attended users who are still physically at the event.
+            final ongoing = regs.where((r) {
+              if (r.status == RegistrationStatus.cancelled) return false;
+              if (r.eventStatus == EventStatus.cancelled) return false;
+              return r.isEventOngoing;
+            }).toList();
+
+            // Past: attended/missing AND the event has actually ended.
+            // Do not move here while the event clock is still running.
+            final past = regs.where((r) {
+              if (r.status != RegistrationStatus.attended &&
+                  r.status != RegistrationStatus.missing) {
+                return false;
+              }
+              final endTime = r.eventEndTime;
+              if (endTime == null) { return true; }
+              return DateTime.now().isAfter(endTime) ||
+                  r.eventStatus == EventStatus.completed ||
+                  r.eventStatus == EventStatus.cancelled;
+            }).toList();
+
+            // Cancelled: cancelled registration OR event cancelled
+            final cancelled = regs.where((r) {
+              return r.status == RegistrationStatus.cancelled ||
+                  r.eventStatus == EventStatus.cancelled;
+            }).toList();
+
+            return TabBarView(
+              children: [
+                _EventList(
+                  regs: upcoming,
+                  emptyIcon: Icons.event_available,
+                  emptyMessage: 'No upcoming events',
                 ),
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: regs.length,
-                itemBuilder: (_, i) => _RegistrationCard(registration: regs[i]),
-              ),
+                _EventList(
+                  regs: ongoing,
+                  emptyIcon: Icons.play_circle_outline,
+                  emptyMessage: 'No events happening right now',
+                ),
+                _EventList(
+                  regs: past,
+                  emptyIcon: Icons.history,
+                  emptyMessage: 'No past events yet',
+                ),
+                _EventList(
+                  regs: cancelled,
+                  emptyIcon: Icons.event_busy,
+                  emptyMessage: 'No cancelled events',
+                ),
+              ],
+            );
+          },
+        ),
       ),
+    );
+  }
+}
+
+class _EventList extends StatelessWidget {
+  const _EventList({
+    required this.regs,
+    required this.emptyIcon,
+    required this.emptyMessage,
+  });
+
+  final List<EventRegistrationModel> regs;
+  final IconData emptyIcon;
+  final String emptyMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (regs.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(emptyIcon, size: 64, color: AppColors.grey),
+            const SizedBox(height: 12),
+            Text(
+              emptyMessage,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: regs.length,
+      itemBuilder: (_, i) => _RegistrationCard(registration: regs[i]),
     );
   }
 }
@@ -77,84 +173,171 @@ class _RegistrationCard extends StatelessWidget {
 
   final EventRegistrationModel registration;
 
+  Color get _statusColor {
+    if (registration.eventStatus == EventStatus.cancelled) {
+      return AppColors.greyDark;
+    }
+    if (registration.isEventOngoing) return AppColors.info;
+
+    return switch (registration.status) {
+      RegistrationStatus.attended => AppColors.brand,
+      RegistrationStatus.waitlisted => AppColors.warning,
+      RegistrationStatus.cancelled => AppColors.greyDark,
+      RegistrationStatus.missing => AppColors.danger,
+      RegistrationStatus.registered => AppColors.success,
+    };
+  }
+
+  String get _statusLabel {
+    if (registration.eventStatus == EventStatus.cancelled) return 'Event Cancelled';
+    if (registration.isEventOngoing) return 'Happening Now';
+    if (registration.eventStatus == EventStatus.delayed &&
+        registration.isEventUpcoming) {
+      return 'Delayed';
+    }
+
+    return registration.status.displayLabel;
+  }
+
+  IconData get _leadingIcon {
+    if (registration.eventType == 'volunteer') return Icons.volunteer_activism;
+    if (registration.isEventOngoing) return Icons.play_circle_outline;
+    return switch (registration.status) {
+      RegistrationStatus.attended => Icons.check_circle_outline,
+      RegistrationStatus.missing => Icons.cancel_outlined,
+      _ => Icons.event,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final status = registration.status;
-    final Color color;
-    switch (status) {
-      case RegistrationStatus.registered:
-        color = AppColors.success;
-      case RegistrationStatus.waitlisted:
-        color = AppColors.warning;
-      case RegistrationStatus.attended:
-        color = AppColors.brand;
-      case RegistrationStatus.cancelled:
-        color = AppColors.greyDark;
+    final color = _statusColor;
+
+    // Location info
+    String? location;
+    if (registration.eventIsOnline == true) {
+      location = 'Online';
+    } else if (registration.eventVenueName != null) {
+      location = registration.eventVenueName;
     }
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        leading: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            registration.eventType == 'volunteer'
-                ? Icons.volunteer_activism
-                : Icons.event,
-            color: color,
-          ),
-        ),
-        title: Text(
-          registration.eventTitle ?? 'Event',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (registration.eventStartTime != null)
-              Text(
-                DateFormat(
-                  'E, d MMM · HH:mm',
-                ).format(registration.eventStartTime!.toLocal()),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.greyDark,
-                ),
-              ),
-            const SizedBox(height: 2),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                status.displayLabel,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-        isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right, color: AppColors.grey),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: () => context.pushNamed(
           RouteNames.eventDetail,
           pathParameters: {'id': registration.eventId},
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              // Icon
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(_leadingIcon, color: color),
+              ),
+              const SizedBox(width: 12),
+
+              // Info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      registration.eventTitle ?? 'Event',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (registration.clubName != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        registration.clubName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    if (registration.eventStartTime != null)
+                      Row(
+                        children: [
+                          const Icon(Icons.access_time,
+                              size: 12, color: AppColors.greyDark),
+                          const SizedBox(width: 3),
+                          Text(
+                            DateFormat('E, d MMM · HH:mm').format(
+                              registration.eventStartTime!.toLocal(),
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.greyDark,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (location != null) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            registration.eventIsOnline == true
+                                ? Icons.videocam_outlined
+                                : Icons.location_on_outlined,
+                            size: 12,
+                            color: AppColors.greyDark,
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.greyDark,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _statusLabel,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: color,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.grey),
+            ],
+          ),
         ),
       ),
     );

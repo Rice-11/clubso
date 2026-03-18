@@ -27,7 +27,7 @@ class ClubProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final detailAsync = ref.watch(clubDetailProvider(clubId));
+    final detailAsync = ref.watch(clubRegistryDetailProvider(clubId));
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -491,7 +491,7 @@ class _JoinButtonState extends ConsumerState<_JoinButton> {
 
       // Refresh the membership status
       ref.invalidate(membershipStatusProvider(widget.clubId));
-      ref.invalidate(clubDetailProvider(widget.clubId));
+      ref.invalidate(clubRegistryDetailProvider(widget.clubId));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

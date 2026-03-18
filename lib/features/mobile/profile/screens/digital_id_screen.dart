@@ -1,15 +1,20 @@
 library;
 
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/dev_tools_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:screen_brightness/screen_brightness.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../notification/models/notification_model.dart';
@@ -24,19 +29,92 @@ class DigitalIdScreen extends ConsumerStatefulWidget {
   ConsumerState<DigitalIdScreen> createState() => _DigitalIdScreenState();
 }
 
-class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
+class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
+    with SingleTickerProviderStateMixin {
   double? _previousBrightness;
+  RealtimeChannel? _checkInChannel;
+  bool _showCheckedInOverlay = false;
+  String? _checkedInEventTitle;
+  late final AnimationController _overlayAnim;
 
   @override
   void initState() {
     super.initState();
     _boostBrightness();
+    _overlayAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    // Start listening after the first frame so profile is available.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _listenForCheckIn());
   }
 
   @override
   void dispose() {
+    _checkInChannel?.unsubscribe();
+    _overlayAnim.dispose();
     _restoreBrightness();
     super.dispose();
+  }
+
+  /// Subscribe to realtime changes on event_registrations for this student.
+  /// When `checked_in_at` transitions from null → non-null, show a
+  /// celebratory overlay so the student knows they've been scanned.
+  void _listenForCheckIn() {
+    final profile = ref.read(profileProvider).profile;
+    if (profile == null) return;
+
+    _checkInChannel = SupabaseService.client
+        .channel('digital_id_checkin_${profile.profileId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: Tables.eventRegistrations,
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'profile_id',
+            value: profile.profileId,
+          ),
+          callback: (payload) {
+            final oldCheckedIn = payload.oldRecord['checked_in_at'];
+            final newCheckedIn = payload.newRecord['checked_in_at'];
+
+            // Only fire when checked_in_at goes from null to non-null.
+            if (oldCheckedIn == null && newCheckedIn != null && mounted) {
+              // Try to fetch the event title for a richer message.
+              final eventId = payload.newRecord['event_id'] as String?;
+              _fetchEventTitleAndShowOverlay(eventId);
+            }
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _fetchEventTitleAndShowOverlay(String? eventId) async {
+    String? title;
+    if (eventId != null) {
+      try {
+        final row = await SupabaseService.from(Tables.event)
+            .select('title')
+            .eq('id', eventId)
+            .maybeSingle();
+        title = row?['title'] as String?;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _checkedInEventTitle = title;
+      _showCheckedInOverlay = true;
+    });
+    _overlayAnim.forward(from: 0);
+    // Auto-dismiss after 5 seconds.
+    Future.delayed(const Duration(seconds: 5), () {
+      if (mounted) {
+        _overlayAnim.reverse().then((_) {
+          if (mounted) setState(() => _showCheckedInOverlay = false);
+        });
+      }
+    });
   }
 
   Future<void> _boostBrightness() async {
@@ -87,7 +165,77 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.brand),
             )
-          : Center(child: _IdCard(profile: profile)),
+          : Stack(
+              children: [
+                Center(child: _IdCard(profile: profile)),
+                if (_showCheckedInOverlay)
+                  _CheckedInOverlay(
+                    animation: _overlayAnim,
+                    eventTitle: _checkedInEventTitle,
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Full-screen celebratory overlay shown when the student gets scanned.
+class _CheckedInOverlay extends StatelessWidget {
+  const _CheckedInOverlay({required this.animation, this.eventTitle});
+
+  final Animation<double> animation;
+  final String? eventTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+      child: Container(
+        color: Colors.black87,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ScaleTransition(
+                scale: CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.elasticOut,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: const BoxDecoration(
+                    color: AppColors.brand,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check,
+                    color: AppColors.black,
+                    size: 56,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Checked In!',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (eventTitle != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  eventTitle!,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: AppColors.grey,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

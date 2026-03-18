@@ -233,8 +233,8 @@ class PostModel {
       ),
       isPinned: json['is_pinned'] as bool? ?? false,
       pinnedUntil: null, // not in DB
-      likeCount: 0, // not in DB
-      commentCount: 0, // not in DB
+      likeCount: json['like_count'] as int? ?? 0,
+      commentCount: _parseCommentCount(json),
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: null, // not in DB
       clubName: json['club_name'] as String? ?? club?['name'] as String?,
@@ -309,5 +309,18 @@ class PostModel {
       posterName: posterName ?? this.posterName,
       posterAvatarUrl: posterAvatarUrl ?? this.posterAvatarUrl,
     );
+  }
+
+  /// Parses `post_comments(count)` from the Supabase embedded resource.
+  /// PostgREST returns `"post_comments": [{"count": 5}]`.
+  static int _parseCommentCount(Map<String, dynamic> json) {
+    final comments = json['post_comments'];
+    if (comments is List && comments.isNotEmpty) {
+      final first = comments.first;
+      if (first is Map<String, dynamic>) {
+        return first['count'] as int? ?? 0;
+      }
+    }
+    return 0;
   }
 }

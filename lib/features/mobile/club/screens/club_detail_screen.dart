@@ -25,14 +25,15 @@ import '../../profile/providers/profile_provider.dart';
 import '../../social/providers/social_providers.dart';
 import '../../social/repositories/social_repository.dart';
 import '../../social/widgets/post_card.dart';
+import '../widgets/suspension_appeal_sheet.dart';
 
 // ── Page-level constants ──────────────────────────────────────────────────────
-const _kBannerHeight = 200.0;
+const _kBannerHeight = 240.0;
 const _kAvatarRadius = 40.0;
-// Total design height = banner(200) + identity(68) + tabbar(48) = 316.
+// Total design height = banner(240) + identity(84) + tabbar(56) = 380.
 // Flutter adds MediaQuery.padding.top to expandedHeight internally, so we
-// subtract it here so the background always fills exactly 316px total.
-const _kDesignHeight = 316.0;
+// subtract it here so the background always fills exactly 380px total.
+const _kDesignHeight = 380.0;
 const _kPageBg = Color(0xFFF5F5F7);
 const _kCardBg = Color(0xFFE8EAED);
 
@@ -81,12 +82,25 @@ class ClubDetailScreen extends ConsumerWidget {
           final isManager = isMember && membership!.role.canManageClub;
           final pendingApp = pendingAppAsync?.asData?.value;
 
+          // Also check for suspended/banned status (active memberships are
+          // already covered above — this catches non-active states)
+          final anyMembershipAsync = profile != null && !isMember
+              ? ref.watch(
+                  clubMembershipAnyStatusProvider((
+                    clubId: clubId,
+                    profileId: profile.profileId,
+                  )),
+                )
+              : null;
+          final anyMembership = anyMembershipAsync?.asData?.value;
+
           return _ClubDetailBody(
             clubId: clubId,
             club: club,
             isMember: isMember,
             isManager: isManager,
             membership: membership,
+            anyMembership: anyMembership,
             pendingApp: pendingApp,
             profileId: profile?.profileId,
             onRefresh: () {
@@ -94,6 +108,12 @@ class ClubDetailScreen extends ConsumerWidget {
               if (profile != null) {
                 ref.invalidate(
                   clubMembershipProvider((
+                    clubId: clubId,
+                    profileId: profile.profileId,
+                  )),
+                );
+                ref.invalidate(
+                  clubMembershipAnyStatusProvider((
                     clubId: clubId,
                     profileId: profile.profileId,
                   )),
@@ -118,6 +138,7 @@ class _ClubDetailBody extends ConsumerStatefulWidget {
     required this.isMember,
     required this.isManager,
     required this.membership,
+    this.anyMembership,
     required this.pendingApp,
     required this.profileId,
     required this.onRefresh,
@@ -128,6 +149,9 @@ class _ClubDetailBody extends ConsumerStatefulWidget {
   final bool isMember;
   final bool isManager;
   final ClubMembershipModel? membership;
+
+  /// Membership regardless of status — used to detect suspended/banned.
+  final ClubMembershipModel? anyMembership;
   final ClubApplicationModel? pendingApp;
   final String? profileId;
   final VoidCallback onRefresh;
@@ -140,6 +164,31 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
   bool _uploadingBanner = false;
   bool _uploadingLogo = false;
 
+  // ── App bar opacity (0 = transparent+white, 1 = solid+dark) ─────────────────
+  final _scrollCtrl = ScrollController();
+  double _barOpacity = 0.0;
+  double _collapseRange = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_updateBarOpacity);
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl
+      ..removeListener(_updateBarOpacity)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _updateBarOpacity() {
+    if (!_scrollCtrl.hasClients) return;
+    final t = (_scrollCtrl.offset / _collapseRange).clamp(0.0, 1.0);
+    if ((t - _barOpacity).abs() > 0.015) setState(() => _barOpacity = t);
+  }
+
   // ── Image upload ────────────────────────────────────────────────────────────
 
   Future<void> _pickAndUpload({required bool isBanner}) async {
@@ -151,8 +200,11 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     if (picked == null || !mounted) return;
 
     setState(() {
-      if (isBanner) _uploadingBanner = true;
-      else _uploadingLogo = true;
+      if (isBanner) {
+        _uploadingBanner = true;
+      } else {
+        _uploadingLogo = true;
+      }
     });
 
     try {
@@ -228,9 +280,17 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     final expandedHeight =
         _kDesignHeight - MediaQuery.paddingOf(context).top;
 
+    // Keep collapse range in sync with screen metrics so the scroll listener
+    // can lerp the app bar correctly (range = collapsible portion of the header).
+    _collapseRange =
+        (expandedHeight - kToolbarHeight - 56).clamp(1.0, double.infinity);
+
+    final barBg = Color.lerp(Colors.transparent, _kPageBg, _barOpacity)!;
+    final barFg = Color.lerp(Colors.white, AppColors.black, _barOpacity)!;
+
     // Events data
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));
-    final allEvents = eventsAsync.asData?.value?.toList() ?? [];
+    final allEvents = eventsAsync.asData?.value.toList() ?? [];
     final totalEvents = allEvents
         .where(
           (e) =>
@@ -239,17 +299,11 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
               e.status == EventStatus.delayed,
         )
         .length;
-    final now = DateTime.now();
-    allEvents.sort((a, b) => a.startTime.compareTo(b.startTime));
-    final upcomingEvents = allEvents
-        .where(
-          (e) =>
-              e.status == EventStatus.published && e.startTime.isAfter(now),
-        )
-        .take(3)
-        .toList();
-
     // ── Bottom bar ────────────────────────────────────────────────────────────
+    final anyMs = widget.anyMembership;
+    final isSuspended = anyMs?.status == MembershipStatus.suspended;
+    final isBanned = anyMs?.status == MembershipStatus.banned;
+
     Widget? bottomBar;
     if (isManager) {
       bottomBar = SafeArea(
@@ -265,6 +319,48 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.brandDark,
               foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (isBanned) {
+      bottomBar = SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: FilledButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.block),
+            label: const Text('You are banned from this club'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger.withValues(alpha: 0.15),
+              foregroundColor: AppColors.danger,
+              disabledBackgroundColor: AppColors.danger.withValues(alpha: 0.15),
+              disabledForegroundColor: AppColors.danger,
+              minimumSize: const Size(double.infinity, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (isSuspended) {
+      bottomBar = SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: FilledButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.pause_circle_outline),
+            label: const Text('Membership Suspended'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.warning.withValues(alpha: 0.15),
+              foregroundColor: AppColors.warning,
+              disabledBackgroundColor: AppColors.warning.withValues(alpha: 0.15),
+              disabledForegroundColor: AppColors.warning,
               minimumSize: const Size(double.infinity, 52),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(30),
@@ -305,15 +401,21 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       body: DefaultTabController(
         length: 2,
         child: NestedScrollView(
+          controller: _scrollCtrl,
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
-              backgroundColor: _kPageBg,
+              backgroundColor: barBg,
+              foregroundColor: barFg,
+              surfaceTintColor: Colors.transparent,
               expandedHeight: expandedHeight,
               pinned: true,
               forceElevated: innerBoxIsScrolled,
               title: Text(
                 club.name,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: barFg,
+                ),
               ),
               flexibleSpace: FlexibleSpaceBar(
                 collapseMode: CollapseMode.none,
@@ -336,11 +438,43 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   ),
               ],
               bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(48),
+                preferredSize: const Size.fromHeight(56),
                 child: Container(
                   color: _kPageBg,
-                  child: const TabBar(
-                    tabs: [Tab(text: 'Details'), Tab(text: 'Posts')],
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  // ClipRRect ensures the filled indicator is clipped to the
+                  // pill shape — Border.all alone won't clip the tab painter.
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: AppColors.brand,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: TabBar(
+                        indicator: const BoxDecoration(
+                          color: AppColors.brand,
+                        ),
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        indicatorPadding: EdgeInsets.zero,
+                        dividerColor: Colors.transparent,
+                        splashBorderRadius: BorderRadius.circular(22),
+                        labelColor: Colors.white,
+                        unselectedLabelColor: AppColors.black,
+                        labelStyle: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                        tabs: const [
+                          Tab(text: 'Details'),
+                          Tab(text: 'Posts'),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -388,6 +522,15 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   ),
                   const SizedBox(height: 12),
 
+                  // ── Suspension banner ────────────────────────────────
+                  if (club.status == ClubStatus.suspended)
+                    _SuspensionBanner(
+                      club: club,
+                      profileId: widget.profileId,
+                    ),
+                  if (club.status == ClubStatus.suspended)
+                    const SizedBox(height: 12),
+
                   // ── About card ─────────────────────────────────────────
                   _SectionCard(
                     title: 'About',
@@ -418,42 +561,18 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   ),
                   const SizedBox(height: 12),
 
-                  // ── Current events card ────────────────────────────────
-                  _SectionCard(
-                    title: 'Current Events',
-                    trailing: GestureDetector(
-                      onTap: () => context.pushNamed(
-                        RouteNames.clubEvents,
-                        pathParameters: {'id': widget.clubId},
-                      ),
-                      child: Text(
-                        'See all',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.brandDark,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  // ── Suspended/Banned membership banner ────────────────
+                  if (isSuspended && anyMs != null) ...[
+                    _MemberSuspensionBanner(
+                      membership: anyMs,
+                      clubId: widget.clubId,
+                      profileId: widget.profileId,
                     ),
-                    child: upcomingEvents.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              'No upcoming events at the moment.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: AppColors.greyDark,
-                              ),
-                            ),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Column(
-                              children: upcomingEvents
-                                  .map((e) => _UpcomingEventTile(event: e))
-                                  .toList(),
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 12),
+                    const SizedBox(height: 12),
+                  ] else if (isBanned && anyMs != null) ...[
+                    _MemberBanBanner(membership: anyMs),
+                    const SizedBox(height: 12),
+                  ],
 
                   // ── Membership section ─────────────────────────────────
                   if (isMember && widget.membership != null) ...[
@@ -697,6 +816,26 @@ class _HeroSection extends StatelessWidget {
                 ),
         ),
 
+        // ── Dark scrim at top of banner for AppBar text legibility ─────
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 110,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.68),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+
         // ── Edit banner button (manager) ───────────────────────────────
         if (isManager)
           Positioned(
@@ -744,9 +883,9 @@ class _HeroSection extends StatelessWidget {
             ),
           ),
 
-        // ── Avatar (overlapping banner/identity boundary) ──────────────
+        // ── Avatar (sits mostly below banner boundary) ─────────────────
         Positioned(
-          top: _kBannerHeight - _kAvatarRadius,
+          top: _kBannerHeight - _kAvatarRadius * 0.4,
           left: 16,
           child: Stack(
             children: [
@@ -862,11 +1001,13 @@ class _SectionCard extends StatelessWidget {
     required this.title,
     required this.child,
     this.trailing,
+    this.titleColor,
   });
 
   final String title;
   final Widget child;
   final Widget? trailing;
+  final Color? titleColor;
 
   @override
   Widget build(BuildContext context) {
@@ -887,7 +1028,7 @@ class _SectionCard extends StatelessWidget {
                 title,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.black,
+                  color: titleColor ?? AppColors.black,
                 ),
               ),
               if (trailing != null) ...[
@@ -912,13 +1053,11 @@ class _StatItem extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
-    this.valueColor,
   });
 
   final String label;
   final String value;
   final IconData icon;
-  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -926,13 +1065,13 @@ class _StatItem extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 18, color: valueColor ?? AppColors.greyDark),
+        Icon(icon, size: 18, color: AppColors.greyDark),
         const SizedBox(height: 4),
         Text(
           value,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
-            color: valueColor ?? AppColors.black,
+            color: AppColors.black,
           ),
         ),
         Text(
@@ -986,130 +1125,6 @@ class _QuickLinkTile extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Upcoming event tile
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _UpcomingEventTile extends StatelessWidget {
-  const _UpcomingEventTile({required this.event});
-
-  final EventModel event;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isVolunteer = event.eventType == EventType.volunteer;
-    final dateStr = DateFormat('d MMM').format(event.startTime.toLocal());
-    final timeStr = DateFormat('HH:mm').format(event.startTime.toLocal());
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: () => context.pushNamed(
-          RouteNames.eventDetail,
-          pathParameters: {'id': event.id},
-        ),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              // Date block
-              Container(
-                width: 42,
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.brandLight.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      DateFormat('MMM').format(event.startTime.toLocal()).toUpperCase(),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.brandDark,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      DateFormat('d').format(event.startTime.toLocal()),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.black,
-                        height: 1.1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      event.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.access_time,
-                          size: 11,
-                          color: AppColors.greyDark,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '$dateStr · $timeStr',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.greyDark,
-                          ),
-                        ),
-                        if (isVolunteer) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.info.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'Volunteer',
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: AppColors.info,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, size: 16, color: AppColors.grey),
-            ],
-          ),
         ),
       ),
     );
@@ -1295,6 +1310,156 @@ class _StatusChip extends StatelessWidget {
           fontWeight: FontWeight.bold,
           color: color,
         ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Suspension banner with appeal option
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SuspensionBanner extends ConsumerWidget {
+  const _SuspensionBanner({required this.club, required this.profileId});
+
+  final ClubModel club;
+  final String? profileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    // Check if the user already has a pending appeal
+    final hasPendingAppeal = profileId != null
+        ? ref
+            .watch(
+              pendingAppealProvider((
+                clubId: club.id,
+                profileId: profileId!,
+              )),
+            )
+            .asData
+            ?.value
+        : null;
+    final alreadyAppealed = hasPendingAppeal != null;
+
+    // Format suspension period
+    String periodText;
+    if (club.suspendedUntil != null) {
+      final remaining = club.suspendedUntil!.difference(DateTime.now());
+      if (remaining.isNegative) {
+        periodText = 'Suspension period has ended — pending review.';
+      } else if (remaining.inDays > 0) {
+        periodText =
+            'Suspended for ${remaining.inDays} more day${remaining.inDays == 1 ? '' : 's'}.';
+      } else {
+        periodText =
+            'Suspended for ${remaining.inHours} more hour${remaining.inHours == 1 ? '' : 's'}.';
+      }
+    } else {
+      periodText = 'Suspended indefinitely.';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.danger.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.danger.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.block,
+                color: AppColors.danger,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Club Suspended',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.danger,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            periodText,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (club.suspensionReason != null &&
+              club.suspensionReason!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Reason: ${club.suspensionReason}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (profileId != null) ...[
+            if (alreadyAppealed)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.info.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.hourglass_top,
+                      size: 16,
+                      color: AppColors.info,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Your appeal is under review',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.info,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      SuspensionAppealSheet.show(context, club.id),
+                  icon: const Icon(Icons.gavel, size: 16),
+                  label: const Text('Submit an Appeal'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.danger),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }
@@ -1518,6 +1683,172 @@ class _DevRoleSheetState extends ConsumerState<_DevRoleSheet> {
                 ),
               ],
             ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Member suspension banner ─────────────────────────────────────────────────
+
+class _MemberSuspensionBanner extends ConsumerWidget {
+  const _MemberSuspensionBanner({
+    required this.membership,
+    required this.clubId,
+    this.profileId,
+  });
+
+  final ClubMembershipModel membership;
+  final String clubId;
+  final String? profileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final untilStr = membership.suspendedUntil != null
+        ? DateFormat('d MMM yyyy').format(membership.suspendedUntil!.toLocal())
+        : 'indefinitely';
+
+    // Check if user already has a pending appeal
+    final appealAsync = profileId != null
+        ? ref.watch(pendingAppealProvider((
+            clubId: clubId,
+            profileId: profileId!,
+          )))
+        : null;
+    final hasAppeal = appealAsync?.asData?.value != null;
+
+    return _SectionCard(
+      title: 'Membership Suspended',
+      titleColor: AppColors.warning,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(
+                Icons.pause_circle_outline,
+                color: AppColors.warning,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Suspended until $untilStr',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (membership.suspensionReason != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Reason: ${membership.suspensionReason}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (hasAppeal)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.info.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, size: 16, color: AppColors.info),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Your appeal is being reviewed',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.info,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (profileId != null)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                  ),
+                  builder: (_) => SuspensionAppealSheet(
+                    clubId: clubId,
+                  ),
+                ),
+                icon: const Icon(Icons.gavel_outlined),
+                label: const Text('Submit Appeal'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.warning,
+                  side: const BorderSide(color: AppColors.warning),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Member ban banner ────────────────────────────────────────────────────────
+
+class _MemberBanBanner extends StatelessWidget {
+  const _MemberBanBanner({required this.membership});
+
+  final ClubMembershipModel membership;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return _SectionCard(
+      title: 'Banned from Club',
+      titleColor: AppColors.danger,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(Icons.block, color: AppColors.danger, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'You have been permanently banned from this club.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (membership.banReason != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Reason: ${membership.banReason}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
+          ],
         ],
       ),
     );

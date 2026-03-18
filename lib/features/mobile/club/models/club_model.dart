@@ -38,6 +38,9 @@ class ClubModel {
     this.memberCount = 0,
     required this.createdAt,
     this.updatedAt,
+    this.suspensionReason,
+    this.suspendedAt,
+    this.suspendedUntil,
   });
 
   final String id;
@@ -57,6 +60,11 @@ class ClubModel {
   final DateTime createdAt;
   final DateTime? updatedAt;
 
+  // Suspension metadata
+  final String? suspensionReason;
+  final DateTime? suspendedAt;
+  final DateTime? suspendedUntil;
+
   factory ClubModel.fromJson(Map<String, dynamic> json) {
     return ClubModel(
       id: json['id'] as String,
@@ -73,6 +81,13 @@ class ClubModel {
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
+          : null,
+      suspensionReason: json['suspension_reason'] as String?,
+      suspendedAt: json['suspended_at'] != null
+          ? DateTime.parse(json['suspended_at'] as String)
+          : null,
+      suspendedUntil: json['suspended_until'] != null
+          ? DateTime.parse(json['suspended_until'] as String)
           : null,
     );
   }
@@ -91,6 +106,9 @@ class ClubModel {
     'member_count': memberCount,
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt?.toIso8601String(),
+    'suspension_reason': suspensionReason,
+    'suspended_at': suspendedAt?.toIso8601String(),
+    'suspended_until': suspendedUntil?.toIso8601String(),
   };
 
   ClubModel copyWith({
@@ -107,6 +125,9 @@ class ClubModel {
     int? memberCount,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? suspensionReason,
+    DateTime? suspendedAt,
+    DateTime? suspendedUntil,
   }) {
     return ClubModel(
       id: id ?? this.id,
@@ -122,6 +143,9 @@ class ClubModel {
       memberCount: memberCount ?? this.memberCount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      suspensionReason: suspensionReason ?? this.suspensionReason,
+      suspendedAt: suspendedAt ?? this.suspendedAt,
+      suspendedUntil: suspendedUntil ?? this.suspendedUntil,
     );
   }
 }

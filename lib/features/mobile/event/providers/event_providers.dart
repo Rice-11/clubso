@@ -319,6 +319,7 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
     String? onlineLink,
     int? capacity,
     bool requiresCheckIn = true,
+    DateTime? registrationDeadline,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -347,6 +348,7 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
         onlineLink: onlineLink,
         capacity: capacity,
         requiresCheckIn: requiresCheckIn,
+        registrationDeadline: registrationDeadline,
       );
       state = state.copyWith(isLoading: false, createdEvent: event);
       ref.invalidate(clubEventsProvider(clubId));

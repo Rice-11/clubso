@@ -139,8 +139,8 @@ class ClubDetail {
   });
 }
 
-/// Fetches full club details including Exco members.
-final clubDetailProvider = FutureProvider.autoDispose.family<ClubDetail?, String>((
+/// Fetches full club details including Exco members (used by ClubProfileScreen).
+final clubRegistryDetailProvider = FutureProvider.autoDispose.family<ClubDetail?, String>((
   ref,
   clubId,
 ) async {

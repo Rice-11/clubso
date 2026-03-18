@@ -53,11 +53,13 @@ enum MembershipRole {
 enum MembershipStatus {
   active,
   inactive,
+  suspended,
   banned;
 
   static MembershipStatus fromString(String value) => switch (value) {
     'active' => active,
     'inactive' => inactive,
+    'suspended' => suspended,
     'banned' => banned,
     _ => inactive,
   };
@@ -65,7 +67,15 @@ enum MembershipStatus {
   String get value => switch (this) {
     active => 'active',
     inactive => 'inactive',
+    suspended => 'suspended',
     banned => 'banned',
+  };
+
+  String get displayLabel => switch (this) {
+    active => 'Active',
+    inactive => 'Left',
+    suspended => 'Suspended',
+    banned => 'Banned',
   };
 }
 
@@ -79,6 +89,9 @@ class ClubMembershipModel {
     required this.status,
     required this.joinedAt,
     this.updatedAt,
+    this.suspensionReason,
+    this.suspendedUntil,
+    this.banReason,
     // Joined fields from club table
     this.clubName,
     this.clubLogoUrl,
@@ -97,6 +110,9 @@ class ClubMembershipModel {
   final MembershipStatus status;
   final DateTime joinedAt;
   final DateTime? updatedAt;
+  final String? suspensionReason;
+  final DateTime? suspendedUntil;
+  final String? banReason;
 
   // Joined from club
   final String? clubName;
@@ -108,6 +124,12 @@ class ClubMembershipModel {
   final String? memberAvatarUrl;
   final String? memberEmail;
   final String? memberStudentId;
+
+  /// Whether a suspension has expired (auto-unsuspend check).
+  bool get isSuspensionExpired =>
+      status == MembershipStatus.suspended &&
+      suspendedUntil != null &&
+      DateTime.now().toUtc().isAfter(suspendedUntil!);
 
   factory ClubMembershipModel.fromJson(Map<String, dynamic> json) {
     return ClubMembershipModel(
@@ -122,6 +144,11 @@ class ClubMembershipModel {
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
           : null,
+      suspensionReason: json['suspension_reason'] as String?,
+      suspendedUntil: json['suspended_until'] != null
+          ? DateTime.parse(json['suspended_until'] as String)
+          : null,
+      banReason: json['ban_reason'] as String?,
       // Joined from club (may come from a nested join)
       clubName:
           json['club_name'] as String? ??
@@ -164,6 +191,9 @@ class ClubMembershipModel {
     MembershipStatus? status,
     DateTime? joinedAt,
     DateTime? updatedAt,
+    String? suspensionReason,
+    DateTime? suspendedUntil,
+    String? banReason,
     String? clubName,
     String? clubLogoUrl,
     String? clubCategory,
@@ -180,6 +210,9 @@ class ClubMembershipModel {
       status: status ?? this.status,
       joinedAt: joinedAt ?? this.joinedAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      suspensionReason: suspensionReason ?? this.suspensionReason,
+      suspendedUntil: suspendedUntil ?? this.suspendedUntil,
+      banReason: banReason ?? this.banReason,
       clubName: clubName ?? this.clubName,
       clubLogoUrl: clubLogoUrl ?? this.clubLogoUrl,
       clubCategory: clubCategory ?? this.clubCategory,

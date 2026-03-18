@@ -14,8 +14,11 @@ import '../../../../edge/schedule_engine/schedule_engine.dart';
 import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../providers/providers.dart';
+import '../repositories/event_repository.dart';
 import '../../club/providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
+import '../../timetable/models/timetable_entry_model.dart';
+import '../../timetable/providers/timetable_providers.dart';
 
 class EventDetailScreen extends ConsumerWidget {
   const EventDetailScreen({super.key, required this.eventId});
@@ -51,6 +54,8 @@ class EventDetailScreen extends ConsumerWidget {
     final myRegs = profile != null
         ? (ref.watch(myEventsProvider(profile.profileId)).asData?.value ?? [])
         : <EventRegistrationModel>[];
+    // Pre-load timetable for class-conflict detection.
+    final timetableEntries = ref.watch(timetableProvider).entries;
     final event = eventAsync.asData?.value;
     final isRegistered =
         myReg?.status == RegistrationStatus.registered ||
@@ -79,6 +84,7 @@ class EventDetailScreen extends ConsumerWidget {
                   profile: profile,
                   myReg: myReg,
                   myRegs: myRegs,
+                  timetableEntries: timetableEntries,
                   isRegistered: isRegistered,
                   isCreator: isCreator,
                   isLeader: isLeader,
@@ -94,7 +100,21 @@ class EventDetailScreen extends ConsumerWidget {
         error: (e, _) => Center(
           child: Text('Failed to load event', style: theme.textTheme.bodyLarge),
         ),
-        data: (event) => CustomScrollView(
+        data: (event) => RefreshIndicator(
+          color: AppColors.brand,
+          onRefresh: () async {
+            ref.invalidate(eventDetailProvider(eventId));
+            if (profile != null) {
+              ref.invalidate(
+                myRegistrationProvider((
+                  eventId: eventId,
+                  profileId: profile.profileId,
+                )),
+              );
+            }
+            await ref.read(eventDetailProvider(eventId).future);
+          },
+          child: CustomScrollView(
           slivers: [
             SliverAppBar(
               expandedHeight: 220,
@@ -188,6 +208,12 @@ class EventDetailScreen extends ConsumerWidget {
                         text: event.venueName!,
                       ),
                     ],
+                    // Registration deadline row (only for published events
+                    // where the deadline is meaningfully displayed).
+                    if (event.status == EventStatus.published) ...[
+                      const SizedBox(height: 6),
+                      _RegistrationDeadlineRow(event: event),
+                    ],
                     if (event.delayMinutes != null) ...[
                       const SizedBox(height: 6),
                       Container(
@@ -271,21 +297,44 @@ class EventDetailScreen extends ConsumerWidget {
                     Text(event.description, style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 8),
 
-                    // Moments entry (QR check-in events only)
-                    if (event.requiresCheckIn && profile != null) ...[
+                    // Missed event banner
+                    if (!isLeader &&
+                        myReg?.status == RegistrationStatus.missing) ...[
+                      const SizedBox(height: 8),
+                      _MissedEventBanner(event: event),
+                    ],
+
+                    // Moments entry
+                    if (profile != null) ...[
                       const Divider(height: 1),
                       _MomentsRow(
                         event: event,
                         profileId: profile.profileId,
                         isLeader: isLeader,
-                        isCheckedIn: myReg?.hasCheckedIn ?? false,
+                        isAttended:
+                            myReg?.status == RegistrationStatus.attended,
                       ),
+                    ],
+
+                    // Check-in dispute — attended non-leaders only
+                    if (!isLeader &&
+                        myReg != null &&
+                        myReg.status == RegistrationStatus.attended) ...[
+                      const SizedBox(height: 8),
+                      myReg.isDisputed
+                          ? _DisputedBanner(reason: myReg.disputeReason)
+                          : _DisputeCheckInTile(
+                              registrationId: myReg.id,
+                              eventId: eventId,
+                              profileId: profile?.profileId ?? '',
+                            ),
                     ],
                   ],
                 ),
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -299,6 +348,7 @@ class EventDetailScreen extends ConsumerWidget {
     required dynamic profile,
     required dynamic myReg,
     required List<EventRegistrationModel> myRegs,
+    required List<TimetableEntry> timetableEntries,
     required bool isRegistered,
     required bool isCreator,
     required bool isLeader,
@@ -384,6 +434,53 @@ class EventDetailScreen extends ConsumerWidget {
       return _CompleteEventButton(event: event);
     }
 
+    // 5b. Leader + completed event → Moments + Duplicate side by side
+    if (isLeader && event.status == EventStatus.completed) {
+      return Row(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Moments'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: AppColors.black,
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(50),
+              ),
+              onPressed: () => context.pushNamed(
+                RouteNames.momentBucket,
+                pathParameters: {'id': event.id},
+                queryParameters: {'title': event.title},
+                extra: {
+                  'isLeader': true,
+                  'isAttended': true,
+                  'eventStartTime': event.effectiveStartTime.toIso8601String(),
+                  'eventEndTime': event.effectiveEndTime.toIso8601String(),
+                },
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.copy),
+              label: const Text('Re-run'),
+              style: OutlinedButton.styleFrom(
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(50),
+              ),
+              onPressed: () => context.pushNamed(
+                RouteNames.createEvent,
+                queryParameters: {'clubId': event.clubId ?? ''},
+                extra: event,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     // 6. Leader — delay / cancel (only while event hasn't ended)
     if (isLeader && event.status.canLeaderModify && !event.hasEnded) {
       return Row(
@@ -419,7 +516,7 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 7. Student registered but not yet checked in → prompt to show their QR
+    // 7. Student registered (not missing) and within check-in window → show QR
     if (!isLeader &&
         myReg != null &&
         myReg.status == RegistrationStatus.registered &&
@@ -437,8 +534,57 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
+    // 7b. Student marked as attended → open Event Moments
+    if (!isLeader &&
+        myReg != null &&
+        myReg.status == RegistrationStatus.attended) {
+      return FilledButton.icon(
+        icon: const Icon(Icons.photo_library_outlined),
+        label: const Text('Open Event Moments'),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.brand,
+          foregroundColor: AppColors.black,
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(50),
+        ),
+        onPressed: () => context.pushNamed(
+          RouteNames.momentBucket,
+          pathParameters: {'id': event.id},
+          queryParameters: {'title': event.title},
+          extra: {
+            'isLeader': false,
+            'isAttended': true,
+            'eventStartTime': event.effectiveStartTime.toIso8601String(),
+            'eventEndTime': event.effectiveEndTime.toIso8601String(),
+          },
+        ),
+      );
+    }
+
     // 8. Student — register / cancel (published events that haven't ended)
     if (event.status == EventStatus.published && !event.hasEnded && !isLeader) {
+      // If the registration deadline has passed and the student isn't already
+      // registered/waitlisted, show a closed pill — no action possible.
+      if (!event.isRegistrationOpen && !isRegistered) {
+        return Container(
+          width: double.infinity,
+          height: 50,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.grey.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(100),
+          ),
+          child: Text(
+            'Registration Closed',
+            style: TextStyle(
+              color: AppColors.greyDark,
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+            ),
+          ),
+        );
+      }
+
       return isRegistered
           ? OutlinedButton(
               onPressed: myReg?.id != null
@@ -492,24 +638,37 @@ class EventDetailScreen extends ConsumerWidget {
                 }
 
                 // 2. Schedule conflict check — runs on-device, no round-trip.
-                final conflict = ScheduleEngine.checkConflict(event, myRegs);
+                final conflict = ScheduleEngine.checkConflict(
+                  event,
+                  myRegs,
+                  timetableEntries: timetableEntries,
+                );
                 if (conflict.hasConflict && context.mounted) {
-                  final shouldSwitch = await _showScheduleConflictSheet(
-                    context,
-                    conflictingReg: conflict.conflictingRegistration!,
-                  );
-                  if (!shouldSwitch || !context.mounted) return;
+                  if (conflict.isClassConflict) {
+                    // Class conflict: warn but let the student decide.
+                    final proceed = await _showClassConflictSheet(
+                      context,
+                      conflictingClass: conflict.conflictingClass!,
+                    );
+                    if (!proceed || !context.mounted) return;
+                  } else {
+                    // Event conflict: offer to cancel the other registration.
+                    final shouldSwitch = await _showScheduleConflictSheet(
+                      context,
+                      conflictingReg: conflict.conflictingRegistration!,
+                    );
+                    if (!shouldSwitch || !context.mounted) return;
 
-                  // Cancel the conflicting registration before registering.
-                  final cr = conflict.conflictingRegistration!;
-                  await ref
-                      .read(eventRegisterProvider.notifier)
-                      .cancel(
-                        cr.id,
-                        eventId: cr.eventId,
-                        profileId: profile.profileId,
-                      );
-                  if (!context.mounted) return;
+                    final cr = conflict.conflictingRegistration!;
+                    await ref
+                        .read(eventRegisterProvider.notifier)
+                        .cancel(
+                          cr.id,
+                          eventId: cr.eventId,
+                          profileId: profile.profileId,
+                        );
+                    if (!context.mounted) return;
+                  }
                 }
 
                 // 3. Register (or join waitlist).
@@ -660,15 +819,28 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Color color;
-    switch (event.status) {
-      case EventStatus.published:
-        color = AppColors.success;
-      case EventStatus.delayed:
-        color = AppColors.warning;
-      case EventStatus.cancelled:
-        color = AppColors.danger;
-      default:
-        color = AppColors.greyDark;
+    String label;
+    if (event.isOngoing) {
+      color = AppColors.info;
+      label = 'Ongoing';
+    } else {
+      switch (event.status) {
+        case EventStatus.published:
+          color = AppColors.success;
+          label = 'Published';
+        case EventStatus.delayed:
+          color = AppColors.warning;
+          label = 'Delayed';
+        case EventStatus.cancelled:
+          color = AppColors.danger;
+          label = 'Cancelled';
+        case EventStatus.completed:
+          color = AppColors.brand;
+          label = 'Completed';
+        default:
+          color = AppColors.greyDark;
+          label = event.status.displayLabel;
+      }
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -677,7 +849,7 @@ class _StatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        event.status.displayLabel,
+        label,
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.bold,
@@ -737,23 +909,63 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
+class _RegistrationDeadlineRow extends StatelessWidget {
+  const _RegistrationDeadlineRow({required this.event});
+
+  final EventModel event;
+
+  @override
+  Widget build(BuildContext context) {
+    final deadline = event.effectiveDeadline;
+    final isOpen = event.isRegistrationOpen;
+    final isDefault = event.registrationDeadline == null;
+
+    // Don't show the row for past events or when the default (start time) is
+    // effectively in the past but hasn't been crossed yet — keep UI clean.
+    if (!isOpen && isDefault) return const SizedBox.shrink();
+
+    final formatted = DateFormat('E, d MMM · HH:mm').format(deadline.toLocal());
+    final label = isOpen
+        ? 'Registration closes $formatted'
+        : 'Registration closed ${DateFormat('d MMM').format(deadline.toLocal())}';
+    final color = isOpen ? AppColors.greyDark : AppColors.danger;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.lock_clock_outlined, size: 16, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: color,
+              fontStyle: isOpen ? FontStyle.normal : FontStyle.italic,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _MomentsRow extends ConsumerWidget {
   const _MomentsRow({
     required this.event,
     required this.profileId,
     required this.isLeader,
-    required this.isCheckedIn,
+    required this.isAttended,
   });
 
   final EventModel event;
   final String profileId;
   final bool isLeader;
-  final bool isCheckedIn;
+  final bool isAttended;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // S6: hide for non-checked-in, non-leader users
-    if (!isCheckedIn && !isLeader) return const SizedBox.shrink();
+    // Only attended users and leaders can see the Moments row.
+    if (!isAttended && !isLeader) return const SizedBox.shrink();
 
     final bucketAsync = ref.watch(momentBucketProvider(event.id));
     final photoCount = bucketAsync.asData?.value?.photos.length ?? 0;
@@ -790,8 +1002,9 @@ class _MomentsRow extends ConsumerWidget {
         queryParameters: {'title': event.title},
         extra: {
           'isLeader': isLeader,
-          'isCheckedIn': isCheckedIn,
-          'eventEndTime': event.endTime.toIso8601String(),
+          'isAttended': isAttended,
+          'eventStartTime': event.effectiveStartTime.toIso8601String(),
+          'eventEndTime': event.effectiveEndTime.toIso8601String(),
         },
       ),
     );
@@ -1239,6 +1452,474 @@ class _StatBox extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Missed-event info banner
+// ─────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Check-in dispute
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Shown when the student has NOT yet disputed — lets them tap to report.
+class _DisputeCheckInTile extends ConsumerStatefulWidget {
+  const _DisputeCheckInTile({
+    required this.registrationId,
+    required this.eventId,
+    required this.profileId,
+  });
+
+  final String registrationId;
+  final String eventId;
+  final String profileId;
+
+  @override
+  ConsumerState<_DisputeCheckInTile> createState() =>
+      _DisputeCheckInTileState();
+}
+
+class _DisputeCheckInTileState extends ConsumerState<_DisputeCheckInTile> {
+  bool _isSubmitting = false;
+
+  Future<void> _showDisputeSheet() async {
+    final reasonController = TextEditingController();
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.grey,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.flag_outlined,
+                    color: AppColors.warning,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Report incorrect check-in',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Were you checked in without actually attending? '
+              'Your report will be sent to the club leaders for review.',
+              style: Theme.of(
+                ctx,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: reasonController,
+              maxLines: 3,
+              maxLength: 200,
+              decoration: InputDecoration(
+                hintText: 'Briefly describe what happened (optional)',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    style: OutlinedButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.warning,
+                      foregroundColor: AppColors.black,
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    child: const Text('Submit Report'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      await EventRepository.instance.disputeCheckIn(
+        registrationId: widget.registrationId,
+        reason: reasonController.text.trim(),
+      );
+      // Invalidate so the screen re-renders with the disputed banner.
+      ref.invalidate(
+        myRegistrationProvider((
+          eventId: widget.eventId,
+          profileId: widget.profileId,
+        )),
+      );
+      if (mounted) {
+        AppToast.showSuccess(
+          context,
+          'Report submitted. Leaders will review your check-in.',
+        );
+      }
+    } catch (e) {
+      if (mounted) AppToast.showError(context, 'Failed to submit report.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _isSubmitting ? null : _showDisputeSheet,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.warning.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.warning.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.flag_outlined, size: 15, color: AppColors.warning),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _isSubmitting
+                    ? 'Submitting…'
+                    : 'I didn\'t attend this event — report incorrect check-in',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            if (!_isSubmitting)
+              const Icon(
+                Icons.chevron_right,
+                size: 16,
+                color: AppColors.warning,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown after the dispute has been filed — replaces the tile.
+class _DisputedBanner extends StatelessWidget {
+  const _DisputedBanner({this.reason});
+
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.flag, size: 15, color: AppColors.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Check-in dispute filed — under review',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.warning,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (reason != null && reason!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    reason!,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.warning.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Missed-event info banner
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _MissedEventBanner extends StatelessWidget {
+  const _MissedEventBanner({required this.event});
+
+  final EventModel event;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.danger.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cancel_outlined, color: AppColors.danger, size: 18),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'You missed this event. Check-in was not recorded.',
+              style: TextStyle(fontSize: 13, color: AppColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Class conflict bottom sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Shows a warning when the event overlaps with a class from the student's
+/// timetable. Returns true if they choose to register anyway.
+Future<bool> _showClassConflictSheet(
+  BuildContext context, {
+  required TimetableEntry conflictingClass,
+}) async {
+  final result = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (_) => _ClassConflictSheet(conflictingClass: conflictingClass),
+  );
+  return result == true;
+}
+
+class _ClassConflictSheet extends StatelessWidget {
+  const _ClassConflictSheet({required this.conflictingClass});
+
+  final TimetableEntry conflictingClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Handle bar
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.grey,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Title
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.school_outlined,
+                  color: AppColors.warning,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Class conflict',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          Text(
+            'This event overlaps with a class from your timetable:',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Class card
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.warning,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${conflictingClass.subjectCode} '
+                        '(${conflictingClass.sessionTypeLabel})',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${conflictingClass.startTime} – '
+                        '${conflictingClass.endTime}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                      if (conflictingClass.venue.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          conflictingClass.venue,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Actions
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.brand,
+                    foregroundColor: AppColors.black,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text('Register Anyway'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

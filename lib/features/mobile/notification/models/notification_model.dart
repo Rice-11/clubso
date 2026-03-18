@@ -9,7 +9,10 @@ enum NotificationType {
   waitlistPromotion,
   badgeEarned,
   announcementPosted,
-  emergencyAlert;
+  emergencyAlert,
+  checkInConfirmed,
+  memberSuspended,
+  memberBanned;
 
   static NotificationType fromString(String value) => switch (value) {
     'event_reminder' => eventReminder,
@@ -21,6 +24,9 @@ enum NotificationType {
     'badge_earned' => badgeEarned,
     'announcement_posted' => announcementPosted,
     'emergency_alert' => emergencyAlert,
+    'check_in_confirmed' => checkInConfirmed,
+    'member_suspended' => memberSuspended,
+    'member_banned' => memberBanned,
     _ => announcementPosted,
   };
 
@@ -34,6 +40,9 @@ enum NotificationType {
     badgeEarned => 'badge_earned',
     announcementPosted => 'announcement_posted',
     emergencyAlert => 'emergency_alert',
+    checkInConfirmed => 'check_in_confirmed',
+    memberSuspended => 'member_suspended',
+    memberBanned => 'member_banned',
   };
 }
 

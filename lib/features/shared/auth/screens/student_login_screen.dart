@@ -384,6 +384,9 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
         },
         child: PageView(
           controller: _pageController,
+          // Dismiss keyboard when swiping between login ↔ registration so the
+          // keyboard doesn't stay attached to a field on the previous page.
+          onPageChanged: (_) => FocusScope.of(context).unfocus(),
           // NeverScrollableScrollPhysics on the PageView so it doesn't
           // fight with the inner SingleChildScrollView's vertical scroll.
           // The PageView still responds to horizontal flings via its own
@@ -407,7 +410,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                 // mid-session (e.g. autofill / password bar appearing).
                 ListenableBuilder(
                   listenable: _scrollCtrl,
-                  builder: (_, __) {
+                  builder: (_, _) {
                     final offset =
                         _scrollCtrl.hasClients ? _scrollCtrl.offset : 0.0;
                     return Positioned(
@@ -699,29 +702,13 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                   // ── DEV: Quick Login ──────────────────────────────────────────
                   if (ref.watch(devToolsEnabledProvider)) ...[
                     const SizedBox(height: 4),
-                    OutlinedButton.icon(
-                      onPressed: (loginState.isLoading || loginState.isLocked)
-                          ? null
-                          : () async {
-                              _emailCtrl.text =
-                                  'tane-wp23@student.tarc.edu.my';
-                              _passwordCtrl.text = 'Password123@';
-                              await _submit();
-                            },
-                      icon: const Icon(
-                        Icons.bolt,
-                        size: 18,
-                        color: Colors.deepPurple,
-                      ),
-                      label: const Text(
-                        'DEV: Quick Login (Tane)',
-                        style: TextStyle(color: Colors.deepPurple),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: const BorderSide(color: Colors.deepPurple),
-                        shape: const StadiumBorder(),
-                      ),
+                    _DevQuickLoginList(
+                      enabled: !loginState.isLoading && !loginState.isLocked,
+                      onSelect: (email, password) async {
+                        _emailCtrl.text = email;
+                        _passwordCtrl.text = password;
+                        await _submit();
+                      },
                     ),
                   ],
 
@@ -929,6 +916,71 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
       );
     },
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DEV: Quick Login account picker
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DevQuickLoginList extends StatelessWidget {
+  const _DevQuickLoginList({
+    required this.enabled,
+    required this.onSelect,
+  });
+
+  final bool enabled;
+  final Future<void> Function(String email, String password) onSelect;
+
+  static const _password = 'TestPassword123!';
+
+  static const _accounts = [
+    ('tane-wp23@student.tarc.edu.my', 'Tane (You)', 'Password123@'),
+    ('choosh-jh24@student.tarc.edu.my', 'Choo Swee Hong', _password),
+    ('adamh2-lm24@student.tarc.edu.my', 'Adam Harith', _password),
+    ('hengck-pg24@student.tarc.edu.my', 'Heng Chee Keong', _password),
+    ('gancw-lm24@student.tarc.edu.my', 'Gan Chee Wei', _password),
+    ('wongjw-jh24@student.tarc.edu.my', 'Wong Jun Wei', _password),
+    ('chinsh-lm24@student.tarc.edu.my', 'Chin Swee Hong', _password),
+    ('laujh-wk24@student.tarc.edu.my', 'Lau Jia Hui', _password),
+    ('nurula3-lm24@student.tarc.edu.my', 'Nurul Atiqah', _password),
+    ('thirunavukarasu2-pk24@student.tarc.edu.my', 'Thirunavukarasu', _password),
+    ('ashwin4-jh24@student.tarc.edu.my', 'Ashwin', _password),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _accounts.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, index) {
+          final (email, name, pw) = _accounts[index];
+          return OutlinedButton.icon(
+            onPressed: enabled ? () => onSelect(email, pw) : null,
+            icon: Icon(
+              index == 0 ? Icons.bolt : Icons.person_outline,
+              size: 14,
+              color: Colors.deepPurple,
+            ),
+            label: Text(
+              name,
+              style: const TextStyle(
+                color: Colors.deepPurple,
+                fontSize: 12,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              side: const BorderSide(color: Colors.deepPurple),
+              shape: const StadiumBorder(),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _DevRow extends StatelessWidget {

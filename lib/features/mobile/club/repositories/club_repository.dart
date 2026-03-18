@@ -133,7 +133,7 @@ class ClubRepository {
           .from(Tables.clubMemberships)
           .select('''
             *,
-            profile:profile(id, full_name, avatar_url, email)
+            profile:profile!profile_id(id, full_name, avatar_url, email)
             ''')
           .eq('club_id', clubId)
           .eq('status', 'active')
@@ -163,13 +163,75 @@ class ClubRepository {
     }
   }
 
-  /// Removes (bans) a member from a club.
+  /// Kicks a member from a club (sets status to inactive).
   Future<void> removeMember(String membershipId) async {
     try {
       await _client
           .from(Tables.clubMemberships)
-          .update({'status': 'banned'})
+          .update({
+            'status': 'inactive',
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
           .eq('id', membershipId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Suspends a member for a specific period with a reason.
+  Future<void> suspendMember({
+    required String membershipId,
+    required String reason,
+    required DateTime until,
+    required String actionBy,
+  }) async {
+    try {
+      await _client.from(Tables.clubMemberships).update({
+        'status': 'suspended',
+        'suspension_reason': reason,
+        'suspended_until': until.toUtc().toIso8601String(),
+        'action_by': actionBy,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', membershipId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Permanently bans a member from the club.
+  Future<void> banMember({
+    required String membershipId,
+    required String reason,
+    required String actionBy,
+  }) async {
+    try {
+      await _client.from(Tables.clubMemberships).update({
+        'status': 'banned',
+        'ban_reason': reason,
+        'action_by': actionBy,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', membershipId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns membership for [profileId] in [clubId] regardless of status.
+  /// Used to check if user is suspended/banned on the club detail page.
+  Future<ClubMembershipModel?> getMembershipAnyStatus({
+    required String clubId,
+    required String profileId,
+  }) async {
+    try {
+      final data = await _client
+          .from(Tables.clubMemberships)
+          .select()
+          .eq('club_id', clubId)
+          .eq('profile_id', profileId)
+          .maybeSingle();
+
+      if (data == null) return null;
+      return ClubMembershipModel.fromJson(data);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -189,6 +251,15 @@ class ClubRepository {
     List<String>? skillTags,
     String? portfolioUrl,
   }) async {
+    // Check club is active before accepting applications
+    final club = await getClub(clubId);
+    if (club.status == ClubStatus.suspended) {
+      throw BusinessRuleException.clubSuspended();
+    }
+    if (club.status != ClubStatus.active) {
+      throw BusinessRuleException.clubNotActive();
+    }
+
     // Check existing membership count
     final memberships = await getMyMemberships(profileId);
     if (memberships.length >= AppConstants.maxClubsPerStudent) {
@@ -214,12 +285,26 @@ class ClubRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // Check already a member
-    final membership = await getMembership(
+    // Check already a member, suspended, or banned
+    final membership = await getMembershipAnyStatus(
       clubId: clubId,
       profileId: profileId,
     );
-    if (membership != null) throw BusinessRuleException.alreadyMember();
+    if (membership != null) {
+      if (membership.status == MembershipStatus.active) {
+        throw BusinessRuleException.alreadyMember();
+      }
+      if (membership.status == MembershipStatus.banned) {
+        throw const BusinessRuleException(
+          'You have been banned from this club.',
+        );
+      }
+      if (membership.status == MembershipStatus.suspended) {
+        throw const BusinessRuleException(
+          'Your membership is currently suspended.',
+        );
+      }
+    }
 
     final expiresAt = DateTime.now()
         .add(Duration(days: AppConstants.applicationExpiryDays))
@@ -324,7 +409,7 @@ class ClubRepository {
     }
   }
 
-  /// Student accepts an approved application (creates membership).
+  /// Student accepts an approved application (creates or reactivates membership).
   Future<void> acceptApplication(String applicationId) async {
     try {
       // Fetch the application to get club/profile IDs
@@ -337,22 +422,41 @@ class ClubRepository {
       final clubId = appData['club_id'] as String;
       final profileId = appData['profile_id'] as String;
 
-      // Look up student.id (required FK on club_memberships)
-      final studentData = await _client
-          .from(Tables.student)
+      // Check if a membership row already exists (inactive/banned from a previous stint)
+      final existing = await _client
+          .from(Tables.clubMemberships)
           .select('id')
+          .eq('club_id', clubId)
           .eq('profile_id', profileId)
-          .single();
-      final studentId = studentData['id'] as String;
+          .maybeSingle();
 
-      // Create membership with both student_id (required FK) and profile_id (for queries)
-      await _client.from(Tables.clubMemberships).insert({
-        'club_id': clubId,
-        'student_id': studentId,
-        'profile_id': profileId,
-        'role': 'member',
-        'status': 'active',
-      });
+      if (existing != null) {
+        // Reactivate the existing row instead of inserting a duplicate
+        await _client.from(Tables.clubMemberships).update({
+          'status': 'active',
+          'role': 'member',
+          'suspension_reason': null,
+          'suspended_until': null,
+          'ban_reason': null,
+          'action_by': null,
+        }).eq('id', existing['id'] as String);
+      } else {
+        // Look up student.id (required FK on club_memberships)
+        final studentData = await _client
+            .from(Tables.student)
+            .select('id')
+            .eq('profile_id', profileId)
+            .single();
+        final studentId = studentData['id'] as String;
+
+        await _client.from(Tables.clubMemberships).insert({
+          'club_id': clubId,
+          'student_id': studentId,
+          'profile_id': profileId,
+          'role': 'member',
+          'status': 'active',
+        });
+      }
 
       // Update application status
       await _client
@@ -661,6 +765,54 @@ class ClubRepository {
         'to_profile_id': toProfileId,
         'status': 'pending',
       });
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Club Suspension Appeals
+  // ─────────────────────────────────────────
+
+  /// Submits a suspension appeal for [clubId] on behalf of [profileId].
+  ///
+  /// The unique index prevents duplicate pending appeals.
+  Future<void> submitSuspensionAppeal({
+    required String clubId,
+    required String profileId,
+    required String reason,
+  }) async {
+    try {
+      await _client.from('club_appeals').insert({
+        'club_id': clubId,
+        'submitted_by': profileId,
+        'reason': reason,
+        'status': 'pending',
+      });
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        // Unique constraint violation — duplicate pending appeal
+        throw const BusinessRuleException(
+          'You already have a pending appeal for this club',
+        );
+      }
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns the user's pending appeal for [clubId], or null.
+  Future<Map<String, dynamic>?> getPendingAppeal({
+    required String clubId,
+    required String profileId,
+  }) async {
+    try {
+      return await _client
+          .from('club_appeals')
+          .select()
+          .eq('club_id', clubId)
+          .eq('submitted_by', profileId)
+          .eq('status', 'pending')
+          .maybeSingle();
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

@@ -84,8 +84,6 @@ class EventRepository {
 
   /// Returns events created by clubs where [profileId] is a leader.
   Future<List<EventModel>> getClubEvents(String clubId) async {
-    // Auto-complete any published events whose end time has passed.
-    autoCompleteExpiredClubEvents(clubId).ignore();
 
     try {
       final data = await _client
@@ -100,7 +98,8 @@ class EventRepository {
     }
   }
 
-  /// Marks [eventId] as completed.
+  /// Marks [eventId] as completed, then marks all registrants who did not
+  /// check in as [RegistrationStatus.missing].
   Future<void> completeEvent(String eventId) async {
     try {
       await _client
@@ -109,6 +108,60 @@ class EventRepository {
           .eq('id', eventId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    }
+    // Best-effort — failure is non-fatal.
+    markMissingAttendees(eventId).ignore();
+  }
+
+  /// Bulk-marks registered/waitlisted attendees who never checked in as
+  /// [RegistrationStatus.missing]. Called after event completion.
+  Future<void> markMissingAttendees(String eventId) async {
+    try {
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({'status': RegistrationStatus.missing.value})
+          .eq('event_id', eventId)
+          .inFilter('status', ['registered', 'waitlisted'])
+          .isFilter('checked_in_at', null);
+    } catch (e) {
+      debugPrint('[EventRepository] markMissingAttendees: $e');
+    }
+  }
+
+  /// Admin: cancels ALL published/approved events on [date] for [universityId]
+  /// and notifies every active registrant with [reason].
+  Future<void> massCancelTodayEvents({
+    required String universityId,
+    required DateTime date,
+    required String reason,
+  }) async {
+    final dayStart = DateTime.utc(date.year, date.month, date.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
+
+    // Fetch all events for the day.
+    late final List<Map<String, dynamic>> events;
+    try {
+      final rows = await _client
+          .from(Tables.event)
+          .select('id, title')
+          .eq('university_id', universityId)
+          .inFilter('status', ['published', 'approved', 'pending_approval'])
+          .gte('start_time', dayStart.toIso8601String())
+          .lt('start_time', dayEnd.toIso8601String());
+      events = (rows as List).cast<Map<String, dynamic>>();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+
+    for (final event in events) {
+      try {
+        await cancelEvent(
+          eventId: event['id'] as String,
+          reason: reason,
+        );
+      } catch (e) {
+        debugPrint('[EventRepository] massCancelTodayEvents: $e');
+      }
     }
   }
 
@@ -162,7 +215,6 @@ class EventRepository {
             )
             ''')
           .eq('profile_id', profileId)
-          .neq('status', 'cancelled')
           .order('registered_at', ascending: false);
 
       return (data as List)
@@ -227,6 +279,11 @@ class EventRepository {
     if (event.hasEnded) {
       throw const BusinessRuleException(
         'Registration is closed — this event has already ended.',
+      );
+    }
+    if (!event.isRegistrationOpen) {
+      throw const BusinessRuleException(
+        'Registration for this event has closed.',
       );
     }
 
@@ -298,7 +355,7 @@ class EventRepository {
     try {
       final regData = await _client
           .from(Tables.eventRegistrations)
-          .select('event_id, event:event(id, start_time, title)')
+          .select('event_id, event:event(id, start_time, title, delay_minutes)')
           .eq('id', registrationId)
           .single();
 
@@ -306,11 +363,15 @@ class EventRepository {
       final eventRow = regData['event'] as Map<String, dynamic>?;
       eventTitle = eventRow?['title'] as String?;
 
-      // Rule E4: block cancellation after event has started.
+      // Block cancellation after the effective start (factoring in any delay).
       final startTimeStr = eventRow?['start_time'] as String?;
       if (startTimeStr != null) {
-        final startTime = DateTime.parse(startTimeStr);
-        if (DateTime.now().toUtc().isAfter(startTime.toUtc())) {
+        var effectiveStart = DateTime.parse(startTimeStr);
+        final delayMins = eventRow?['delay_minutes'] as int?;
+        if (delayMins != null) {
+          effectiveStart = effectiveStart.add(Duration(minutes: delayMins));
+        }
+        if (DateTime.now().toUtc().isAfter(effectiveStart.toUtc())) {
           throw const BusinessRuleException(
             'You cannot cancel your registration after the event has started.',
           );
@@ -404,17 +465,16 @@ class EventRepository {
     int checkInWindowMins = AppConstants.checkInBufferBefore,
   }) async {
     final now = DateTime.now().toUtc();
+    // Opens [checkInWindowMins] before start; closes exactly at event end.
     final windowStart = eventStart.subtract(
       Duration(minutes: checkInWindowMins),
     );
-    final windowEnd = eventEnd.add(
-      Duration(minutes: checkInWindowMins),
-    );
+    final windowEnd = eventEnd; // no post-event grace period
 
     if (now.isBefore(windowStart) || now.isAfter(windowEnd)) {
       throw BusinessRuleException(
-        'Check-in is only available $checkInWindowMins minutes '
-        'before the start and $checkInWindowMins minutes after the event ends.',
+        'Check-in is only available from $checkInWindowMins minutes '
+        'before the event starts until the event ends.',
       );
     }
 
@@ -590,6 +650,7 @@ class EventRepository {
     String? onlineLink,
     int? capacity,
     bool requiresCheckIn = true,
+    DateTime? registrationDeadline,
   }) async {
     try {
       final data = await _client
@@ -610,6 +671,9 @@ class EventRepository {
             'online_link': onlineLink,
             'capacity': capacity,
             'requires_check_in': requiresCheckIn,
+            if (registrationDeadline != null)
+              'registration_deadline':
+                  registrationDeadline.toUtc().toIso8601String(),
           })
           .select()
           .single();
@@ -806,6 +870,113 @@ class EventRepository {
       return url;
     } on StorageException catch (e) {
       throw NetworkException.serverError(e.message);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // Check-in dispute + moderation
+  // ─────────────────────────────────────────
+
+  /// Deletes every moment photo uploaded by [uploadedById] in the bucket
+  /// belonging to [eventId]. Returns the number of photos removed.
+  ///
+  /// Storage cleanup is best-effort (non-fatal if it fails).
+  Future<int> deleteUserMomentsForEvent({
+    required String eventId,
+    required String uploadedById,
+  }) async {
+    // 1. Resolve the bucket for this event.
+    final bucketRow = await getMomentBucket(eventId);
+    if (bucketRow == null) return 0;
+    final bucketId = bucketRow['id'] as String;
+
+    // 2. Fetch the photos we are about to delete (need URLs for storage cleanup).
+    final List<dynamic> photos;
+    try {
+      photos = await _client
+          .from(Tables.momentPhotos)
+          .select('id, photo_url')
+          .eq('moment_bucket_id', bucketId)
+          .eq('uploaded_by_id', uploadedById);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+
+    if (photos.isEmpty) return 0;
+
+    // 3. Delete the DB rows.
+    try {
+      await _client
+          .from(Tables.momentPhotos)
+          .delete()
+          .eq('moment_bucket_id', bucketId)
+          .eq('uploaded_by_id', uploadedById);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+
+    // 4. Best-effort storage cleanup.
+    final marker = '/${AppConstants.momentsBucket}/';
+    final paths = photos
+        .map((p) {
+          final url = p['photo_url'] as String? ?? '';
+          return url.contains(marker) ? url.split(marker).last : null;
+        })
+        .whereType<String>()
+        .toList();
+
+    if (paths.isNotEmpty) {
+      try {
+        await SupabaseService.storage
+            .from(AppConstants.momentsBucket)
+            .remove(paths);
+      } catch (_) {}
+    }
+
+    return photos.length;
+  }
+
+  // ─────────────────────────────────────────
+  // Check-in dispute
+  // ─────────────────────────────────────────
+
+  /// Flags [registrationId] as disputed by the student.
+  ///
+  /// The check-in status stays as [RegistrationStatus.attended] — the dispute
+  /// is a separate flag that leaders and admins can review independently.
+  Future<void> disputeCheckIn({
+    required String registrationId,
+    required String reason,
+  }) async {
+    try {
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({
+            'is_disputed': true,
+            'dispute_reason': reason,
+            'disputed_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', registrationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Clears the dispute flag on [registrationId].
+  ///
+  /// Call this after a leader has reviewed and acted on a dispute — either
+  /// after deleting the student's photos or dismissing without action.
+  Future<void> resolveDispute({required String registrationId}) async {
+    try {
+      await _client
+          .from(Tables.eventRegistrations)
+          .update({
+            'dispute_resolved_at':
+                DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', registrationId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

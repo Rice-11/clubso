@@ -33,7 +33,10 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
   /// updated after a successful vote RPC call.
   late List<PollOption> _options;
 
-  String get _prefsKey => 'poll_vote_${widget.post.id}';
+  String get _profileId =>
+      ref.read(profileProvider).profile?.profileId ?? '';
+
+  String get _prefsKey => 'poll_vote_${_profileId}_${widget.post.id}';
 
   @override
   void initState() {

@@ -15,9 +15,12 @@ import '../repositories/event_repository.dart';
 import '../../profile/providers/profile_provider.dart';
 
 class CreateEventScreen extends ConsumerStatefulWidget {
-  const CreateEventScreen({super.key, required this.clubId});
+  const CreateEventScreen({super.key, required this.clubId, this.templateEvent});
 
   final String clubId;
+
+  /// When non-null, pre-fills the form from this event (used by "Re-run").
+  final EventModel? templateEvent;
 
   @override
   ConsumerState<CreateEventScreen> createState() => _CreateEventScreenState();
@@ -33,6 +36,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   DateTime? _startTime;
   DateTime? _endTime;
 
+  DateTime? _deadline;
   VenueModel? _selectedVenue;
   bool _useCustomVenue = false;
   bool _isOnline = false;
@@ -40,6 +44,23 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   // Conflict check
   bool _checkingConflicts = false;
   List<String> _conflictTitles = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.templateEvent;
+    if (t != null) {
+      _titleController.text = t.title;
+      _descController.text = t.description;
+      _capacityController.text = '${t.capacity}';
+      _type = t.eventType;
+      _isOnline = t.isOnline;
+      if (!t.isOnline && t.venueName != null && t.venueId == null) {
+        _useCustomVenue = true;
+        _customVenueController.text = t.venueName!;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -69,6 +90,37 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       (!_isOnline && !_useCustomVenue) ? _selectedVenue?.id : null;
 
   // ── Date / time pickers ────────────────────────────────────────────────────
+
+  Future<void> _pickDeadline() async {
+    final now = DateTime.now();
+    // Default the picker to start time (the implicit deadline) so the user
+    // can move it earlier if they want an earlier cutoff.
+    final initialDate = _startTime?.toLocal() ?? now.add(const Duration(days: 1));
+
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: now,
+      // Must be ≤ start time — if no start set yet, allow any future date.
+      lastDate: _startTime?.toLocal() ?? now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _startTime != null
+          ? TimeOfDay.fromDateTime(_startTime!)
+          : TimeOfDay.now(),
+    );
+    if (time == null || !mounted) return;
+
+    final dt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    // Clamp to start time if the user somehow picked after it.
+    final clamped = (_startTime != null && dt.isAfter(_startTime!))
+        ? _startTime!
+        : dt;
+    setState(() => _deadline = clamped);
+  }
 
   Future<void> _pickDateTime({required bool isStart}) async {
     final now = DateTime.now();
@@ -113,6 +165,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         _startTime = dt;
         // Reset end time if it's now before the new start.
         if (_endTime != null && !_endTime!.isAfter(dt)) _endTime = null;
+        // Clear deadline if it's now after the new start time.
+        if (_deadline != null && _deadline!.isAfter(dt)) _deadline = null;
       } else {
         _endTime = dt;
       }
@@ -213,6 +267,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
           venueName: _effectiveVenueName,
           isOnline: _isOnline,
           capacity: capacity,
+          registrationDeadline: _deadline,
         );
 
     if (event != null && mounted) {
@@ -288,7 +343,11 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Event')),
+      appBar: AppBar(
+        title: Text(
+          widget.templateEvent != null ? 'Re-run Event' : 'Create Event',
+        ),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -377,6 +436,38 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                   ),
                 ),
               ),
+            const SizedBox(height: 16),
+
+            // ── Registration deadline ─────────────────────────────────
+            _Label('Registration Deadline (optional)'),
+            const SizedBox(height: 4),
+            Text(
+              _startTime != null
+                  ? 'Must be on or before event start. Leave blank to close at start time.'
+                  : 'Set start time first. Leave blank to close at event start.',
+              style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: _DateTimeTile(
+                    value: _deadline,
+                    hint: 'Closes at event start (default)',
+                    onTap: _startTime != null ? () => _pickDeadline() : null,
+                  ),
+                ),
+                if (_deadline != null) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Clear deadline',
+                    color: AppColors.greyDark,
+                    onPressed: () => setState(() => _deadline = null),
+                  ),
+                ],
+              ],
+            ),
             const SizedBox(height: 16),
 
             // ── Venue picker ─────────────────────────────────────────
@@ -531,13 +622,13 @@ class _DateTimeTile extends StatelessWidget {
   const _DateTimeTile({
     required this.value,
     required this.hint,
-    required this.onTap,
+    this.onTap,
     this.note,
   });
 
   final DateTime? value;
   final String hint;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final String? note;
 
   @override

@@ -8,19 +8,24 @@ import '../../../../core/dev_tools_provider.dart';
 
 import '../../../../core/dev_tools_bar.dart';
 import '../../../../core/theme/theme.dart';
+import '../../notification/models/notification_model.dart';
+import '../../notification/repositories/notification_repository.dart';
 import '../models/event_model.dart';
+import '../providers/providers.dart';
 import '../repositories/event_repository.dart';
+import '../../profile/providers/profile_provider.dart';
 
-class CheckInScannerScreen extends StatefulWidget {
+class CheckInScannerScreen extends ConsumerStatefulWidget {
   const CheckInScannerScreen({super.key, required this.eventId});
 
   final String eventId;
 
   @override
-  State<CheckInScannerScreen> createState() => _CheckInScannerScreenState();
+  ConsumerState<CheckInScannerScreen> createState() =>
+      _CheckInScannerScreenState();
 }
 
-class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
+class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
   final MobileScannerController _controller = MobileScannerController();
 
   EventModel? _event;
@@ -82,11 +87,36 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
       }
       await EventRepository.instance.checkIn(
         registrationId: reg.id,
-        eventStart: _event!.startTime,
-        eventEnd: _event!.endTime,
+        eventStart: _event!.effectiveStartTime,
+        eventEnd: _event!.effectiveEndTime,
         checkInWindowMins: _event!.checkInWindowMins,
       );
       _showOverlay(true, 'Checked in!');
+
+      // Invalidate cached providers so the student's event detail refreshes.
+      ref.invalidate(
+        myRegistrationProvider((
+          eventId: widget.eventId,
+          profileId: profileId,
+        )),
+      );
+      ref.invalidate(eventDetailProvider(widget.eventId));
+      ref.invalidate(myEventsProvider(profileId));
+      // Also invalidate the current user's own registration in case leader scans own QR.
+      final leaderProfileId = ref.read(profileProvider).profile?.profileId;
+      if (leaderProfileId != null) {
+        ref.invalidate(myEventsProvider(leaderProfileId));
+      }
+
+      // Notify the scanned student (fire-and-forget).
+      NotificationRepository.instance.sendNotification(
+        recipientProfileId: profileId,
+        type: NotificationType.checkInConfirmed,
+        title: 'Checked In',
+        body: 'You\'re checked in to ${_event!.title}.',
+        referenceId: widget.eventId,
+        referenceType: 'event',
+      ).ignore();
     } catch (e) {
       _showOverlay(false, 'Check-in failed');
     }
@@ -110,7 +140,7 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
         title: const Text('Scan Check-Ins'),
         actions: [
           Consumer(
-            builder: (_, ref, __) => ref.watch(devToolsEnabledProvider)
+            builder: (_, ref, _) => ref.watch(devToolsEnabledProvider)
                 ? IconButton(
                     icon: const Icon(
                       Icons.notifications_active_outlined,
@@ -129,7 +159,7 @@ class _CheckInScannerScreenState extends State<CheckInScannerScreen> {
                 : const SizedBox.shrink(),
           ),
           Consumer(
-            builder: (_, ref, __) => ref.watch(devToolsEnabledProvider)
+            builder: (_, ref, _) => ref.watch(devToolsEnabledProvider)
                 ? IconButton(
                     icon: const Icon(Icons.list_alt, color: Colors.amber),
                     tooltip: 'DEV: Pick attendee',

@@ -3,6 +3,7 @@ library;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../profile/providers/profile_provider.dart';
@@ -37,6 +38,48 @@ class PostCard extends ConsumerStatefulWidget {
 
 class _PostCardState extends ConsumerState<PostCard> {
   bool _liked = false;
+  bool _initiallyLiked = false;
+
+  String get _profileId =>
+      ref.read(profileProvider).profile?.profileId ?? '';
+
+  String get _prefsKey => 'liked_posts_$_profileId';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLikeState();
+  }
+
+  Future<void> _loadLikeState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final liked = prefs.getStringList(_prefsKey) ?? [];
+    if (mounted) {
+      setState(() {
+        _liked = liked.contains(widget.post.id);
+        _initiallyLiked = _liked;
+      });
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    final newLiked = !_liked;
+    setState(() => _liked = newLiked);
+
+    final prefs = await SharedPreferences.getInstance();
+    final list = prefs.getStringList(_prefsKey) ?? [];
+    if (newLiked) {
+      if (!list.contains(widget.post.id)) list.add(widget.post.id);
+      SocialRepository.instance.likePost(widget.post.id);
+    } else {
+      list.remove(widget.post.id);
+      SocialRepository.instance.unlikePost(widget.post.id);
+    }
+    await prefs.setStringList(_prefsKey, list);
+  }
+
+  /// Delta from the DB count based on local toggle state.
+  int get _likeDelta => (_liked ? 1 : 0) - (_initiallyLiked ? 1 : 0);
 
   @override
   Widget build(BuildContext context) {
@@ -186,10 +229,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                 children: [
                   // Like button
                   GestureDetector(
-                    onTap: () {
-                      setState(() => _liked = !_liked);
-                      SocialRepository.instance.likePost(widget.post.id);
-                    },
+                    onTap: _toggleLike,
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
                       transitionBuilder: (child, anim) => ScaleTransition(
@@ -208,7 +248,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    '${widget.post.likeCount + (_liked ? 1 : 0)}',
+                    '${widget.post.likeCount + _likeDelta}',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.greyDark,
                     ),

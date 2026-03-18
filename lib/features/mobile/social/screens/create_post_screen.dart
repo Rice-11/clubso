@@ -310,7 +310,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 subtitle: const Text('Pinned posts appear at the top of the feed'),
                 value: _isPinned,
                 onChanged: (v) => setState(() => _isPinned = v),
-                activeColor: AppColors.brand,
+                activeThumbColor: AppColors.brand,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

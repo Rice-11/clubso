@@ -196,6 +196,21 @@ final clubMembershipProvider =
     });
 
 // ─────────────────────────────────────────
+// Membership for a specific club (any status — for suspension/ban checks)
+// ─────────────────────────────────────────
+
+final clubMembershipAnyStatusProvider =
+    FutureProvider.family<
+      ClubMembershipModel?,
+      ({String clubId, String profileId})
+    >((ref, args) {
+      return ClubRepository.instance.getMembershipAnyStatus(
+        clubId: args.clubId,
+        profileId: args.profileId,
+      );
+    });
+
+// ─────────────────────────────────────────
 // Club members list (leader view)
 // ─────────────────────────────────────────
 
@@ -386,6 +401,74 @@ class ClubApplyNotifier extends Notifier<ClubApplyState> {
         reason: reason,
         skillTags: skillTags,
         portfolioUrl: portfolioUrl,
+      );
+      state = state.copyWith(isLoading: false, isSuccess: true);
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    }
+  }
+}
+
+// ─────────────────────────────────────────
+// Suspension appeal
+// ─────────────────────────────────────────
+
+/// Check if user already has a pending appeal for a club.
+final pendingAppealProvider =
+    FutureProvider.family<Map<String, dynamic>?, ({String clubId, String profileId})>(
+      (ref, args) => ClubRepository.instance.getPendingAppeal(
+        clubId: args.clubId,
+        profileId: args.profileId,
+      ),
+    );
+
+class SuspensionAppealState {
+  const SuspensionAppealState({
+    this.isLoading = false,
+    this.errorMessage,
+    this.isSuccess = false,
+  });
+
+  final bool isLoading;
+  final String? errorMessage;
+  final bool isSuccess;
+
+  SuspensionAppealState copyWith({
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+    bool? isSuccess,
+  }) {
+    return SuspensionAppealState(
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      isSuccess: isSuccess ?? this.isSuccess,
+    );
+  }
+}
+
+final suspensionAppealProvider =
+    NotifierProvider<SuspensionAppealNotifier, SuspensionAppealState>(
+      SuspensionAppealNotifier.new,
+    );
+
+class SuspensionAppealNotifier extends Notifier<SuspensionAppealState> {
+  @override
+  SuspensionAppealState build() => const SuspensionAppealState();
+
+  Future<bool> submit({
+    required String clubId,
+    required String profileId,
+    required String reason,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await ClubRepository.instance.submitSuspensionAppeal(
+        clubId: clubId,
+        profileId: profileId,
+        reason: reason,
       );
       state = state.copyWith(isLoading: false, isSuccess: true);
       return true;

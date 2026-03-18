@@ -45,7 +45,8 @@ class SocialRepository {
           .select('''
             *,
             club:club!inner(id, name, logo_url, university_id),
-            author:profile!posts_by_id(id, full_name, avatar_url)
+            author:profile!posts_by_id(id, full_name, avatar_url),
+            post_comments(count)
             ''')
           .eq('club.university_id', universityId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value)
@@ -75,7 +76,8 @@ class SocialRepository {
           .select('''
             *,
             club:club(id, name, logo_url),
-            author:profile!posts_by_id(id, full_name, avatar_url)
+            author:profile!posts_by_id(id, full_name, avatar_url),
+            post_comments(count)
             ''')
           .eq('club_id', clubId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value);
@@ -117,7 +119,8 @@ class SocialRepository {
           .select('''
             *,
             club:club(id, name, logo_url),
-            author:profile!posts_by_id(id, full_name, avatar_url)
+            author:profile!posts_by_id(id, full_name, avatar_url),
+            post_comments(count)
             ''')
           .eq('id', postId)
           .single();
@@ -259,6 +262,15 @@ class SocialRepository {
   Future<void> likePost(String postId) async {
     try {
       await _client.rpc('increment_post_likes', params: {'post_id': postId});
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Decrements like count for [postId] (floors at 0).
+  Future<void> unlikePost(String postId) async {
+    try {
+      await _client.rpc('decrement_post_likes', params: {'post_id': postId});
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

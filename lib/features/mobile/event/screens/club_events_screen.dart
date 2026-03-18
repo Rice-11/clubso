@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
-import '../../club/models/club_membership_model.dart';
 import '../../club/providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../models/event_model.dart';

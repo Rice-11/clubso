@@ -54,9 +54,19 @@ class _NotificationCenterScreenState
       case NotificationType.badgeEarned:
         context.pushNamed(RouteNames.myBadges);
       case NotificationType.announcementPosted:
+        context.goNamed(RouteNames.feed);
+      case NotificationType.checkInConfirmed:
         if (notif.referenceId != null) {
           context.pushNamed(
-            RouteNames.postDetail,
+            RouteNames.eventDetail,
+            pathParameters: {'id': notif.referenceId!},
+          );
+        }
+      case NotificationType.memberSuspended:
+      case NotificationType.memberBanned:
+        if (notif.referenceId != null) {
+          context.pushNamed(
+            RouteNames.clubDetail,
             pathParameters: {'id': notif.referenceId!},
           );
         }
@@ -141,6 +151,9 @@ class _NotificationTile extends StatelessWidget {
     NotificationType.waitlistPromotion => Icons.arrow_upward,
     NotificationType.badgeEarned => Icons.emoji_events,
     NotificationType.announcementPosted => Icons.campaign,
+    NotificationType.checkInConfirmed => Icons.qr_code_scanner,
+    NotificationType.memberSuspended => Icons.pause_circle_outline,
+    NotificationType.memberBanned => Icons.block,
     NotificationType.emergencyAlert => Icons.warning,
   };
 

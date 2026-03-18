@@ -225,6 +225,18 @@ final class BusinessRuleException extends AppException {
   factory BusinessRuleException.eventFull() =>
       const BusinessRuleException('This event is at full capacity');
 
+  /// Club is suspended — not accepting applications.
+  factory BusinessRuleException.clubSuspended() =>
+      const BusinessRuleException(
+        'This club is currently suspended and not accepting applications',
+      );
+
+  /// Club is not active (dissolved, pending, etc).
+  factory BusinessRuleException.clubNotActive() =>
+      const BusinessRuleException(
+        'This club is not currently accepting applications',
+      );
+
   @override
   String toString() => 'BusinessRuleException: $message';
 }

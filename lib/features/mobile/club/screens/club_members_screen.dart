@@ -32,7 +32,8 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
   Future<void> _openManageSheet(
     ClubMembershipModel m,
     MembershipRole viewerRole,
-    String? myProfileId,
+    String myProfileId,
+    String clubName,
   ) async {
     final changed = await showModalBottomSheet<bool>(
       context: context,
@@ -43,7 +44,9 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
       builder: (_) => ManageMemberSheet(
         membership: m,
         clubId: widget.clubId,
+        clubName: clubName,
         viewerRole: viewerRole,
+        viewerProfileId: myProfileId,
       ),
     );
 
@@ -71,6 +74,8 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
         : null;
     final myMembership = myMembershipAsync?.asData?.value;
     final canManage = myMembership?.role.isLeadership == true;
+    final clubAsync = ref.watch(clubDetailProvider(widget.clubId));
+    final clubName = clubAsync.asData?.value.name ?? 'Club';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Members')),
@@ -216,7 +221,8 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                                       onPressed: () => _openManageSheet(
                                         m,
                                         myMembership!.role,
-                                        profile?.profileId,
+                                        profile!.profileId,
+                                        clubName,
                                       ),
                                     ),
                                   ],

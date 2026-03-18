@@ -1,16 +1,22 @@
 import 'package:flutter/foundation.dart';
 
+import 'event_model.dart';
+
 enum RegistrationStatus {
   registered,
   waitlisted,
   cancelled,
-  attended;
+  attended,
+
+  /// Set post-completion for registrants who never checked in.
+  missing;
 
   static RegistrationStatus fromString(String value) => switch (value) {
     'registered' => registered,
     'waitlisted' => waitlisted,
     'cancelled' => cancelled,
     'attended' => attended,
+    'missing' => missing,
     _ => registered,
   };
 
@@ -19,6 +25,7 @@ enum RegistrationStatus {
     waitlisted => 'waitlisted',
     cancelled => 'cancelled',
     attended => 'attended',
+    missing => 'missing',
   };
 
   String get displayLabel => switch (this) {
@@ -26,6 +33,7 @@ enum RegistrationStatus {
     waitlisted => 'Waitlisted',
     cancelled => 'Cancelled',
     attended => 'Attended',
+    missing => 'Missed',
   };
 
   bool get isActive => this == registered || this == waitlisted;
@@ -47,6 +55,9 @@ class EventRegistrationModel {
     this.eventEndTime,
     this.eventImageUrl,
     this.eventType,
+    this.eventStatus,
+    this.eventVenueName,
+    this.eventIsOnline,
     // Joined fields from club
     this.clubName,
     this.clubLogoUrl,
@@ -55,6 +66,10 @@ class EventRegistrationModel {
     this.studentAvatarUrl,
     this.studentEmail,
     this.studentId,
+    this.isDisputed = false,
+    this.disputeReason,
+    this.disputedAt,
+    this.disputeResolvedAt,
   });
 
   final String id;
@@ -70,12 +85,29 @@ class EventRegistrationModel {
   /// Position in waitlist (null if not waitlisted).
   final int? waitlistPosition;
 
+  /// True when the student has filed a check-in dispute.
+  final bool isDisputed;
+  final String? disputeReason;
+  final DateTime? disputedAt;
+
+  /// Set by a leader when they have reviewed and acted on the dispute.
+  final DateTime? disputeResolvedAt;
+
+  /// Dispute has been filed and not yet reviewed.
+  bool get isDisputePending => isDisputed && disputeResolvedAt == null;
+
+  /// Dispute was filed and has been reviewed (resolved or dismissed) by a leader.
+  bool get isDisputeResolved => isDisputed && disputeResolvedAt != null;
+
   // Joined from event
   final String? eventTitle;
   final DateTime? eventStartTime;
   final DateTime? eventEndTime;
   final String? eventImageUrl;
   final String? eventType;
+  final EventStatus? eventStatus;
+  final String? eventVenueName;
+  final bool? eventIsOnline;
 
   // Joined from club (via event)
   final String? clubName;
@@ -88,6 +120,19 @@ class EventRegistrationModel {
   final String? studentId;
 
   bool get hasCheckedIn => checkedInAt != null;
+
+  /// True while the event is currently in progress (start ≤ now ≤ end).
+  bool get isEventOngoing {
+    if (eventStartTime == null || eventEndTime == null) return false;
+    final now = DateTime.now();
+    return now.isAfter(eventStartTime!) && now.isBefore(eventEndTime!);
+  }
+
+  /// True if the event has not yet started.
+  bool get isEventUpcoming {
+    if (eventStartTime == null) return false;
+    return DateTime.now().isBefore(eventStartTime!);
+  }
 
   factory EventRegistrationModel.fromJson(Map<String, dynamic> json) {
     final event = json['event'] as Map<String, dynamic>?;
@@ -124,6 +169,11 @@ class EventRegistrationModel {
           json['event_image_url'] as String? ?? event?['image_url'] as String?,
       eventType:
           json['event_type'] as String? ?? event?['event_type'] as String?,
+      eventStatus: event?['status'] != null
+          ? EventStatus.fromString(event!['status'] as String)
+          : null,
+      eventVenueName: event?['venue_name'] as String?,
+      eventIsOnline: event?['is_online'] as bool?,
       clubName: json['club_name'] as String? ?? club?['name'] as String?,
       clubLogoUrl:
           json['club_logo_url'] as String? ?? club?['logo_url'] as String?,
@@ -138,6 +188,14 @@ class EventRegistrationModel {
       studentId:
           studentRow?['student_id_number'] as String? ??
           json['student_id_number'] as String?,
+      isDisputed: json['is_disputed'] as bool? ?? false,
+      disputeReason: json['dispute_reason'] as String?,
+      disputedAt: json['disputed_at'] != null
+          ? DateTime.parse(json['disputed_at'] as String)
+          : null,
+      disputeResolvedAt: json['dispute_resolved_at'] != null
+          ? DateTime.parse(json['dispute_resolved_at'] as String)
+          : null,
     );
   }
 
@@ -164,12 +222,19 @@ class EventRegistrationModel {
     DateTime? eventEndTime,
     String? eventImageUrl,
     String? eventType,
+    EventStatus? eventStatus,
+    String? eventVenueName,
+    bool? eventIsOnline,
     String? clubName,
     String? clubLogoUrl,
     String? studentName,
     String? studentAvatarUrl,
     String? studentEmail,
     String? studentId,
+    bool? isDisputed,
+    String? disputeReason,
+    DateTime? disputedAt,
+    DateTime? disputeResolvedAt,
   }) {
     return EventRegistrationModel(
       id: id ?? this.id,
@@ -184,12 +249,19 @@ class EventRegistrationModel {
       eventEndTime: eventEndTime ?? this.eventEndTime,
       eventImageUrl: eventImageUrl ?? this.eventImageUrl,
       eventType: eventType ?? this.eventType,
+      eventStatus: eventStatus ?? this.eventStatus,
+      eventVenueName: eventVenueName ?? this.eventVenueName,
+      eventIsOnline: eventIsOnline ?? this.eventIsOnline,
       clubName: clubName ?? this.clubName,
       clubLogoUrl: clubLogoUrl ?? this.clubLogoUrl,
       studentName: studentName ?? this.studentName,
       studentAvatarUrl: studentAvatarUrl ?? this.studentAvatarUrl,
       studentEmail: studentEmail ?? this.studentEmail,
       studentId: studentId ?? this.studentId,
+      isDisputed: isDisputed ?? this.isDisputed,
+      disputeReason: disputeReason ?? this.disputeReason,
+      disputedAt: disputedAt ?? this.disputedAt,
+      disputeResolvedAt: disputeResolvedAt ?? this.disputeResolvedAt,
     );
   }
 }

@@ -125,6 +125,7 @@ class EventModel {
     this.categoryName,
     this.delayMinutes,
     this.delayReason,
+    this.registrationDeadline,
     required this.createdAt,
     this.updatedAt,
     // Joined fields
@@ -173,6 +174,10 @@ class EventModel {
   final int? delayMinutes;
   final String? delayReason;
 
+  /// Optional cutoff for new registrations and waitlist joins.
+  /// When null the cutoff is implicitly [startTime].
+  final DateTime? registrationDeadline;
+
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -187,8 +192,6 @@ class EventModel {
   int get availableSpots => (capacity - registeredCount).clamp(0, capacity);
   bool get isFull => registeredCount >= capacity;
   bool get hasWaitlist => waitlistSize > 0;
-  bool get hasStarted => DateTime.now().isAfter(startTime);
-  bool get hasEnded => DateTime.now().isAfter(endTime);
 
   /// True when a leader has declared a delay and it is pending admin re-approval.
   bool get isDelayResubmission =>
@@ -197,14 +200,41 @@ class EventModel {
   /// True when the event is accepted/live but carries delay info.
   bool get isEffectivelyDelayed => delayMinutes != null && status.isAccepted;
 
+  /// Actual start time after any confirmed delay is applied.
+  DateTime get effectiveStartTime => isEffectivelyDelayed
+      ? startTime.add(Duration(minutes: delayMinutes!))
+      : startTime;
+
+  /// Actual end time after any confirmed delay is applied.
+  DateTime get effectiveEndTime => isEffectivelyDelayed
+      ? endTime.add(Duration(minutes: delayMinutes!))
+      : endTime;
+
+  bool get hasStarted => DateTime.now().isAfter(effectiveStartTime);
+  bool get hasEnded => DateTime.now().isAfter(effectiveEndTime);
+
+  /// The cutoff after which no new registrations or waitlist joins are allowed.
+  /// Defaults to [startTime] when [registrationDeadline] is not set.
+  DateTime get effectiveDeadline => registrationDeadline ?? startTime;
+
+  /// True while the registration window is still open.
+  bool get isRegistrationOpen =>
+      DateTime.now().isBefore(effectiveDeadline);
+
+  /// True while the event is currently running.
+  bool get isOngoing =>
+      hasStarted && !hasEnded && (status == EventStatus.published || status == EventStatus.delayed);
+
   /// True if current time is within the check-in window.
+  ///
+  /// Check-in opens [checkInWindowMins] before the effective start and closes
+  /// exactly at the effective end — no post-event grace period, per spec.
   bool get isWithinCheckInWindow {
     final now = DateTime.now();
-    final windowStart = startTime.subtract(
+    final windowStart = effectiveStartTime.subtract(
       Duration(minutes: checkInWindowMins),
     );
-    final windowEnd = endTime.add(Duration(minutes: checkInWindowMins));
-    return now.isAfter(windowStart) && now.isBefore(windowEnd);
+    return now.isAfter(windowStart) && now.isBefore(effectiveEndTime);
   }
 
   factory EventModel.fromJson(Map<String, dynamic> json) {
@@ -237,6 +267,9 @@ class EventModel {
       categoryName: json['category_name'] as String?,
       delayMinutes: json['delay_minutes'] as int?,
       delayReason: json['delay_reason'] as String?,
+      registrationDeadline: json['registration_deadline'] != null
+          ? DateTime.parse(json['registration_deadline'] as String)
+          : null,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
@@ -275,6 +308,8 @@ class EventModel {
     'category_id': categoryId,
     'delay_minutes': delayMinutes,
     'delay_reason': delayReason,
+    if (registrationDeadline != null)
+      'registration_deadline': registrationDeadline!.toUtc().toIso8601String(),
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt?.toIso8601String(),
   };
@@ -305,6 +340,8 @@ class EventModel {
     String? categoryName,
     int? delayMinutes,
     String? delayReason,
+    DateTime? registrationDeadline,
+    bool clearDeadline = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     String? clubName,
@@ -337,6 +374,9 @@ class EventModel {
       categoryName: categoryName ?? this.categoryName,
       delayMinutes: delayMinutes ?? this.delayMinutes,
       delayReason: delayReason ?? this.delayReason,
+      registrationDeadline: clearDeadline
+          ? null
+          : (registrationDeadline ?? this.registrationDeadline),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       clubName: clubName ?? this.clubName,
