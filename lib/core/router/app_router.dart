@@ -38,6 +38,7 @@ import 'package:clubso/features/mobile/social/screens/moment_bucket_screen.dart'
 import 'package:clubso/features/mobile/social/screens/comment_moderation_screen.dart';
 
 // Mobile - Club
+import 'package:clubso/features/mobile/club/screens/discover_screen.dart';
 import 'package:clubso/features/mobile/club/screens/discover_search_screen.dart';
 import 'package:clubso/features/mobile/club/screens/club_detail_screen.dart';
 import 'package:clubso/features/mobile/club/screens/club_apply_screen.dart';
@@ -48,7 +49,6 @@ import 'package:clubso/features/mobile/club/screens/my_clubs_screen.dart';
 import 'package:clubso/features/mobile/club/screens/my_applications_screen.dart';
 import 'package:clubso/features/mobile/club/screens/leader_applications_screen.dart';
 import 'package:clubso/features/mobile/club/screens/leadership_transfer_screen.dart';
-import 'package:clubso/features/mobile/club/screens/club_directory_screen.dart';
 
 // Mobile - Event
 import 'package:clubso/features/mobile/event/models/event_model.dart';
@@ -123,9 +123,33 @@ class _AuthRefreshNotifier extends ChangeNotifier {
 
 /// The main router provider.
 final routerProvider = Provider<GoRouter>((ref) {
-  final authRepo = ref.watch(authRepositoryProvider);
-  final notifier = _AuthRefreshNotifier(authRepo.authStateChanges);
-  ref.onDispose(notifier.dispose);
+  // Use a broadcast StreamController so the router can be created BEFORE
+  // Supabase initializes (cold start). The real auth stream is piped in
+  // once supabaseReadyProvider flips to true (set by AppSplashScreen).
+  final authProxy = StreamController<dynamic>.broadcast();
+  StreamSubscription<dynamic>? authSub;
+
+  void connectAuthStream() {
+    authSub?.cancel();
+    final authRepo = ref.read(authRepositoryProvider);
+    authSub = authRepo.authStateChanges.listen(authProxy.add);
+  }
+
+  if (SupabaseService.isInitialized) {
+    // Hot-restart or re-init path — Supabase already ready.
+    connectAuthStream();
+  } else {
+    ref.listen<bool>(supabaseReadyProvider, (_, isReady) {
+      if (isReady) connectAuthStream();
+    });
+  }
+
+  final notifier = _AuthRefreshNotifier(authProxy.stream);
+  ref.onDispose(() {
+    authSub?.cancel();
+    notifier.dispose();
+    authProxy.close();
+  });
 
   // Trigger GoRouter refresh when nav-gate providers change so the redirect
   // re-evaluates after the post-login async checks complete.
@@ -357,7 +381,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.discover,
                 name: RouteNames.discover,
-                builder: (context, state) => const ClubDirectoryScreen(),
+                builder: (context, state) => const DiscoverScreen(),
               ),
             ],
           ),

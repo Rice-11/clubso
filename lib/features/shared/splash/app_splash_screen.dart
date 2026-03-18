@@ -16,24 +16,26 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:clubso/core/router/route_names.dart';
 import 'package:clubso/core/services/supabase_service.dart';
+import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
 
 /// Splash screen that initializes Supabase then navigates forward.
 ///
 /// The `AppSplashScreen` owns the async work that previously blocked
 /// `main()`. It calls [SupabaseService.initialize()] inside its
 /// [initState], then navigates via GoRouter once done.
-class AppSplashScreen extends StatefulWidget {
+class AppSplashScreen extends ConsumerStatefulWidget {
   const AppSplashScreen({super.key});
 
   @override
-  State<AppSplashScreen> createState() => _AppSplashScreenState();
+  ConsumerState<AppSplashScreen> createState() => _AppSplashScreenState();
 }
 
-class _AppSplashScreenState extends State<AppSplashScreen>
+class _AppSplashScreenState extends ConsumerState<AppSplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnim;
@@ -65,6 +67,10 @@ class _AppSplashScreenState extends State<AppSplashScreen>
       if (!SupabaseService.isInitialized) {
         _setStatus('Connecting to server...');
         await SupabaseService.initialize();
+        // Signal routerProvider to wire up the real auth-state subscription.
+        if (mounted) {
+          ref.read(supabaseReadyProvider.notifier).set(true);
+        }
       }
 
       // ── Step 2: Navigate forward ────────────────────────────────

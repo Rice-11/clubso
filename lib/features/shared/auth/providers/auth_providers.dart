@@ -8,6 +8,22 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../repositories/auth_repository.dart';
 
+/// Tracks whether [SupabaseService] has been initialized.
+///
+/// Flipped to `true` by [AppSplashScreen] after `SupabaseService.initialize()`
+/// completes. The router provider watches this to wire up the auth-state
+/// subscription without crashing on cold start (when Supabase isn't ready yet).
+final supabaseReadyProvider = NotifierProvider<_ReadyNotifier, bool>(
+  _ReadyNotifier.new,
+);
+
+class _ReadyNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
+}
+
 /// Provider for the auth repository.
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository.instance;
@@ -28,7 +44,11 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
 /// Stream provider for auth state changes.
 ///
 /// Use this to reactively respond to sign in/out events.
+/// Returns an empty stream before Supabase is initialized to prevent crashes
+/// on cold start. Rebuilds automatically once [supabaseReadyProvider] flips.
 final authStateProvider = StreamProvider<AuthState>((ref) {
+  final isReady = ref.watch(supabaseReadyProvider);
+  if (!isReady) return const Stream.empty();
   return ref.watch(authRepositoryProvider).authStateChanges;
 });
 

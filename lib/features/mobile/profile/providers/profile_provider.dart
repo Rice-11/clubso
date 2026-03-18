@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthState, AuthChangeEvent;
 
 import '../../../../core/errors/errors.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../edge/tflite_moderator/moderator.dart';
 import '../../../shared/auth/providers/auth_providers.dart';
 import '../models/user_profile_model.dart';
@@ -59,7 +60,16 @@ class ProfileNotifier extends Notifier<ProfileState> {
       });
     });
 
-    Future.microtask(loadMyProfile);
+    // Supabase may not be initialized yet on cold start (it initializes in
+    // AppSplashScreen after runApp). If already ready, load immediately;
+    // otherwise defer until supabaseReadyProvider flips to true.
+    if (SupabaseService.isInitialized) {
+      Future.microtask(loadMyProfile);
+    } else {
+      ref.listen<bool>(supabaseReadyProvider, (_, isReady) {
+        if (isReady) Future.microtask(loadMyProfile);
+      });
+    }
     return const ProfileState(isLoading: true);
   }
 

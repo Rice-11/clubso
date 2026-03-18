@@ -111,6 +111,12 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const _Divider(),
           _MenuItem(
+            icon: Icons.calendar_month_outlined,
+            label: 'My Timetable',
+            onTap: () => context.pushNamed(RouteNames.timetable),
+          ),
+          const _Divider(),
+          _MenuItem(
             icon: Icons.settings_outlined,
             label: 'Settings',
             onTap: () => context.pushNamed(RouteNames.settings),
