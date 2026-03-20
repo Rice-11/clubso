@@ -64,11 +64,19 @@ abstract final class SupabaseService {
   /// Shortcut to the Supabase auth client.
   static GoTrueClient get auth => client.auth;
 
-  /// The currently signed-in user, or null if not authenticated.
-  static User? get currentUser => auth.currentUser;
+  /// The currently signed-in user, or null if not authenticated or not yet
+  /// initialized.
+  static User? get currentUser {
+    if (!_initialized) return null;
+    return auth.currentUser;
+  }
 
   /// Whether a user is currently signed in.
-  static bool get isAuthenticated => currentUser != null;
+  /// Returns false (not authenticated) if called before initialization.
+  static bool get isAuthenticated {
+    if (!_initialized) return false;
+    return currentUser != null;
+  }
 
   /// Shortcut to query a table.
   ///

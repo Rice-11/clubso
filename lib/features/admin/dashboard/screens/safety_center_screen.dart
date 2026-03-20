@@ -73,12 +73,12 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
         SnackBar(
           content: const Row(
             children: [
-              Icon(Icons.lock, color: Colors.white),
+              Icon(Icons.lock, color: AppColors.white),
               SizedBox(width: 12),
               Text('Emergency lockdown activated'),
             ],
           ),
-          backgroundColor: Colors.red.shade700,
+          backgroundColor: AppColors.danger,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -117,12 +117,12 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
         SnackBar(
           content: const Row(
             children: [
-              Icon(Icons.check_circle, color: Colors.white),
+              Icon(Icons.check_circle, color: AppColors.white),
               SizedBox(width: 12),
               Text('Emergency lockdown deactivated'),
             ],
           ),
-          backgroundColor: Colors.green.shade700,
+          backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -379,7 +379,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.white,
                       ),
                     )
                   : const Icon(Icons.emergency, size: 22),
@@ -440,7 +440,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.white,
                       ),
                     )
                   : const Icon(Icons.check_circle, size: 22),
@@ -580,7 +580,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                                color: AppColors.white,
                                 letterSpacing: 0.8,
                               ),
                             ),
@@ -592,7 +592,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                         'Super Admin only. Every lookup is permanently logged.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.45),
+                          color: AppColors.white.withValues(alpha: 0.45),
                         ),
                       ),
                     ],
@@ -614,7 +614,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                   'cannot be deleted.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.55),
+                    color: AppColors.white.withValues(alpha: 0.55),
                     height: 1.5,
                   ),
                 ),
@@ -628,20 +628,20 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                       child: TextField(
                         controller: _entityIdController,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.white,
                           fontSize: 13,
                           fontFamily: 'monospace',
                         ),
                         decoration: InputDecoration(
                           hintText: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
                           hintStyle: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.25),
+                            color: AppColors.white.withValues(alpha: 0.25),
                             fontSize: 13,
                             fontFamily: 'monospace',
                           ),
                           prefixIcon: Icon(
                             Icons.fingerprint_rounded,
-                            color: Colors.white.withValues(alpha: 0.4),
+                            color: AppColors.white.withValues(alpha: 0.4),
                             size: 20,
                           ),
                           filled: true,
@@ -649,13 +649,13 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.1),
+                              color: AppColors.white.withValues(alpha: 0.1),
                             ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.1),
+                              color: AppColors.white.withValues(alpha: 0.1),
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
@@ -680,7 +680,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                         onPressed: _isRevealing ? null : _handleReveal,
                         style: FilledButton.styleFrom(
                           backgroundColor: _kBadgeRed,
-                          foregroundColor: Colors.white,
+                          foregroundColor: AppColors.white,
                           disabledBackgroundColor:
                               _kBadgeRed.withValues(alpha: 0.35),
                           padding: const EdgeInsets.symmetric(
@@ -701,7 +701,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: AppColors.white,
                                 ),
                               )
                             : const Icon(Icons.search_rounded, size: 18),

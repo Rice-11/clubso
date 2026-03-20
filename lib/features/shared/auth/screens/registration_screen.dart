@@ -449,9 +449,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFEFA),
+      backgroundColor: AppColors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFEFEFA),
+        backgroundColor: AppColors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
@@ -861,7 +861,7 @@ class _RegField extends StatelessWidget {
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Colors.black, width: 0.5),
+      borderSide: const BorderSide(color: AppColors.black, width: 0.5),
     );
     return TextField(
       controller: controller,
@@ -879,7 +879,7 @@ class _RegField extends StatelessWidget {
           color: AppColors.greyDark.withValues(alpha: 0.7),
         ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.white,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 17,
@@ -919,9 +919,9 @@ class _DropdownField extends StatelessWidget {
       child: Container(
         height: 54,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.black, width: 0.5),
+          border: Border.all(color: AppColors.black, width: 0.5),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(

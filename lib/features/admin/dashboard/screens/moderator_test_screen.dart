@@ -9,6 +9,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/edge/tflite_moderator/tflite_moderator.dart';
 import 'package:clubso/edge/tflite_moderator/text_moderator.dart';
 import 'package:clubso/edge/tflite_moderator/image_moderator.dart';
@@ -328,13 +329,13 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: kIsWeb
-                ? Colors.orange.withValues(alpha: 0.15)
-                : Colors.green.withValues(alpha: 0.15),
+                ? AppColors.warning.withValues(alpha: 0.15)
+                : AppColors.success.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: kIsWeb
-                  ? Colors.orange.withValues(alpha: 0.4)
-                  : Colors.green.withValues(alpha: 0.4),
+                  ? AppColors.warning.withValues(alpha: 0.4)
+                  : AppColors.success.withValues(alpha: 0.4),
             ),
           ),
           child: Row(
@@ -343,7 +344,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
               Icon(
                 kIsWeb ? Icons.language : Icons.phone_android,
                 size: 14,
-                color: kIsWeb ? Colors.orange : Colors.green,
+                color: kIsWeb ? AppColors.warning : AppColors.success,
               ),
               const SizedBox(width: 4),
               Text(
@@ -351,7 +352,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: kIsWeb ? Colors.orange : Colors.green,
+                  color: kIsWeb ? AppColors.warning : AppColors.success,
                 ),
               ),
             ],
@@ -387,7 +388,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
           'Image Tests',
           '$totalImage',
           Icons.image_outlined,
-          Colors.deepPurple,
+          AppColors.info,
           colorScheme,
         ),
         const SizedBox(width: 12),
@@ -395,7 +396,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
           'Passed',
           '$passed',
           Icons.check_circle_outline,
-          Colors.green,
+          AppColors.success,
           colorScheme,
         ),
         const SizedBox(width: 12),
@@ -403,7 +404,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
           'Flagged',
           '$flagged',
           Icons.block,
-          Colors.red,
+          AppColors.danger,
           colorScheme,
         ),
       ],
@@ -489,13 +490,13 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
             CircleAvatar(
               radius: 16,
               backgroundColor: message.isRestricted
-                  ? Colors.red.shade100
+                  ? AppColors.danger.withValues(alpha: 0.12)
                   : colorScheme.primaryContainer,
               child: Icon(
                 message.isRestricted ? Icons.shield : Icons.smart_toy,
                 size: 16,
                 color: message.isRestricted
-                    ? Colors.red.shade700
+                    ? AppColors.danger
                     : colorScheme.onPrimaryContainer,
               ),
             ),
@@ -509,7 +510,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
                 color: isUser
                     ? colorScheme.primaryContainer
                     : message.isRestricted
-                    ? Colors.red.shade50
+                    ? AppColors.danger.withValues(alpha: 0.06)
                     : colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(16),
@@ -518,7 +519,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
                   bottomRight: Radius.circular(isUser ? 4 : 16),
                 ),
                 border: message.isRestricted
-                    ? Border.all(color: Colors.red.shade200)
+                    ? Border.all(color: AppColors.danger.withValues(alpha: 0.3))
                     : null,
               ),
               child: Column(
@@ -552,7 +553,7 @@ class _ModeratorTestScreenState extends State<ModeratorTestScreen> {
                       color: isUser
                           ? colorScheme.onPrimaryContainer
                           : message.isRestricted
-                          ? Colors.red.shade900
+                          ? AppColors.danger
                           : colorScheme.onSurface,
                       fontSize: 14,
                       height: 1.4,

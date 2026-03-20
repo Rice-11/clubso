@@ -199,6 +199,13 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // ── Web (Admin) Platform Routing ────────────────────────────────────
       if (kIsWeb) {
+        // Hold off while the login controller is performing async post-login
+        // checks (role verification, sign-out of non-admins). Without this
+        // gate, the router fires as soon as signInWithPassword creates a
+        // session — before AuthGuard can check the role — and redirects any
+        // authenticated user (including non-admins) straight to the dashboard.
+        if (ref.read(navBlockedProvider)) return null;
+
         final isLoggedIn = SupabaseService.isInitialized &&
             SupabaseService.currentUser != null;
         final isLoginPath =

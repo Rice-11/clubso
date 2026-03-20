@@ -88,7 +88,7 @@ class ParticipationPieChart extends StatelessWidget {
                         titleStyle: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       );
                     }).toList(),

@@ -330,12 +330,12 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     return Scaffold(
       // Don't resize — background stays fixed; we handle scroll manually.
       resizeToAvoidBottomInset: false,
-      backgroundColor: const Color(0xFFFEFEFA),
+      backgroundColor: AppColors.white,
       floatingActionButton: ref.watch(devToolsEnabledProvider)
           ? FloatingActionButton.small(
               heroTag: 'dev-panel',
-              backgroundColor: Colors.deepPurple,
-              foregroundColor: Colors.white,
+              backgroundColor: AppColors.info,
+              foregroundColor: AppColors.white,
               tooltip: 'Dev Console',
               onPressed: () => _showDevPanel(context, ref),
               child: const Text(
@@ -521,7 +521,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
 
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Colors.black, width: 0.5),
+      borderSide: const BorderSide(color: AppColors.black, width: 0.5),
     );
 
     return SafeArea(
@@ -598,7 +598,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                         color: AppColors.greyDark.withValues(alpha: 0.7),
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.white,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 15,
@@ -641,7 +641,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                         color: AppColors.greyDark.withValues(alpha: 0.7),
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.white,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 15,
@@ -766,7 +766,7 @@ class _ClubsoBackground extends StatelessWidget {
               fontFamily: 'Pretendard',
               fontSize: 184,
               fontWeight: FontWeight.w100,
-              color: const Color(0xFFE8EAED).withValues(alpha: 0.9),
+              color: AppColors.grey.withValues(alpha: 0.9),
               letterSpacing: 0,
               height: 1,
             ),
@@ -802,7 +802,7 @@ class _LoginButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brand,
           disabledBackgroundColor: AppColors.brand.withValues(alpha: 0.5),
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.white,
           shape: const StadiumBorder(),
           elevation: 0,
           padding: EdgeInsets.zero,
@@ -813,7 +813,7 @@ class _LoginButton extends StatelessWidget {
                 width: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: Colors.white,
+                  color: AppColors.white,
                 ),
               )
             : const Text(
@@ -822,7 +822,7 @@ class _LoginButton extends StatelessWidget {
                   fontFamily: 'Pretendard',
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppColors.white,
                 ),
               ),
       ),
@@ -853,7 +853,7 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: AppColors.grey,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -861,13 +861,13 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(Icons.developer_mode, color: Colors.deepPurple),
+                const Icon(Icons.developer_mode, color: AppColors.info),
                 const SizedBox(width: 8),
                 Text(
                   'Developer Console',
                   style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: Colors.deepPurple,
+                    color: AppColors.info,
                   ),
                 ),
               ],
@@ -877,7 +877,7 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
               'Debug build only — not visible in production',
               style: Theme.of(
                 ctx,
-              ).textTheme.bodySmall?.copyWith(color: Colors.grey),
+              ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
             ),
             const Divider(height: 24),
             _DevRow(
@@ -889,19 +889,19 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
               value: state.isLocked
                   ? 'YES — until ${state.lockedUntil!.toLocal().toString().substring(11, 19)}'
                   : 'No',
-              valueColor: state.isLocked ? Colors.red : Colors.green,
+              valueColor: state.isLocked ? AppColors.danger : AppColors.success,
             ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                icon: const Icon(Icons.lock_open, color: Colors.deepPurple),
+                icon: const Icon(Icons.lock_open, color: AppColors.info),
                 label: const Text(
                   'Reset Lockout & Attempt Counter',
-                  style: TextStyle(color: Colors.deepPurple),
+                  style: TextStyle(color: AppColors.info),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Colors.deepPurple),
+                  side: const BorderSide(color: AppColors.info),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: const StadiumBorder(),
                 ),
@@ -1000,7 +1000,7 @@ class _DevRow extends StatelessWidget {
             label,
             style: Theme.of(
               context,
-            ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+            ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
           ),
           Text(
             value,

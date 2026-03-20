@@ -93,41 +93,41 @@ class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
+                      color: AppColors.white.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.campaign_rounded,
-                      color: Colors.white,
+                      color: AppColors.white,
                       size: 22,
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'New Official Announcement',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: AppColors.white,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
                           'Published immediately — bypasses approval queue',
-                          style: TextStyle(fontSize: 12, color: Colors.white70),
+                          style: TextStyle(fontSize: 12, color: AppColors.white.withValues(alpha: 0.7)),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
-                      color: Colors.white70,
+                      color: AppColors.white.withValues(alpha: 0.7),
                     ),
                     tooltip: 'Cancel',
                   ),
@@ -244,7 +244,7 @@ class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
                       decoration: BoxDecoration(
                         color: _isSticky
                             ? _kAccentBg
-                            : const Color(0xFFF8FAFC),
+                            : AppColors.white,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: _isSticky
@@ -321,7 +321,7 @@ class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
                     onPressed: _isPublishing ? null : _publish,
                     style: FilledButton.styleFrom(
                       backgroundColor: _kAccent,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.white,
                       disabledBackgroundColor: _kAccent.withValues(alpha: 0.4),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -341,7 +341,7 @@ class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: AppColors.white,
                             ),
                           )
                         : const Icon(Icons.send_rounded, size: 16),

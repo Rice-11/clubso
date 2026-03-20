@@ -1,0 +1,708 @@
+/// Live Campus Feed Screen — Admin System-Wide Moderation View.
+///
+/// Mirrors the student social feed but adds elevated admin controls on every
+/// post card: Trace Identity (God Mode) and Take Down. All moderation actions
+/// are audit-logged server-side by the respective services.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:clubso/core/theme/app_colors.dart';
+import 'package:clubso/features/admin/dashboard/providers/live_feed_provider.dart';
+import 'package:clubso/features/admin/dashboard/services/identity_reveal_service.dart';
+import 'package:clubso/features/admin/dashboard/widgets/moderator_post_card.dart';
+import 'package:clubso/features/mobile/social/models/post_model.dart';
+import 'package:clubso/features/mobile/social/repositories/social_repository.dart';
+
+// ── Design tokens ─────────────────────────────────────────────────────────────
+const _kPageBg       = Color(0xFFF1F5F9);  // slate-100
+const _kHeaderBg     = Colors.white;
+const _kDivider      = Color(0xFFE2E8F0);  // slate-200
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// System-wide post moderation screen.
+///
+/// State management:
+///   [_tracingIds]    — IDs of posts currently being traced (loading state).
+///   [_takingDownIds] — IDs of posts currently being removed (loading state).
+///
+/// After any moderation action, [liveFeedProvider] is invalidated so the list
+/// reflects the current state without a full screen rebuild.
+class LiveCampusFeedScreen extends ConsumerStatefulWidget {
+  const LiveCampusFeedScreen({super.key});
+
+  @override
+  ConsumerState<LiveCampusFeedScreen> createState() =>
+      _LiveCampusFeedScreenState();
+}
+
+class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
+  final Set<String> _tracingIds = {};
+  final Set<String> _takingDownIds = {};
+
+  // ── Trace Identity ──────────────────────────────────────────────────────────
+
+  Future<void> _traceIdentity(PostModel post) async {
+    setState(() => _tracingIds.add(post.id));
+    try {
+      final identity = await IdentityRevealService.instance.revealIdentity(
+        post.id,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _IdentityRevealDialog(identity: identity),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showError('Trace failed: ${e.toString().replaceAll('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => _tracingIds.remove(post.id));
+    }
+  }
+
+  // ── Take Down ───────────────────────────────────────────────────────────────
+
+  Future<void> _takeDown(PostModel post) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _TakeDownConfirmDialog(postTitle: post.caption),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _takingDownIds.add(post.id));
+    try {
+      await SocialRepository.instance.updatePostModerationStatus(
+        postId: post.id,
+        status: ModerationStatus.reviewedHidden,
+      );
+      if (!mounted) return;
+      ref.invalidate(liveFeedProvider);
+      _showSuccess('"${post.caption}" has been removed from the platform.');
+    } catch (e) {
+      if (!mounted) return;
+      _showError('Take down failed: ${e.toString().replaceAll('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => _takingDownIds.remove(post.id));
+    }
+  }
+
+  // ── Snackbars ───────────────────────────────────────────────────────────────
+
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        backgroundColor: AppColors.success,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.white, size: 18),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        backgroundColor: AppColors.danger,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  // ── Build ───────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final feedAsync = ref.watch(liveFeedProvider);
+
+    return Container(
+      color: _kPageBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _FeedHeader(
+            onRefresh: () => ref.invalidate(liveFeedProvider),
+          ),
+          Expanded(
+            child: feedAsync.when(
+              loading: () => const _LoadingState(),
+              error: (e, _) => _ErrorState(
+                error: e.toString().replaceAll('Exception: ', ''),
+                onRetry: () => ref.invalidate(liveFeedProvider),
+              ),
+              data: (posts) => posts.isEmpty
+                  ? const _EmptyState()
+                  : _FeedList(
+                      posts: posts,
+                      tracingIds: _tracingIds,
+                      takingDownIds: _takingDownIds,
+                      onTrace: _traceIdentity,
+                      onTakeDown: _takeDown,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Feed Header ───────────────────────────────────────────────────────────────
+
+class _FeedHeader extends StatelessWidget {
+  const _FeedHeader({required this.onRefresh});
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _kHeaderBg,
+      padding: const EdgeInsets.fromLTRB(24, 20, 20, 16),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.info.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Icons.feed_rounded,
+              color: AppColors.info,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Live Campus Feed',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                Text(
+                  'System-wide post monitor — newest first',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Warning badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFFCD34D)),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 13,
+                  color: Color(0xFFB45309),
+                ),
+                SizedBox(width: 5),
+                Text(
+                  'ELEVATED PRIVILEGES',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFB45309),
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          IconButton(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Refresh feed',
+            style: IconButton.styleFrom(
+              foregroundColor: const Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Feed List ─────────────────────────────────────────────────────────────────
+
+class _FeedList extends StatelessWidget {
+  const _FeedList({
+    required this.posts,
+    required this.tracingIds,
+    required this.takingDownIds,
+    required this.onTrace,
+    required this.onTakeDown,
+  });
+
+  final List<PostModel> posts;
+  final Set<String> tracingIds;
+  final Set<String> takingDownIds;
+  final Future<void> Function(PostModel) onTrace;
+  final Future<void> Function(PostModel) onTakeDown;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+      itemCount: posts.length,
+      itemBuilder: (context, index) {
+        final post = posts[index];
+        return ModeratorPostCard(
+          post: post,
+          isTracing: tracingIds.contains(post.id),
+          isTakingDown: takingDownIds.contains(post.id),
+          onTrace: () => onTrace(post),
+          onTakeDown: () => onTakeDown(post),
+        );
+      },
+    );
+  }
+}
+
+// ── Loading / Error / Empty States ────────────────────────────────────────────
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(color: AppColors.info),
+          const SizedBox(height: 16),
+          const Text(
+            'Loading campus feed...',
+            style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.error, required this.onRetry});
+  final String error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.danger),
+            const SizedBox(height: 16),
+            const Text(
+              'Failed to load feed',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Retry'),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.info),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.inbox_rounded, size: 48, color: Color(0xFFCBD5E1)),
+          SizedBox(height: 16),
+          Text(
+            'No active posts',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF94A3B8),
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'The platform has no content to moderate right now.',
+            style: TextStyle(fontSize: 12, color: Color(0xFFCBD5E1)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Take Down Confirmation Dialog ─────────────────────────────────────────────
+
+class _TakeDownConfirmDialog extends StatelessWidget {
+  const _TakeDownConfirmDialog({required this.postTitle});
+  final String postTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      icon: Icon(Icons.gpp_bad_rounded, color: AppColors.danger, size: 36),
+      title: const Text(
+        'Take Down Post?',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'This will immediately hide the post from all students and flag it as removed.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Text(
+              '"$postTitle"',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                fontStyle: FontStyle.italic,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        const SizedBox(width: 8),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).pop(true),
+          icon: const Icon(Icons.delete_forever_rounded, size: 16),
+          label: const Text('Take Down'),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.danger,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Identity Reveal Dialog ("Classified" UI) ──────────────────────────────────
+
+class _IdentityRevealDialog extends StatelessWidget {
+  const _IdentityRevealDialog({required this.identity});
+  final RevealedIdentity identity;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      child: Container(
+        width: 480,
+        decoration: BoxDecoration(
+          color: const Color(0xFF0D1117),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF30363D), width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.6),
+              blurRadius: 32,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // ── Classified Header ──────────────────────────────────────────
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+              decoration: const BoxDecoration(
+                color: Color(0xFF161B22),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFDA3633), width: 2),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDA3633).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.fingerprint_rounded,
+                      color: Color(0xFFDA3633),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'CLASSIFIED — IDENTITY REVEALED',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFDA3633),
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'God Mode — Administrative Trace Result',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Identity Fields ────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _IdentityRow(
+                    label: 'Full Name',
+                    value: identity.fullName,
+                    icon: Icons.badge_rounded,
+                    highlight: true,
+                  ),
+                  _IdentityRow(
+                    label: 'Email',
+                    value: identity.email,
+                    icon: Icons.alternate_email_rounded,
+                  ),
+                  _IdentityRow(
+                    label: 'Student ID',
+                    value: identity.studentId.isEmpty
+                        ? '(no student record)'
+                        : identity.studentId,
+                    icon: Icons.school_rounded,
+                  ),
+                  _IdentityRow(
+                    label: 'Source',
+                    value: identity.sourceTable,
+                    icon: Icons.table_chart_rounded,
+                  ),
+                  _IdentityRow(
+                    label: 'Profile UUID',
+                    value: identity.creatorId,
+                    icon: Icons.tag_rounded,
+                    monospace: true,
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Audit Notice ───────────────────────────────────────────────
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF238636).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: const Color(0xFF238636).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    size: 14,
+                    color: Color(0xFF3FB950),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'This action has been permanently recorded in the audit trail.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Actions ────────────────────────────────────────────────────
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: SizedBox(
+                width: double.infinity,
+                height: 40,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.lock_rounded, size: 15),
+                  label: const Text('Acknowledge & Close'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF21262D),
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF30363D)),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IdentityRow extends StatelessWidget {
+  const _IdentityRow({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.highlight = false,
+    this.monospace = false,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final bool highlight;
+  final bool monospace;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: highlight
+            ? const Color(0xFFDA3633).withValues(alpha: 0.08)
+            : const Color(0xFF161B22),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: highlight
+              ? const Color(0xFFDA3633).withValues(alpha: 0.25)
+              : const Color(0xFF30363D),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: const Color(0xFF8B949E)),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 90,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.white.withValues(alpha: 0.45),
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: monospace ? 11 : 13,
+                fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
+                color: highlight
+                    ? const Color(0xFFF0F6FC)
+                    : Colors.white.withValues(alpha: 0.85),
+                fontFamily: monospace ? 'monospace' : null,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -151,7 +151,7 @@ class EngagementBarChart extends StatelessWidget {
                         const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       );
                     },

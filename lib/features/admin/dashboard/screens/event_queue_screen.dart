@@ -55,8 +55,8 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
                   : 'Event cancelled',
             ),
             backgroundColor: newStatus == 'approved'
-                ? Colors.green[700]
-                : Colors.red[700],
+                ? AppColors.success
+                : AppColors.danger,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -69,7 +69,7 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to update event: $e'),
-            backgroundColor: Colors.red[700],
+            backgroundColor: AppColors.danger,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -106,7 +106,7 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
                   Icon(
                     Icons.error_outline_rounded,
                     size: 48,
-                    color: Colors.red[300],
+                    color: AppColors.danger,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -148,7 +148,7 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
                             Icon(
                               Icons.event_available_rounded,
                               size: 56,
-                              color: Colors.green[200],
+                              color: AppColors.success.withValues(alpha: 0.5),
                             ),
                             const SizedBox(height: 16),
                             Text(

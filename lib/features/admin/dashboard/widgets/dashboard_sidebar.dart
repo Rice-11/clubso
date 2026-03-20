@@ -74,6 +74,11 @@ class DashboardSidebar extends ConsumerWidget {
           selectedIcon: Icon(Icons.smart_toy),
           label: Text('Moderator'),
         ),
+        NavigationRailDestination(
+          icon: Icon(Icons.feed_outlined),
+          selectedIcon: Icon(Icons.feed),
+          label: Text('Live Feed'),
+        ),
       ],
     );
   }

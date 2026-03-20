@@ -86,7 +86,7 @@ class DashboardHeader extends ConsumerWidget {
                     children: [
                       Icon(
                         currentState ? Icons.check_circle : Icons.lock,
-                        color: Colors.white,
+                        color: AppColors.white,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -99,8 +99,8 @@ class DashboardHeader extends ConsumerWidget {
                     ],
                   ),
                   backgroundColor: currentState
-                      ? Colors.green.shade700
-                      : Colors.red.shade700,
+                      ? AppColors.success
+                      : AppColors.danger,
                   behavior: SnackBarBehavior.floating,
                 ),
               );

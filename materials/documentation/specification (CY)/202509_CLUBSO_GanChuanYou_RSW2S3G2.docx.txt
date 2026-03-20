@@ -1,0 +1,2235 @@
+Management Side Club
+Management System (CLUBSO)
+By
+
+GAN CHUAN YOU
+
+​
+
+​
+
+​
+
+​
+
+​
+
+​
+
+​
+
+​
+
+FACULTY OF COMPUTING AND
+INFORMATION TECHNOLOGY
+TUNKU ABDUL RAHMAN UNIVERSITY OF
+MANAGEMENT AND TECHNOLOGY
+KUALA LUMPUR
+ACADEMIC YEAR
+2025/26
+
+Club Management System (CLUBSO)
+By
+GAN CHUAN YOU
+Supervisor: TEN SHAI CHEONG
+A project report submitted to the
+Faculty of Computing and Information Technology
+in partial fulfillment of the requirement for the
+Bachelor of Software Engineering (Honours).
+​
+Faculty of Computing and Information Technology
+Tunku Abdul Rahman University of Management and Technology
+Kuala Lumpur
+
+Copyright by Tunku Abdul Rahman University of Management and
+Technology.
+All rights reserved. No part of this project documentation may be reproduced,
+stored in a retrieval system, or transmitted in any form or by any means without
+prior permission of Tunku Abdul Rahman University of Management and
+Technology.
+
+CLUBSO​
+
+Declaration
+
+Declaration
+The project submitted herewith is a result of my own efforts in totality and in every aspect of the
+project works.
+
+All information that has been obtained from other sources had been fully
+
+acknowledged. I understand that any plagiarism, cheating or collusion or any sorts constitutes a
+breach of TAR University rules and regulations and would be subjected to disciplinary actions.
+
+__________________________
+GAN CHUAN YOU
+Bachelor of Software Engineering (Honours)
+​
+​
+
+ID:24WMR01407
+
+BMCS3403 Project I​
+
+2
+
+CLUBSO​
+
+Abstract
+
+Abstract
+The main purpose of CLUBSO is to address and attempt to solve the outdated manual club
+management processes currently employed by the university administration . Currently there
+is a heavy reliance on manual processes, this can lead to operational inefficiencies, increased
+risk of human error, lack of data-driven statistics that assist in making decisions to optimize
+resource allocation and the absence of a centralised communication portal that prevents
+students from effectively discovering and engaging with the full range of available societies
+To address the issues mentioned above, CLUBSO proposes a comprehensive clubs/society
+ecosystem designed to centralize and modernize the overall club data and experience. The
+project will be implemented with a dual-platform featuring a Mobile Application for student
+side engagement and a dedicated Web-Based Administration Dashboard for management
+oversight.Key management modules include a content moderation engine to ensure
+professionalism, an algorithm scoring system to monitor club’s “health”, and an automated
+venue conflict detection engine to prevent any clashing schedule.The development
+methodology of CLUBSO follows the Agile Software Development Life Cycle
+methodology, CLUBSO will be implemented using the Flutter framework for a
+cross-platform interface development and Supabase for a scalable backend data management.
+The system will undergo rigorous iterative assessment based on reliability, performance
+latency, and security criteria to ensure the data integrity and user experience. The expected
+outcome is a robust transparent and efficient management ecosystem that will reduce the
+administration workload and also ensure a safer and more centralized overall club experience
+and demonstrating possibility for scaling and commercial adoption in real-world educational
+environments.
+
+BMCS3413 Project II​
+
+3
+
+CLUBSO​
+
+Acknowledgement
+
+Acknowledgement
+First and foremost, I would like to express my sincere gratitude to my project supervisor, Mr.
+Ten Shai Cheong, for his invaluable guidance, patience, and continuous encouragement
+throughout the duration of this project. His technical expertise and constructive feedback
+were instrumental in shaping the direction of CLUBSO, particularly in refining the system
+architecture and algorithm designs. I am deeply grateful for his time and willingness to share
+his knowledge, which has been a constant source of motivation.
+I would also like to extend my heartfelt appreciation to my teammate, Tan Ehud, for being
+an exceptional partner. Thank you for your tireless efforts in cross-checking my work,
+assisting with the development challenges, and spending countless hours discussing and
+refining our ideas. Your support and collaboration were vital in ensuring the completeness
+and quality of this project.
+Furthermore, I wish to thank my family and friends for their understanding and unwavering
+support during the busiest periods of this semester. Their belief in me gave me the strength to
+persevere through the challenges of this Final Year Project.
+Finally, I would like to acknowledge Tunku Abdul Rahman University of Management
+and Technology (TARUMT) for providing the facilities and resources necessary to complete
+this project successfully.
+
+BMCS3413 Project II​
+
+4
+
+CLUBSO​
+
+Table of Content
+
+Table of Contents
+1 Introduction​
+
+2
+
+1.1 Project Objectives​
+1.2 Project Background​
+1.3 Advantages and Contributions​
+
+2
+3
+4
+
+1.3.1 Advantages​
+
+4
+
+1.3.2 Contribution​
+1.4 Project Plan​
+1.4.1 Project Scope​
+1.4.2 Milestone​
+1.4.3 Project team & organization​
+Table 1.2: Project Modules and Responsibilities​
+1.5 Chapter Summary and Evaluation​
+
+2 Literature Review​
+
+15
+
+2.1 Introduction​
+2.2 Review of Existing Systems​
+2.3 Review of Technical Domains​
+2.4 Chapter Summary and Evaluation​
+
+15
+15
+18
+20
+
+3 Methodology and Requirements Analysis​
+3.1 Introduction​
+3.2 Project Methodology​
+3.2.1 Selection of Methodology:​
+3.2.2 Iterative Sprint Cycles​
+3.2.3 Integration and Continuous Evaluation​
+3.3 Requirement Gathering Techniques​
+3.3.1 Document Analysis​
+3.3.2 Passive Observation​
+3.3.3 Requirement Extraction from Competitor Benchmarking​
+3.4 Requirement Analysis​
+3.5 Functional Requirements​
+3.5.1 Use Case Diagram​
+3.6 Environment Setup​
+3.7 Chapter Summary and Evaluation​
+
+4 System Design​
+
+22
+22
+22
+22
+22
+23
+24
+24
+24
+25
+25
+28
+30
+33
+34
+
+36
+
+4.1 Introduction​
+4.2 Architecture Diagram​
+4.3 Security Design​
+4.4 Algorithm Design​
+4.5 ERD Diagram​
+4.6 Class Diagram​
+4.7 Data Dictionary: Major Management Module​
+4.8 UI Design (Main Function Wireframe)​
+4.9 Chapter Summary​
+
+BMCS3413 Project II​
+
+5
+6
+6
+7
+9
+12
+12
+
+5
+
+36
+36
+39
+40
+42
+43
+44
+48
+53
+
+CLUBSO​
+
+Table of Content
+
+References​
+
+BMCS3413 Project II​
+
+55
+
+6
+
+CLUBSO​
+
+Chapter 1
+
+Chapter 1
+Introduction
+
+BACS3413 Project II​
+
+1
+
+CLUBSO​
+
+Chapter 1
+
+1​ Introduction
+This chapter will serve as an comprehensive overview of the proposed project,
+CLUBSO, outlining the fundamental inspiration and motivation behind the development
+of the system. This chapter will detail the project objectives,providing an in-depth
+explanation of the goals. This will be followed by the project background, which will
+context, contextualize the study and highlight the current administrative inefficiencies.
+Furthermore, it defines the distinct advantages and contribution of this proposed
+solution. The project plan is established with the specific scope and methodology,
+followed by the outline of the project team and organization. Finally, the chapter
+concludes with a summary and evaluation of the introductory content.
+
+1.1​ Project Objectives
+The primary goals of this project are to modernize and streamline the administrative
+process of the club/society ecosystem. The objectives are as follows:
+1.​ To develop a secure, web-based administrative dashboard that centralizes club
+management, event approvals and role-based access control for university staff.
+​
+
+Currently, administrative tasks are distributed across physical forms and
+
+spreadsheets. This objective focused on creating a unified and centralized Web-Based
+Dashboard using the Flutter framework. This platform will serve as a central
+command center for the Student Affairs Department allowing for a real-time
+processing of club registrations and event proposals. Furthermore, Role-Based Access
+Control (RBAC) will be implemented to ensure that sensitive higher-level
+administration staff privileges are secure and restricted to authorized personnel and
+thereby enhancing system security and data integrity.
+
+2.​ To implement an automated content moderation system, by using on-device
+machine
+
+learning
+
+techniques
+
+to
+
+automatically
+
+detect
+
+and
+
+flag
+
+toxic
+
+user-generated content.
+As student interactions move toward digital spaces, maintaining a professional and
+safe environment becomes a must. The objective is to integrate an Offline AI model
+directly into the system. Unlike using cloud-based solutions, this “on-device”
+approach processes data locally and ensures the privacy of the student is maintained
+
+BMCS3413 Project II​
+
+2
+
+CLUBSO​
+
+Chapter 1
+
+by providing a detection of harassment or inappropriate language. This proactive
+system aims to reduce the reliance on administrators manually moderating and
+protecting the university from toxic online behaviour.
+
+3.​ To design an automated venue conflict detection engine and an algorithmic
+“Health Score” system to optimize resource allocation and identify any inactive
+clubs(“Ghost Clubs”).
+Resource misallocation is a significant issue in large institutions, not only are valuable
+assets wasted but clubs are not able to properly utilize these resources. This objective
+addresses this by developing a Venue Conflict Engine that automatically checks for
+clashing facility bookings against a main master schedule to prevent any accidental
+double-booking errors. Additionally a “Health Score” algorithm will be developed to
+measure and quantify club activity based on frequency of event and member
+engagement. This metric allows administration to make data-driven decision making
+to better manage “Ghost Clubs”enabling for a more efficient allocation of university
+resources.
+
+1.2​ Project Background
+In today's world the integration of digital technologies is spreading into higher
+education, often referred to as “Smart Campus” has changed how universities operate.
+In the current era, students and administrators expect seamless, real-time connectivity
+for everything from academic enrollment to campus navigation. This rapid digital
+transformation has set a new standard for institutional efficiency, where data driven
+decision-making and automated workflow are increasingly getting acknowledged as
+tools for optimizing institutional performance and resource allocation(Cambridge
+Spark, 2023).
+
+However, the digital landscape for student societies in Malaysia is significantly
+behind compared to the technologies used for academic affairs. While universities are
+investing heavily in Learning Management Systems (LMS) for coursework, the
+ecosystem of student societies are manual and outdated methods heavily relying on
+
+BMCS3413 Project II​
+
+3
+
+CLUBSO​
+
+Chapter 1
+
+physical form, static spreadsheets and decentralized communication channels (Kinobi,
+2025).
+
+With the lack of dedicated technologies, it introduces severe operational risks.
+Without a centralized system, administration may face data inconsistencies, increased
+workload and limited data availability. Research indicates that reliance on manual
+records can lead to “information silos” where student data may be lost, leading to
+inefficient resource allocation and inability to detect inactive clubs or “ghost” clubs
+early (Parchment, 2024).
+
+Therefore CLUBSO is a perfect club/society management ecosystem that is designed
+specifically to close this digital gap. By leveraging the Flutter framework for its
+cross-platform capabilities and real-time data integrity of Supabase, CLUBSO aims to
+modernize the current outdated manual processes of managing clubs transitioning
+them into an efficient, automated and data driven operation.
+
+1.3​ Advantages and Contributions
+1.3.1​ Advantages
+1.​ Automated Venue Conflict Resolution.
+
+Unlike the traditional manual booking system where there is a heavy reliance on
+human verification and physical logbooks, the CLUBSO system integrates an
+automated “Venue Conflict Engine”. This feature cross-reference all facility requests
+against a master schedule database in real-time. By instantly detecting overlap the
+system prevents double-booking errors before they occur, significantly reducing the
+administrative workload and disputes that might start from scheduling conflicts.
+2.​ Offline AI Content Moderation
+A distinct advantage of CLUBSO is the implementation of a machine learning Offline
+AI for content moderation. Unlike cloud-based solutions that require sending sensitive
+student chat data to external servers for processing CLUBSO performs toxicity
+analysis locally on the user’s device. This approach ensures low latency detection
+
+BMCS3413 Project II​
+
+4
+
+CLUBSO​
+
+Chapter 1
+
+while strictly maintaining user privacy and data integrity, eliminating the risk
+associated with third-party data processing and also ensuring the system is used
+professionally and ethically.
+3.​ Specialized Web-Based Administration Dashboard.
+While student engagement is implemented on mobile, complex administrative tasks
+require a secure and robust workspace. This system provides a dedicated Web-Based
+Dashboard optimized for desktop use. Its interface offers superior data visualization
+and input capabilities compared to mobile application, allowing administrators to
+efficiently review clubs application, analyze “Health Score” metrics, and manage big
+numbers of clubs without the limitation of a small mobile screen device.
+
+1.3.2​ Contribution
+1.​ Overall better club management/governance experience.
+One of the primary contributions of this project to university level administration is
+the shift from qualitative to quantitative governance. By introducing data-driven
+functions such as the “Health Score” algorithm, the system converts abstract concepts
+like “Participation Levels” into measurable and tangible metrics. This data-driven
+insight allows the management to locate “Ghost Clubs” objectively and optimize
+resource allocation and ensure the university resources are invested in
+high-engagement activities.
+2.​ Centralizing the Co-Curricular Ecosystem
+Another main contribution of CLUBSO is the unification of the fragmented club
+landscape into an unified centric database. Currently, club management relies on
+disparate channels such as WhatsApp/Facebook for communication, manual form for
+registration and the database is fragmented. This centralization eliminates information
+silos ensuring that all stakeholders have access to consistent, reliable, real-time data.
+Furthermore, this unified channel can help facilitate critical emergency dispatch of
+information, such as the “Global Kill-Switch” that will broadcast emergency status
+updates instantly to the centralized infrastructure, and notify users of critical events or
+emergencies.
+3.​ Optimizing Human Resources
+
+BMCS3413 Project II​
+
+5
+
+CLUBSO​
+
+Chapter 1
+
+By automating repetitive administrative tasks such as venue conflict checking, content
+moderation and online forms.The project significantly reduces the manual workload
+placed on university staff. This shift allows the Student Affairs department to redirect
+their human resources from repetitive and exhaustive
+
+workload to processing
+
+high-impact initiatives such as student mentorship, counseling, community building
+and other relevant activities. Essentially, the system allows administrators to use their
+time and skills on activities that have higher importance and higher impact.
+4.​ Better Overall University Experience
+One of the main attractive features of a university is its curricular activity that
+enhances a student academic life. The project addresses the problem of the difficulty
+of finding reliable and up to date information. With a centralized system, students can
+better engage themselves with curricula and enjoy their university life to the fullest
+extent.
+
+1.4 Project Plan
+1.4.1 Project Scope
+To ensure an organized development process, the CLUBSO Management Dashboard
+is decomposed into three distinct functional modules:
+
+Figure 1.1: System Decomposition Diagram
+
+Security and Safety Module
+
+BMCS3413 Project II​
+
+6
+
+CLUBSO​
+
+Chapter 1
+
+This module serves as the system’s protective layer, managing both access controls and
+emergency controls. It handles the Secure Admin Login and Role-Based Access Control
+(RBAC) to strictly define Super Admin and Moderator privileges. Additionally it houses the
+“Global Kill-Switch” a critical safety feature that allows administrators to instantly suspend
+all events during emergencies and ensure rapid response and risk mitigation.
+Operations Module
+This is the central processor for daily administrative workflows. It includes the Club Registry
+for managing the lifecycle of societies and event proposals for reviewing and approving
+student requests. A key component of this is the “Venue conflict Engine”, which
+automatically checks for clashes by cross-referencing booking requests against the master
+calendar to prevent overlaps. It also manages System Configuration tools such as setting up
+“Sticky Posts” for official announcements.
+Club Monitoring Module
+This module focuses on data intelligence and oversight. It utilizes the “Health Score”
+Algorithm to quantify the club activity and make data driven decisions. Furthermore, it
+integrates the Offline AI Content Moderation system which will continuously monitor the
+user post to detect toxicity, providing administrators with a "Priority Review” dashboard for
+maintaining community standards.
+1.4.2 Milestone
+Table 1.1: Project Milestones
+ACTIVITIES
+Fill in Form 1
+Form 2 - Proposal
+Submission
+Form 3
+Chapter 1 Introduction
+
+Chapter 2 Research
+Background
+
+BMCS3413 Project II​
+
+EXPECTED OUTCOME
+Understanding the project's
+scope, objectives, and plan.
+
+COMPLETION DATE
+8/8/2025
+
+A finalized introduction chapter
+24/8/2025
+detailing the project's
+background, problem statement,
+and objectives.
+A comprehensive literature review 14/9/2025
+of existing solutions, competing
+technologies, and relevant
+research.
+
+7
+
+CLUBSO​
+Chapter 3 Methodology
+and Requirements
+Analysis
+Chapter 4 System Design
+
+Draft FYP Report
+
+Final FYP Report
+Final System Testing
+
+System Preview
+
+BMCS3413 Project II​
+
+Chapter 1
+Detailed functional and
+non-functional requirements, and
+a finalized project methodology
+(Agile).
+Complete system architecture
+diagrams, database schema, and
+UI/UX wireframes for all
+components.
+A complete draft of the final year
+project report submitted to the
+supervisor for feedback and
+review.
+The final, polished FYP report
+submitted for grading.
+A thoroughly tested and stable
+application, with documented
+results from unit, integration, and
+user acceptance testing (UAT).
+A demonstrable prototype
+(Minimum Viable Product)
+showcasing the core
+functionalities, such as the AI
+chatbox.
+
+8
+
+28/9/2025
+
+16/11/2025
+
+7/12/2025
+
+14/12/2025
+21/2/2026
+
+22/3/2026
+
+CLUBSO​
+
+Chapter 1
+
+1.4.3 Project team & organization
+Table 1.2: Project Modules and Responsibilities
+
+No.
+1
+
+System Module
+Authentication
+Module
+
+Functional Requirement
+Register with university email
+
+Actors
+
+PIC
+
+Student, Admin Tan Ehud
+
+Login
+Edit profile information
+Change password
+Logout
+Forgot password
+
+2
+
+Club Management
+
+Browse clubs
+
+Student
+
+Module
+
+Search & filter clubs
+
+​
+
+Tan Ehud
+
+View club details
+Apply to join club
+View application status
+Leave club
+3
+
+Membership
+
+View member list
+
+Module
+
+Promote/demote members
+Remove members
+Review applications
+(approve/reject)
+Transfer leadership
+
+BMCS3413 Project II​
+
+9
+
+Club Leader
+
+Tan Ehud
+
+CLUBSO​
+
+4
+
+Event Module
+
+Chapter 1
+
+Browse events
+
+Student
+
+Tan Ehud
+
+Club Leader
+
+Tan Ehud
+
+Generate digital ID (QR)
+
+Student, Club
+
+Tan Ehud
+
+View digital ID
+
+Leader
+
+Search & filter events
+View event details
+Register for event
+Cancel registration
+Join waitlist
+5
+
+Event Management
+
+Create event
+
+Module
+
+Edit event
+Cancel event
+Submit for approval
+Request venue booking
+View registrations
+
+6
+
+Check-in Module
+
+Scan student QR
+Mark attendance
+View attendance list
+7
+
+Social Module
+
+Create post/announcement
+
+Student, Club
+
+Pin announcement
+
+Leader
+
+Comment on posts
+Report content
+Upload event photos (Moment
+Bucket)
+
+BMCS3413 Project II​
+
+10
+
+Tan Ehud
+
+CLUBSO​
+
+8
+
+Chapter 1
+
+Badge Award
+
+View earned badges
+
+Module
+
+View badge count
+
+Student
+
+Tan Ehud
+
+Tan Ehud
+
+View participation summary
+Export participation record (PDF)
+
+9
+
+Notification
+
+Receive push notifications
+
+Student, Club
+
+Module
+
+View notification list
+
+Leader, Admin
+
+Mark as read
+View event reminders
+10
+
+AI Assistant
+
+Chat with AI advisor
+
+Module
+
+Get club recommendations
+
+Student
+
+Tan Ehud
+
+University
+
+Gan Chuan
+
+Admin, Super
+
+You
+
+Get event recommendations
+Clear chat history
+11
+
+Security & Safety
+
+Secure Login
+
+Module
+
+Manage Role-Based Access Control
+(RBAC)
+
+Admin
+
+Activate/Deactivate Global
+Kill-Switch
+View Security Audit Logs
+12
+
+Operations Module
+
+Manage Club Registry (Create, Edit,
+
+University
+
+Gan Chuan
+
+Soft-Delete)
+
+Admin
+
+You
+
+Adjudicate Event Proposals
+(Approve/Reject)
+
+BMCS3413 Project II​
+
+11
+
+CLUBSO​
+
+Chapter 1
+
+Execute Venue Conflict Check
+(Automated)
+Configure System Settings (e.g.,
+Sticky Posts)
+13
+
+Club Monitoring
+
+Monitor Club Health Scores & Ghost
+
+University
+
+Gan Chuan
+
+Module
+
+Status
+
+Admin,
+
+You
+
+Review AI-Flagged Content
+(Moderation)
+View Club Analytics Dashboard
+Manage Content Safety Thresholds
+
+BMCS3413 Project II​
+
+12
+
+Moderator
+
+CLUBSO​
+
+Chapter 1
+
+1.5 Chapter Summary and Evaluation
+In this chapter the foundational framework for CLUBSO Management Side Dashboard System was
+introduced, providing a comprehensive overview of the project’s intent and scope. The Project
+Objectives defined the critical goals of the system, like aiming to modernize administrative workload
+through a dedicated web-based dashboard , automated venue conflict detection, and offline
+AI-powered content moderation. The Project Background contextualized these goals within the
+broader “Smart Campus” trend, highlighting the current “digital gap” and the operational risks posed
+by legacy manual processes such as information solos and safety latency.
+
+The Advantages and Contributions section evaluated the proposed solution and its impact,
+emphasizing on how features like “Venue Conflict Function” and “Health Score” algorithm will
+transition the university from reactive administration to proactive, data-driven governance.
+The Project Plan detailed the specific boundaries of the system, decomposing the development into
+three distinct modules. The adoption of the Agile SDLC methodology and the clear division of labor
+within the Project Team were also outlined to ensure an efficient development lifecycle.
+
+Overall, this chapter validates the necessity of CLUBSO. By contrasting the inefficiency of the
+current manual system with the proposed digitally capable Club Management System.This defined
+scope and methodology provide a realistic roadmap for development, ensuring that the project is
+technically feasible within the given timeframe while directly addressing the core administrative
+challenges of the university. This establishes a robust theoretical ground for the subsequent system
+analysis and design phases.
+
+BMCS3413 Project II​
+
+13
+
+CLUBSO​
+
+Chapter 2
+
+Chapter 2
+Literature Review
+
+BMCS3413 Project II​
+
+14
+
+CLUBSO​
+
+Chapter 2
+
+2​ Literature Review
+2.1 Introduction
+This chapter provides a comprehensive review of the existing solutions and technologies
+relevant to the development of the CLUBSO ecosystem. It begins by analyzing the current
+methods used for co-curricular management, ranging from traditional manual workflows to
+enterprise-grade software solutions. This is followed by a technical review of the proposed
+development stack, justifying the selection of the Flutter framework, Supabase backend, and
+TensorFlow Lite for on-device machine learning. The chapter concludes with an evaluation
+of how CLUBSO positions itself to address the identified gaps in the current landscape.
+2.2 Review of Existing Systems
+
+2.2.1 Manual and Paper-Based System
+Manual and Paper-Based Systems In many Malaysian tertiary institutions, the governance of
+student societies relies heavily on manual processes. This typically involves the physical
+submission of event proposal forms, cash-based collection of membership fees, and the use of
+static spreadsheets (e.g., Microsoft Excel) to track committee lists.
+●​ Strengths: The primary advantage of manual systems is the low barrier to entry and
+zero implementation cost, as no specialized technical training is required for staff.
+●​ Weaknesses: Research indicates that manual record-keeping is highly prone to human
+error and data loss (Parchment, 2024). Physical forms create operational bottlenecks,
+requiring students to travel to administrative offices for simple approvals.
+Furthermore, manual data entry prevents real-time analytics, making it impossible to
+detect "Ghost Clubs" without an exhaustive manual audit (Kinobi, 2025).
+2.2.2 Decentralized Social Media Platforms
+Decentralized Social Media Platforms To bridge the communication gap, many student clubs
+utilize generic social media platforms such as WhatsApp, Telegram, or Instagram to manage
+their communities.
+●​ Strengths: These platforms boast high adoption rates among students and are excellent
+for informal communication and marketing.
+
+BMCS3413 Project II​
+
+15
+
+CLUBSO​
+
+Chapter 2
+
+●​ Weaknesses: Reliance on these platforms creates "Information Silos," where data is
+decentralized and owned by third-party corporations rather than the university.
+Administrators have zero visibility into internal club conflicts, safety issues, or actual
+engagement metrics (Kinobi, 2025). Furthermore, managing official business (like
+voting or scheduling) on chat apps leads to disorganized records and a lack of
+accountability.
+2.2.3 Enterprise Student Engagement Platforms
+Globally, several enterprise SaaS (Software as a Service) platforms exist to manage
+university student affairs. Prominent examples include CampusGroups (by Ready Education)
+and Presence.
+●​ CampusGroups: A comprehensive platform offering features such as co-curricular
+transcripts, budget management, and event ticketing. It focuses on centralizing the
+entire student experience into one web and mobile ecosystem (Ready Education,
+2024).
+●​ Strengths: These systems offer robust, all-in-one feature sets that cover almost every
+aspect of campus life, providing deep data integration and professional branding.
+●​ Weaknesses:
+○​ Cost: These platforms are often prohibitively expensive for local universities,
+requiring significant annual licensing fees which may not align with budget
+constraints.
+○​ Complexity: The "do-it-all" nature of these systems often results in a steep
+learning curve. Students may find the interfaces cluttered with features
+irrelevant to the local campus culture (Parchment, 2024).
+○​ Lack of Localized AI: Most enterprise platforms rely on cloud-based
+processing. They rarely offer offline-first AI capabilities like on-device content
+moderation, which is a key privacy requirement for CLUBSO.
+2.2.4 Summary of Comparison
+To further highlight the deficiencies in the current landscape, Table 2.1 provides a
+comparative analysis of existing methods against the proposed CLUBSO system. The
+comparison focuses on key functional requirements: Data Centralization, Offline Capability,
+Cost Efficiency, and Automated Governance (Conflict/Ghost Club detection).
+BMCS3413 Project II​
+
+16
+
+CLUBSO​
+
+Chapter 2
+
+Table 2.1: Comparison of Existing Solutions
+Feature
+
+Centralized
+Database
+
+Cost to
+University
+
+Offline
+Accessibility
+
+Automated
+Analytics
+
+Privacy / Data
+Sovereignty
+
+Conflict
+Detection
+
+BMCS3413 Project II​
+
+Manual /
+
+Social Media
+
+Enterprise SaaS
+
+CLUBSO
+
+Paper-Based
+
+(WhatsApp/IG)
+
+(CampusGroups)
+
+(Proposed)
+
+❌
+
+❌ (Siloed)
+
+✅
+
+✅ (Supabase)
+
+(Fragmented)
+
+✅ Low (Paper ✅ Free
+
+❌ High (Licensing) ✅ Low (Open
+
+❌ (Physical ❌ (Requires
+Only)
+
+Internet)
+
+❌ (Cloud Only)
+
+✅ (TFLite / Local)
+
+❌
+
+❌ (Restricted ✅ (Dashboard)
+
+✅ (Health Score)
+
+only)
+
+(Impossible)
+
+Source)
+
+API)
+
+⚠️ (Physical ❌ (Owned by ✅ (Encrypted)
+Loss Risk)
+
+Meta)
+
+✅ (RLS +
+
+❌ (Human
+
+❌
+
+✅ (Conflict
+
+Error)
+
+✅
+
+17
+
+On-Device)
+
+Engine)
+
+CLUBSO​
+
+Chapter 2
+
+2.2.5 Identified Research Gap
+Based on the analysis above, a distinct gap exists in the current market. While Enterprise
+SaaS platforms offer comprehensive management, they are often financially inaccessible and
+lack "Offline-First" capabilities crucial for campus environments with unstable connectivity.
+Conversely, widely used Social Media platforms fail to provide the administrative oversight
+and data sovereignty required by the university.
+CLUBSO addresses this specific gap by offering an "Enterprise-Lite" solution: it provides the
+structured governance of a SaaS platform (Analytics, RBAC) but utilizes Edge Computing
+(Flutter/TFLite) to maintain the low cost and high accessibility of a mobile-first application.
+
+2.3 Review of Technical Domains
+2.3.1 Mobile Development Framework:
+Flutter vs. React Native To achieve the project objective of a seamless cross-platform
+experience, two primary frameworks were evaluated: Flutter (by Google) and React Native
+(by Meta).
+●​ React Native: Relies on a "Bridge" to communicate with native device modules,
+which can introduce performance bottlenecks during complex animations or heavy
+computations (Digital Humanity, 2025).
+●​ Flutter: Uses the Skia (and recently Impeller) graphics engine to render UI
+components directly, bypassing the native bridge. This architecture allows for
+consistent 60fps performance and "pixel-perfect" designs across both iOS and
+Android.
+●​ Justification: Flutter was selected for CLUBSO due to its superior performance in
+rendering complex UIs and its unified codebase, which allows for rapid development
+of both the Student Mobile App and the Web Management Dashboard from a single
+language (Dart).
+
+BMCS3413 Project II​
+
+18
+
+CLUBSO​
+
+Chapter 2
+
+2.3.2 Backend Infrastructure
+Supabase vs. Firebase The system requires a scalable backend to handle user authentication,
+real-time databases, and file storage.
+●​ Firebase (NoSQL): A popular choice for mobile apps, but its NoSQL structure
+(Firestore) makes complex relational queries (e.g., joining "Students," "Clubs," and
+"Events" tables) difficult and expensive to scale (Netguru, 2025).
+●​ Supabase (Relational): Built on PostgreSQL, Supabase offers a relational database
+with the ease of use of a backend-as-a-service. It supports complex SQL queries and
+strict data integrity through Row Level Security (RLS).
+●​ Justification: Supabase was chosen because CLUBSO’s data model is highly
+relational (e.g., a Student belongs to many Clubs, which host many Events).
+PostgreSQL ensures data integrity and easier reporting compared to NoSQL solutions
+(Supabase, 2024).
+2.3.3 Artificial Intelligence
+On-Device (TensorFlow Lite) vs. Cloud AI Content moderation is a critical safety feature for
+the platform.
+●​ Cloud AI (e.g., OpenAI API, Google Cloud Vision): Requires sending user data to
+external servers. This introduces latency (lag) and raises significant privacy concerns
+regarding student data sovereignty.
+●​ On-Device AI (TensorFlow Lite): Runs machine learning models locally on the user's
+device.
+●​ Justification: CLUBSO utilizes TensorFlow Lite to implement "Offline AI." This
+approach ensures zero-latency moderation (checking text as the user types) and
+guarantees privacy, as sensitive chat logs never leave the student's device for
+verification (TensorFlow, 2022).
+
+BMCS3413 Project II​
+
+19
+
+CLUBSO​
+
+Chapter 2
+
+2.4 Chapter Summary and Evaluation
+This chapter reviewed the current landscape of co-curricular management, highlighting the
+inefficiencies of manual paper-based systems and the "information silos" created by
+decentralized social media usage. While enterprise solutions like CampusGroups exist, they
+are often too costly or complex for the local context.
+
+Technologically, the review justified the selection of Flutter for its cross-platform
+performance, Supabase for its relational data integrity (PostgreSQL), and TensorFlow Lite for
+its privacy-centric, on-device AI capabilities. This specific technology stack directly
+addresses the project objectives of creating a unified, efficient, and secure management
+ecosystem, establishing a solid theoretical foundation for the system design phase.
+
+BMCS3413 Project II​
+
+20
+
+CLUBSO​
+
+Chapter 3
+
+Chapter 3
+Methodology and Requirements
+Analysis
+
+BMCS3413 Project II​
+
+21
+
+CLUBSO​
+
+Chapter 3
+
+3​ Methodology and Requirements Analysis
+3.1 Introduction
+This chapter outlines the systematic approach and technical specifications required for the
+development of the CLUBSO ecosystem. It details the project methodology, justifying the
+adoption of the Agile Software Development Life Cycle (SDLC). Furthermore, it documents
+the requirement gathering techniques employed to elicit stakeholder needs, followed by a
+rigorous analysis of these requirements. Finally, the chapter specifies the functional and
+non-functional requirements, alongside the necessary hardware and software environments.
+
+3.2 Project Methodology
+3.2.1 Selection of Methodology:
+For the development of CLUBSO Management Dashboard, the Agile Software Development
+Lifecycle(SDLC) was selected due to its iterative and flexible ability, which is highly suitable
+for a rapid development like CLUBSO. Unlike traditional linear models, Agile allows the
+development team to respond to sudden changes in requirement and feedback throughout the
+project timeline. This is perfect for the management side of CLUBSO as the integration of
+advanced features typically requires iterative testing and refinement cycles to ensure the logic
+accurately addresses the gaps in the current manual university processes.
+3.2.2 Iterative Sprint Cycles
+The project is decomposed into several modular increments, with each sprint focusing on
+delivering a specific set of features for the dashboard. Each sprint cycle encompasses a
+complete sub-lifecycle of requirement analysis, design, implementation, and rigorous testing.
+For instance, initial sprints focused on the Security and Governance modules to establish a
+robust data foundation using Supabase Auth and Row Level Security (RLS). Subsequent
+iterations integrated the "Intelligent Oversight" features, allowing the Health Score Algorithm
+to be developed and evaluated against live database logs without compromising the stability
+of existing administrative tools.
+
+BMCS3413 Project II​
+
+22
+
+CLUBSO​
+
+Chapter 3
+
+3.2.3 Integration and Continuous Evaluation
+Following the successful completion and individual testing of each functional module, the
+increments are integrated into the centralized management ecosystem. This process ensures
+that the dashboard remains in a "deployable" state throughout the development period.
+Continuous evaluation of the integrated system is essential for validating the performance of
+the Venue Conflict Engine and ensuring the Offline AI moderation model achieves the
+necessary precision metrics before final system deployment.
+
+Figure 3.1: Agile Iterative Cycle Visualization
+
+BMCS3413 Project II​
+
+23
+
+CLUBSO​
+
+Chapter 3
+
+3.3 Requirement Gathering Techniques
+To establish a complete set of requirements for CLUBSO Management Dashboard and also
+ensure the project timelines are met. The following methods were chosen to extract logic
+from existing workflows.
+3.3.1 Document Analysis
+This technique involved a systematic review of the university’s existing administrative
+artifacts. Analyzed documents included physical "Event Proposal Forms," manual "Venue
+Booking Logs," and static Excel spreadsheets used to track club committee memberships.
+Objective: To identify mandatory data fields (e.g., Venue ID, Student ID, Equipment Tags)
+and the validation rules required for the Venue Conflict Engine.
+Outcome: The analysis provided the necessary constraints for the database schema in
+Supabase, ensuring the automated system maintains historical data integrity .
+
+3.3.2 Passive Observation
+Administrative workflows were studied through passive observation to understand the
+day-to-day operations of student affairs staff. By "shadowing" the end-to-end lifecycle of an
+event approval, the real-world bottlenecks of manual verification were identified.
+Objective: To detect "invisible" operational delays and communication gaps that occur when
+proposals are rejected or venues are double-booked.
+Outcome: This directly informed the requirement for the Global Kill-Switch and the instant
+feedback mechanism for rejected proposals, ensuring the system provides real-time
+administrative utility .
+
+BMCS3413 Project II​
+
+24
+
+CLUBSO​
+
+Chapter 3
+
+3.3.3 Requirement Extraction from Competitor Benchmarking
+A comparative analysis was performed on enterprise-level club management systems, such as
+CampusGroups and Presence, building upon the findings in the Literature Review (Chapter
+2).
+Objective: To identify "Industry Standard" features and isolate specific market gaps that
+CLUBSO could address to provide a superior solution.
+Outcome: While competitors provided basic CRUD (Create, Read, Update, Delete) tools, a
+distinct lack of localized, privacy-centric moderation was noted. This justified the
+implementation of Offline AI (TensorFlow Lite) for content moderation to ensure data
+sovereignty.
+3.4 Requirement Analysis
+The data gathered through document analysis and passive observation was synthesized to
+identify the core operational challenges faced by university management. This analysis
+ensures that every proposed technical feature in the CLUBSO dashboard directly addresses a
+documented administrative pain point.
+3.4.1 Stakeholder Analysis
+For the scope of the Management Dashboard, two primary user roles were identified:
+●​ Super Administrator: High-level university officials with the authority to trigger
+emergency protocols (Kill-Switch) and manage the overall club registry.
+●​ Administrative Staff / Moderators: Personnel responsible for day-to-day event
+approvals, content monitoring, and routine club oversight.
+
+BMCS3413 Project II​
+
+25
+
+CLUBSO​
+
+Chapter 3
+
+3.4.2 Problem-to-Solution Mapping
+The following table summarizes the transformation of identified administrative problems into the functional solutions implemented in CLUBSO.
+Table 3.1: Problem-to-Solution Mapping
+Identified Problem (The "Pain")
+
+Root Cause
+
+Physical Venue Conflicts
+
+Manual checking of paper logs or static Automated Venue Conflict Engine: A real-time logic check against
+spreadsheets leads to double-booked the database before event approval.
+halls.
+
+Resource Wastage on "Ghost" Clubs
+
+No visibility into club activity levels, Health Score Algorithm: A dynamic data-driven metric that flags
+leading to funding/office space being "Dormant" clubs for administrative review.
+held by inactive societies.
+
+Content Safety Risks
+
+Student feeds are unmoderated, posing Offline AI Moderation: Localized TensorFlow Lite scanning that
+risks of cyber-bullying or inappropriate flags toxic content without compromising privacy.
+promotional material.
+
+BMCS3413 Project II​
+
+26
+
+Proposed Technical Solution
+
+CLUBSO​
+
+Chapter 3
+
+Delayed Emergency Response
+
+No way to instantly stop student app
+activity or broadcast warnings during a
+campus crisis.
+
+Data Anonymity vs. Accountability
+
+Standard privacy measures prevent User Identity Reveal ("God Mode"): An authorized bypass to link
+admins from identifying students who anonymous post IDs to student records for safety.
+post severe threats.
+
+BMCS3413 Project II​
+
+27
+
+Global Kill-Switch: A "panic button" that broadcasts a suspension
+signal via Supabase Realtime to all clients.
+
+CLUBSO​
+
+Chapter 3
+
+3.5 Functional Requirements
+Table 3.2: Functional Requirements
+Module
+
+Functional Requirements
+
+Security & Safety Module
+
+1.1: The system shall authenticate administrators using Role-Based Access Control (RBAC) to
+enforce strict permission levels.
+1.2: The system shall provide a global "Kill-Switch" to instantly suspend student app activity
+during campus emergencies.
+
+Club Monitoring Module
+
+2.1: The system shall allow administrators to perform CRUD operations on the club registry,
+including "Soft-Deletions" to preserve audit trails.
+2.2: The system shall calculate a dynamic "Health Score" for each club based on activity
+frequency and member engagement.
+2.3: The system shall automatically identify and flag "Ghost Clubs" for review based on the
+calculated health score.
+
+BMCS3413 Project II​
+
+28
+
+CLUBSO​
+
+Operation Module
+
+Chapter 3
+
+3.1: The system shall allow administrators to promote or revoke student roles (e.g., Committee
+status).
+3.2: The system shall allow administrators to approve or reject student event proposals.
+3.3: The system shall automatically execute the Venue Conflict Engine to prevent
+double-booking during the event approval process.
+3.4: The system shall perform Offline AI Content Moderation locally to scan posts for toxicity
+using TensorFlow Lite.
+3.5: The system shall allow administrators to manage "Sticky Posts" to pin announcements to
+the top of the news feed.
+
+BMCS3413 Project II​
+
+29
+
+CLUBSO​
+
+Chapter 3
+
+3.5.1 Use Case Diagram
+
+Figure 3.2: Security & Safety Module Use Case Diagram
+
+BMCS3413 Project II​
+
+30
+
+CLUBSO​
+
+Chapter 3
+
+Figure 3.3: Club Monitoring Module Use Case Diagram
+
+BMCS3413 Project II​
+
+31
+
+CLUBSO​
+
+Chapter 3
+
+Figure 3.4: Operations Module Use Case Diagram
+
+BMCS3413 Project II​
+
+32
+
+CLUBSO​
+
+Chapter 3
+
+3.6 Environment Setup
+Table 3.3: Development Environment Setup
+
+BMCS3413 Project II​
+
+Resources
+
+Tools
+
+Hardware
+
+Laptop Specification
+●​ Intel i7 - 13700HX
+●​ Nvidia GeForce RTX4060 8gb
+●​ 16GB DDR5 4800MHZ
+●​ 1TB NVMe
+Peripheral
+●​ Mouse
+●​ Keyboard
+
+Operating System
+
+Windows 11
+
+Software/IDE
+
+Antigravity
+
+Programming
+Language
+
+Dart (Flutter Framework)
+
+Database
+
+Supabase (PostgreSQL)
+
+API
+
+Supabase API
+
+Server
+
+Supabase Cloud (BaaS)
+
+33
+
+CLUBSO​
+
+Chapter 3
+
+3.7 Chapter Summary and Evaluation
+In conclusion, Chapter 3 has established the technical and operational blueprint for the
+CLUBSO Management Dashboard. By adopting an Agile SDLC methodology, the project
+ensures the flexibility required to refine complex logic such as the Venue Conflict Engine and
+Offline AI moderation through iterative development and testing cycles.
+The requirement gathering phase, which utilized document analysis of existing university
+logs and passive observation of manual workflows, successfully mapped administrative "pain
+points" to robust functional solutions . This process ensured that the three core modules
+Security, Club Health Management, and Operations & Moderation are grounded in real-world
+administrative needs rather than theoretical assumptions.
+Furthermore, the definition of measurable non-functional requirements provides a clear
+benchmark for system quality, specifically in terms of Usability, Security, and Scalability. By
+committing to localized AI processing and strict Row Level Security (RLS), the system
+design prioritizes student data sovereignty and institutional integrity. Overall, this
+comprehensive analysis validates the system's technical feasibility and establishes a rigorous
+foundation for the subsequent system design and implementation phases detailed in Chapter
+4.
+
+BMCS3413 Project II​
+
+34
+
+CLUBSO​
+
+Chapter 4
+
+Chapter 4
+System Design
+
+BMCS3413 Project II​
+
+35
+
+CLUBSO​
+
+Chapter 4
+
+4​ System Design
+4.1​ Introduction
+This chapter details the technical design and architectural blueprint of the CLUBSO ecosystem.
+It transitions from the functional requirements defined in Chapter 3 to a structured system
+design, illustrating how the Management Web Dashboard and Student Mobile App interact
+through a centralized backend. The chapter provides a comprehensive visual and textual
+explanation of the system architecture, sequence of operations for core "Edge" features, class
+structures, and the relational database schema
+
+4.2​ Architecture Diagram
+
+Figure 4.1: Architecture Diagram of CLUBSO
+
+This section provides a detailed technical breakdown of the functional components within the
+CLUBSO 3-Tier Hybrid Architecture.
+
+BMCS3413 Project II​
+
+36
+
+CLUBSO​
+
+Chapter 4
+
+4.2.1 Presentation Tier
+The Presentation Tier serves as the primary interface for users to interact with the system.
+●​ Management Dashboard (Flutter Web): An administrative command center
+designed for university staff to oversee club operations, perform health audits, and
+manage safety protocols.
+●​ Student Mobile App (Flutter Mobile): A cross-platform application for students to
+engage in club activities, submit event proposals, and receive real-time updates.
+●​ Shared Dart Logic: A unified business logic layer that ensures consistent data
+validation and model structures across both the web and mobile platforms, preventing
+logic duplication.
+4.2.2 Logic Computing Layer (Edge Processing)
+Unlike traditional centralized systems, CLUBSO performs critical computations on the
+"Edge" (client-side) to maximize performance and data privacy.
+●​ TFLite Content Moderator: A localized AI engine that uses TensorFlow Lite to
+scan user-generated content for toxicity. By performing inference locally, raw student
+data is never transmitted to external servers for moderation.
+●​ Venue Conflict Engine: A high-speed validation logic that cross-checks event times
+and venue IDs against locally cached schedules before an administrative approval is
+finalized.
+●​ Health Score Algorithm: A data-processing module that calculates a 0–100 activity
+score for clubs by analyzing engagement metrics, identifying "Ghost Clubs" in
+real-time.
+4.2.3 Cloud Services (BaaS - Supabase)
+The middleware tier facilitates secure communication and coordination between the
+presentation and data layers.
+●​ API Gateway (PostgREST): A secure entry point that automatically maps database
+tables to RESTful APIs, enabling the dashboard to fetch club and event data
+efficiently.
+
+BMCS3413 Project II​
+
+37
+
+CLUBSO​
+
+Chapter 4
+
+●​ Authentication Service (GoTrue / RBAC): Manages user sessions and enforces
+Role-Based Access Control, ensuring that only authorized administrators can access
+sensitive "God Mode" features.
+●​ Realtime Engine (WebSockets): A low-latency communication channel used to
+broadcast the "Global Kill-Switch" signal and push live updates to the student mobile
+app.
+4.2.4 Data & External Layer
+●​ PostgreSQL Database: The central relational repository for all persistent data,
+including club registries, user profiles, and event logs. It utilizes Row Level Security
+(RLS) as a final line of defense for data integrity.
+●​ Cloud Storage: A dedicated bucket for hosting large media assets such as club logos
+and event photos.
+●​ External LLM Provider: An optional external interface used to provide "Chatbot
+Intelligence" for student queries, integrated via secure API calls.
+
+BMCS3413 Project II​
+
+38
+
+CLUBSO​
+
+Chapter 4
+
+4.3​ Security Design
+The following matrix defines the permissions for each user role within the CLUBSO
+ecosystem. These rules are enforced at the database level to ensure data integrity and privacy.
+Table 4.1: Access Control Matrix
+Feature / Module
+
+Student
+(Member)
+
+Club Committee
+
+University Admin
+
+Super Admin
+
+Club Profiles
+
+Read Only
+
+Edit Own Club
+
+CRUD All
+
+CRUD All
+
+Event Proposals
+
+Create
+
+Manage Own
+
+Approve/Reject
+
+Full Control
+
+Health Scores
+
+Read Only
+
+Read Only
+
+Audit/View
+
+Recalculate
+
+Venue Schedules
+
+Read Only
+
+Read Only
+
+Manage/Lock
+
+Manage/Lock
+
+Global Kill-Switch
+
+No Access
+
+No Access
+
+Activate/Toggle
+
+Activate/Toggle
+
+System Settings
+
+No Access
+
+No Access
+
+Read Only
+
+Full Access
+
+Audit/Activity Logs
+
+No Access
+
+No Access
+
+Read Only
+
+Full Access
+
+BMCS3413 Project II​
+
+39
+
+CLUBSO​
+
+Chapter 4
+
+4.4​ Algorithm Design
+4.4.1 Health Score Algorithm
+
+Figure 4.2: Flowchart for Health Score Algorithm for CLUBSO
+
+BMCS3413 Project II​
+
+40
+
+CLUBSO​
+
+Chapter 4
+
+4.4.2 Event Conflict Algorithm
+
+Figure 4.3: Flowchart for Event Conflict Algorithm for CLUBSO​
+
+BMCS3413 Project II​
+
+41
+
+CLUBSO​
+
+Chapter 4
+
+4.5 ERD Diagram
+
+Figure 4.4: Entity-Relationship Diagram for CLUBSO​
+​
+
+BMCS3413 Project II​
+
+42
+
+CLUBSO​
+
+Chapter 4
+
+4.6 Class Diagram
+
+Figure 4.5: Class Diagram for CLUBSO
+
+BMCS3413 Project II​
+
+43
+
+CLUBSO​
+
+Chapter 4
+
+4.7 Data Dictionary: Major Management Module
+4.7.1 Table: Club
+Table 4.2: Data Dictionary - Club Entity
+Attribute Name
+
+Data Type
+
+Constraint
+
+Description
+
+id
+
+UUID
+
+PK
+
+Unique identifier for the club.
+
+uni_id
+
+UUID
+
+FK
+
+Links the club to a specific university/campus.
+
+name
+
+VARCHAR(255)
+
+NOT NULL
+
+Official registered name of the student
+organization.
+
+health_score
+
+INT
+
+-
+
+Algorithm Output. A score (0-100)
+indicating activity level.
+
+(Used in Dashboard "Ghost Club" alert)
+
+club_status
+
+VARCHAR(20)
+
+-
+
+Current state: 'active', 'inactive', or 'ghost'.
+
+last_activity_at
+
+TIMESTAMP
+
+-
+
+The timestamp of the most recent approved
+event or post.
+
+created_by
+
+UUID
+
+FK
+
+Reference to the profile of the club founder.
+
+BMCS3413 Project II​
+
+44
+
+CLUBSO​
+
+Chapter 4
+
+4.7.2 Table: Event
+Table 4.3: Data Dictionary - Event Entity
+Attribute Name
+
+Data Type
+
+Constraint
+
+Description
+
+id
+
+UUID
+
+PK
+
+Unique identifier for the event proposal.
+
+club_id
+
+UUID
+
+FK
+
+The club submitted the proposal.
+
+venue_id
+
+UUID
+
+FK
+
+The facility requested (e.g., "Main Hall").
+
+start_time
+
+TIMESTAMP
+
+NOT NULL
+
+Conflict Check Input. Proposed start time.
+
+end_time
+
+TIMESTAMP
+
+NOT NULL
+
+Conflict Check Input. Proposed end time.
+
+status
+
+VARCHAR(20)
+
+DEFAULT
+'pending'
+
+State: 'pending', 'approved', 'rejected',
+'cancelled'.
+
+reviewed_by
+
+UUID
+
+FK
+
+The Admin ID who approved/rejected the
+request.
+
+BMCS3413 Project II​
+
+45
+
+CLUBSO​
+
+Chapter 4
+
+4.7.3 Table: Reports
+Table 4.4: Data Dictionary - Report Entity
+Attribute Name
+
+Data Type
+
+Constraint
+
+Description
+
+id
+
+UUID
+
+PK
+
+Unique identifier for the report ticket.
+
+reference_id
+
+UUID
+
+NOT NULL
+
+The ID of the item being reported (e.g., a
+specific Post ID).
+
+reference_type
+
+VARCHAR(50)
+
+NOT NULL
+
+The type of content (e.g., 'post', 'comment',
+'event').
+
+reason
+
+VARCHAR(255)
+
+NOT NULL
+
+Category of violation (e.g., "Hate Speech",
+"Spam").
+
+status
+
+VARCHAR(20)
+
+DEFAULT 'open'
+
+Triage status: 'open', 'resolved', 'dismissed'.
+
+resolved_by
+
+UUID
+
+FK
+
+The Admin ID who made the final
+decision.
+
+BMCS3413 Project II​
+
+46
+
+CLUBSO​
+
+Chapter 4
+
+4.7.4 Table: System Settings
+Table 4.5: Data Dictionary - Systems Setting Entity
+Attribute Name
+
+Data Type
+
+Constraint
+
+Description
+
+id
+
+UUID
+
+PK
+
+Unique identifier.
+
+is_emergency
+
+BOOLEAN
+
+DEFAULT
+FALSE
+
+Kill-Switch. If TRUE, triggers
+"Emergency Mode" in the app.
+
+emergency_type
+
+VARCHAR(50)
+
+-
+
+Reason for lockdown (e.g., 'pandemic',
+'security').
+
+reason
+
+TEXT
+
+-
+
+Public message displayed to students
+during lockdown.
+
+4.7.5 Table: Venues
+Table 4.6: Data Dictionary - Venues Entity
+Attribute Name
+
+Data Type
+
+Constraint
+
+Description
+
+id
+
+UUID
+
+PK
+
+Unique identifier for the facility.
+
+is_available
+
+BOOLEAN
+
+DEFAULT TRUE
+
+If FALSE, the venue is under maintenance and
+cannot be booked.
+
+capacity
+
+INT
+
+-
+
+Maximum occupancy limit for safety validation.
+
+BMCS3413 Project II​
+
+47
+
+CLUBSO​
+
+Chapter 4
+
+4.8 UI Design (Main Function Wireframe)
+
+Figure 4.6: Navigation Flow of Management Dashboard
+
+BMCS3413 Project II​
+
+48
+
+CLUBSO​
+
+Chapter 4
+
+4.8.1 Secure Login
+
+Figure 4.7: Secure Login UI for CLUBSO Management Side
+
+4.8.2 Dashboard Overview
+
+Figure 4.8: Dashboard Overview UI for CLUBSO Management Side
+
+BMCS3413 Project II​
+
+49
+
+CLUBSO​
+
+Chapter 4
+
+4.8.3 Event Approvals
+
+Figure 4.9: Event Approvals UI for CLUBSO Management Side
+
+BMCS3413 Project II​
+
+50
+
+CLUBSO​
+
+Chapter 4
+
+4.8.4 Kill Switch
+
+Figure 4.10: Kill Switch UI for CLUBSO Management Side
+
+BMCS3413 Project II​
+
+51
+
+CLUBSO​
+
+Chapter 4
+
+4.8.5 Club Registry
+
+Figure 4.11: Club Registry UI for CLUBSO Management Side
+
+BMCS3413 Project II​
+
+52
+
+CLUBSO​
+
+Chapter 4
+
+4.8.6 Flagged Post Moderation
+
+Figure 4.12: Flagged Post Moderation UI for CLUBSO Management Side
+
+4.9 Chapter Summary
+This chapter has established the comprehensive technical blueprint for the CLUBSO Club
+Management System, translating the user requirements into concrete architectural and
+structural designs.
+By defining the Software Architecture, we have established a robust 3-tier hybrid foundation
+that leverages Flutter for cross-platform accessibility and Supabase for scalable, real-time
+backend services. The Data Design phase, comprising the Entity Relationship Diagram
+(ERD) and Data Dictionary, has structured the database to support complex relationships
+between clubs, events, and university operations, while the Class Diagram has bridged the
+gap between raw data and object-oriented application logic.
+Furthermore, the operational intelligence of the system was detailed through Algorithm
+Design, specifically the Club Health Score and Venue Conflict Engine, which automate
+critical administrative decision-making processes. The system’s safety and integrity were
+reinforced through the Security Design, which implements a rigorous Access Control Matrix
+BMCS3413 Project II​
+
+53
+
+CLUBSO​
+
+Chapter 4
+
+and Global Kill-Switch protocol to protect student data and campus safety. Finally, the UI
+Design provided a visual roadmap for the Management Dashboard, ensuring that the system
+is not only functional but also intuitive for administrators.
+Collectively, these design artifacts serve as the definitive "instruction manual" for the
+development phase. With the logical, physical, and interface designs fully documented, the
+project is now prepared to proceed to Chapter 5: System Implementation, where these
+blueprints will be transformed into a functional software solution.
+
+BMCS3413 Project II​
+
+54
+
+Project Title​
+
+References
+
+References
+Cambridge Spark. (2023, April 20). 7 benefits of data analytics in higher education. Retrieved December 26,
+2025, from https://www.cambridgespark.com/blog/7-benefits-of-data-analytics-in-higher-education
+
+Digital Humanity. (2025, November 5). Flutter vs React Native (2025): A detailed comparison. Retrieved
+December 26, 2025, from
+https://digitalhumanity.co.za/resources/flutter-vs-react-native-which-wins-for-performance-roi/
+
+Kinobi. (2025). All-in-one solution to simplify campus-wide workflow. Retrieved December 26, 2025, from
+https://app.kinobi.ai/blog/student-life-management-to-navigate-university-clubs
+
+Netguru. (2025, September 8). Supabase vs. Firebase: Which BaaS is best for your app? Netguru Blog.
+Retrieved December 26, 2025, from https://www.netguru.com/blog/supabase-vs-firebase
+
+Parchment. (2024, September 3). How manual record management is hurting your school. Retrieved December
+26, 2025, from
+https://www.parchment.com/blog/how-manual-record-management-is-hurting-your-school/
+
+Ready Education. (2024, May 28). CampusGroups: Your student engagement solution. Retrieved December 26,
+2025, from https://www.readyeducation.com/en-us/campusgroups/all-features
+
+Supabase. (2024). Supabase vs Firebase. Supabase Docs. Retrieved December 26, 2025, from
+https://supabase.com/alternatives/supabase-vs-firebase
+
+TensorFlow. (2022, August 19). Content moderation using machine learning: A dual approach. The TensorFlow
+Blog. Retrieved December 26, 2025, from
+https://blog.tensorflow.org/2022/08/content-moderation-using-machine-learning-a-dual-approach.html
+
+BMCS3413 Project II​
+
+55
+
+Project Title​
+
+This page is intentionally left blank to indicate the back cover. Ensure that the back cover is black in
+color.
+
+

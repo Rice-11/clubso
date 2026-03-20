@@ -16,9 +16,11 @@ import 'safety_center_screen.dart';
 import 'club_health_screen.dart';
 import 'audit_logs_screen.dart';
 import 'moderator_test_screen.dart';
+import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/admin/analytics/screens/analytics_screen.dart';
 import 'package:clubso/features/admin/event_management/screens/event_approval_screen.dart';
 import '../widgets/create_announcement_dialog.dart';
+import 'live_campus_feed_screen.dart';
 
 /// Main dashboard shell with sidebar navigation.
 class DashboardShell extends ConsumerWidget {
@@ -61,12 +63,12 @@ class DashboardShell extends ConsumerWidget {
               SnackBar(
                 content: const Row(
                   children: [
-                    Icon(Icons.check_circle_rounded, color: Colors.white),
+                    Icon(Icons.check_circle_rounded, color: AppColors.white),
                     SizedBox(width: 12),
                     Text('Announcement published successfully.'),
                   ],
                 ),
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: AppColors.info,
                 behavior: SnackBarBehavior.floating,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -80,8 +82,8 @@ class DashboardShell extends ConsumerWidget {
           'New Announcement',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
-        backgroundColor: const Color(0xFF4F46E5),
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.info,
+        foregroundColor: AppColors.white,
         elevation: 4,
       ),
     );
@@ -106,6 +108,8 @@ class DashboardShell extends ConsumerWidget {
         return const AnalyticsScreen();
       case DashboardDestination.moderatorTest:
         return const ModeratorTestScreen();
+      case DashboardDestination.liveFeed:
+        return const LiveCampusFeedScreen();
     }
   }
 }

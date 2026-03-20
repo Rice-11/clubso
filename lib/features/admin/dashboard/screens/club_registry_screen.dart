@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/services/audit_service.dart';
+import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/mobile/club/providers/club_registry_providers.dart';
 
 /// Sort options for the Club Registry table.
@@ -625,7 +626,7 @@ class _RegisterClubDialogState extends State<_RegisterClubDialog> {
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: AppColors.white,
                   ),
                 )
               : const Icon(Icons.check_rounded, size: 18),
@@ -683,8 +684,8 @@ class _RegisterClubDialogState extends State<_RegisterClubDialog> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✅ "${newClub.name}" registered successfully!'),
-            backgroundColor: const Color(0xFF10B981),
+            content: Text('"${newClub.name}" registered successfully!'),
+            backgroundColor: AppColors.success,
           ),
         );
       }
@@ -728,11 +729,11 @@ class _CategoryChip extends StatelessWidget {
   }
 
   static Color _categoryColor(String category) {
-    if (category == ClubCategory.academic.label) return const Color(0xFF3B82F6);
-    if (category == ClubCategory.sports.label) return const Color(0xFF10B981);
-    if (category == ClubCategory.arts.label) return const Color(0xFFF59E0B);
-    if (category == ClubCategory.cultural.label) return const Color(0xFFEF4444);
-    return const Color(0xFF8B5CF6);
+    if (category == ClubCategory.academic.label) return AppColors.info;
+    if (category == ClubCategory.sports.label) return AppColors.success;
+    if (category == ClubCategory.arts.label) return AppColors.warning;
+    if (category == ClubCategory.cultural.label) return AppColors.danger;
+    return AppColors.brand;
   }
 }
 
@@ -746,16 +747,16 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusEnum = ClubStatus.fromValue(status);
     final (Color color, String label, IconData? icon) = switch (statusEnum) {
-      ClubStatus.active => (const Color(0xFF10B981), statusEnum.label, null),
+      ClubStatus.active => (AppColors.success, statusEnum.label, null),
       ClubStatus.ghost => (
-        const Color(0xFFF59E0B),
+        AppColors.warning,
         statusEnum.label,
         Icons.visibility_off_rounded,
       ),
-      ClubStatus.inactive => (const Color(0xFF9CA3AF), statusEnum.label, null),
-      ClubStatus.pending => (const Color(0xFFF59E0B), statusEnum.label, null),
-      ClubStatus.suspended => (const Color(0xFFEF4444), statusEnum.label, null),
-      ClubStatus.dissolved => (const Color(0xFFEF4444), statusEnum.label, null),
+      ClubStatus.inactive => (AppColors.greyDark, statusEnum.label, null),
+      ClubStatus.pending => (AppColors.warning, statusEnum.label, null),
+      ClubStatus.suspended => (AppColors.danger, statusEnum.label, null),
+      ClubStatus.dissolved => (AppColors.danger, statusEnum.label, null),
     };
 
     return Container(

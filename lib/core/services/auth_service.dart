@@ -62,11 +62,19 @@ class AuthService {
 
       return ProfileModel.fromJson(profileData);
     } on AuthException {
-      // OWASP: Return generic error to prevent account enumeration
+      // OWASP: Return generic error to prevent account enumeration.
+      // No session was created — auth itself failed, nothing to clean up.
       throw Exception('Invalid email or password');
     } on PostgrestException catch (e) {
+      // Auth succeeded (session created) but the profile query failed.
+      // Sign out immediately so we never leave an orphaned session that
+      // the router could react to and redirect as if the user is logged in.
+      await _client.auth.signOut();
       throw Exception('Database error: ${e.message}');
     } catch (e) {
+      // Unknown failure after a potentially successful auth — sign out to
+      // ensure we don't leave a live session behind.
+      await _client.auth.signOut();
       throw Exception('Login failed: $e');
     }
   }

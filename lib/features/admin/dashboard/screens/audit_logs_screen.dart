@@ -40,7 +40,7 @@ class AuditLogsScreen extends ConsumerWidget {
                   Icon(
                     Icons.error_outline_rounded,
                     size: 48,
-                    color: Colors.red[300],
+                    color: AppColors.danger,
                   ),
                   const SizedBox(height: 16),
                   Text(

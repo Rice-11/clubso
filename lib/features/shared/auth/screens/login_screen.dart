@@ -5,21 +5,24 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:clubso/core/router/auth_guard.dart';
 import 'package:clubso/core/router/route_names.dart';
 import 'package:clubso/core/services/auth_service.dart';
+import 'package:clubso/core/theme/app_colors.dart';
+import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
 
 /// Login screen for admin authentication.
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -47,8 +50,13 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-
     setState(() => _isLoading = true);
+
+    // Block the GoRouter web redirect while we perform the async role check.
+    // Without this, signInWithPassword fires the auth stream, the router sees
+    // currentUser != null, and immediately navigates to adminDashboard before
+    // AuthGuard can verify the role — leaving non-admins on the dashboard.
+    ref.read(navBlockedProvider.notifier).set(true);
 
     try {
       final profile = await _authService.signInWithEmail(
@@ -61,19 +69,31 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       if (guardResult.isAuthorized) {
+        // Unblock before navigating so the router can process the destination.
+        ref.read(navBlockedProvider.notifier).set(false);
         _showSuccessSnackBar(
           'Login successful! Welcome, ${profile.displayName}',
         );
         if (mounted) context.go(RoutePaths.adminDashboard);
       } else {
+        // Sign out first, then unblock. This ensures the router re-evaluates
+        // only after the session is gone (currentUser == null), so it does not
+        // redirect back to the dashboard on the signedOut stream event.
         await _authService.signOut();
-        _showErrorSnackBar(guardResult.errorMessage!);
+        ref.read(navBlockedProvider.notifier).set(false);
+        if (mounted) _showErrorSnackBar(guardResult.errorMessage!);
       }
     } catch (e) {
+      // signInWithEmail already signs out on non-auth exceptions, so no
+      // orphaned session remains. Just unblock and show the error.
       if (!mounted) return;
       _showErrorSnackBar(e.toString().replaceAll('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        // Safety net: always unblock regardless of which path was taken.
+        ref.read(navBlockedProvider.notifier).set(false);
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -82,12 +102,12 @@ class _LoginScreenState extends State<LoginScreen> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.error_outline, color: Colors.white),
+            const Icon(Icons.error_outline, color: AppColors.white),
             const SizedBox(width: 12),
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.red.shade700,
+        backgroundColor: AppColors.danger,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -98,12 +118,12 @@ class _LoginScreenState extends State<LoginScreen> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.check_circle_outline, color: Colors.white),
+            const Icon(Icons.check_circle_outline, color: AppColors.white),
             const SizedBox(width: 12),
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.green.shade700,
+        backgroundColor: AppColors.success,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -116,12 +136,12 @@ class _LoginScreenState extends State<LoginScreen> {
       data: ThemeData(
         brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.indigo,
+          seedColor: AppColors.info,
           brightness: Brightness.light,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: Colors.white,
+          fillColor: AppColors.white,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 14,
@@ -130,7 +150,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
       child: Scaffold(
-        backgroundColor: Colors.grey[50],
+        backgroundColor: AppColors.white,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -147,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Icon(
                         Icons.admin_panel_settings,
                         size: 80,
-                        color: Colors.indigo.shade600,
+                        color: AppColors.info,
                       ),
                       const SizedBox(height: 24),
 
@@ -157,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: Theme.of(context).textTheme.headlineMedium
                             ?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: Colors.grey[800],
+                              color: AppColors.black,
                             ),
                         textAlign: TextAlign.center,
                       ),
@@ -167,7 +187,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Text(
                         'Sign in to continue',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
+                          color: AppColors.greyDark,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -187,7 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           filled: true,
-                          fillColor: Colors.white,
+                          fillColor: AppColors.white,
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -227,7 +247,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           filled: true,
-                          fillColor: Colors.white,
+                          fillColor: AppColors.white,
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
@@ -245,8 +265,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ElevatedButton(
                         onPressed: _isLoading ? null : _handleLogin,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.indigo.shade600,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.info,
+                          foregroundColor: AppColors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -259,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
+                                    AppColors.white,
                                   ),
                                 ),
                               )
@@ -277,15 +297,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
+                          color: AppColors.info.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.blue.shade200),
+                          border: Border.all(color: AppColors.info.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               Icons.shield_outlined,
-                              color: Colors.blue.shade700,
+                              color: AppColors.info,
                               size: 20,
                             ),
                             const SizedBox(width: 12),
@@ -294,7 +314,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 'This area is restricted to authorized administrators only.',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.blue.shade900,
+                                  color: AppColors.info,
                                 ),
                               ),
                             ),

@@ -14,7 +14,8 @@ enum DashboardDestination {
   clubHealth('Club Health', 'Club Health Monitor'),
   auditLogs('Audit Logs', 'System Audit Logs'),
   analytics('Analytics', 'Analytics & Reporting'),
-  moderatorTest('Moderator', 'Content Moderator Testbench');
+  moderatorTest('Moderator', 'Content Moderator Testbench'),
+  liveFeed('Live Feed', 'Live Campus Feed');
 
   const DashboardDestination(this.label, this.title);
 
