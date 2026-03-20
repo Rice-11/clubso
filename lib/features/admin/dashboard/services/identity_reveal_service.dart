@@ -65,7 +65,7 @@ class IdentityRevealService {
   Future<RevealedIdentity> revealIdentity(String entityId) async {
     final result = await SupabaseService.client.rpc(
       'reveal_anonymous_identity',
-      params: {'p_entity_id': entityId},
+      params: {'p_entity_id': entityId.toString()},
     ) as Map<String, dynamic>;
 
     final identity = RevealedIdentity.fromJson(result);
