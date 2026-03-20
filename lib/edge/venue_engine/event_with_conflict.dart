@@ -20,14 +20,23 @@ class EventWithConflict {
 
   EventWithConflict({required this.event, required this.conflictResult});
 
-  /// Whether this event has a scheduling conflict.
+  /// Whether this event has any conflict (scheduling or lockdown).
   bool get hasConflict => conflictResult.isConflicting;
 
   /// Human-readable conflict (or success) message.
   String get conflictMessage => conflictResult.message;
 
   /// Whether the conflict is specifically a 15-minute buffer violation
-  /// (as opposed to a direct time overlap).
+  /// (as opposed to a direct time overlap or venue lockdown).
   bool get isBufferConflict =>
-      hasConflict && conflictMessage.contains('buffer');
+      hasConflict &&
+      !isVenueLocked &&
+      conflictMessage.contains('buffer');
+
+  /// Whether the conflict is because the requested venue is currently
+  /// under maintenance lockdown (set by [ConflictResult.venueLocked]).
+  ///
+  /// Takes priority over [isBufferConflict] in the UI rendering chain.
+  bool get isVenueLocked =>
+      hasConflict && conflictMessage.startsWith('VENUE_LOCKED:');
 }

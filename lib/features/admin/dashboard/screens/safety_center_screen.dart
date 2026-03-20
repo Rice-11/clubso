@@ -1,7 +1,7 @@
-/// Safety Center Screen — Global Kill-Switch Control.
+/// Safety Center Screen — Global Kill-Switch + Granular Facility Lockdown.
 ///
-/// Admin dashboard screen for managing the emergency lockdown.
-/// Only accessible to Super Admin role.
+/// Admin dashboard screen for managing emergency lockdowns (campus-wide and
+/// per-venue). Only accessible to Super Admin role.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,9 +11,11 @@ import '../../../../core/controllers/governance_providers.dart';
 import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/governance_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../mobile/event/models/venue_model.dart';
+import '../providers/venue_lockdown_providers.dart';
 import '../services/identity_reveal_service.dart';
 
-/// Safety center with emergency lockdown toggle.
+/// Safety center with emergency lockdown toggle and granular venue control.
 class SafetyCenterScreen extends ConsumerStatefulWidget {
   const SafetyCenterScreen({super.key});
 
@@ -22,10 +24,15 @@ class SafetyCenterScreen extends ConsumerStatefulWidget {
 }
 
 class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
+  // ── Global lockdown state ────────────────────────────────────────────────
   final _reasonController = TextEditingController();
   bool _isProcessing = false;
 
-  // God Mode — Identity Trace state
+  // ── Granular venue lockdown state ────────────────────────────────────────
+  String? _selectedVenueId;
+  bool _isVenueProcessing = false;
+
+  // ── God Mode — Identity Trace state ─────────────────────────────────────
   final _entityIdController = TextEditingController();
   bool _isRevealing = false;
   RevealedIdentity? _revealedIdentity;
@@ -37,6 +44,10 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     _entityIdController.dispose();
     super.dispose();
   }
+
+  // ============================================================
+  // Global Lockdown Actions
+  // ============================================================
 
   Future<void> _activateEmergency() async {
     final reason = _reasonController.text.trim();
@@ -59,7 +70,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       final service = ref.read(governanceServiceProvider);
       await service.activateEmergency(reason);
 
-      // FR 1.3 — Audit Trail (fire-and-forget)
       AuditService.instance.logAction(
         action: 'SYSTEM_SHUTDOWN',
         entity: 'system',
@@ -105,7 +115,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       final service = ref.read(governanceServiceProvider);
       await service.deactivateEmergency();
 
-      // FR 1.3 — Audit Trail (fire-and-forget)
       AuditService.instance.logAction(
         action: 'SYSTEM_RESTORE',
         entity: 'system',
@@ -171,9 +180,8 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: activating
-                  ? colorScheme.error
-                  : AppColors.success,
+              backgroundColor:
+                  activating ? colorScheme.error : AppColors.success,
             ),
             child: Text(activating ? 'ACTIVATE' : 'Deactivate'),
           ),
@@ -181,6 +189,109 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       ),
     );
   }
+
+  // ============================================================
+  // Venue Lockdown Actions
+  // ============================================================
+
+  Future<void> _lockdownVenue(VenueModel venue) async {
+    setState(() => _isVenueProcessing = true);
+    try {
+      await ref.read(lockdownVenueProvider)(venue.id, venue.displayName);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.construction_rounded, color: AppColors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '"${venue.displayName}" placed under maintenance lockdown.',
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: AppColors.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to lock down venue: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isVenueProcessing = false);
+    }
+  }
+
+  Future<void> _unlockVenue(VenueModel venue) async {
+    setState(() => _isVenueProcessing = true);
+    try {
+      await ref.read(unlockVenueProvider)(venue.id, venue.displayName);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: AppColors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('"${venue.displayName}" restored to active status.'),
+              ),
+            ],
+          ),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to unlock venue: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isVenueProcessing = false);
+    }
+  }
+
+  // ============================================================
+  // God Mode — Identity Trace
+  // ============================================================
+
+  Future<void> _handleReveal() async {
+    final entityId = _entityIdController.text.trim();
+    if (entityId.isEmpty) return;
+
+    setState(() {
+      _isRevealing = true;
+      _revealedIdentity = null;
+      _revealError = null;
+    });
+
+    try {
+      final identity =
+          await IdentityRevealService.instance.revealIdentity(entityId);
+      if (!mounted) return;
+      setState(() => _revealedIdentity = identity);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _revealError = e.toString());
+    } finally {
+      if (mounted) setState(() => _isRevealing = false);
+    }
+  }
+
+  // ============================================================
+  // Build
+  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +318,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Global Kill-Switch — FR 1.2',
+            'Global Kill-Switch & Granular Facility Lockdown',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurface.withValues(alpha: 0.6),
             ),
@@ -215,16 +326,21 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
 
           const SizedBox(height: 28),
 
-          // ── Status Card ─────────────────────────────
+          // ── Global Status Card ───────────────────────
           _buildStatusCard(context, status),
 
           const SizedBox(height: 24),
 
-          // ── Toggle Control ──────────────────────────
+          // ── Global Toggle Control ────────────────────
           if (status.isEmergency)
             _buildDeactivateSection(context)
           else
             _buildActivateSection(context),
+
+          const SizedBox(height: 32),
+
+          // ── Granular Venue Lockdown ──────────────────
+          _buildGranularLockdownSection(context),
 
           const SizedBox(height: 32),
 
@@ -236,6 +352,10 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       ),
     );
   }
+
+  // ============================================================
+  // Global Lockdown Widgets
+  // ============================================================
 
   Widget _buildStatusCard(BuildContext context, SystemStatus status) {
     final isActive = status.isEmergency;
@@ -257,7 +377,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       ),
       child: Row(
         children: [
-          // Status Icon
           Container(
             width: 56,
             height: 56,
@@ -272,10 +391,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
               size: 28,
             ),
           ),
-
           const SizedBox(width: 20),
-
-          // Status Text
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,8 +466,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-
-          // Reason Input
           TextField(
             controller: _reasonController,
             maxLines: 3,
@@ -364,10 +478,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
               fillColor: Theme.of(context).colorScheme.surface,
             ),
           ),
-
           const SizedBox(height: 16),
-
-          // Activate Button
           SizedBox(
             width: double.infinity,
             height: 52,
@@ -428,7 +539,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-
           SizedBox(
             width: double.infinity,
             height: 52,
@@ -466,33 +576,504 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
   }
 
   // ============================================================
-  // God Mode — Identity Trace
+  // Granular Venue Lockdown Section
   // ============================================================
 
-  Future<void> _handleReveal() async {
-    final entityId = _entityIdController.text.trim();
-    if (entityId.isEmpty) return;
+  Widget _buildGranularLockdownSection(BuildContext context) {
+    final venuesAsync = ref.watch(allVenuesProvider);
 
-    setState(() {
-      _isRevealing = true;
-      _revealedIdentity = null;
-      _revealError = null;
-    });
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Section header
+        Row(
+          children: [
+            const Icon(
+              Icons.domain_disabled_rounded,
+              size: 20,
+              color: AppColors.warning,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Granular Facility Lockdown',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.warning.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: AppColors.warning.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: const Text(
+                          'FR 1.2b',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.warning,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Target specific venues for maintenance without a global emergency.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.55),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
 
-    try {
-      final identity =
-          await IdentityRevealService.instance.revealIdentity(entityId);
-      if (!mounted) return;
-      setState(() => _revealedIdentity = identity);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _revealError = e.toString());
-    } finally {
-      if (mounted) setState(() => _isRevealing = false);
-    }
+        const SizedBox(height: 16),
+
+        venuesAsync.when(
+          loading: () => Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+          error: (e, _) => Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.danger.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.danger.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Text(
+              'Failed to load venues: $e',
+              style: const TextStyle(color: AppColors.danger, fontSize: 13),
+            ),
+          ),
+          data: (venues) {
+            final locked =
+                venues.where((v) => !v.isAvailable).toList();
+            // Re-derive selected venue from fresh list on each rebuild.
+            final selectedVenue = _selectedVenueId == null
+                ? null
+                : venues.cast<VenueModel?>().firstWhere(
+                    (v) => v?.id == _selectedVenueId,
+                    orElse: () => null,
+                  );
+            final isSelectedLocked =
+                selectedVenue != null && !selectedVenue.isAvailable;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Control card
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.warning.withValues(alpha: 0.2),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Dropdown
+                      DropdownButtonFormField<String>(
+                        value: _selectedVenueId,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Select venue',
+                          prefixIcon: const Icon(
+                            Icons.location_on_outlined,
+                            size: 20,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          filled: true,
+                          fillColor:
+                              Theme.of(context).colorScheme.surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                        ),
+                        hint: const Text('Choose a venue...'),
+                        items: venues.map((v) {
+                          return DropdownMenuItem<String>(
+                            value: v.id,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    v.displayName,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: v.isAvailable
+                                        ? AppColors.success
+                                            .withValues(alpha: 0.12)
+                                        : AppColors.warning
+                                            .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    v.isAvailable ? 'ONLINE' : 'LOCKED',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: v.isAvailable
+                                          ? AppColors.success
+                                          : AppColors.warning,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (id) =>
+                            setState(() => _selectedVenueId = id),
+                      ),
+
+                      // Selected venue status indicator
+                      if (selectedVenue != null) ...[
+                        const SizedBox(height: 14),
+                        _buildVenueStatusIndicator(
+                          selectedVenue,
+                          isSelectedLocked,
+                        ),
+                      ],
+
+                      const SizedBox(height: 16),
+
+                      // Action buttons
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: (selectedVenue == null ||
+                                      isSelectedLocked ||
+                                      _isVenueProcessing)
+                                  ? null
+                                  : () => _lockdownVenue(selectedVenue),
+                              icon: _isVenueProcessing
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 18,
+                                    ),
+                              label: const Text(
+                                'LOCK DOWN',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.warning,
+                                foregroundColor: AppColors.white,
+                                disabledBackgroundColor:
+                                    AppColors.warning.withValues(alpha: 0.3),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: (selectedVenue == null ||
+                                      !isSelectedLocked ||
+                                      _isVenueProcessing)
+                                  ? null
+                                  : () => _unlockVenue(selectedVenue),
+                              icon: const Icon(
+                                Icons.lock_open_rounded,
+                                size: 18,
+                              ),
+                              label: const Text(
+                                'Unlock Venue',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.success,
+                                side: BorderSide(
+                                  color: selectedVenue != null &&
+                                          isSelectedLocked
+                                      ? AppColors.success
+                                      : AppColors.success
+                                          .withValues(alpha: 0.3),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Active lockdowns list
+                if (locked.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _buildActiveLockdownsList(context, locked),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
   }
 
-  // ── God Mode card ──────────────────────────────────────────────────────────
+  Widget _buildVenueStatusIndicator(VenueModel venue, bool isLocked) {
+    final color = isLocked ? AppColors.warning : AppColors.success;
+    final icon = isLocked
+        ? Icons.construction_rounded
+        : Icons.check_circle_outline_rounded;
+    final label =
+        isLocked ? 'Under Maintenance/Lockdown' : 'Active & Available';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 16),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              venue.displayName,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: color,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveLockdownsList(
+    BuildContext context,
+    List<VenueModel> locked,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.warning,
+                size: 14,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Active Lockdowns',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.warning,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 22,
+              height: 22,
+              decoration: const BoxDecoration(
+                color: AppColors.warning,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '${locked.length}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...locked.map((venue) => _buildLockedVenueRow(context, venue)),
+      ],
+    );
+  }
+
+  Widget _buildLockedVenueRow(BuildContext context, VenueModel venue) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.warning.withValues(alpha: 0.2),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.construction_rounded,
+              color: AppColors.warning,
+              size: 16,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  venue.name,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (venue.locationInfo.isNotEmpty)
+                  Text(
+                    venue.locationInfo,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.5),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _isVenueProcessing
+                ? null
+                : () => _unlockVenue(venue),
+            icon: const Icon(Icons.lock_open_rounded, size: 15),
+            label: const Text(
+              'Unlock',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.success,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // God Mode — Identity Trace
+  // ============================================================
 
   // Design tokens for the restricted section
   static const _kDarkBg = Color(0xFF0F172A);     // slate-900
@@ -527,7 +1108,8 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
               color: _kBadgeRed.withValues(alpha: 0.1),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(14)),
               border: Border(
                 bottom: BorderSide(
                   color: _kBadgeRed.withValues(alpha: 0.25),
@@ -774,7 +1356,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: Row(
@@ -807,12 +1388,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
               ],
             ),
           ),
-          Divider(
-            height: 1,
-            color: _kRevealText.withValues(alpha: 0.12),
-          ),
-
-          // Data rows
+          Divider(height: 1, color: _kRevealText.withValues(alpha: 0.12)),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -862,6 +1438,10 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       ),
     );
   }
+
+  // ============================================================
+  // Helpers
+  // ============================================================
 
   String _formatTime(DateTime dt) {
     final diff = DateTime.now().difference(dt);

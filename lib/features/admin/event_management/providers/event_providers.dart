@@ -11,6 +11,7 @@ import '../../../../core/models/event_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../edge/venue_engine/event_with_conflict.dart';
 import '../../../../edge/venue_engine/venue_engine.dart';
+import '../../dashboard/providers/venue_lockdown_providers.dart';
 import '../services/event_management_service.dart';
 
 // ============================================================
@@ -44,17 +45,33 @@ final approvedEventsProvider = FutureProvider<List<EventModel>>((ref) async {
 // ============================================================
 
 /// Fetches pending events (with club name) and runs each through the
-/// [ConflictEngine] against all approved events.
+/// [ConflictEngine] against all approved events and locked venue IDs.
 ///
 /// Returns [List<EventWithConflict>] so the UI can display conflict badges
 /// without knowing how conflicts are calculated.
+///
+/// Lockdown check runs first: if a pending event's venue is under maintenance,
+/// [EventWithConflict.isVenueLocked] will be true regardless of scheduling.
 final pendingEventsWithConflictsProvider =
     FutureProvider<List<EventWithConflict>>((ref) async {
       final pending = await ref.watch(pendingEventsProvider.future);
       final approved = await ref.watch(approvedEventsProvider.future);
 
+      // Fetch all venues to build locked-ID set and name map.
+      // Watching this ensures the provider re-runs whenever a venue is
+      // locked or unlocked from the Safety Center.
+      final allVenues = await ref.watch(allVenuesProvider.future);
+      final lockedVenueIds =
+          allVenues.where((v) => !v.isAvailable).map((v) => v.id).toSet();
+      final venueNames = {for (final v in allVenues) v.id: v.displayName};
+
       return pending.map((event) {
-        final result = ConflictEngine.checkConflict(event, approved);
+        final result = ConflictEngine.checkConflict(
+          event,
+          approved,
+          lockedVenueIds: lockedVenueIds,
+          venueNames: venueNames,
+        );
         return EventWithConflict(event: event, conflictResult: result);
       }).toList();
     });

@@ -178,6 +178,7 @@ class EventCard extends StatelessWidget {
                       hasConflict: eventWithConflict.hasConflict,
                       message: eventWithConflict.conflictMessage,
                       isBufferConflict: eventWithConflict.isBufferConflict,
+                      isVenueLocked: eventWithConflict.isVenueLocked,
                     ),
 
                     const SizedBox(height: 24),
