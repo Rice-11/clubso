@@ -2,6 +2,9 @@
 ///
 /// Admin dashboard screen for managing emergency lockdowns (campus-wide and
 /// per-venue). Only accessible to Super Admin role.
+///
+/// NOTE: "God Mode" (Identity Trace) has been migrated to the
+/// LiveCampusFeedScreen as a per-post action. See ModeratorPostCard.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,7 +16,6 @@ import '../../../../core/services/governance_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../mobile/event/models/venue_model.dart';
 import '../providers/venue_lockdown_providers.dart';
-import '../services/identity_reveal_service.dart';
 
 /// Safety center with emergency lockdown toggle and granular venue control.
 class SafetyCenterScreen extends ConsumerStatefulWidget {
@@ -32,16 +34,9 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
   String? _selectedVenueId;
   bool _isVenueProcessing = false;
 
-  // ── God Mode — Identity Trace state ─────────────────────────────────────
-  final _entityIdController = TextEditingController();
-  bool _isRevealing = false;
-  RevealedIdentity? _revealedIdentity;
-  String? _revealError;
-
   @override
   void dispose() {
     _reasonController.dispose();
-    _entityIdController.dispose();
     super.dispose();
   }
 
@@ -263,33 +258,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
   }
 
   // ============================================================
-  // God Mode — Identity Trace
-  // ============================================================
-
-  Future<void> _handleReveal() async {
-    final entityId = _entityIdController.text.trim();
-    if (entityId.isEmpty) return;
-
-    setState(() {
-      _isRevealing = true;
-      _revealedIdentity = null;
-      _revealError = null;
-    });
-
-    try {
-      final identity =
-          await IdentityRevealService.instance.revealIdentity(entityId);
-      if (!mounted) return;
-      setState(() => _revealedIdentity = identity);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _revealError = e.toString());
-    } finally {
-      if (mounted) setState(() => _isRevealing = false);
-    }
-  }
-
-  // ============================================================
   // Build
   // ============================================================
 
@@ -341,11 +309,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
 
           // ── Granular Venue Lockdown ──────────────────
           _buildGranularLockdownSection(context),
-
-          const SizedBox(height: 32),
-
-          // ── God Mode — Identity Trace ─────────────
-          _buildGodModeSection(context),
 
           const SizedBox(height: 24),
         ],
@@ -679,9 +642,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             ),
           ),
           data: (venues) {
-            final locked =
-                venues.where((v) => !v.isAvailable).toList();
-            // Re-derive selected venue from fresh list on each rebuild.
+            final locked = venues.where((v) => !v.isAvailable).toList();
             final selectedVenue = _selectedVenueId == null
                 ? null
                 : venues.cast<VenueModel?>().firstWhere(
@@ -723,8 +684,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           filled: true,
-                          fillColor:
-                              Theme.of(context).colorScheme.surface,
+                          fillColor: Theme.of(context).colorScheme.surface,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 14,
@@ -777,7 +737,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                             setState(() => _selectedVenueId = id),
                       ),
 
-                      // Selected venue status indicator
                       if (selectedVenue != null) ...[
                         const SizedBox(height: 14),
                         _buildVenueStatusIndicator(
@@ -920,8 +879,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             ),
           ),
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(5),
@@ -1050,9 +1008,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             ),
           ),
           TextButton.icon(
-            onPressed: _isVenueProcessing
-                ? null
-                : () => _unlockVenue(venue),
+            onPressed: _isVenueProcessing ? null : () => _unlockVenue(venue),
             icon: const Icon(Icons.lock_open_rounded, size: 15),
             label: const Text(
               'Unlock',
@@ -1060,378 +1016,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             ),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.success,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // God Mode — Identity Trace
-  // ============================================================
-
-  // Design tokens for the restricted section
-  static const _kDarkBg = Color(0xFF0F172A);     // slate-900
-  static const _kDarkCard = Color(0xFF1E293B);   // slate-800
-  static const _kDarkBorder = Color(0xFF7F1D1D); // red-900
-  static const _kBadgeRed = Color(0xFFDC2626);   // red-600
-  static const _kRevealBg = Color(0xFF052E16);   // emerald-950
-  static const _kRevealText = Color(0xFF4ADE80); // green-400
-  static const _kRevealLabel = Color(0xFF6EE7B7); // emerald-300
-
-  Widget _buildGodModeSection(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: _kDarkBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _kDarkBorder, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: _kBadgeRed.withValues(alpha: 0.12),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Restricted header ─────────────────────────────────────────────
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            decoration: BoxDecoration(
-              color: _kBadgeRed.withValues(alpha: 0.1),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(
-                bottom: BorderSide(
-                  color: _kBadgeRed.withValues(alpha: 0.25),
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: _kBadgeRed.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.policy_rounded,
-                    color: _kBadgeRed,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Text(
-                            'GOD MODE — IDENTITY TRACE',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: _kBadgeRed,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _kBadgeRed,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              'RESTRICTED',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.white,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Super Admin only. Every lookup is permanently logged.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.white.withValues(alpha: 0.45),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── Body ─────────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Enter the UUID of a post or event to reveal the underlying '
-                  'student identity. The action is immutable — the audit trail '
-                  'cannot be deleted.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.white.withValues(alpha: 0.55),
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // Input + button row
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _entityIdController,
-                        style: const TextStyle(
-                          color: AppColors.white,
-                          fontSize: 13,
-                          fontFamily: 'monospace',
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
-                          hintStyle: TextStyle(
-                            color: AppColors.white.withValues(alpha: 0.25),
-                            fontSize: 13,
-                            fontFamily: 'monospace',
-                          ),
-                          prefixIcon: Icon(
-                            Icons.fingerprint_rounded,
-                            color: AppColors.white.withValues(alpha: 0.4),
-                            size: 20,
-                          ),
-                          filled: true,
-                          fillColor: _kDarkCard,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(
-                              color: AppColors.white.withValues(alpha: 0.1),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(
-                              color: AppColors.white.withValues(alpha: 0.1),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: _kBadgeRed,
-                              width: 2,
-                            ),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
-                          ),
-                        ),
-                        onSubmitted: (_) => _handleReveal(),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      height: 50,
-                      child: FilledButton.icon(
-                        onPressed: _isRevealing ? null : _handleReveal,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _kBadgeRed,
-                          foregroundColor: AppColors.white,
-                          disabledBackgroundColor:
-                              _kBadgeRed.withValues(alpha: 0.35),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                        icon: _isRevealing
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.white,
-                                ),
-                              )
-                            : const Icon(Icons.search_rounded, size: 18),
-                        label: Text(
-                          _isRevealing ? 'TRACING...' : 'TRACE IDENTITY',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Error state
-                if (_revealError != null) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: _kBadgeRed.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: _kBadgeRed.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline_rounded,
-                          color: _kBadgeRed,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _revealError!,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: _kBadgeRed,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                // Result card
-                if (_revealedIdentity != null) ...[
-                  const SizedBox(height: 14),
-                  _buildRevealResultCard(_revealedIdentity!),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRevealResultCard(RevealedIdentity identity) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: _kRevealBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: _kRevealText.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.lock_open_rounded,
-                  color: _kRevealText,
-                  size: 15,
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'IDENTITY RESOLVED',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: _kRevealText,
-                    letterSpacing: 0.7,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  identity.sourceTable.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: _kRevealText.withValues(alpha: 0.55),
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: _kRevealText.withValues(alpha: 0.12)),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                _buildDataRow('Full Name', identity.fullName),
-                _buildDataRow('Email', identity.email),
-                _buildDataRow('Student ID', identity.studentId),
-                _buildDataRow('Creator UUID', identity.creatorId),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDataRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 100,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: _kRevealLabel.withValues(alpha: 0.7),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 12,
-                color: _kRevealText,
-                fontWeight: FontWeight.w600,
-                fontFamily: 'monospace',
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
           ),
         ],
