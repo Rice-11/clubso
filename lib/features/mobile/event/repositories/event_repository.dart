@@ -651,6 +651,8 @@ class EventRepository {
     int? capacity,
     bool requiresCheckIn = true,
     DateTime? registrationDeadline,
+    String? categoryName,
+    String? agenda,
   }) async {
     try {
       final data = await _client
@@ -674,6 +676,9 @@ class EventRepository {
             if (registrationDeadline != null)
               'registration_deadline':
                   registrationDeadline.toUtc().toIso8601String(),
+            if (categoryName != null && categoryName.isNotEmpty)
+              'category_name': categoryName,
+            if (agenda != null && agenda.isNotEmpty) 'agenda': agenda,
           })
           .select()
           .single();

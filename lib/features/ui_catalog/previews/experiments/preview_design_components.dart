@@ -18,9 +18,21 @@ class PreviewDesignComponents extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Design Components'),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        title: Text(
+          'Design Components',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: AppColors.black,
+          ),
+        ),
+        backgroundColor: AppColors.white,
+        foregroundColor: AppColors.black,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.grey),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -63,8 +75,8 @@ class _SectionTitle extends StatelessWidget {
             title.toUpperCase(),
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              color: Colors.deepPurple,
+              letterSpacing: 1.0,
+              color: AppColors.black,
             ),
           ),
           if (subtitle != null) ...[

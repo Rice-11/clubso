@@ -10,7 +10,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/profile_provider.dart';
-import '../repositories/profile_repository.dart';
 
 // ── Predefined options ────────────────────────────────────────────────────────
 
@@ -130,20 +129,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
     if (file == null) return;
 
-    final profile = ref.read(profileProvider).profile;
-    if (profile == null) return;
-
     setState(() => _isUploadingAvatar = true);
     try {
-      await ProfileRepository.instance.uploadAvatar(
-        profileId: profile.profileId,
-        file: File(file.path),
-      );
-      await ref.read(profileProvider.notifier).loadMyProfile();
-    } catch (e) {
-      if (mounted) AppToast.showError(context, 'Upload failed: $e');
+      final ok = await ref
+          .read(profileProvider.notifier)
+          .uploadAvatar(file: File(file.path));
+      if (!ok && mounted) {
+        AppToast.showError(context, 'Upload failed. Please try again.');
+      }
     } finally {
-      setState(() => _isUploadingAvatar = false);
+      if (mounted) setState(() => _isUploadingAvatar = false);
     }
   }
 

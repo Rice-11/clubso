@@ -54,19 +54,8 @@ const _kInterests = [
 const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
 
-/// TAR UMT faculty list (used when the registered university is TAR UMT).
-/// Shown as a picker so the user selects rather than free-types.
-const _kFaculties = [
-  'Faculty of Accountancy, Finance and Business',
-  'Faculty of Applied Sciences and Computing',
-  'Faculty of Built Environment',
-  'Faculty of Communication and Creative Industries',
-  'Faculty of Engineering and Technology',
-  'Faculty of Liberal Arts and Social Sciences',
-  'Faculty of Pharmacy and Health Sciences',
-  'Centre for Extension and Continuing Education',
-  'Preparatory Centre for Science and Technology',
-];
+// Faculty list is fetched dynamically from the universities table after the
+// email domain is validated — see _onEmailNext(). No hardcoded list here.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Step enum
@@ -110,6 +99,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   List<String> _interests = const [];
   String? _universityId;
 
+  /// Faculty options fetched from the universities table after domain validation.
+  /// Empty when the university has no faculty data — falls back to free-text.
+  List<String> _faculties = const [];
+
   // Text controllers
   final _emailCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
@@ -118,6 +111,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  final _facultyCtrl = TextEditingController(); // used when university has no faculty list
   final _programmeCtrl = TextEditingController();
   final _studentIdCtrl = TextEditingController();
 
@@ -147,6 +141,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
+    _facultyCtrl.dispose();
     _programmeCtrl.dispose();
     _studentIdCtrl.dispose();
     super.dispose();
@@ -208,6 +203,18 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         return;
       }
       _universityId = row['id'] as String;
+
+      // 2. Fetch the faculty list for this university from the faculty table.
+      //    Empty result is valid — the academic step falls back to free-text.
+      final facultyRows = await SupabaseService.client
+          .from(Tables.faculty)
+          .select('name')
+          .eq('university_id', _universityId!)
+          .order('name');
+      if (!mounted) return;
+      _faculties = (facultyRows as List<dynamic>)
+          .map((r) => (r as Map<String, dynamic>)['name'] as String)
+          .toList();
       _email = email;
 
       // 2. Check if this email already has an auth account.
@@ -332,6 +339,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   void _onAcademicNext() {
     _programme = _programmeCtrl.text.trim();
+    // When no faculty picker list exists, read from the free-text controller.
+    if (_faculties.isEmpty) _faculty = _facultyCtrl.text.trim();
     if (_academicYear.isEmpty ||
         _semester.isEmpty ||
         _faculty.isEmpty ||
@@ -657,16 +666,26 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        _DropdownField(
-          hint: 'Faculty',
-          value: _faculty,
-          onTap: () => _showPicker(
-            'Faculty',
-            _kFaculties,
-            _faculty,
-            (v) => setState(() => _faculty = v),
+        // Show a picker when the university has a faculty list, otherwise
+        // fall back to a free-text field (handles universities without data).
+        if (_faculties.isNotEmpty)
+          _DropdownField(
+            hint: 'Faculty',
+            value: _faculty,
+            onTap: () => _showPicker(
+              'Faculty',
+              _faculties,
+              _faculty,
+              (v) => setState(() => _faculty = v),
+            ),
+          )
+        else
+          _RegField(
+            controller: _facultyCtrl,
+            hint: 'Faculty',
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
           ),
-        ),
         const SizedBox(height: 12),
         _RegField(
           controller: _programmeCtrl,

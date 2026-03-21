@@ -81,13 +81,18 @@ flutter:
   fonts:
     - family: Pretendard
       fonts:
-        # PERF: Pruned from 9 variants (~14.5 MB) → 3 essential variants (~4.8 MB).
-        # Flutter synthesizes missing weights (Thin, Light, SemiBold, ExtraBold, Black)
-        # automatically at runtime. No visual regression expected.
+        - asset: font/Pretendard-Thin.otf
+          weight: 100
+        - asset: font/Pretendard-ExtraLight.otf
+          weight: 200
+        - asset: font/Pretendard-Light.otf
+          weight: 300
         - asset: font/Pretendard-Regular.otf
           weight: 400
         - asset: font/Pretendard-Medium.otf
           weight: 500
+        - asset: font/Pretendard-SemiBold.otf
+          weight: 600
         - asset: font/Pretendard-Bold.otf
           weight: 700
         - asset: font/Pretendard-ExtraBold.otf

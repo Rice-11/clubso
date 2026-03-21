@@ -1,6 +1,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,80 +131,118 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       onPressed: () => context.pushNamed(RouteNames.notifications),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: _buildTitle(
-          feedLabels,
-          hasQuickActionsPage: hasQuickActionsPage,
-          leaderOffset: leaderOffset,
-        ),
-        centerTitle: true,
-        actions: [bellButton],
+    final statusBarHeight = MediaQuery.of(context).padding.top;
+
+    final glassHeader = _GlassHeaderPill(
+      title: _buildTitle(
+        feedLabels,
+        hasQuickActionsPage: hasQuickActionsPage,
+        leaderOffset: leaderOffset,
       ),
-      body: (_pageController == null || activeMemberships.isEmpty)
-          ? _AllFeedBody(
-              universityId: _universityId,
-              memberClubIds: memberClubIds,
-              state: state,
-              scrollController: _scrollController,
-            )
-          : PageView(
-              controller: _pageController!,
-              // Only commit to a page change when the horizontal fling is
-              // deliberate (high velocity). Low-velocity horizontal drift
-              // (e.g. an accidental component while scrolling the wheel)
-              // springs back to the current page instead of navigating.
-              physics: _StrongSwipePagePhysics(lock: _pageLock),
-              onPageChanged: (index) => setState(() {
-                _prevPageIndex = _currentPageIndex;
-                _currentPageIndex = index;
-              }),
-              children: [
-                // Quick Actions is the leftmost page for leaders.
-                // Swiping left from here reaches Main Feed naturally.
-                if (hasQuickActionsPage)
-                  LeaderQuickActionsPage(
-                    clubId: leaderClub.clubId,
-                    onVerticalScrollStart: () {
-                      // Lock fires in phase 1 (Listener). The drag recognizer
-                      // runs in phase 2 and reads lock.locked — already true —
-                      // so applyPhysicsToUserOffset returns 0. No frame delay.
-                      _pageLock.locked = true;
-                      // After ~300 ms of vertical scrolling, proactively snap
-                      // back any displacement that built up before the lock.
-                      _pageSnapTimer ??= Timer(
-                        const Duration(milliseconds: 300),
-                        () {
-                          if (mounted) {
-                            _pageController?.jumpToPage(_currentPageIndex);
-                          }
-                          _pageSnapTimer = null;
-                        },
-                      );
-                    },
-                    onVerticalScrollEnd: () {
-                      _pageLock.locked = false;
-                      _pageSnapTimer?.cancel();
-                      _pageSnapTimer = null;
-                    },
-                  ),
+      action: bellButton,
+    );
 
-                _AllFeedBody(
-                  universityId: _universityId,
-                  memberClubIds: memberClubIds,
-                  state: state,
-                  scrollController: _scrollController,
+    final body = (_pageController == null || activeMemberships.isEmpty)
+        ? _AllFeedBody(
+            universityId: _universityId,
+            memberClubIds: memberClubIds,
+            state: state,
+            scrollController: _scrollController,
+          )
+        : PageView(
+            controller: _pageController!,
+            // Only commit to a page change when the horizontal fling is
+            // deliberate (high velocity). Low-velocity horizontal drift
+            // (e.g. an accidental component while scrolling the wheel)
+            // springs back to the current page instead of navigating.
+            physics: _StrongSwipePagePhysics(lock: _pageLock),
+            onPageChanged: (index) => setState(() {
+              _prevPageIndex = _currentPageIndex;
+              _currentPageIndex = index;
+            }),
+            children: [
+              // Quick Actions is the leftmost page for leaders.
+              // Swiping left from here reaches Main Feed naturally.
+              if (hasQuickActionsPage)
+                LeaderQuickActionsPage(
+                  clubId: leaderClub.clubId,
+                  onVerticalScrollStart: () {
+                    // Lock fires in phase 1 (Listener). The drag recognizer
+                    // runs in phase 2 and reads lock.locked — already true —
+                    // so applyPhysicsToUserOffset returns 0. No frame delay.
+                    _pageLock.locked = true;
+                    // After ~300 ms of vertical scrolling, proactively snap
+                    // back any displacement that built up before the lock.
+                    _pageSnapTimer ??= Timer(
+                      const Duration(milliseconds: 300),
+                      () {
+                        if (mounted) {
+                          _pageController?.jumpToPage(_currentPageIndex);
+                        }
+                        _pageSnapTimer = null;
+                      },
+                    );
+                  },
+                  onVerticalScrollEnd: () {
+                    _pageLock.locked = false;
+                    _pageSnapTimer?.cancel();
+                    _pageSnapTimer = null;
+                  },
                 ),
 
-                ...activeMemberships.map(
-                  (m) => _ClubFeedTab(
-                    clubId: m.clubId,
-                    isMember: true,
-                    isManager: m.role.canManageClub,
-                  ),
+              _AllFeedBody(
+                universityId: _universityId,
+                memberClubIds: memberClubIds,
+                state: state,
+                scrollController: _scrollController,
+              ),
+
+              ...activeMemberships.map(
+                (m) => _ClubFeedTab(
+                  clubId: m.clubId,
+                  isMember: true,
+                  isManager: m.role.canManageClub,
                 ),
-              ],
-            ),
+              ),
+            ],
+          );
+
+    // Gradient scrim that fades the scaffold background colour over the status
+    // bar area so system indicators (time, battery, wifi) stay legible even
+    // when a post image scrolls directly behind them.
+    final scrimColor = Theme.of(context).scaffoldBackgroundColor;
+    final statusBarScrim = IgnorePointer(
+      child: Container(
+        height: statusBarHeight + _kHeaderTopGap,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              scrimColor,
+              scrimColor.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          body,
+          Positioned(
+            top: statusBarHeight + _kHeaderTopGap,
+            left: _kHeaderPillMargin,
+            right: _kHeaderPillMargin,
+            child: glassHeader,
+          ),
+          // Scrim sits above pill in z-order but fades to transparent exactly
+          // where the pill begins, so the pill is unaffected visually.
+          Positioned(top: 0, left: 0, right: 0, child: statusBarScrim),
+        ],
+      ),
     );
   }
 
@@ -216,6 +255,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }) {
     final safeIndex = _currentPageIndex.clamp(0, labels.length - 1);
     final hasMultiple = labels.length > 1;
+    final goingForward = _currentPageIndex >= _prevPageIndex;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -226,38 +266,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 leaderOffset: leaderOffset,
               )
           : null,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 280),
-        layoutBuilder: (currentChild, previousChildren) => Stack(
-          alignment: Alignment.center,
-          children: [
-            ...previousChildren,
-            if (currentChild != null) currentChild,
-          ],
-        ),
-        transitionBuilder: (child, animation) {
-          final goingForward = _currentPageIndex >= _prevPageIndex;
-          final isIncoming = child.key == ValueKey(safeIndex);
-          return ClipRect(
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: isIncoming
-                    ? Offset(goingForward ? 1.0 : -1.0, 0)
-                    : Offset(goingForward ? -1.0 : 1.0, 0),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            ),
-          );
-        },
-        child: _FeedTitleContent(
-          key: ValueKey(safeIndex),
-          label: labels[safeIndex],
-          showArrow: hasMultiple,
-        ),
+      child: _AnimatedFeedLabel(
+        label: labels[safeIndex],
+        goingForward: goingForward,
       ),
     );
   }
@@ -323,28 +334,173 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 }
 
-// ── Title content widget ──────────────────────────────────────────────────
+// ── Push-slide title animation ────────────────────────────────────────────
+//
+// Old label slides out in the swipe direction; new label slides in from the
+// opposite side — both move together on a single invisible rail so they
+// never overlap. No arrow shown; tap still opens the feed picker.
 
-class _FeedTitleContent extends StatelessWidget {
-  const _FeedTitleContent({
-    super.key,
+class _AnimatedFeedLabel extends StatefulWidget {
+  const _AnimatedFeedLabel({
     required this.label,
-    required this.showArrow,
+    required this.goingForward,
   });
 
   final String label;
-  final bool showArrow;
+  final bool goingForward;
+
+  @override
+  State<_AnimatedFeedLabel> createState() => _AnimatedFeedLabelState();
+}
+
+class _AnimatedFeedLabelState extends State<_AnimatedFeedLabel>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late String _from;
+  late String _to;
+  late bool _goingForward;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = widget.label;
+    _to = widget.label;
+    _goingForward = widget.goingForward;
+    _ctrl = AnimationController(
+      duration: const Duration(milliseconds: 260),
+      vsync: this,
+    )..value = 1.0; // start in completed state
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedFeedLabel old) {
+    super.didUpdateWidget(old);
+    if (old.label != widget.label) {
+      _from = old.label;
+      _to = widget.label;
+      _goingForward = widget.goingForward;
+      _ctrl.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (!showArrow) return Text(label);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.arrow_downward_rounded, size: 16),
-        const SizedBox(width: 6),
-        Text(label),
-      ],
+    final style = Theme.of(context)
+        .textTheme
+        .titleMedium
+        ?.copyWith(fontWeight: FontWeight.w600);
+
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) {
+        final t = Curves.easeOutCubic.transform(_ctrl.value);
+        final dir = _goingForward ? 1.0 : -1.0;
+        final animating = t < 1.0;
+
+        return ClipRect(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              return SizedBox(
+                width: w,
+                // Let text drive the height naturally; Stack is non-clipping
+                // here because ClipRect above handles the horizontal bounds.
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Outgoing: slides from center → off-screen in swipe dir
+                    if (animating)
+                      Transform.translate(
+                        offset: Offset(-w * dir * t, 0),
+                        child: Text(_from, style: style, maxLines: 1),
+                      ),
+                    // Incoming: slides from off-screen → center
+                    Transform.translate(
+                      offset: animating
+                          ? Offset(w * dir * (1 - t), 0)
+                          : Offset.zero,
+                      child: Text(_to, style: style, maxLines: 1),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ── Glass header pill (mirrors _GlassNavPill) ─────────────────────────────
+//
+// Floats below the status bar with the same 28 px side margins as the nav
+// pill, the same backdrop blur, and the same border — making top and bottom
+// bars a matched pair.
+
+const _kHeaderPillHeight = 52.0;
+const _kHeaderPillMargin = 28.0; // horizontal margin — same as nav pill
+const _kHeaderTopGap = 10.0; // gap between status-bar bottom and pill
+
+/// Returns the total top inset that list content should use so the first
+/// item rests just below the floating pill.
+double _headerContentInset(BuildContext context) {
+  return MediaQuery.of(context).padding.top +
+      _kHeaderTopGap +
+      _kHeaderPillHeight +
+      _kHeaderTopGap;
+}
+
+class _GlassHeaderPill extends StatelessWidget {
+  const _GlassHeaderPill({required this.title, required this.action});
+
+  final Widget title;
+  final Widget action; // bell button
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Identical colour logic to _GlassNavPill:
+    //   bright BG → white bar, dark icons
+    //   dark BG   → grey bar, white icons
+    final barColor = isDark
+        ? const Color(0xFF9E9E9E).withValues(alpha: 0.40)
+        : Colors.white.withValues(alpha: 0.72);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.35)
+        : Colors.black.withValues(alpha: 0.08);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(100),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          height: _kHeaderPillHeight,
+          decoration: BoxDecoration(
+            color: barColor,
+            borderRadius: BorderRadius.circular(100),
+            border: Border.all(color: borderColor, width: 0.8),
+          ),
+          // Balanced Row: equal-width spacer on the left mirrors the action
+          // button on the right so the title is always truly centred and the
+          // LayoutBuilder inside _AnimatedFeedLabel gets a bounded max-width.
+          child: Row(
+            children: [
+              const SizedBox(width: 48), // mirrors IconButton default width
+              Expanded(child: Center(child: title)),
+              SizedBox(width: 48, child: Center(child: action)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -366,33 +522,57 @@ class _AllFeedBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final topPad = _headerContentInset(context);
     return RefreshIndicator(
       color: AppColors.brand,
+      displacement: topPad + 16,
       onRefresh: () => ref
           .read(feedProvider.notifier)
           .load(universityId, memberClubIds: memberClubIds),
       child: state.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : state.posts.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.article_outlined, size: 64, color: AppColors.grey),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No posts yet',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyLarge
-                        ?.copyWith(color: AppColors.greyDark),
+          ? CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.only(top: topPad),
+                  sliver: const SliverFillRemaining(
+                    child: Center(child: CircularProgressIndicator()),
                   ),
-                ],
-              ),
+                ),
+              ],
+            )
+          : state.posts.isEmpty
+          ? CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.only(top: topPad),
+                  sliver: SliverFillRemaining(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.article_outlined,
+                            size: 64,
+                            color: AppColors.grey,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No posts yet',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyLarge
+                                ?.copyWith(color: AppColors.greyDark),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             )
           : ListView.builder(
               controller: scrollController,
-              padding: EdgeInsets.zero,
+              padding: EdgeInsets.only(top: topPad, bottom: 120),
               itemCount: state.posts.length + (state.isLoadingMore ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index == state.posts.length) {
@@ -504,45 +684,75 @@ class _ClubFeedTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final topPad = _headerContentInset(context);
     final postsAsync = ref.watch(clubFeedProvider((clubId, isMember)));
 
     return postsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Text(
-          'Failed to load posts',
-          style: Theme.of(context)
-              .textTheme
-              .bodyLarge
-              ?.copyWith(color: AppColors.greyDark),
-        ),
+      loading: () => CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.only(top: topPad),
+            sliver: const SliverFillRemaining(
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+        ],
+      ),
+      error: (e, _) => CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.only(top: topPad),
+            sliver: SliverFillRemaining(
+              child: Center(
+                child: Text(
+                  'Failed to load posts',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyLarge
+                      ?.copyWith(color: AppColors.greyDark),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       data: (posts) => RefreshIndicator(
         color: AppColors.brand,
+        displacement: topPad + 16,
         onRefresh: () =>
             ref.refresh(clubFeedProvider((clubId, isMember)).future),
         child: posts.isEmpty
-            ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.article_outlined,
-                      size: 64,
-                      color: AppColors.grey,
+            ? CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.only(top: topPad),
+                    sliver: SliverFillRemaining(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.article_outlined,
+                              size: 64,
+                              color: AppColors.grey,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No posts yet',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(color: AppColors.greyDark),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No posts yet',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: AppColors.greyDark,
-                          ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               )
             : ListView.builder(
-                padding: EdgeInsets.zero,
+                padding: EdgeInsets.only(top: topPad, bottom: 120),
                 itemCount: posts.length,
                 itemBuilder: (context, index) => PostCard(
                   post: posts[index],

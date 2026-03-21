@@ -76,6 +76,20 @@ import 'previews/timetable/preview_timetable_sync.dart';
 
 // Previews — Experiments (design tuning)
 import 'previews/experiments/preview_design_components.dart';
+import 'previews/experiments/preview_gradient_backgrounds.dart';
+import 'previews/experiments/preview_pulse_loading_button.dart';
+
+// Previews — Overlays & Sheets
+import 'previews/overlays/preview_app_toast.dart';
+import 'previews/overlays/preview_application_detail_sheet.dart';
+import 'previews/overlays/preview_manage_member_sheet.dart';
+import 'previews/overlays/preview_comment_sheet.dart';
+import 'previews/overlays/preview_report_sheet.dart';
+import 'previews/overlays/preview_suspension_appeal_sheet.dart';
+import 'previews/overlays/preview_checkin_overlay.dart';
+
+// Previews — Timetable (new)
+import 'previews/timetable/preview_timetable_webview.dart';
 
 class UiCatalogScreen extends StatelessWidget {
   const UiCatalogScreen({super.key});
@@ -136,12 +150,22 @@ class UiCatalogScreen extends StatelessWidget {
           // ── Experiments ─────────────────────────────────────
           _CatalogSection(
             title: 'Experiments',
-            count: 1,
+            count: 3,
             items: [
               _CatalogItem(
                 title: 'Design Components',
                 route: 'UI design rulebook',
                 builder: () => const PreviewDesignComponents(),
+              ),
+              _CatalogItem(
+                title: 'Gradient Backgrounds',
+                route: 'animated mesh / blob / aurora options',
+                builder: () => const PreviewGradientBackgrounds(),
+              ),
+              _CatalogItem(
+                title: 'Pulse Loading Button',
+                route: 'interactive loading button widget',
+                builder: () => const PreviewPulseLoadingButton(),
               ),
             ],
           ),
@@ -422,6 +446,49 @@ class UiCatalogScreen extends StatelessWidget {
             ],
           ),
 
+          // ── Overlays & Sheets ────────────────────────────────
+          _CatalogSection(
+            title: 'Overlays & Sheets',
+            count: 7,
+            items: [
+              _CatalogItem(
+                title: 'App Toast System',
+                route: 'error · success · info pills',
+                builder: () => const PreviewAppToast(),
+              ),
+              _CatalogItem(
+                title: 'Application Detail Sheet',
+                route: 'leader reviews application',
+                builder: () => const PreviewApplicationDetailSheet(),
+              ),
+              _CatalogItem(
+                title: 'Manage Member Sheet',
+                route: 'role change · kick · suspend · ban',
+                builder: () => const PreviewManageMemberSheet(),
+              ),
+              _CatalogItem(
+                title: 'Comment Sheet',
+                route: 'post comments bottom sheet',
+                builder: () => const PreviewCommentSheet(),
+              ),
+              _CatalogItem(
+                title: 'Report Sheet',
+                route: 'report post or comment',
+                builder: () => const PreviewReportSheet(),
+              ),
+              _CatalogItem(
+                title: 'Suspension Appeal Sheet',
+                route: 'appeal club suspension',
+                builder: () => const PreviewSuspensionAppealSheet(),
+              ),
+              _CatalogItem(
+                title: 'Check-In Overlay',
+                route: 'digital ID scan success',
+                builder: () => const PreviewCheckinOverlay(),
+              ),
+            ],
+          ),
+
           // ── AI Assistant ────────────────────────────────────
           _CatalogSection(
             title: 'AI Assistant',
@@ -451,7 +518,7 @@ class UiCatalogScreen extends StatelessWidget {
           // ── Timetable ────────────────────────────────────────
           _CatalogSection(
             title: 'Timetable',
-            count: 2,
+            count: 3,
             items: [
               _CatalogItem(
                 title: 'My Timetable',
@@ -462,6 +529,11 @@ class UiCatalogScreen extends StatelessWidget {
                 title: 'Timetable Sync',
                 route: '/timetable/sync',
                 builder: () => const PreviewTimetableSync(),
+              ),
+              _CatalogItem(
+                title: 'Timetable Import (WebView)',
+                route: '/timetable/import',
+                builder: () => const PreviewTimetableWebView(),
               ),
             ],
           ),

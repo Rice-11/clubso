@@ -32,7 +32,7 @@ class MyEventsScreen extends ConsumerWidget {
     final registrationsAsync = ref.watch(myEventsProvider(profile.profileId));
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('My Events'),
@@ -44,6 +44,7 @@ class MyEventsScreen extends ConsumerWidget {
             unselectedLabelColor: AppColors.greyDark,
             tabs: [
               Tab(text: 'Upcoming'),
+              Tab(text: 'Waitlisted'),
               Tab(text: 'Ongoing'),
               Tab(text: 'Past'),
               Tab(text: 'Cancelled'),
@@ -61,9 +62,16 @@ class MyEventsScreen extends ConsumerWidget {
             ),
           ),
           data: (regs) {
-            // Upcoming: holds a seat, event hasn't started yet
+            // Upcoming: confirmed seat (registered), event hasn't started yet
             final upcoming = regs.where((r) {
-              if (!r.status.isActive) return false;
+              if (r.status != RegistrationStatus.registered) return false;
+              if (r.eventStatus == EventStatus.cancelled) return false;
+              return r.isEventUpcoming;
+            }).toList();
+
+            // Waitlisted: in queue, event not yet started/cancelled
+            final waitlisted = regs.where((r) {
+              if (r.status != RegistrationStatus.waitlisted) return false;
               if (r.eventStatus == EventStatus.cancelled) return false;
               return r.isEventUpcoming;
             }).toList();
@@ -102,6 +110,11 @@ class MyEventsScreen extends ConsumerWidget {
                   regs: upcoming,
                   emptyIcon: Icons.event_available,
                   emptyMessage: 'No upcoming events',
+                ),
+                _EventList(
+                  regs: waitlisted,
+                  emptyIcon: Icons.hourglass_top_outlined,
+                  emptyMessage: 'Not on any waitlists',
                 ),
                 _EventList(
                   regs: ongoing,

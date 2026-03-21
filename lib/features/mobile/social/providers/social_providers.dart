@@ -75,7 +75,8 @@ class FeedNotifier extends Notifier<FeedState> {
 
   /// Loads the first page of the feed for [universityId].
   ///
-  /// Pass [memberClubIds] so private posts from joined clubs are included.
+  /// Fetches club posts and university announcements in parallel, then merges
+  /// them — sticky/pinned items first, rest sorted newest-first.
   Future<void> load(
     String universityId, {
     List<String> memberClubIds = const [],
@@ -86,17 +87,34 @@ class FeedNotifier extends Notifier<FeedState> {
       memberClubIds: memberClubIds,
     );
     try {
-      final posts = await _repo.getFeed(
+      // Club posts are the primary feed — fetch them first.
+      final clubPosts = await _repo.getFeed(
         universityId: universityId,
         memberClubIds: memberClubIds,
         page: 0,
         pageSize: _pageSize,
       );
+
+      // Announcements are fail-open: if they fail for any reason (DB schema
+      // mismatch, RLS, etc.) the main feed still shows normally.
+      List<PostModel> announcements = [];
+      try {
+        announcements = await _repo.getUniversityAnnouncements();
+      } catch (_) {}
+
+      // Merge: sticky/pinned items float to the top, rest by created_at desc.
+      final merged = [...announcements, ...clubPosts];
+      merged.sort((a, b) {
+        if (a.isPinned && !b.isPinned) return -1;
+        if (!a.isPinned && b.isPinned) return 1;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+
       state = state.copyWith(
         isLoading: false,
-        posts: posts,
+        posts: merged,
         page: 0,
-        hasMore: posts.length == _pageSize,
+        hasMore: clubPosts.length == _pageSize,
       );
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);

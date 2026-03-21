@@ -5,13 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/router/route_names.dart';
+
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
 import '../models/club_membership_model.dart';
 import '../repositories/club_repository.dart';
-import '../../profile/repositories/profile_repository.dart';
 
 class ManageMemberSheet extends ConsumerStatefulWidget {
   const ManageMemberSheet({
@@ -45,13 +46,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
         membershipId: widget.membership.id,
         newRole: newRole,
       );
-      // Spec C5/C15: Presidents and VPs must have 2FA — enable it automatically.
-      if (newRole.isLeadership) {
-        await ProfileRepository.instance.set2FAEnabled(
-          profileId: widget.membership.profileId,
-          enabled: true,
-        );
-      }
       if (mounted) {
         AppToast.showSuccess(
           context,
@@ -234,17 +228,46 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(
-            widget.membership.memberName ?? 'Member',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text(
-            'Current role: ${current.displayName}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.greyDark,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.membership.memberName ?? 'Member',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Current role: ${current.displayName}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  context.pushNamed(
+                    RouteNames.publicProfile,
+                    pathParameters: {'id': widget.membership.profileId},
+                  );
+                },
+                icon: const Icon(Icons.person_outline, size: 16),
+                label: const Text('View Profile'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brand,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+              ),
+            ],
           ),
 
           // C13: Change Role — President only

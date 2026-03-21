@@ -250,6 +250,8 @@ class ClubRepository {
     String? reason,
     List<String>? skillTags,
     String? portfolioUrl,
+    String? commitmentLevel,
+    String? desiredRole,
   }) async {
     // Check club is active before accepting applications
     final club = await getClub(clubId);
@@ -329,6 +331,8 @@ class ClubRepository {
             'reason': reason,
             'skill_tags': skillTags,
             'portfolio_url': portfolioUrl,
+            'commitment_level': commitmentLevel,
+            'desired_role': desiredRole,
             'expires_at': expiresAt,
           })
           .select()
@@ -369,7 +373,8 @@ class ClubRepository {
           .from(Tables.clubApplication)
           .select('''
             *,
-            profile:profile!profile_id(id, full_name, avatar_url, email)
+            profile:profile!profile_id(id, full_name, avatar_url, email, interests),
+            student:student!student_id(student_id_number, faculty, program, academic_year, semester)
             ''')
           .eq('club_id', clubId)
           .eq('status', 'pending')

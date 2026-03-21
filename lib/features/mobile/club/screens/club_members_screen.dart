@@ -3,7 +3,9 @@ library;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../models/club_membership_model.dart';
 import '../providers/providers.dart';
@@ -174,6 +176,12 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                           itemBuilder: (_, i) {
                             final m = filtered[i];
                             return ListTile(
+                              onTap: m.profileId.isNotEmpty
+                                  ? () => context.pushNamed(
+                                        RouteNames.publicProfile,
+                                        pathParameters: {'id': m.profileId},
+                                      )
+                                  : null,
                               leading: CircleAvatar(
                                 radius: 20,
                                 backgroundColor: AppColors.brandLight,

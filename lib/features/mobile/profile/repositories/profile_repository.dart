@@ -159,6 +159,10 @@ class ProfileRepository {
 
   /// Uploads an avatar image for [profileId] and updates the profile row.
   ///
+  /// Uses a timestamp-based filename so every upload produces a unique URL,
+  /// which forces the CDN and image cache to fetch the new image immediately
+  /// instead of serving the stale cached version.
+  ///
   /// Returns the public URL of the uploaded image.
   Future<String> uploadAvatar({
     required String profileId,
@@ -176,12 +180,29 @@ class ProfileRepository {
     if (userId == null) throw const AuthException('Not authenticated');
 
     try {
+      // Delete all previous avatars for this user so old files don't accumulate.
+      try {
+        final existing = await SupabaseService.storage
+            .from(AppConstants.avatarsBucket)
+            .list(path: userId);
+        if (existing.isNotEmpty) {
+          final paths = existing.map((f) => '$userId/${f.name}').toList();
+          await SupabaseService.storage
+              .from(AppConstants.avatarsBucket)
+              .remove(paths);
+        }
+      } catch (_) {
+        // Non-fatal — proceed with upload even if cleanup fails.
+      }
+
+      // Timestamp filename guarantees a new URL on every upload, so the CDN
+      // and CachedNetworkImage both see a cache miss and fetch immediately.
       final ext = file.path.split('.').last.toLowerCase();
-      final path = '$userId/avatar.$ext';
+      final path = '$userId/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
       await SupabaseService.storage
           .from(AppConstants.avatarsBucket)
-          .upload(path, file, fileOptions: const FileOptions(upsert: true));
+          .upload(path, file);
 
       final url = SupabaseService.storage
           .from(AppConstants.avatarsBucket)
@@ -220,6 +241,45 @@ class ProfileRepository {
   }
 
   // ─────────────────────────────────────────
+  // Public profile data
+  // ─────────────────────────────────────────
+
+  /// Returns the active club memberships for [profileId] (public profile view).
+  Future<List<Map<String, dynamic>>> getPublicMemberships(
+    String profileId,
+  ) async {
+    try {
+      final data = await _client
+          .from(Tables.clubMemberships)
+          .select('role, joined_at, club:club(id, name, logo_url, category)')
+          .eq('profile_id', profileId)
+          .eq('status', 'active')
+          .order('joined_at');
+      return List<Map<String, dynamic>>.from(data as List);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns up to 5 events [profileId] has checked into, newest first.
+  Future<List<Map<String, dynamic>>> getPublicEvents(
+    String profileId,
+  ) async {
+    try {
+      final data = await _client
+          .from(Tables.eventRegistrations)
+          .select('checked_in_at, event:event(id, title, start_time, event_type)')
+          .eq('profile_id', profileId)
+          .not('checked_in_at', 'is', null)
+          .order('checked_in_at', ascending: false)
+          .limit(5);
+      return List<Map<String, dynamic>>.from(data as List);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  // ─────────────────────────────────────────
   // Change password
   // ─────────────────────────────────────────
 
@@ -234,6 +294,12 @@ class ProfileRepository {
   }) async {
     final email = _client.auth.currentUser?.email;
     if (email == null) throw const AuthException('Not authenticated');
+
+    if (newPassword == oldPassword) {
+      throw const ValidationException(
+        'New password must be different from your current password.',
+      );
+    }
 
     // Verify old password.
     try {

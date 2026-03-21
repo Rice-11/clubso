@@ -1,6 +1,8 @@
 /// Profile state management for CLUBSO mobile app.
 library;
 
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthState, AuthChangeEvent;
@@ -138,6 +140,33 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
+  /// Uploads a new avatar and immediately patches the local profile state.
+  ///
+  /// Does NOT call [loadMyProfile] after upload — the repository returns the
+  /// new URL directly and we patch only [avatarUrl] in state, so the avatar
+  /// updates instantly without an extra round-trip to the database.
+  Future<bool> uploadAvatar({required File file}) async {
+    final current = state.profile;
+    if (current == null) return false;
+
+    try {
+      final newUrl = await _repo.uploadAvatar(
+        profileId: current.profileId,
+        file: file,
+      );
+      state = state.copyWith(
+        profile: current.copyWith(avatarUrl: newUrl),
+      );
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(errorMessage: e.message);
+      return false;
+    } catch (_) {
+      state = state.copyWith(errorMessage: 'Avatar upload failed. Please try again.');
+      return false;
+    }
+  }
+
   /// Updates showcase badge selection.
   Future<bool> updateShowcaseBadges(List<String> badgeIds) async {
     final current = state.profile;
@@ -198,4 +227,16 @@ final publicProfileProvider = FutureProvider.family<UserProfileModel, String>((
   profileId,
 ) {
   return ProfileRepository.instance.getProfile(profileId);
+});
+
+/// Active club memberships for another student's public profile.
+final publicMembershipsProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, profileId) {
+  return ProfileRepository.instance.getPublicMemberships(profileId);
+});
+
+/// Recent attended events for another student's public profile.
+final publicEventsProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, profileId) {
+  return ProfileRepository.instance.getPublicEvents(profileId);
 });

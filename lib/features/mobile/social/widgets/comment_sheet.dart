@@ -3,8 +3,10 @@ library;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../profile/providers/profile_provider.dart';
@@ -278,25 +280,31 @@ class _CommentTile extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Avatar
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: AppColors.brandLight,
-            backgroundImage: comment.authorAvatarUrl != null
-                ? CachedNetworkImageProvider(comment.authorAvatarUrl!)
-                : null,
-            child: comment.authorAvatarUrl == null
-                ? Text(
-                    (comment.authorName?.isNotEmpty == true)
-                        ? comment.authorName![0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.brandDark,
-                    ),
-                  )
-                : null,
+          // Avatar — tap to view author's public profile
+          GestureDetector(
+            onTap: () => context.pushNamed(
+              RouteNames.publicProfile,
+              pathParameters: {'id': comment.authorId},
+            ),
+            child: CircleAvatar(
+              radius: 16,
+              backgroundColor: AppColors.brandLight,
+              backgroundImage: comment.authorAvatarUrl != null
+                  ? CachedNetworkImageProvider(comment.authorAvatarUrl!)
+                  : null,
+              child: comment.authorAvatarUrl == null
+                  ? Text(
+                      (comment.authorName?.isNotEmpty == true)
+                          ? comment.authorName![0].toUpperCase()
+                          : '?',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brandDark,
+                      ),
+                    )
+                  : null,
+            ),
           ),
           const SizedBox(width: 10),
 
@@ -307,10 +315,16 @@ class _CommentTile extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      comment.authorName ?? 'Anonymous',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    GestureDetector(
+                      onTap: () => context.pushNamed(
+                        RouteNames.publicProfile,
+                        pathParameters: {'id': comment.authorId},
+                      ),
+                      child: Text(
+                        comment.authorName ?? 'Anonymous',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),

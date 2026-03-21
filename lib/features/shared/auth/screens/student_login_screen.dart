@@ -2,8 +2,8 @@
 ///
 /// Spec rules:
 ///   C6  — 5 failed login attempts = 5-minute lockout.
-///   C5  — Presidents / VPs must have 2FA (enforced at settings; here we just
-///          honour the `is2FAEnabled` flag already set on the profile).
+///   C5  — 2FA is optional for all roles; login honours the `is2FAEnabled`
+///          flag on the profile.
 ///   C18 — Deactivated accounts: "Your account has been deactivated."
 library;
 

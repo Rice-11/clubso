@@ -380,6 +380,8 @@ class ClubApplyNotifier extends Notifier<ClubApplyState> {
     String? reason,
     List<String>? skillTags,
     String? portfolioUrl,
+    String? commitmentLevel,
+    String? desiredRole,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -401,6 +403,8 @@ class ClubApplyNotifier extends Notifier<ClubApplyState> {
         reason: reason,
         skillTags: skillTags,
         portfolioUrl: portfolioUrl,
+        commitmentLevel: commitmentLevel,
+        desiredRole: desiredRole,
       );
       state = state.copyWith(isLoading: false, isSuccess: true);
       return true;
