@@ -2,6 +2,8 @@
 ///
 /// Access from the login screen's debug icon. Each entry opens a
 /// static replica of the screen with hardcoded mock data.
+///
+/// Design: Vercel Geist-inspired — minimal, monochrome, typographic.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,10 +14,13 @@ import '../../core/theme/theme.dart';
 import 'previews/auth/preview_login.dart';
 import 'previews/auth/preview_forgot_password.dart';
 import 'previews/auth/preview_two_factor.dart';
+import 'previews/auth/preview_registration.dart';
+import 'previews/auth/preview_reset_password.dart';
+import 'previews/auth/preview_maintenance.dart';
+import 'previews/auth/preview_student_login.dart';
 
 // Previews — Feed / Social
 import 'previews/feed/preview_feed.dart';
-import 'previews/feed/preview_post_detail.dart';
 import 'previews/feed/preview_create_post.dart';
 import 'previews/feed/preview_poll_post.dart';
 
@@ -33,6 +38,8 @@ import 'previews/club/preview_my_clubs.dart';
 import 'previews/club/preview_my_applications.dart';
 import 'previews/club/preview_club_events.dart';
 import 'previews/club/preview_comment_moderation.dart';
+import 'previews/club/preview_club_directory.dart';
+import 'previews/club/preview_club_profile.dart';
 
 // Previews — Event
 import 'previews/event/preview_event_detail.dart';
@@ -43,6 +50,7 @@ import 'previews/event/preview_event_delay.dart';
 import 'previews/event/preview_presence_marking.dart';
 import 'previews/event/preview_my_events.dart';
 import 'previews/event/preview_moment_bucket.dart';
+import 'previews/event/preview_event_cancel.dart';
 
 // Previews — Profile
 import 'previews/profile/preview_profile.dart';
@@ -59,8 +67,14 @@ import 'previews/badges/preview_my_badges.dart';
 import 'previews/notifications/preview_notification_center.dart';
 import 'previews/ai_assistant/preview_ai_assistant.dart';
 
+// Previews — Home
+import 'previews/home/preview_leader_quick_actions.dart';
+
+// Previews — Timetable
+import 'previews/timetable/preview_timetable.dart';
+import 'previews/timetable/preview_timetable_sync.dart';
+
 // Previews — Experiments (design tuning)
-import 'previews/experiments/preview_gradient_backgrounds.dart';
 import 'previews/experiments/preview_design_components.dart';
 
 class UiCatalogScreen extends StatelessWidget {
@@ -71,333 +85,388 @@ class UiCatalogScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: AppColors.white,
       appBar: AppBar(
-        title: const Text('UI Preview Catalog'),
+        title: Text(
+          'UI Catalog',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: AppColors.black,
+          ),
+        ),
         centerTitle: true,
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.white,
+        foregroundColor: AppColors.black,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.grey),
+        ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.zero,
         children: [
-          // Banner
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.deepPurple.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Colors.deepPurple.withValues(alpha: 0.2),
-              ),
-            ),
-            child: Row(
+          // ── Header ───────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.palette_outlined,
-                  color: Colors.deepPurple,
-                  size: 28,
+                Text(
+                  'CLUBSO',
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.black,
+                    letterSpacing: -0.5,
+                  ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Design Preview Mode',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.deepPurple,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Static replicas with mock data — no backend calls',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.greyDark,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 4),
+                Text(
+                  'Design system components and screen previews',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.greyDark,
                   ),
                 ),
               ],
             ),
           ),
+          Container(height: 1, color: AppColors.grey),
 
-          // ── Experiments (design tuning) ─────────────────────
-          _SectionHeader(title: 'Experiments', icon: Icons.science_outlined),
-          _ScreenTile(
-            title: 'Design Components',
-            subtitle: 'Live preview of the CLUBSO UI design rulebook',
-            icon: Icons.design_services_outlined,
-            builder: () => const PreviewDesignComponents(),
-          ),
-          _ScreenTile(
-            title: 'Gradient Backgrounds',
-            subtitle: 'Compare animated gradient options for login',
-            icon: Icons.gradient,
-            builder: () => const PreviewGradientBackgrounds(),
-          ),
-
-          // ── Auth ──────────────────────────────────────────────
-          _SectionHeader(title: 'Authentication', icon: Icons.lock_outlined),
-          _ScreenTile(
-            title: 'Login',
-            subtitle: '/login',
-            icon: Icons.login,
-            builder: () => const PreviewLogin(),
-          ),
-          _ScreenTile(
-            title: 'Forgot Password',
-            subtitle: '/forgot-password',
-            icon: Icons.lock_reset,
-            builder: () => const PreviewForgotPassword(),
-          ),
-          _ScreenTile(
-            title: '2FA Verification',
-            subtitle: '/verify-otp',
-            icon: Icons.security,
-            builder: () => const PreviewTwoFactor(),
+          // ── Experiments ─────────────────────────────────────
+          _CatalogSection(
+            title: 'Experiments',
+            count: 1,
+            items: [
+              _CatalogItem(
+                title: 'Design Components',
+                route: 'UI design rulebook',
+                builder: () => const PreviewDesignComponents(),
+              ),
+            ],
           ),
 
-          // ── Feed / Social ─────────────────────────────────────
-          _SectionHeader(title: 'Feed & Social', icon: Icons.dynamic_feed),
-          _ScreenTile(
-            title: 'Feed (Home Tab)',
-            subtitle: '/ — main tab',
-            icon: Icons.home,
-            builder: () => const PreviewFeed(),
-          ),
-          _ScreenTile(
-            title: 'Post Detail',
-            subtitle: '/post/:id',
-            icon: Icons.article,
-            builder: () => const PreviewPostDetail(),
-          ),
-          _ScreenTile(
-            title: 'Create Post',
-            subtitle: '/post/create',
-            icon: Icons.edit_note,
-            builder: () => const PreviewCreatePost(),
-          ),
-          _ScreenTile(
-            title: 'Poll Post',
-            subtitle: 'interactive mock — vote, see results, reset',
-            icon: Icons.poll_outlined,
-            builder: () => const PreviewPollPost(),
-          ),
-
-          // ── Club ──────────────────────────────────────────────
-          _SectionHeader(title: 'Club', icon: Icons.groups),
-          _ScreenTile(
-            title: 'Discover (Tab)',
-            subtitle: '/discover — main tab',
-            icon: Icons.explore,
-            builder: () => const PreviewDiscover(),
-          ),
-          _ScreenTile(
-            title: 'Discover Search',
-            subtitle: '/discover/search',
-            icon: Icons.search,
-            builder: () => const PreviewDiscoverSearch(),
-          ),
-          _ScreenTile(
-            title: 'Club Detail',
-            subtitle: '/club/:id',
-            icon: Icons.info_outline,
-            builder: () => const PreviewClubDetail(),
-          ),
-          _ScreenTile(
-            title: 'Club Apply',
-            subtitle: '/club/:id/apply',
-            icon: Icons.person_add,
-            builder: () => const PreviewClubApply(),
-          ),
-          _ScreenTile(
-            title: 'Club Members',
-            subtitle: '/club/:id/members',
-            icon: Icons.people,
-            builder: () => const PreviewClubMembers(),
-          ),
-          _ScreenTile(
-            title: 'Club Dashboard (Leader)',
-            subtitle: '/club/:id/dashboard',
-            icon: Icons.dashboard,
-            builder: () => const PreviewClubDashboard(),
-          ),
-          _ScreenTile(
-            title: 'Club Documents',
-            subtitle: '/club/:id/documents',
-            icon: Icons.folder,
-            builder: () => const PreviewClubDocuments(),
-          ),
-          _ScreenTile(
-            title: 'Leader Applications',
-            subtitle: '/club/:id/applications',
-            icon: Icons.assignment,
-            builder: () => const PreviewLeaderApplications(),
-          ),
-          _ScreenTile(
-            title: 'Leadership Transfer',
-            subtitle: '/club/:id/transfer',
-            icon: Icons.swap_horiz,
-            builder: () => const PreviewLeadershipTransfer(),
-          ),
-          _ScreenTile(
-            title: 'My Clubs',
-            subtitle: '/my-clubs',
-            icon: Icons.group_work,
-            builder: () => const PreviewMyClubs(),
-          ),
-          _ScreenTile(
-            title: 'My Applications',
-            subtitle: '/my-applications',
-            icon: Icons.pending_actions,
-            builder: () => const PreviewMyApplications(),
-          ),
-          _ScreenTile(
-            title: 'Club Events',
-            subtitle: '/club/:id/events',
-            icon: Icons.event_available,
-            builder: () => const PreviewClubEvents(),
-          ),
-          _ScreenTile(
-            title: 'Comment Moderation',
-            subtitle: '/club/:id/moderation',
-            icon: Icons.comment_bank,
-            builder: () => const PreviewCommentModeration(),
+          // ── Auth ────────────────────────────────────────────
+          _CatalogSection(
+            title: 'Authentication',
+            count: 7,
+            items: [
+              _CatalogItem(
+                title: 'Student Login',
+                route: '/login (current)',
+                builder: () => const PreviewStudentLogin(),
+              ),
+              _CatalogItem(
+                title: 'Login (Legacy)',
+                route: '/login (old)',
+                builder: () => const PreviewLogin(),
+              ),
+              _CatalogItem(
+                title: 'Registration',
+                route: '/register',
+                builder: () => const PreviewRegistration(),
+              ),
+              _CatalogItem(
+                title: 'Forgot Password',
+                route: '/forgot-password',
+                builder: () => const PreviewForgotPassword(),
+              ),
+              _CatalogItem(
+                title: 'Reset Password',
+                route: '/reset-password',
+                builder: () => const PreviewResetPassword(),
+              ),
+              _CatalogItem(
+                title: '2FA Verification',
+                route: '/verify-otp',
+                builder: () => const PreviewTwoFactor(),
+              ),
+              _CatalogItem(
+                title: 'Maintenance Lockout',
+                route: '/maintenance',
+                builder: () => const PreviewMaintenance(),
+              ),
+            ],
           ),
 
-          // ── Event ─────────────────────────────────────────────
-          _SectionHeader(title: 'Event', icon: Icons.event),
-          _ScreenTile(
-            title: 'Event Detail',
-            subtitle: '/event/:id',
-            icon: Icons.event_note,
-            builder: () => const PreviewEventDetail(),
-          ),
-          _ScreenTile(
-            title: 'Create Event',
-            subtitle: '/event/create',
-            icon: Icons.add_circle,
-            builder: () => const PreviewCreateEvent(),
-          ),
-          _ScreenTile(
-            title: 'QR Check-In Scanner',
-            subtitle: '/event/:id/check-in',
-            icon: Icons.qr_code_scanner,
-            builder: () => const PreviewCheckInScanner(),
-          ),
-          _ScreenTile(
-            title: 'Event Registrations',
-            subtitle: '/event/:id/registrations',
-            icon: Icons.how_to_reg,
-            builder: () => const PreviewEventRegistrations(),
-          ),
-          _ScreenTile(
-            title: 'Event Delay',
-            subtitle: '/event/:id/delay',
-            icon: Icons.schedule,
-            builder: () => const PreviewEventDelay(),
-          ),
-          _ScreenTile(
-            title: 'Presence Marking',
-            subtitle: '/event/:id/presence',
-            icon: Icons.checklist,
-            builder: () => const PreviewPresenceMarking(),
-          ),
-          _ScreenTile(
-            title: 'My Events',
-            subtitle: '/my-events',
-            icon: Icons.calendar_today,
-            builder: () => const PreviewMyEvents(),
-          ),
-          _ScreenTile(
-            title: 'Moment Bucket',
-            subtitle: '/event/:id/moments',
-            icon: Icons.photo_library,
-            builder: () => const PreviewMomentBucket(),
+          // ── Feed / Social ───────────────────────────────────
+          _CatalogSection(
+            title: 'Feed & Social',
+            count: 3,
+            items: [
+              _CatalogItem(
+                title: 'Feed (Home Tab)',
+                route: '/ — main tab',
+                builder: () => const PreviewFeed(),
+              ),
+              _CatalogItem(
+                title: 'Create Post',
+                route: '/post/create',
+                builder: () => const PreviewCreatePost(),
+              ),
+              _CatalogItem(
+                title: 'Poll Post',
+                route: 'interactive mock',
+                builder: () => const PreviewPollPost(),
+              ),
+            ],
           ),
 
-          // ── Profile ───────────────────────────────────────────
-          _SectionHeader(title: 'Profile', icon: Icons.person),
-          _ScreenTile(
-            title: 'Profile (Tab)',
-            subtitle: '/profile — main tab',
-            icon: Icons.person,
-            builder: () => const PreviewProfile(),
-          ),
-          _ScreenTile(
-            title: 'Edit Profile',
-            subtitle: '/profile/edit',
-            icon: Icons.edit,
-            builder: () => const PreviewEditProfile(),
-          ),
-          _ScreenTile(
-            title: 'Digital ID',
-            subtitle: '/profile/digital-id',
-            icon: Icons.qr_code,
-            builder: () => const PreviewDigitalId(),
-          ),
-          _ScreenTile(
-            title: 'Settings',
-            subtitle: '/profile/settings',
-            icon: Icons.settings,
-            builder: () => const PreviewSettings(),
-          ),
-          _ScreenTile(
-            title: 'Change Password',
-            subtitle: '/profile/change-password',
-            icon: Icons.lock_outline,
-            builder: () => const PreviewChangePassword(),
-          ),
-          _ScreenTile(
-            title: 'Notification Preferences',
-            subtitle: '/profile/notification-prefs',
-            icon: Icons.tune,
-            builder: () => const PreviewNotificationPrefs(),
-          ),
-          _ScreenTile(
-            title: 'Participation Summary',
-            subtitle: '/profile/participation',
-            icon: Icons.bar_chart,
-            builder: () => const PreviewParticipationSummary(),
-          ),
-          _ScreenTile(
-            title: 'Public Profile',
-            subtitle: '/profile/:id/view',
-            icon: Icons.person_search,
-            builder: () => const PreviewPublicProfile(),
+          // ── Club ────────────────────────────────────────────
+          _CatalogSection(
+            title: 'Club',
+            count: 15,
+            items: [
+              _CatalogItem(
+                title: 'Club Directory',
+                route: '/clubs',
+                builder: () => const PreviewClubDirectory(),
+              ),
+              _CatalogItem(
+                title: 'Club Profile',
+                route: '/club/:id/profile',
+                builder: () => const PreviewClubProfile(),
+              ),
+              _CatalogItem(
+                title: 'Discover (Tab)',
+                route: '/discover',
+                builder: () => const PreviewDiscover(),
+              ),
+              _CatalogItem(
+                title: 'Discover Search',
+                route: '/discover/search',
+                builder: () => const PreviewDiscoverSearch(),
+              ),
+              _CatalogItem(
+                title: 'Club Detail',
+                route: '/club/:id',
+                builder: () => const PreviewClubDetail(),
+              ),
+              _CatalogItem(
+                title: 'Club Apply',
+                route: '/club/:id/apply',
+                builder: () => const PreviewClubApply(),
+              ),
+              _CatalogItem(
+                title: 'Club Members',
+                route: '/club/:id/members',
+                builder: () => const PreviewClubMembers(),
+              ),
+              _CatalogItem(
+                title: 'Club Dashboard',
+                route: '/club/:id/dashboard',
+                builder: () => const PreviewClubDashboard(),
+              ),
+              _CatalogItem(
+                title: 'Club Documents',
+                route: '/club/:id/documents',
+                builder: () => const PreviewClubDocuments(),
+              ),
+              _CatalogItem(
+                title: 'Leader Applications',
+                route: '/club/:id/applications',
+                builder: () => const PreviewLeaderApplications(),
+              ),
+              _CatalogItem(
+                title: 'Leadership Transfer',
+                route: '/club/:id/transfer',
+                builder: () => const PreviewLeadershipTransfer(),
+              ),
+              _CatalogItem(
+                title: 'My Clubs',
+                route: '/my-clubs',
+                builder: () => const PreviewMyClubs(),
+              ),
+              _CatalogItem(
+                title: 'My Applications',
+                route: '/my-applications',
+                builder: () => const PreviewMyApplications(),
+              ),
+              _CatalogItem(
+                title: 'Club Events',
+                route: '/club/:id/events',
+                builder: () => const PreviewClubEvents(),
+              ),
+              _CatalogItem(
+                title: 'Comment Moderation',
+                route: '/club/:id/moderation',
+                builder: () => const PreviewCommentModeration(),
+              ),
+            ],
           ),
 
-          // ── Badges ────────────────────────────────────────────
-          _SectionHeader(title: 'Badges', icon: Icons.emoji_events),
-          _ScreenTile(
-            title: 'My Badges',
-            subtitle: '/profile/badges',
-            icon: Icons.military_tech,
-            builder: () => const PreviewMyBadges(),
+          // ── Event ───────────────────────────────────────────
+          _CatalogSection(
+            title: 'Event',
+            count: 9,
+            items: [
+              _CatalogItem(
+                title: 'Event Detail',
+                route: '/event/:id',
+                builder: () => const PreviewEventDetail(),
+              ),
+              _CatalogItem(
+                title: 'Create Event',
+                route: '/event/create',
+                builder: () => const PreviewCreateEvent(),
+              ),
+              _CatalogItem(
+                title: 'QR Check-In Scanner',
+                route: '/event/:id/check-in',
+                builder: () => const PreviewCheckInScanner(),
+              ),
+              _CatalogItem(
+                title: 'Event Registrations',
+                route: '/event/:id/registrations',
+                builder: () => const PreviewEventRegistrations(),
+              ),
+              _CatalogItem(
+                title: 'Event Delay',
+                route: '/event/:id/delay',
+                builder: () => const PreviewEventDelay(),
+              ),
+              _CatalogItem(
+                title: 'Presence Marking',
+                route: '/event/:id/presence',
+                builder: () => const PreviewPresenceMarking(),
+              ),
+              _CatalogItem(
+                title: 'My Events',
+                route: '/my-events',
+                builder: () => const PreviewMyEvents(),
+              ),
+              _CatalogItem(
+                title: 'Moment Bucket',
+                route: '/event/:id/moments',
+                builder: () => const PreviewMomentBucket(),
+              ),
+              _CatalogItem(
+                title: 'Event Cancel',
+                route: '/event/:id/cancel',
+                builder: () => const PreviewEventCancel(),
+              ),
+            ],
           ),
 
-          // ── Notifications ─────────────────────────────────────
-          _SectionHeader(title: 'Notifications', icon: Icons.notifications),
-          _ScreenTile(
-            title: 'Notification Center',
-            subtitle: '/notifications',
-            icon: Icons.notifications_active,
-            builder: () => const PreviewNotificationCenter(),
+          // ── Profile ─────────────────────────────────────────
+          _CatalogSection(
+            title: 'Profile',
+            count: 8,
+            items: [
+              _CatalogItem(
+                title: 'Profile (Tab)',
+                route: '/profile',
+                builder: () => const PreviewProfile(),
+              ),
+              _CatalogItem(
+                title: 'Edit Profile',
+                route: '/profile/edit',
+                builder: () => const PreviewEditProfile(),
+              ),
+              _CatalogItem(
+                title: 'Digital ID',
+                route: '/profile/digital-id',
+                builder: () => const PreviewDigitalId(),
+              ),
+              _CatalogItem(
+                title: 'Settings',
+                route: '/profile/settings',
+                builder: () => const PreviewSettings(),
+              ),
+              _CatalogItem(
+                title: 'Change Password',
+                route: '/profile/change-password',
+                builder: () => const PreviewChangePassword(),
+              ),
+              _CatalogItem(
+                title: 'Notification Preferences',
+                route: '/profile/notification-prefs',
+                builder: () => const PreviewNotificationPrefs(),
+              ),
+              _CatalogItem(
+                title: 'Participation Summary',
+                route: '/profile/participation',
+                builder: () => const PreviewParticipationSummary(),
+              ),
+              _CatalogItem(
+                title: 'Public Profile',
+                route: '/profile/:id/view',
+                builder: () => const PreviewPublicProfile(),
+              ),
+            ],
           ),
 
-          // ── AI Assistant ──────────────────────────────────────
-          _SectionHeader(title: 'AI Assistant', icon: Icons.smart_toy),
-          _ScreenTile(
-            title: 'CLUBSO Assistant',
-            subtitle: '/ai-assistant',
-            icon: Icons.chat,
-            builder: () => const PreviewAiAssistant(),
+          // ── Badges ──────────────────────────────────────────
+          _CatalogSection(
+            title: 'Badges',
+            count: 1,
+            items: [
+              _CatalogItem(
+                title: 'My Badges',
+                route: '/profile/badges',
+                builder: () => const PreviewMyBadges(),
+              ),
+            ],
           ),
 
-          const SizedBox(height: 32),
+          // ── Notifications ───────────────────────────────────
+          _CatalogSection(
+            title: 'Notifications',
+            count: 1,
+            items: [
+              _CatalogItem(
+                title: 'Notification Center',
+                route: '/notifications',
+                builder: () => const PreviewNotificationCenter(),
+              ),
+            ],
+          ),
+
+          // ── AI Assistant ────────────────────────────────────
+          _CatalogSection(
+            title: 'AI Assistant',
+            count: 1,
+            items: [
+              _CatalogItem(
+                title: 'CLUBSO Assistant',
+                route: '/ai-assistant',
+                builder: () => const PreviewAiAssistant(),
+              ),
+            ],
+          ),
+
+          // ── Home ─────────────────────────────────────────────
+          _CatalogSection(
+            title: 'Home',
+            count: 1,
+            items: [
+              _CatalogItem(
+                title: 'Leader Quick Actions',
+                route: '/home/quick-actions',
+                builder: () => const PreviewLeaderQuickActions(),
+              ),
+            ],
+          ),
+
+          // ── Timetable ────────────────────────────────────────
+          _CatalogSection(
+            title: 'Timetable',
+            count: 2,
+            items: [
+              _CatalogItem(
+                title: 'My Timetable',
+                route: '/timetable',
+                builder: () => const PreviewTimetable(),
+              ),
+              _CatalogItem(
+                title: 'Timetable Sync',
+                route: '/timetable/sync',
+                builder: () => const PreviewTimetableSync(),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 40),
         ],
       ),
     );
@@ -405,76 +474,145 @@ class UiCatalogScreen extends StatelessWidget {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-// Section header
+// Catalog section — groups items under a label
 // ═════════════════════════════════════════════════════════════════════════
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.icon});
+class _CatalogSection extends StatelessWidget {
+  const _CatalogSection({
+    required this.title,
+    required this.count,
+    required this.items,
+  });
 
   final String title;
-  final IconData icon;
+  final int count;
+  final List<_CatalogItem> items;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: Colors.deepPurple),
-          const SizedBox(width: 8),
-          Text(
-            title.toUpperCase(),
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
-              color: Colors.deepPurple,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Section header
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: Row(
+            children: [
+              Text(
+                title.toUpperCase(),
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.0,
+                  color: AppColors.greyDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 1,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.grey,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        // Items
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.grey),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            children: [
+              for (int i = 0; i < items.length; i++) ...[
+                items[i],
+                if (i < items.length - 1)
+                  Divider(height: 1, thickness: 1, color: AppColors.grey),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-// Screen tile — taps to push the preview
+// Catalog item — taps to push the preview
 // ═════════════════════════════════════════════════════════════════════════
 
-class _ScreenTile extends StatelessWidget {
-  const _ScreenTile({
+class _CatalogItem extends StatelessWidget {
+  const _CatalogItem({
     required this.title,
-    required this.subtitle,
-    required this.icon,
+    required this.route,
     required this.builder,
   });
 
   final String title;
-  final String subtitle;
-  final IconData icon;
+  final String route;
   final Widget Function() builder;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: CircleAvatar(
-        radius: 18,
-        backgroundColor: AppColors.brandLight,
-        child: Icon(icon, size: 18, color: AppColors.brandDark),
-      ),
-      title: Text(
-        title,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
-      ),
-      trailing: const Icon(Icons.chevron_right, color: AppColors.greyDark),
+    return InkWell(
       onTap: () => Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => builder())),
+      borderRadius: BorderRadius.circular(7),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.black,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    route,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 12,
+                      color: AppColors.greyDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AppColors.greyDark.withValues(alpha: 0.5),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
