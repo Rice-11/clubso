@@ -453,14 +453,15 @@ abstract final class ReportGeneratorService {
         author: 'University Management System',
       );
 
-    // Categorize clubs using enum comparison
-    final elite = results.where((r) => r.status == HealthStatus.elite).length;
-    final active = results.where((r) => r.status == HealthStatus.active).length;
-    final stagnant = results
-        .where((r) => r.status == HealthStatus.stagnant)
+    // Categorize clubs using spec-compliant tier enum
+    final healthyCount = results
+        .where((r) => r.status == HealthStatus.healthy)
         .length;
     final atRiskCount = results
         .where((r) => r.status == HealthStatus.atRisk)
+        .length;
+    final ghostCount = results
+        .where((r) => r.status == HealthStatus.ghost)
         .length;
     final total = results.length;
     final avgScore = total > 0
@@ -483,8 +484,8 @@ abstract final class ReportGeneratorService {
             pw.SizedBox(height: 12),
             pw.Text(
               'Composite health scores assess club vitality through '
-              'three pillars: Recency (30%), Engagement (40%), and '
-              'Consistency (30%). Scores range from 0 to 100.',
+              'three pillars: Events (40%), Active Members (40%), and '
+              'Posts (20%). Scores range from 0 to 100.',
               style: _body,
             ),
             pw.SizedBox(height: 20),
@@ -496,7 +497,7 @@ abstract final class ReportGeneratorService {
               children: [
                 _kpiBox('Total Clubs', '$total'),
                 _kpiBox('Avg Score', '$avgScore'),
-                _kpiBox('At-Risk', '$atRiskCount'),
+                _kpiBox('Ghost Clubs', '$ghostCount'),
               ],
             ),
             pw.SizedBox(height: 20),
@@ -505,8 +506,8 @@ abstract final class ReportGeneratorService {
             pw.Text('Ecosystem Distribution', style: _h2),
             pw.SizedBox(height: 4),
             pw.Text(
-              'Elite: $elite  |  Active: $active  |  '
-              'Stagnant: $stagnant  |  At-Risk: $atRiskCount',
+              'Healthy: $healthyCount  |  At Risk: $atRiskCount  |  '
+              'Ghost: $ghostCount',
               style: _body,
             ),
             pw.SizedBox(height: 20),

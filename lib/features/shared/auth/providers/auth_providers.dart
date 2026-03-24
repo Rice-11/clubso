@@ -101,3 +101,19 @@ class _NullableStringNotifier extends Notifier<String?> {
   // ignore: use_setters_to_change_properties
   void set(String? value) => state = value;
 }
+
+/// Signals that the admin session was terminated due to inactivity.
+///
+/// Set to `true` by [DashboardShell] before signing out on idle timeout.
+/// Read by [LoginScreen] on mount to show the session-expired banner.
+/// Automatically reset to `false` after the banner is displayed.
+final sessionExpiredProvider = NotifierProvider<_SessionExpiredNotifier, bool>(
+  _SessionExpiredNotifier.new,
+);
+
+class _SessionExpiredNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
+}

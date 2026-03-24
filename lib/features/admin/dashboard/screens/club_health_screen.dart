@@ -104,11 +104,11 @@ class ClubHealthScreen extends ConsumerWidget {
             }
 
             // Count per status tier
-            final eliteCount = results
-                .where((r) => r.status == HealthStatus.elite)
+            final healthyCount = results
+                .where((r) => r.status == HealthStatus.healthy)
                 .length;
-            final atRiskCount = results
-                .where((r) => r.status == HealthStatus.atRisk)
+            final ghostCount = results
+                .where((r) => r.status == HealthStatus.ghost)
                 .length;
 
             return CustomScrollView(
@@ -129,8 +129,8 @@ class ClubHealthScreen extends ConsumerWidget {
                         const SizedBox(height: 6),
                         Text(
                           '${results.length} club${results.length == 1 ? '' : 's'} · '
-                          '$eliteCount Elite'
-                          '${atRiskCount > 0 ? ' · $atRiskCount At-Risk' : ''}',
+                          '$healthyCount Healthy'
+                          '${ghostCount > 0 ? ' · $ghostCount Ghost' : ''}',
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
                                 color: Theme.of(

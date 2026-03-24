@@ -1,7 +1,10 @@
 -- ═══════════════════════════════════════════════════════════════
--- CLUBSO Performance RPCs
+-- CLUBSO Performance RPCs — v2 (Multi-Tenant)
 -- Run this in the Supabase SQL Editor to create server-side
 -- functions that replace heavy client-side aggregation.
+--
+-- All RPCs now accept p_university_id UUID to scope results
+-- to a single campus (admin_user architecture integration).
 -- ═══════════════════════════════════════════════════════════════
 
 -- ─────────────────────────────────────────────────────────────
@@ -9,25 +12,42 @@
 -- Replaces: totalClubsStreamProvider, pendingEventsStreamProvider,
 --           totalStudentsStreamProvider
 -- ─────────────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION public.get_dashboard_kpis()
+CREATE OR REPLACE FUNCTION public.get_dashboard_kpis(
+  p_university_id UUID
+)
 RETURNS json
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 AS $$
   SELECT json_build_object(
-    'total_clubs',     (SELECT count(*) FROM public.club),
-    'pending_events',  (SELECT count(*) FROM public.event
-                        WHERE status = 'pending_approval'),
-    'total_students',  (SELECT count(*) FROM public.student)
+    'total_clubs',     (
+      SELECT count(*) FROM public.club
+      WHERE university_id = p_university_id
+    ),
+    'pending_events',  (
+      SELECT count(*) FROM public.event e
+      JOIN public.club c ON c.id = e.club_id
+      WHERE e.status = 'pending_approval'
+        AND c.university_id = p_university_id
+    ),
+    'total_students',  (
+      SELECT count(*) FROM public.student
+      WHERE university_id = p_university_id
+    )
   );
 $$;
+
+GRANT EXECUTE ON FUNCTION public.get_dashboard_kpis(UUID) TO anon, authenticated;
 
 -- ─────────────────────────────────────────────────────────────
 -- RPC 2: get_monthly_engagement
 -- Replaces: engagementChartProvider (2 queries + Dart join)
 -- ─────────────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION public.get_monthly_engagement(months_back int DEFAULT 5)
+CREATE OR REPLACE FUNCTION public.get_monthly_engagement(
+  months_back      int  DEFAULT 5,
+  p_university_id  UUID DEFAULT NULL
+)
 RETURNS json
 LANGUAGE sql
 STABLE
@@ -39,18 +59,24 @@ AS $$
       to_char(date_trunc('month', e.start_time), 'Mon') AS label,
       count(er.id)::int AS count
     FROM public.event e
+    JOIN public.club c ON c.id = e.club_id
     LEFT JOIN public.event_registrations er ON er.event_id = e.id
     WHERE e.start_time >= date_trunc('month', now()) - (months_back || ' months')::interval
+      AND (p_university_id IS NULL OR c.university_id = p_university_id)
     GROUP BY date_trunc('month', e.start_time)
     ORDER BY date_trunc('month', e.start_time)
   ) t;
 $$;
 
+GRANT EXECUTE ON FUNCTION public.get_monthly_engagement(int, UUID) TO anon, authenticated;
+
 -- ─────────────────────────────────────────────────────────────
 -- RPC 3: get_analytics_summary
 -- Replaces: analyticsDataProvider (3 queries + 5 for-loops)
 -- ─────────────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION public.get_analytics_summary()
+CREATE OR REPLACE FUNCTION public.get_analytics_summary(
+  p_university_id UUID DEFAULT NULL
+)
 RETURNS json
 LANGUAGE plpgsql
 STABLE
@@ -62,22 +88,28 @@ DECLARE
 BEGIN
   SELECT json_build_object(
     'total_events', (
-      SELECT count(*)::int FROM public.event
-      WHERE status = 'approved' AND start_time >= semester_start
+      SELECT count(*)::int FROM public.event e
+      JOIN public.club c ON c.id = e.club_id
+      WHERE e.status = 'approved' AND e.start_time >= semester_start
+        AND (p_university_id IS NULL OR c.university_id = p_university_id)
     ),
     'total_registrations', (
-      SELECT coalesce(sum(registered_count), 0)::int FROM public.event
-      WHERE status = 'approved' AND start_time >= semester_start
+      SELECT coalesce(sum(e.registered_count), 0)::int FROM public.event e
+      JOIN public.club c ON c.id = e.club_id
+      WHERE e.status = 'approved' AND e.start_time >= semester_start
+        AND (p_university_id IS NULL OR c.university_id = p_university_id)
     ),
     'event_type_distribution', (
       SELECT coalesce(json_object_agg(
         coalesce(event_type, 'General'), cnt
       ), '{}'::json)
       FROM (
-        SELECT event_type, count(*)::int as cnt
-        FROM public.event
-        WHERE status = 'approved' AND start_time >= semester_start
-        GROUP BY event_type
+        SELECT e.event_type, count(*)::int as cnt
+        FROM public.event e
+        JOIN public.club c ON c.id = e.club_id
+        WHERE e.status = 'approved' AND e.start_time >= semester_start
+          AND (p_university_id IS NULL OR c.university_id = p_university_id)
+        GROUP BY e.event_type
       ) sub
     ),
     'venue_utilization', (
@@ -85,10 +117,12 @@ BEGIN
       FROM (
         SELECT v.name as venue_name, count(*)::int as cnt
         FROM public.event e
+        JOIN public.club c ON c.id = e.club_id
         JOIN public.venues v ON v.id = e.venue_id
         WHERE e.status = 'approved'
           AND e.start_time >= semester_start
           AND e.venue_id IS NOT NULL
+          AND (p_university_id IS NULL OR c.university_id = p_university_id)
         GROUP BY v.name
         ORDER BY cnt DESC
       ) sub
@@ -97,23 +131,27 @@ BEGIN
       SELECT coalesce(json_agg(json_build_object('label', month_label, 'count', cnt) ORDER BY month_ts), '[]'::json)
       FROM (
         SELECT
-          to_char(date_trunc('month', start_time), 'Mon') as month_label,
-          date_trunc('month', start_time) as month_ts,
+          to_char(date_trunc('month', e.start_time), 'Mon') as month_label,
+          date_trunc('month', e.start_time) as month_ts,
           count(*)::int as cnt
-        FROM public.event
-        WHERE status = 'approved' AND start_time >= semester_start
-        GROUP BY date_trunc('month', start_time)
-        ORDER BY date_trunc('month', start_time)
+        FROM public.event e
+        JOIN public.club c ON c.id = e.club_id
+        WHERE e.status = 'approved' AND e.start_time >= semester_start
+          AND (p_university_id IS NULL OR c.university_id = p_university_id)
+        GROUP BY date_trunc('month', e.start_time)
+        ORDER BY date_trunc('month', e.start_time)
       ) sub
     ),
     'total_student_hours', (
       SELECT coalesce(round(sum(
-        registered_count * EXTRACT(EPOCH FROM (end_time - start_time)) / 3600.0
+        e.registered_count * EXTRACT(EPOCH FROM (e.end_time - e.start_time)) / 3600.0
       )::numeric, 1), 0)
-      FROM public.event
-      WHERE status = 'approved'
-        AND start_time >= semester_start
-        AND end_time IS NOT NULL
+      FROM public.event e
+      JOIN public.club c ON c.id = e.club_id
+      WHERE e.status = 'approved'
+        AND e.start_time >= semester_start
+        AND e.end_time IS NOT NULL
+        AND (p_university_id IS NULL OR c.university_id = p_university_id)
     ),
     'event_performance', (
       SELECT coalesce(json_agg(json_build_object(
@@ -125,9 +163,12 @@ BEGIN
       FROM public.event e
       LEFT JOIN public.club c ON c.id = e.club_id
       WHERE e.status = 'approved' AND e.start_time >= semester_start
+        AND (p_university_id IS NULL OR c.university_id = p_university_id)
     )
   ) INTO result;
 
   RETURN result;
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.get_analytics_summary(UUID) TO anon, authenticated;

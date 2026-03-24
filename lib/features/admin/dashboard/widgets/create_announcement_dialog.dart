@@ -5,8 +5,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../providers/admin_session_provider.dart';
 import '../services/admin_content_service.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
@@ -21,15 +23,16 @@ const _kSubtext = Color(0xFF64748B);     // slate-500
 ///
 /// Returns `true` via `Navigator.pop` on successful publish so the caller
 /// can display a confirmation snackbar.
-class CreateAnnouncementDialog extends StatefulWidget {
+class CreateAnnouncementDialog extends ConsumerStatefulWidget {
   const CreateAnnouncementDialog({super.key});
 
   @override
-  State<CreateAnnouncementDialog> createState() =>
+  ConsumerState<CreateAnnouncementDialog> createState() =>
       _CreateAnnouncementDialogState();
 }
 
-class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
+class _CreateAnnouncementDialogState
+    extends ConsumerState<CreateAnnouncementDialog> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _contentController = TextEditingController();
@@ -48,9 +51,14 @@ class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
     setState(() => _isPublishing = true);
 
     try {
+      // Resolve the admin's university_id before publishing.
+      // adminUniversityIdProvider throws a StateError if not configured.
+      final universityId = await ref.read(adminUniversityIdProvider.future);
+
       await AdminContentService.instance.createOfficialAnnouncement(
         title: _titleController.text.trim(),
         content: _contentController.text.trim(),
+        universityId: universityId,
         isSticky: _isSticky,
       );
       if (!mounted) return;

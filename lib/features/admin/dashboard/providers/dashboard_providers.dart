@@ -11,6 +11,7 @@ import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/models/audit_log_model.dart';
 import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';
+import 'admin_session_provider.dart';
 
 // ════════════════════════════════════════════════════════════════
 // Dashboard KPIs — Single RPC Call
@@ -37,13 +38,18 @@ class DashboardKpis {
   }
 }
 
-/// Fetches all 3 dashboard KPIs in a single RPC call.
+/// Fetches all 3 dashboard KPIs in a single RPC call, scoped to the
+/// admin's university.
 ///
 /// Replaces the old pattern of streaming 3 entire tables
 /// (club, event, student) and counting rows in Dart.
 /// Now the server returns just 3 integers in one round-trip.
 final dashboardKpisProvider = FutureProvider<DashboardKpis>((ref) async {
-  final response = await SupabaseService.client.rpc('get_dashboard_kpis');
+  final universityId = await ref.watch(adminUniversityIdProvider.future);
+  final response = await SupabaseService.client.rpc(
+    'get_dashboard_kpis',
+    params: {'p_university_id': universityId},
+  );
   return DashboardKpis.fromJson(response as Map<String, dynamic>);
 });
 
@@ -61,7 +67,7 @@ class MonthlyEngagement {
 }
 
 /// Fetches registration counts aggregated by month using a
-/// server-side SQL JOIN + GROUP BY.
+/// server-side SQL JOIN + GROUP BY, scoped to the admin's university.
 ///
 /// Replaces the old pattern of:
 ///   1. Fetch all events in date range
@@ -71,9 +77,10 @@ class MonthlyEngagement {
 final engagementChartProvider = FutureProvider<List<MonthlyEngagement>>((
   ref,
 ) async {
+  final universityId = await ref.watch(adminUniversityIdProvider.future);
   final response = await SupabaseService.client.rpc(
     'get_monthly_engagement',
-    params: {'months_back': 5},
+    params: {'months_back': 5, 'p_university_id': universityId},
   );
 
   final list = response as List? ?? [];

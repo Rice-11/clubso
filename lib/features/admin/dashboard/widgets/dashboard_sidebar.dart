@@ -70,14 +70,19 @@ class DashboardSidebar extends ConsumerWidget {
           label: Text('Analytics'),
         ),
         NavigationRailDestination(
-          icon: Icon(Icons.smart_toy_outlined),
-          selectedIcon: Icon(Icons.smart_toy),
-          label: Text('Moderator'),
-        ),
-        NavigationRailDestination(
           icon: Icon(Icons.feed_outlined),
           selectedIcon: Icon(Icons.feed),
           label: Text('Live Feed'),
+        ),
+        NavigationRailDestination(
+          icon: Icon(Icons.manage_accounts_outlined),
+          selectedIcon: Icon(Icons.manage_accounts),
+          label: Text('Users'),
+        ),
+        NavigationRailDestination(
+          icon: Icon(Icons.person_add_outlined),
+          selectedIcon: Icon(Icons.person_add),
+          label: Text('Provision'),
         ),
       ],
     );

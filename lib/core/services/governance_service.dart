@@ -22,12 +22,16 @@ class SystemStatus {
   /// The reason for the emergency (empty if not in emergency).
   final String reason;
 
+  /// The type of emergency (e.g. 'pandemic', 'security', 'fire').
+  final String? emergencyType;
+
   /// Timestamp of the last status change.
   final DateTime? updatedAt;
 
   const SystemStatus({
     required this.isEmergency,
     required this.reason,
+    this.emergencyType,
     this.updatedAt,
   });
 
@@ -38,6 +42,7 @@ class SystemStatus {
     return SystemStatus(
       isEmergency: json['is_emergency'] as bool? ?? false,
       reason: json['reason'] as String? ?? '',
+      emergencyType: json['emergency_type'] as String?,
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'] as String)
           : null,
@@ -155,9 +160,12 @@ class GovernanceService {
 
   /// Activate emergency lockdown.
   ///
-  /// Sets `is_emergency = true` with the given reason.
+  /// Sets `is_emergency = true` with the given reason and optional type.
   /// The Realtime listener will automatically broadcast the change.
-  Future<void> activateEmergency(String reason) async {
+  Future<void> activateEmergency(
+    String reason, {
+    String? emergencyType,
+  }) async {
     final id = _rowId;
     if (id == null) {
       throw Exception(
@@ -169,6 +177,7 @@ class GovernanceService {
         .update({
           'is_emergency': true,
           'reason': reason,
+          'emergency_type': emergencyType,
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('id', id);
@@ -176,7 +185,7 @@ class GovernanceService {
 
   /// Deactivate emergency lockdown.
   ///
-  /// Sets `is_emergency = false` and clears the reason.
+  /// Sets `is_emergency = false` and clears the reason and type.
   Future<void> deactivateEmergency() async {
     final id = _rowId;
     if (id == null) {
@@ -189,6 +198,7 @@ class GovernanceService {
         .update({
           'is_emergency': false,
           'reason': '',
+          'emergency_type': null,
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('id', id);

@@ -123,8 +123,11 @@ abstract final class Tables {
   static const String earnedBadges = 'earned_badges';
 
   // ============================================================
-  // Admin Domain (5 tables)
+  // Admin Domain (6 tables)
   // ============================================================
+
+  /// Admin-to-university association (multi-tenancy).
+  static const String adminUser = 'admin_user';
 
   /// System notifications.
   static const String notification = 'notification';

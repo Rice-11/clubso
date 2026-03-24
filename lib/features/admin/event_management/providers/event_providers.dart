@@ -11,6 +11,7 @@ import '../../../../core/models/event_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../edge/venue_engine/event_with_conflict.dart';
 import '../../../../edge/venue_engine/venue_engine.dart';
+import '../../dashboard/providers/admin_session_provider.dart';
 import '../../dashboard/providers/venue_lockdown_providers.dart';
 import '../services/event_management_service.dart';
 
@@ -18,24 +19,30 @@ import '../services/event_management_service.dart';
 // Tier 3 — Raw Data Providers
 // ============================================================
 
-/// Fetches all events with status = 'pending_approval'.
+/// Fetches all events with status = 'pending_approval', scoped to the
+/// admin's university via the club FK (event → club.university_id).
 ///
 /// Joins the `club` table via the `club_id` FK so [EventModel.clubName]
 /// is populated with zero extra round-trips.
 final pendingEventsProvider = FutureProvider<List<EventModel>>((ref) async {
+  final universityId = await ref.watch(adminUniversityIdProvider.future);
   final response = await SupabaseService.from(Tables.event)
-      .select('*, club!club_id(name)')
+      .select('*, club!club_id(name, university_id)')
       .eq('status', 'pending_approval')
+      .eq('club.university_id', universityId)
       .order('start_time', ascending: true);
 
   return (response as List).map((json) => EventModel.fromJson(json)).toList();
 });
 
-/// Fetches all events with status = 'approved'.
+/// Fetches all events with status = 'approved', scoped to the admin's university.
 final approvedEventsProvider = FutureProvider<List<EventModel>>((ref) async {
-  final response = await SupabaseService.from(
-    Tables.event,
-  ).select().eq('status', 'approved').order('start_time', ascending: true);
+  final universityId = await ref.watch(adminUniversityIdProvider.future);
+  final response = await SupabaseService.from(Tables.event)
+      .select('*, club!club_id(university_id)')
+      .eq('status', 'approved')
+      .eq('club.university_id', universityId)
+      .order('start_time', ascending: true);
 
   return (response as List).map((json) => EventModel.fromJson(json)).toList();
 });

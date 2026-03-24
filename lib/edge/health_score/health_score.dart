@@ -1,12 +1,17 @@
 /// Club Health Score Engine for CLUBSO.
 ///
 /// Tier 2 Logic — Pure Dart, no I/O dependencies.
-/// Calculates a 0-100 health score using a weighted 3-pillar algorithm.
+/// Calculates a 0–100 health score using a weighted 3-pillar algorithm.
 ///
-/// Weights:
-///   - Recency     (30%): Recent event activity
-///   - Engagement  (40%): Attendance-to-registration ratio
-///   - Consistency (30%): Regularity across the semester
+/// Weights (FR 2.2 — spec-compliant):
+///   - Events          (40%): Total approved events this semester
+///   - Active Members  (40%): Members who attended ≥1 event / total members
+///   - Posts           (20%): Total posts published this semester
+///
+/// Tiers (NFR-6):
+///   - Healthy  ≥ 60
+///   - At Risk  30–59
+///   - Ghost    < 30   (triggers FR 2.3 ghost-club flag)
 library;
 
 import 'club_stats.dart';
@@ -19,25 +24,27 @@ import 'health_score_result.dart';
 /// final stats = ClubStats(
 ///   clubId: 'abc',
 ///   clubName: 'Robotics Club',
-///   totalEventsLast30Days: 3,
-///   totalRegistrations: 50,
-///   totalAttendances: 40,
-///   activeMonths: 5,
+///   totalEventsSemester: 8,
+///   activeMembers: 30,
+///   totalMembers: 50,
+///   totalPosts: 12,
 /// );
 /// final result = HealthScoreEngine.calculate(stats);
 /// print('${result.displayScore} — ${result.status.label}');
 /// ```
 class HealthScoreEngine {
-  // ── Weights ─────────────────────────────────────────
-  static const double _recencyWeight = 0.30;
-  static const double _engagementWeight = 0.40;
-  static const double _consistencyWeight = 0.30;
+  // ── Weights (must sum to 1.0) ────────────────────────
+  static const double _eventsWeight  = 0.40;
+  static const double _membersWeight = 0.40;
+  static const double _postsWeight   = 0.20;
 
-  /// Maximum events in 30 days that gives a perfect recency score.
-  /// 4 events/month ≈ 1 per week — a healthy benchmark.
-  static const int _recencyCap = 4;
+  /// Perfect-score cap for events per semester (≈ 2 events/month × 6 months).
+  static const int _eventsCap = 12;
 
-  /// Minimum score difference to count as a trend change.
+  /// Perfect-score cap for posts per semester (≈ 4 posts/month × 6 months).
+  static const int _postsCap = 24;
+
+  /// Minimum score delta to register a trend change.
   static const double _trendThreshold = 3.0;
 
   /// Calculate health score from raw club statistics.
@@ -45,28 +52,28 @@ class HealthScoreEngine {
   /// Returns [HealthScoreResult] with the overall score, per-pillar
   /// breakdowns, status tier, and trend direction.
   static HealthScoreResult calculate(ClubStats stats) {
-    // ── Pillar 1: Recency (30%) ───────────────────────
-    // How many events has the club hosted in the last 30 days?
-    // Capped at _recencyCap for a perfect score.
-    final recency = _clamp((stats.totalEventsLast30Days / _recencyCap) * 100);
+    // ── Pillar 1: Events (40%) ────────────────────────
+    // How many events has the club run this semester?
+    // Perfect score at _eventsCap (12) events.
+    final events = _clamp((stats.totalEventsSemester / _eventsCap) * 100);
 
-    // ── Pillar 2: Engagement (40%) ────────────────────
-    // Average attendance rate: attended / registered.
-    // Returns 0 if no registrations exist (no data, no score).
-    final engagement = stats.totalRegistrations > 0
-        ? _clamp((stats.totalAttendances / stats.totalRegistrations) * 100)
+    // ── Pillar 2: Active Members (40%) ───────────────
+    // Ratio of members who actually attended ≥1 event.
+    // Returns 0 if the club has no members yet.
+    final members = stats.totalMembers > 0
+        ? _clamp((stats.activeMembers / stats.totalMembers) * 100)
         : 0.0;
 
-    // ── Pillar 3: Consistency (30%) ───────────────────
-    // How many months out of the semester had ≥ 1 event?
-    final semester = stats.semesterMonths > 0 ? stats.semesterMonths : 6;
-    final consistency = _clamp((stats.activeMonths / semester) * 100);
+    // ── Pillar 3: Posts (20%) ─────────────────────────
+    // How many posts has the club published this semester?
+    // Perfect score at _postsCap (24) posts.
+    final posts = _clamp((stats.totalPosts / _postsCap) * 100);
 
     // ── Weighted Score ────────────────────────────────
     final score =
-        (recency * _recencyWeight) +
-        (engagement * _engagementWeight) +
-        (consistency * _consistencyWeight);
+        (events  * _eventsWeight) +
+        (members * _membersWeight) +
+        (posts   * _postsWeight);
 
     // ── Status Tier ───────────────────────────────────
     final status = _statusFromScore(score);
@@ -75,14 +82,14 @@ class HealthScoreEngine {
     final trend = _trendFromScores(score, stats.previousScore);
 
     return HealthScoreResult(
-      clubId: stats.clubId,
-      clubName: stats.clubName,
-      score: score,
-      status: status,
-      trend: trend,
-      recencyScore: recency,
-      engagementScore: engagement,
-      consistencyScore: consistency,
+      clubId:       stats.clubId,
+      clubName:     stats.clubName,
+      score:        score,
+      status:       status,
+      trend:        trend,
+      eventsScore:  events,
+      membersScore: members,
+      postsScore:   posts,
     );
   }
 
@@ -97,18 +104,15 @@ class HealthScoreEngine {
 
   // ── Helpers ─────────────────────────────────────────
 
-  /// Clamp a value to [0, 100].
   static double _clamp(double value) => value.clamp(0.0, 100.0);
 
-  /// Map a score to a status tier.
+  /// Map a score to a spec-compliant status tier (NFR-6).
   static HealthStatus _statusFromScore(double score) {
-    if (score >= 80) return HealthStatus.elite;
-    if (score >= 60) return HealthStatus.active;
-    if (score >= 35) return HealthStatus.stagnant;
-    return HealthStatus.atRisk;
+    if (score >= 60) return HealthStatus.healthy;
+    if (score >= 30) return HealthStatus.atRisk;
+    return HealthStatus.ghost;
   }
 
-  /// Determine trend from current vs. previous score.
   static HealthTrend _trendFromScores(double current, double? previous) {
     if (previous == null) return HealthTrend.stable;
     final diff = current - previous;

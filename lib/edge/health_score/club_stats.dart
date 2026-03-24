@@ -4,17 +4,18 @@
 /// The engine consumes this without knowing how the data was fetched.
 library;
 
-/// Raw club statistics used to calculate a health score.
+/// Raw club statistics used to calculate a health score (FR 2.2).
 ///
-/// Usage:
+/// Three pillars — Events (40%), Active Members (40%), Posts (20%):
+///
 /// ```dart
 /// final stats = ClubStats(
 ///   clubId: 'abc',
 ///   clubName: 'Robotics Club',
-///   totalEventsLast30Days: 3,
-///   totalRegistrations: 50,
-///   totalAttendances: 40,
-///   activeMonths: 5,
+///   totalEventsSemester: 8,
+///   activeMembers: 30,
+///   totalMembers: 50,
+///   totalPosts: 12,
 /// );
 /// final result = HealthScoreEngine.calculate(stats);
 /// ```
@@ -25,20 +26,17 @@ class ClubStats {
   /// Club display name.
   final String clubName;
 
-  /// Number of events hosted in the last 30 days (Recency metric).
-  final int totalEventsLast30Days;
+  /// Pillar 1 — Total approved/completed events hosted this semester.
+  final int totalEventsSemester;
 
-  /// Total registrations across all events (Engagement denominator).
-  final int totalRegistrations;
+  /// Pillar 2 — Members who attended at least one event this semester.
+  final int activeMembers;
 
-  /// Total attendances across all events (Engagement numerator).
-  final int totalAttendances;
+  /// Pillar 2 — Total current club members (denominator for active-member ratio).
+  final int totalMembers;
 
-  /// Number of distinct months with ≥ 1 event (Consistency metric).
-  final int activeMonths;
-
-  /// Total months in the semester window (default 6).
-  final int semesterMonths;
+  /// Pillar 3 — Total posts published by the club this semester.
+  final int totalPosts;
 
   /// Previous score snapshot for trend calculation (optional).
   final double? previousScore;
@@ -46,11 +44,10 @@ class ClubStats {
   ClubStats({
     required this.clubId,
     required this.clubName,
-    required this.totalEventsLast30Days,
-    required this.totalRegistrations,
-    required this.totalAttendances,
-    required this.activeMonths,
-    this.semesterMonths = 6,
+    required this.totalEventsSemester,
+    required this.activeMembers,
+    required this.totalMembers,
+    required this.totalPosts,
     this.previousScore,
   });
 }

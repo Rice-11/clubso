@@ -108,21 +108,21 @@ class ClubHealthCard extends StatelessWidget {
                   Row(
                     children: [
                       _buildPillar(
-                        'Recency',
-                        result.recencyScore,
-                        Icons.schedule_rounded,
+                        'Events',
+                        result.eventsScore,
+                        Icons.event_rounded,
                       ),
                       const SizedBox(width: 12),
                       _buildPillar(
-                        'Engagement',
-                        result.engagementScore,
+                        'Members',
+                        result.membersScore,
                         Icons.people_outline_rounded,
                       ),
                       const SizedBox(width: 12),
                       _buildPillar(
-                        'Consistency',
-                        result.consistencyScore,
-                        Icons.timeline_rounded,
+                        'Posts',
+                        result.postsScore,
+                        Icons.article_outlined,
                       ),
                     ],
                   ),
@@ -180,13 +180,11 @@ class ClubHealthCard extends StatelessWidget {
 
   Color _colorForStatus(HealthStatus status) {
     switch (status) {
-      case HealthStatus.elite:
-        return AppColors.brand;
-      case HealthStatus.active:
+      case HealthStatus.healthy:
         return AppColors.success;
-      case HealthStatus.stagnant:
-        return AppColors.warning;
       case HealthStatus.atRisk:
+        return AppColors.warning;
+      case HealthStatus.ghost:
         return AppColors.danger;
     }
   }

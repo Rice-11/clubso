@@ -41,9 +41,12 @@ final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
   final healthResults = await ref.watch(clubHealthProvider.future);
   final allClubs = await ref.watch(adminClubListProvider.future);
 
-  // Filter for health score < 30
+  // Include both At Risk (30–59) and Ghost (<30) clubs — both require admin
+  // action via the governance modal. At Risk clubs can be proactively marked
+  // as Ghost; Ghost clubs may need Deactivation or Restoration (FR 2.3).
   final lowScoreIds = healthResults
-      .where((r) => r.score < 30)
+      .where((r) =>
+          r.status == HealthStatus.ghost || r.status == HealthStatus.atRisk)
       .map((r) => r.clubId)
       .toSet();
 

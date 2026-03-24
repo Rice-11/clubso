@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/core/controllers/navigation_controller.dart';
+import 'package:clubso/core/services/supabase_service.dart';
 import '../providers/notification_providers.dart';
 
 /// Header for the admin dashboard with emergency lockdown.
@@ -132,6 +133,45 @@ class DashboardHeader extends ConsumerWidget {
     );
   }
 
+  Future<void> _showLogoutDialog(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.logout_rounded, color: AppColors.danger, size: 22),
+            SizedBox(width: 10),
+            Text('Sign Out'),
+          ],
+        ),
+        content: const Text(
+          'You will be returned to the login screen. Any unsaved changes will be lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+            ),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    // signOut() fires an AuthStateChange event that flows through the
+    // router's _AuthRefreshNotifier → GoRouter re-evaluates redirect →
+    // isAuthenticated == false → redirect to adminLogin automatically.
+    await SupabaseService.signOut();
+  }
+
   Widget _buildNotificationBell(BuildContext context, WidgetRef ref) {
     final asyncCount = ref.watch(unreadNotificationCountProvider);
     final colorScheme = Theme.of(context).colorScheme;
@@ -238,7 +278,7 @@ class DashboardHeader extends ConsumerWidget {
                     navigationState.isEmergencyLockdownActive,
                   ),
                   activeTrackColor: AppColors.white.withValues(alpha: 0.4),
-                  activeColor: AppColors.white,
+                  activeThumbColor: AppColors.white,
                   inactiveTrackColor: colorScheme.onSurface.withValues(alpha: 0.1),
                 ),
               ],
@@ -277,6 +317,16 @@ class DashboardHeader extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+
+          const SizedBox(width: 8),
+
+          // Logout
+          IconButton(
+            icon: const Icon(Icons.logout_rounded),
+            tooltip: 'Sign out',
+            color: AppColors.greyDark,
+            onPressed: () => _showLogoutDialog(context),
           ),
         ],
       ),

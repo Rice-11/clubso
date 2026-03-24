@@ -15,19 +15,19 @@ enum HealthTrend {
   stable,
 }
 
-/// Health status category derived from the overall score.
+/// Health status tier derived from the overall score.
+///
+/// Spec FR 2.2 / NFR-6 — three tiers only:
+///   Healthy (≥60) / At Risk (30–59) / Ghost (<30)
 enum HealthStatus {
-  /// 80-100: Top-performing club.
-  elite('Elite'),
+  /// 60–100: Active, engaged club.
+  healthy('Healthy'),
 
-  /// 60-79: Healthy and active club.
-  active('Active'),
+  /// 30–59: Club showing signs of decline; requires monitoring.
+  atRisk('At Risk'),
 
-  /// 35-59: Club showing signs of decline.
-  stagnant('Stagnant'),
-
-  /// 0-34: Club at risk of becoming inactive.
-  atRisk('At-Risk');
+  /// 0–29: Effectively inactive; flagged for review (FR 2.3).
+  ghost('Ghost');
 
   final String label;
   const HealthStatus(this.label);
@@ -41,22 +41,26 @@ class HealthScoreResult {
   /// Club display name.
   final String clubName;
 
-  /// Overall health score (0-100).
+  /// Overall health score (0–100).
   final double score;
 
   /// Rounded integer score for display.
   int get displayScore => score.round();
 
-  /// Health status category.
+  /// Health status tier.
   final HealthStatus status;
 
   /// Trend direction.
   final HealthTrend trend;
 
-  /// Individual pillar scores (0-100 each, before weighting).
-  final double recencyScore;
-  final double engagementScore;
-  final double consistencyScore;
+  /// Pillar 1 — Events (40%): raw score before weighting (0–100).
+  final double eventsScore;
+
+  /// Pillar 2 — Active Members (40%): raw score before weighting (0–100).
+  final double membersScore;
+
+  /// Pillar 3 — Posts (20%): raw score before weighting (0–100).
+  final double postsScore;
 
   HealthScoreResult({
     required this.clubId,
@@ -64,9 +68,9 @@ class HealthScoreResult {
     required this.score,
     required this.status,
     required this.trend,
-    required this.recencyScore,
-    required this.engagementScore,
-    required this.consistencyScore,
+    required this.eventsScore,
+    required this.membersScore,
+    required this.postsScore,
   });
 
   /// Deserializes a row returned by the `calculate_all_club_health` RPC.
@@ -77,29 +81,28 @@ class HealthScoreResult {
   ///   "club_id": "...",
   ///   "club_name": "...",
   ///   "score": 48.3,
-  ///   "status": "Stagnant",
-  ///   "recency_score": 25.0,
-  ///   "engagement_score": 89.5,
-  ///   "consistency_score": 16.67
+  ///   "status": "At Risk",
+  ///   "events_score": 33.3,
+  ///   "members_score": 60.0,
+  ///   "posts_score": 25.0
   /// }
   /// ```
   factory HealthScoreResult.fromRpc(Map<String, dynamic> json) {
-    // Map the server status string to the local enum.
-    final statusStr = (json['status'] as String? ?? 'At-Risk');
+    final statusStr = (json['status'] as String? ?? 'Ghost');
     final status = HealthStatus.values.firstWhere(
       (s) => s.label == statusStr,
-      orElse: () => HealthStatus.atRisk,
+      orElse: () => HealthStatus.ghost,
     );
 
     return HealthScoreResult(
-      clubId:           (json['club_id']           as String?) ?? '',
-      clubName:         (json['club_name']          as String?) ?? 'Unknown Club',
-      score:            (json['score']              as num?)?.toDouble() ?? 0.0,
-      status:           status,
-      trend:            HealthTrend.stable, // server does not compute trend
-      recencyScore:     (json['recency_score']      as num?)?.toDouble() ?? 0.0,
-      engagementScore:  (json['engagement_score']   as num?)?.toDouble() ?? 0.0,
-      consistencyScore: (json['consistency_score']  as num?)?.toDouble() ?? 0.0,
+      clubId:       (json['club_id']       as String?) ?? '',
+      clubName:     (json['club_name']      as String?) ?? 'Unknown Club',
+      score:        (json['score']          as num?)?.toDouble() ?? 0.0,
+      status:       status,
+      trend:        HealthTrend.stable, // server does not compute trend
+      eventsScore:  (json['events_score']   as num?)?.toDouble() ?? 0.0,
+      membersScore: (json['members_score']  as num?)?.toDouble() ?? 0.0,
+      postsScore:   (json['posts_score']    as num?)?.toDouble() ?? 0.0,
     );
   }
 }

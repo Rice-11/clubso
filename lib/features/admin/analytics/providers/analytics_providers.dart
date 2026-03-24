@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/supabase_service.dart';
 import '../../../../edge/health_score/health_score_result.dart';
+import '../../dashboard/providers/admin_session_provider.dart';
 
 /// Per-event performance data for attendance ratio analysis.
 class EventPerformance {
@@ -99,7 +100,8 @@ class AnalyticsData {
   });
 }
 
-/// Provider that aggregates analytics data using two parallel server-side RPCs.
+/// Provider that aggregates analytics data using two parallel server-side RPCs,
+/// scoped to the admin's university.
 ///
 /// Phase 2 optimisation: health scores are now computed entirely in PostgreSQL
 /// via `calculate_all_club_health`, removing:
@@ -109,12 +111,20 @@ class AnalyticsData {
 ///
 /// Network footprint: 2 RPC calls (down from 3 queries + heavy Dart processing).
 final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
+  final universityId = await ref.watch(adminUniversityIdProvider.future);
+
   // ── Run both RPCs in parallel ──────────────────────────────────────────────
   final results = await Future.wait([
     // RPC 1: event KPIs, venue utilization, monthly events, event performance
-    SupabaseService.client.rpc('get_analytics_summary'),
+    SupabaseService.client.rpc(
+      'get_analytics_summary',
+      params: {'p_university_id': universityId},
+    ),
     // RPC 2: server-side health scores for all clubs (Phase 2 migration)
-    SupabaseService.client.rpc('calculate_all_club_health'),
+    SupabaseService.client.rpc(
+      'calculate_all_club_health',
+      params: {'p_uni_id': universityId},
+    ),
   ]);
 
   final rpcData      = results[0] as Map<String, dynamic>;
@@ -188,8 +198,10 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
       .toList();
 
   final topClub = healthResults.isNotEmpty ? healthResults.first : null;
+  // Include both At Risk and Ghost clubs — both require admin attention (FR 2.3).
   final atRiskClubs = healthResults
-      .where((r) => r.status == HealthStatus.atRisk)
+      .where((r) =>
+          r.status == HealthStatus.atRisk || r.status == HealthStatus.ghost)
       .toList();
 
   return AnalyticsData(

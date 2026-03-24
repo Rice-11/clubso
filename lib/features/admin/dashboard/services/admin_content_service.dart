@@ -33,12 +33,16 @@ class AdminContentService {
 
   /// Publishes an official university-wide announcement.
   ///
+  /// [universityId] is resolved upstream by [adminSessionProvider] —
+  /// callers must pass the admin's university_id from that provider.
+  ///
   /// Resolves (or lazily creates) the "University Administration" system club
   /// when no [clubId] is supplied, satisfying the NOT NULL constraint on
   /// posts.club_id without breaking the feed INNER JOIN.
   Future<void> createOfficialAnnouncement({
     required String title,
     required String content,
+    required String universityId,
     String? clubId,
     bool isSticky = true,
   }) async {
@@ -60,30 +64,16 @@ class AdminContentService {
     }
     final adminProfileId = profileRow['id'] as String;
 
-    // ── Step 2: Resolve university ID ─────────────────────────────────────
-    // university_id does NOT exist on the profile table. Admin accounts have
-    // no student row either. Mirror club_registry_service.dart: query the
-    // universities table directly (single-tenant — exactly one row).
-    final uniRow = await SupabaseService.from(Tables.universities)
-        .select('id')
-        .limit(1)
-        .maybeSingle();
-
-    if (uniRow == null) {
-      throw StateError(
-        'No university configured. Add a row to the universities table first.',
-      );
-    }
-    final universityId = uniRow['id'] as String;
-
-    // ── Step 3: Resolve system club ────────────────────────────────────────
+    // ── Step 2: Resolve system club ────────────────────────────────────────
+    // universityId is injected by the caller (from adminSessionProvider) —
+    // no more .limit(1) hack against the universities table.
     final resolvedClubId = clubId ??
         await _resolveSystemClubId(
           universityId: universityId,
           ownerProfileId: adminProfileId,
         );
 
-    // ── Step 4: Build post payload ─────────────────────────────────────────
+    // ── Step 3: Build post payload ─────────────────────────────────────────
     // Ground-truthed against SocialRepository.createPost (the working insert).
     // Required NOT NULL columns: club_id, posts_by_id, title, post_type,
     //   is_private, moderation_status, is_pinned.
@@ -108,7 +98,7 @@ class AdminContentService {
       rethrow;
     }
 
-    // ── Step 5: Audit trail (fire-and-forget) ──────────────────────────────
+    // ── Step 4: Audit trail (fire-and-forget) ──────────────────────────────
     AuditService.instance.logAction(
       action: 'OFFICIAL_ANNOUNCEMENT',
       entity: 'post',

@@ -32,6 +32,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscurePassword = true;
 
   @override
+  void initState() {
+    super.initState();
+    // If the admin was redirected here by the idle-timeout, show an
+    // explanatory banner after the first frame so the Scaffold is ready.
+    final expired = ref.read(sessionExpiredProvider);
+    if (expired) {
+      ref.read(sessionExpiredProvider.notifier).set(false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Session expired due to 15 minutes of inactivity.',
+            ),
+            backgroundColor: AppColors.warning,
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 6),
+          ),
+        );
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
