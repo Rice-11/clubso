@@ -2,109 +2,153 @@
 library;
 
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/theme.dart';
+
+// ── Mock data ─────────────────────────────────────────────────────────────────
+
+typedef _AppData = ({
+  String id,
+  String applicantName,
+  String programme,
+  int yearOfStudy,
+  String appliedDate,
+  String expiryLabel,
+  String reason,
+  String? commitmentLevel,
+  String? desiredRole,
+  List<String> skillTags,
+  String? portfolioUrl,
+});
+
+const _kApps = <_AppData>[
+  (
+    id: 'app-001',
+    applicantName: 'Ahmad Faiz',
+    programme: 'Bachelor of CS',
+    yearOfStudy: 2,
+    appliedDate: '1 Mar 2024',
+    expiryLabel: 'Expires in 8 days',
+    reason:
+        'I am deeply passionate about technology and want to contribute to the CS Society by organising hackathons and workshops.',
+    commitmentLevel: 'moderate',
+    desiredRole: 'committee',
+    skillTags: ['Flutter', 'Python', 'UI/UX'],
+    portfolioUrl: 'https://github.com/ahmadFaiz',
+  ),
+  (
+    id: 'app-002',
+    applicantName: 'Sarah Lim',
+    programme: 'Bachelor of IT',
+    yearOfStudy: 3,
+    appliedDate: '5 Mar 2024',
+    expiryLabel: 'Expires in 12 days',
+    reason:
+        'I love competitive programming and would like to organise competitive coding events.',
+    commitmentLevel: 'dedicated',
+    desiredRole: 'member',
+    skillTags: ['C++', 'Competitive Programming'],
+    portfolioUrl: null,
+  ),
+  (
+    id: 'app-003',
+    applicantName: 'Raj Kumar',
+    programme: 'Diploma in CS',
+    yearOfStudy: 1,
+    appliedDate: '8 Mar 2024',
+    expiryLabel: 'Expires tomorrow',
+    reason:
+        'I want to learn and grow with CS enthusiasts in the university.',
+    commitmentLevel: 'casual',
+    desiredRole: null,
+    skillTags: [],
+    portfolioUrl: null,
+  ),
+];
+
+String _commitmentLabel(String? v) => switch (v) {
+      'casual' => 'Casual · 1–2 hrs/wk',
+      'moderate' => 'Moderate · 3–5 hrs/wk',
+      'dedicated' => 'Dedicated · 5+ hrs/wk',
+      _ => 'Not specified',
+    };
+
+String _roleLabel(String? v) => switch (v) {
+      'member' => 'General Member',
+      'committee' => 'Committee Member',
+      'secretary' => 'Secretary',
+      'treasurer' => 'Treasurer',
+      'vice_president' => 'Vice President',
+      'president' => 'President',
+      _ => 'No preference',
+    };
+
+Color _expiryColor(String label) {
+  if (label.contains('tomorrow') || label.contains('today')) {
+    return AppColors.warning;
+  }
+  if (label.startsWith('Expired')) return AppColors.danger;
+  return AppColors.greyDark;
+}
 
 class PreviewLeaderApplications extends StatelessWidget {
   const PreviewLeaderApplications({super.key});
 
-  static const _apps = [
-    (
-      initial: 'A',
-      name: 'Ahmad Razif',
-      programme: 'Bachelor of CS · Year 3',
-      daysLeft: 8,
-      reason:
-          'I want to help organise technical workshops and bring value to the club through my development skills.',
-      commitment: 'Moderate',
-      role: 'Committee',
-      skillCount: 3,
-      hasPortfolio: true,
-    ),
-    (
-      initial: 'S',
-      name: 'Sarah Lim',
-      programme: 'Bachelor of IT · Year 2',
-      daysLeft: 2,
-      reason:
-          'Photography has always been my passion and I believe I can contribute to the club\'s visual content.',
-      commitment: 'Casual',
-      role: 'Member',
-      skillCount: 2,
-      hasPortfolio: false,
-    ),
-    (
-      initial: 'R',
-      name: 'Raj Kumar',
-      programme: 'Diploma SE · Year 1',
-      daysLeft: 5,
-      reason:
-          'Looking to develop my public speaking and debate skills under mentorship.',
-      commitment: 'Dedicated',
-      role: 'Vice President',
-      skillCount: 3,
-      hasPortfolio: true,
-    ),
-  ];
+  void _openDetail(BuildContext context, _AppData app) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _ApplicationDetailSheet(app: app),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
       appBar: AppBar(
-        title: const Text('Applications (3)'),
-        backgroundColor: AppColors.white,
-        foregroundColor: AppColors.black,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: AppColors.grey, height: 1),
+        title: Text('Applications (${_kApps.length})'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ),
       body: ListView.builder(
-        padding: const EdgeInsets.only(top: 12, left: 16, right: 16, bottom: 20),
-        itemCount: _apps.length,
-        itemBuilder: (context, index) {
-          final app = _apps[index];
-          return _MockAppCard(app: app);
-        },
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: _kApps.length,
+        itemBuilder: (_, i) => _ApplicationSummaryCard(
+          app: _kApps[i],
+          onTap: () => _openDetail(context, _kApps[i]),
+        ),
       ),
     );
   }
 }
 
-class _MockAppCard extends StatelessWidget {
-  const _MockAppCard({required this.app});
+// ── Summary card ──────────────────────────────────────────────────────────────
 
-  final ({
-    String initial,
-    String name,
-    String programme,
-    int daysLeft,
-    String reason,
-    String commitment,
-    String role,
-    int skillCount,
-    bool hasPortfolio,
-  }) app;
+class _ApplicationSummaryCard extends StatelessWidget {
+  const _ApplicationSummaryCard({required this.app, required this.onTap});
+
+  final _AppData app;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final urgentExpiry = app.daysLeft <= 2;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final expiryColor = _expiryColor(app.expiryLabel);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
-      elevation: 0,
-      color: AppColors.white,
       child: InkWell(
-        onTap: () => showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => _MockDetailSheet(app: app),
-        ),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -116,11 +160,12 @@ class _MockAppCard extends StatelessWidget {
                     radius: 22,
                     backgroundColor: AppColors.brandLight,
                     child: Text(
-                      app.initial,
-                      style: TextStyle(
-                          color: AppColors.brand,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16),
+                      app.applicantName[0].toUpperCase(),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brand,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -128,62 +173,63 @@ class _MockAppCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(app.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700)),
-                        Text(app.programme,
-                            style: TextStyle(
-                                color: AppColors.greyDark, fontSize: 12)),
+                        Text(
+                          app.applicantName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          '${app.programme} · Year ${app.yearOfStudy}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
-                      color: urgentExpiry
-                          ? AppColors.warning.withValues(alpha: 0.1)
-                          : AppColors.grey.withValues(alpha: 0.5),
+                      color: expiryColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      '${app.daysLeft} days left',
+                      app.expiryLabel,
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: urgentExpiry ? AppColors.warning : AppColors.greyDark,
+                        color: expiryColor,
                       ),
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(Icons.chevron_right_rounded,
-                      color: AppColors.grey, size: 20),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.grey,
+                    size: 20,
+                  ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                app.reason,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.black.withValues(alpha: 0.6),
-                    height: 1.4),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  _MiniChip(Icons.coffee_rounded, app.commitment, AppColors.brand),
-                  _MiniChip(Icons.flag_outlined, app.role, AppColors.info),
-                  _MiniChip(
-                      Icons.label_outline, '${app.skillCount} skills', AppColors.greyDark),
-                  if (app.hasPortfolio)
-                    _MiniChip(Icons.link_rounded, 'Portfolio', AppColors.greyDark),
-                ],
-              ),
+              if (app.reason.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  app.reason,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: isDark
+                        ? AppColors.white.withValues(alpha: 0.7)
+                        : AppColors.black.withValues(alpha: 0.6),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ],
           ),
         ),
@@ -192,69 +238,40 @@ class _MockAppCard extends StatelessWidget {
   }
 }
 
-class _MiniChip extends StatelessWidget {
-  const _MiniChip(this.icon, this.label, this.color);
+// ── Detail bottom sheet ───────────────────────────────────────────────────────
 
-  final IconData icon;
-  final String label;
-  final Color color;
+class _ApplicationDetailSheet extends StatefulWidget {
+  const _ApplicationDetailSheet({required this.app});
+
+  final _AppData app;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: color),
-          const SizedBox(width: 3),
-          Text(label,
-              style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-  }
+  State<_ApplicationDetailSheet> createState() =>
+      _ApplicationDetailSheetState();
 }
 
-class _MockDetailSheet extends StatelessWidget {
-  const _MockDetailSheet({required this.app});
-
-  final ({
-    String initial,
-    String name,
-    String programme,
-    int daysLeft,
-    String reason,
-    String commitment,
-    String role,
-    int skillCount,
-    bool hasPortfolio,
-  }) app;
+class _ApplicationDetailSheetState extends State<_ApplicationDetailSheet> {
+  bool _isApproving = false;
+  bool _isRejecting = false;
+  bool _done = false;
+  String? _outcome;
 
   @override
   Widget build(BuildContext context) {
-    final screenH = MediaQuery.of(context).size.height;
+    final theme = Theme.of(context);
+    final app = widget.app;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: [
-          BoxShadow(blurRadius: 24, color: Color(0x1F000000), offset: Offset(0, -4)),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.8,
+      maxChildSize: 0.95,
+      builder: (_, scrollCtrl) => Column(
         children: [
-          const SizedBox(height: 20),
-          // Drag handle
+          // Handle
           Center(
             child: Container(
-              width: 36,
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              width: 40,
               height: 4,
               decoration: BoxDecoration(
                 color: AppColors.grey,
@@ -262,11 +279,10 @@ class _MockDetailSheet extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: screenH * 0.80),
+          Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(left: 20, right: 20, bottom: 152),
+              controller: scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -274,253 +290,286 @@ class _MockDetailSheet extends StatelessWidget {
                   Row(
                     children: [
                       CircleAvatar(
-                        radius: 22,
+                        radius: 28,
                         backgroundColor: AppColors.brandLight,
-                        child: Text(app.initial,
-                            style: TextStyle(
-                                color: AppColors.brand,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 20)),
+                        child: Text(
+                          app.applicantName[0],
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.brand,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(app.name,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700)),
-                          Text(app.programme,
-                              style: TextStyle(
-                                  color: AppColors.greyDark, fontSize: 12)),
+                          Text(
+                            app.applicantName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '${app.programme} · Year ${app.yearOfStudy}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.greyDark,
+                            ),
+                          ),
+                          Text(
+                            'Applied ${app.appliedDate}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.greyDark,
+                            ),
+                          ),
                         ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  // Academic card
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.grey),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _StatItem('University', 'TAR UMT'),
-                        _StatItem('Intake', 'March 2023'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Divider(),
-                  const SizedBox(height: 14),
-                  // Fact chips
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _FactChip(
-                          Icons.coffee_rounded,
-                          '${app.commitment} · 3–5 hrs/wk',
-                          AppColors.brand),
-                      _FactChip(Icons.flag, '${app.role} Member', AppColors.info),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  const Divider(),
-                  const SizedBox(height: 14),
-                  // Motivation
-                  Row(
-                    children: [
-                      Icon(Icons.format_quote_rounded,
-                          size: 18, color: AppColors.greyDark),
-                      const SizedBox(width: 6),
-                      Text('Motivation',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.brand.withValues(alpha: 0.05),
-                      border: Border.all(
-                          color: AppColors.brand.withValues(alpha: 0.15)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                  const SizedBox(height: 20),
+
+                  _DetailSection(
+                    title: 'Motivation',
                     child: Text(
                       app.reason,
-                      style: const TextStyle(fontSize: 14, height: 1.55),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        height: 1.5,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Skills & Interests
-                  Row(
-                    children: [
-                      Icon(Icons.interests_rounded,
-                          size: 18, color: AppColors.greyDark),
-                      const SizedBox(width: 6),
-                      Text('Skills & Interests',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Skills',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.brand)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: ['Flutter', 'React', 'Node.js'].map((s) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.brand.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
+
+                  _DetailSection(
+                    title: 'Commitment Level',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 16,
+                          color: AppColors.greyDark,
                         ),
-                        child: Text(s,
-                            style: TextStyle(
+                        const SizedBox(width: 6),
+                        Text(
+                          _commitmentLabel(app.commitmentLevel),
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  _DetailSection(
+                    title: 'Desired Role',
+                    child: Text(
+                      _roleLabel(app.desiredRole),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  if (app.skillTags.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _DetailSection(
+                      title: 'Skills',
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: app.skillTags.map((s) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.brand.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              s,
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.brand,
-                                fontWeight: FontWeight.w500)),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 10),
-                  Text('Interests',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.success)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: ['Technology', 'Gaming', 'Open Source'].map((s) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(s,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                  if (app.portfolioUrl != null) ...[
+                    const SizedBox(height: 16),
+                    _DetailSection(
+                      title: 'Portfolio',
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.link_rounded,
+                            size: 16,
+                            color: AppColors.brand,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            app.portfolioUrl!,
+                            style: const TextStyle(
+                              color: AppColors.brand,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 28),
+
+                  if (_done)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: (_outcome == 'approved'
+                                ? AppColors.success
+                                : AppColors.danger)
+                            .withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _outcome == 'approved'
+                                ? Icons.check_circle_outline
+                                : Icons.cancel_outlined,
+                            color: _outcome == 'approved'
+                                ? AppColors.success
+                                : AppColors.danger,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _outcome == 'approved'
+                                ? 'Application Approved'
+                                : 'Application Rejected',
                             style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.success,
-                                fontWeight: FontWeight.w500)),
-                      );
-                    }).toList(),
-                  ),
+                              fontWeight: FontWeight.bold,
+                              color: _outcome == 'approved'
+                                  ? AppColors.success
+                                  : AppColors.danger,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _isApproving || _isRejecting
+                                ? null
+                                : () {
+                                    setState(() => _isRejecting = true);
+                                    Future.delayed(
+                                      const Duration(milliseconds: 600),
+                                      () {
+                                        if (mounted) {
+                                          setState(() {
+                                            _isRejecting = false;
+                                            _done = true;
+                                            _outcome = 'rejected';
+                                          });
+                                        }
+                                      },
+                                    );
+                                  },
+                            icon: _isRejecting
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.danger,
+                                    ),
+                                  )
+                                : const Icon(Icons.close),
+                            label: const Text('Reject'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.danger,
+                              side: const BorderSide(color: AppColors.danger),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _isApproving || _isRejecting
+                                ? null
+                                : () {
+                                    setState(() => _isApproving = true);
+                                    Future.delayed(
+                                      const Duration(milliseconds: 600),
+                                      () {
+                                        if (mounted) {
+                                          setState(() {
+                                            _isApproving = false;
+                                            _done = true;
+                                            _outcome = 'approved';
+                                          });
+                                        }
+                                      },
+                                    );
+                                  },
+                            icon: _isApproving
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.black,
+                                    ),
+                                  )
+                                : const Icon(Icons.check),
+                            label: const Text('Approve'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.brand,
+                              foregroundColor: AppColors.black,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
           ),
-          // Sticky footer
-          Container(
-            height: 100,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              border: Border(top: BorderSide(color: AppColors.grey)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 52,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                        side: BorderSide(color: AppColors.danger),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Reject',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: AppColors.black,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Approve',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
 }
 
-class _StatItem extends StatelessWidget {
-  const _StatItem(this.label, this.value);
-  final String label;
-  final String value;
+class _DetailSection extends StatelessWidget {
+  const _DetailSection({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: TextStyle(fontSize: 11, color: AppColors.greyDark)),
-        const SizedBox(height: 2),
-        Text(value,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        Text(
+          title,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: AppColors.greyDark,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        child,
       ],
-    );
-  }
-}
-
-class _FactChip extends StatelessWidget {
-  const _FactChip(this.icon, this.label, this.color);
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 5),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 12, color: color, fontWeight: FontWeight.w600)),
-        ],
-      ),
     );
   }
 }

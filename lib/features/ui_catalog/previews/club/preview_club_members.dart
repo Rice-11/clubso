@@ -2,7 +2,68 @@
 library;
 
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/theme.dart';
+
+// ── Mock data ─────────────────────────────────────────────────────────────────
+
+typedef _MemberData = ({
+  String name,
+  String email,
+  String role,
+  bool isLeadership,
+});
+
+const _kMembers = <_MemberData>[
+  (
+    name: 'Ahmad Faiz',
+    email: 'ahmad.faiz@tarumt.edu.my',
+    role: 'President',
+    isLeadership: true,
+  ),
+  (
+    name: 'Sarah Lim',
+    email: 'sarah.lim@tarumt.edu.my',
+    role: 'Vice President',
+    isLeadership: true,
+  ),
+  (
+    name: 'Raj Kumar',
+    email: 'raj.kumar@tarumt.edu.my',
+    role: 'Secretary',
+    isLeadership: true,
+  ),
+  (
+    name: 'Nurul Ain',
+    email: 'nurul.ain@tarumt.edu.my',
+    role: 'Treasurer',
+    isLeadership: true,
+  ),
+  (
+    name: 'Lee Wei Xiang',
+    email: 'lee.wx@tarumt.edu.my',
+    role: 'Committee Member',
+    isLeadership: false,
+  ),
+  (
+    name: 'Priya Nair',
+    email: 'priya.nair@tarumt.edu.my',
+    role: 'Member',
+    isLeadership: false,
+  ),
+  (
+    name: 'Chan Wai Kit',
+    email: 'chan.wk@tarumt.edu.my',
+    role: 'Member',
+    isLeadership: false,
+  ),
+  (
+    name: 'Siti Noraini',
+    email: 'siti.noraini@tarumt.edu.my',
+    role: 'Member',
+    isLeadership: false,
+  ),
+];
 
 class PreviewClubMembers extends StatefulWidget {
   const PreviewClubMembers({super.key});
@@ -12,73 +73,137 @@ class PreviewClubMembers extends StatefulWidget {
 }
 
 class _PreviewClubMembersState extends State<PreviewClubMembers> {
-  static const _members = [
-    (name: 'Ahmad Razif', programme: 'Bachelor of CS · Year 3', role: 'President', isLeader: true),
-    (name: 'Sarah Lim', programme: 'Bachelor of IT · Year 2', role: 'Vice President', isLeader: true),
-    (name: 'Raj Kumar', programme: 'Diploma SE · Year 1', role: 'Secretary', isLeader: true),
-    (name: 'Wei Ling', programme: 'Bachelor of Accounting · Year 2', role: 'Treasurer', isLeader: true),
-    (name: 'Nurul Aina', programme: 'Bachelor of Business · Year 3', role: 'Committee', isLeader: true),
-    (name: 'John Tan', programme: 'Bachelor of CS · Year 1', role: 'Member', isLeader: false),
-    (name: 'Priya Das', programme: 'Bachelor of IT · Year 3', role: 'Member', isLeader: false),
-    (name: 'Faizal Hassan', programme: 'Diploma IT · Year 2', role: 'Member', isLeader: false),
-  ];
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<_MemberData> get _filtered {
+    if (_query.isEmpty) return _kMembers;
+    final q = _query.toLowerCase();
+    return _kMembers
+        .where(
+          (m) =>
+              m.name.toLowerCase().contains(q) ||
+              m.email.toLowerCase().contains(q),
+        )
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final filtered = _filtered;
+
     return Scaffold(
-      backgroundColor: AppColors.white,
       appBar: AppBar(
-        title: const Text('Members (8)'),
-        backgroundColor: AppColors.white,
-        foregroundColor: AppColors.black,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: AppColors.grey, height: 1),
+        title: const Text('Members'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ),
       body: Column(
         children: [
           // Search bar
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: TextField(
+              controller: _searchController,
+              onChanged: (v) => setState(() => _query = v.trim()),
               decoration: InputDecoration(
-                prefixIcon:
-                    Icon(Icons.search_outlined, color: AppColors.greyDark, size: 20),
                 hintText: 'Search members…',
-                hintStyle: TextStyle(
-                    color: AppColors.greyDark.withValues(alpha: 0.7), fontSize: 14),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.grey, width: 0.8),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.grey, width: 0.8),
+                  borderSide: BorderSide.none,
                 ),
                 filled: true,
-                fillColor: AppColors.white,
+                fillColor: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.5),
               ),
             ),
           ),
-          Expanded(
-            child: ListView.separated(
-              itemCount: _members.length,
-              separatorBuilder: (_, i) => Divider(
-                height: 1,
-                indent: 64,
-                endIndent: 16,
-                color: AppColors.grey.withValues(alpha: 0.5),
-              ),
-              itemBuilder: (context, index) {
-                final m = _members[index];
-                return _MemberRow(member: m);
-              },
+
+          // Count label
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Row(
+              children: [
+                Text(
+                  _query.isEmpty
+                      ? '${_kMembers.length} members'
+                      : '${filtered.length} of ${_kMembers.length}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ],
             ),
+          ),
+
+          // List
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Text(
+                      'No members match "$_query"',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) {
+                      final m = filtered[i];
+                      return ListTile(
+                        onTap: () {},
+                        leading: CircleAvatar(
+                          radius: 20,
+                          backgroundColor: AppColors.brandLight,
+                          child: Text(
+                            m.name[0].toUpperCase(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.brand,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          m.name,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          m.email,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                        trailing: _RoleChip(
+                          role: m.role,
+                          isLeadership: m.isLeadership,
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -86,88 +211,30 @@ class _PreviewClubMembersState extends State<PreviewClubMembers> {
   }
 }
 
-class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member});
+class _RoleChip extends StatelessWidget {
+  const _RoleChip({required this.role, required this.isLeadership});
 
-  final ({
-    String name,
-    String programme,
-    String role,
-    bool isLeader,
-  }) member;
-
-  Color get _chipColor {
-    switch (member.role) {
-      case 'President':
-        return AppColors.brand;
-      case 'Vice President':
-        return AppColors.info;
-      case 'Secretary':
-      case 'Treasurer':
-      case 'Committee':
-        return AppColors.warning;
-      default:
-        return AppColors.greyDark;
-    }
-  }
-
-  String get _initial => member.name[0];
+  final String role;
+  final bool isLeadership;
 
   @override
   Widget build(BuildContext context) {
-    final chipColor = _chipColor;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: member.isLeader
-                ? AppColors.brandLight
-                : AppColors.grey.withValues(alpha: 0.3),
-            child: Text(
-              _initial,
-              style: TextStyle(
-                color: member.isLeader ? AppColors.brand : AppColors.greyDark,
-                fontWeight: FontWeight.w700,
-                fontSize: 16,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(member.name,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
-                Text(member.programme,
-                    style: TextStyle(color: AppColors.greyDark, fontSize: 12)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: chipColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              member.role,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: chipColor,
-              ),
-            ),
-          ),
-          if (member.isLeader) ...[
-            const SizedBox(width: 8),
-            Icon(Icons.more_vert, color: AppColors.greyDark, size: 20),
-          ],
-        ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color:
+            (isLeadership ? AppColors.brand : AppColors.grey).withValues(
+          alpha: 0.15,
+        ),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        role,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: isLeadership ? AppColors.brandDark : AppColors.greyDark,
+        ),
       ),
     );
   }

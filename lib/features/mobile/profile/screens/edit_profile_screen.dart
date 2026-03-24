@@ -229,6 +229,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Edit Profile'),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         actions: [
           TextButton(
             onPressed: state.isLoading || !_isFormValid ? null : _save,
@@ -241,8 +245,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 : Text(
                     'Save',
                     style: TextStyle(
-                      color: AppColors.brand,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: _isFormValid
+                          ? AppColors.brand
+                          : AppColors.grey,
                     ),
                   ),
           ),

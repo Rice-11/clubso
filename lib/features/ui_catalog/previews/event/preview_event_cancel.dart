@@ -6,15 +6,48 @@ library;
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
-class PreviewEventCancel extends StatelessWidget {
+class PreviewEventCancel extends StatefulWidget {
   const PreviewEventCancel({super.key});
+
+  @override
+  State<PreviewEventCancel> createState() => _PreviewEventCancelState();
+}
+
+class _PreviewEventCancelState extends State<PreviewEventCancel> {
+  final _reasonController = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final reason = _reasonController.text.trim();
+    if (reason.isEmpty) return;
+
+    setState(() => _isLoading = true);
+    Future.delayed(const Duration(seconds: 1), () {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        Navigator.of(context).pop();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Cancel Event')),
+      appBar: AppBar(
+        title: const Text('Cancel Event'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -22,17 +55,17 @@ class PreviewEventCancel extends StatelessWidget {
           children: [
             Text(
               'Cancellation Reason',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             TextField(
+              controller: _reasonController,
               maxLines: 4,
               maxLength: 500,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText:
-                    'e.g. Venue unavailable, insufficient registrations...',
+                hintText: 'e.g. Venue unavailable, insufficient registrations...',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -70,19 +103,31 @@ class PreviewEventCancel extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: () {},
+                onPressed: (_isLoading || _reasonController.text.trim().isEmpty)
+                    ? null
+                    : _submit,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.danger,
                   foregroundColor: AppColors.white,
+                  disabledBackgroundColor: AppColors.grey,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Cancel Event & Notify',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Cancel Event & Notify',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
               ),
             ),
           ],

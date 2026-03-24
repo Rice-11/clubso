@@ -89,7 +89,14 @@ class _NotificationCenterScreenState
               onPressed: () => ref
                   .read(notificationsProvider.notifier)
                   .markAllAsRead(widget.profileId),
-              child: const Text('Mark all read'),
+              child: const Text(
+                'Mark all read',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.brand,
+                ),
+              ),
             ),
         ],
       ),

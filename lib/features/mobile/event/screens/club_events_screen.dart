@@ -105,7 +105,8 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              Icons.history,
+              Icons.history_rounded,
+              size: 20,
               color: _pastEventsMode ? AppColors.brand : null,
             ),
             tooltip: _pastEventsMode ? 'Back to Active' : 'Past Events',

@@ -1,8 +1,44 @@
-/// Static preview of [FeedScreen] — PageView with social feed + leader quick actions.
-library;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/theme.dart';
+
+const _kPosts = [
+  {
+    'author': 'CS Society',
+    'time': '2h ago',
+    'text': 'Join us this Saturday for the Annual Hackathon!',
+    'likes': 24,
+    'comments': 8,
+    'type': 'announcement',
+    'pinned': true,
+  },
+  {
+    'author': 'Drama Club',
+    'time': '5h ago',
+    'text':
+        'Registration is now open for our year-end musical. Limited seats — apply now!',
+    'likes': 41,
+    'comments': 13,
+    'type': 'update',
+    'pinned': false,
+  },
+  {
+    'author': 'Photography Club',
+    'time': '1d ago',
+    'text':
+        'Check out the highlights from our campus nature walk last weekend.',
+    'likes': 67,
+    'comments': 22,
+    'type': 'gallery',
+    'pinned': false,
+  },
+];
+
+const _kHeaderPillHeight = 52.0;
+const _kHeaderPillMargin = 28.0;
+const _kHeaderTopGap = 10.0;
 
 class PreviewFeed extends StatefulWidget {
   const PreviewFeed({super.key});
@@ -12,84 +48,400 @@ class PreviewFeed extends StatefulWidget {
 }
 
 class _PreviewFeedState extends State<PreviewFeed> {
-  final PageController _ctrl = PageController();
-  int _page = 0;
+  int _currentPage = 0;
+  final _pageController = PageController();
+
+  static const _pages = ['Main Feed', 'CS Society', 'Drama Club'];
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _pageController.dispose();
     super.dispose();
+  }
+
+  double _headerContentInset(BuildContext context) {
+    return MediaQuery.of(context).padding.top +
+        _kHeaderTopGap +
+        _kHeaderPillHeight +
+        _kHeaderTopGap;
   }
 
   @override
   Widget build(BuildContext context) {
+    final statusBarHeight = MediaQuery.of(context).padding.top;
+    final scrimColor = Theme.of(context).scaffoldBackgroundColor;
+
+    final body = PageView(
+      controller: _pageController,
+      onPageChanged: (i) => setState(() => _currentPage = i),
+      children: [
+        _MainFeedPage(topInset: _headerContentInset(context)),
+        _ClubFeedPage(
+          clubName: 'CS Society',
+          topInset: _headerContentInset(context),
+        ),
+        _ClubFeedPage(
+          clubName: 'Drama Club',
+          topInset: _headerContentInset(context),
+        ),
+      ],
+    );
+
+    final statusBarScrim = IgnorePointer(
+      child: Container(
+        height: statusBarHeight + _kHeaderTopGap,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              scrimColor,
+              scrimColor.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Scaffold(
-      backgroundColor: AppColors.white,
-      appBar: AppBar(
-        title: const Text('Feed'),
-        centerTitle: false,
-        backgroundColor: AppColors.white,
-        foregroundColor: AppColors.black,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        actions: [
-          Stack(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          body,
+          Positioned(
+            top: statusBarHeight + _kHeaderTopGap,
+            left: _kHeaderPillMargin,
+            right: _kHeaderPillMargin,
+            child: _buildGlassHeader(context),
+          ),
+          Positioned(top: 0, left: 0, right: 0, child: statusBarScrim),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGlassHeader(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final barColor = isDark
+        ? const Color(0xFF9E9E9E).withValues(alpha: 0.40)
+        : Colors.white.withValues(alpha: 0.72);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.35)
+        : Colors.black.withValues(alpha: 0.08);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(100),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          height: _kHeaderPillHeight,
+          decoration: BoxDecoration(
+            color: barColor,
+            borderRadius: BorderRadius.circular(100),
+            border: Border.all(color: borderColor, width: 0.8),
+          ),
+          child: Row(
             children: [
-              IconButton(
-                icon: const Icon(Icons.notifications_outlined),
-                onPressed: () {},
-              ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: const BoxDecoration(
-                    color: AppColors.danger,
-                    shape: BoxShape.circle,
+              const SizedBox(width: 48),
+              Expanded(
+                child: Center(
+                  child: GestureDetector(
+                    onTap: _showFeedPicker,
+                    child: Text(
+                      _pages[_currentPage],
+                      style:
+                          Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                      maxLines: 1,
+                    ),
                   ),
-                  child: const Center(
-                    child: Text('3',
-                        style: TextStyle(color: AppColors.white, fontSize: 9,
-                            fontWeight: FontWeight.w700)),
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: Center(
+                  child: IconButton(
+                    icon: Badge(
+                      label: const Text('3'),
+                      isLabelVisible: true,
+                      child: const Icon(Icons.notifications_outlined),
+                    ),
+                    onPressed: () {},
                   ),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showFeedPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.grey,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 4),
+          ..._pages.asMap().entries.map(
+                (e) => ListTile(
+                  leading: Icon(
+                    e.key == 0
+                        ? Icons.dynamic_feed_outlined
+                        : Icons.groups_outlined,
+                  ),
+                  title: Text(e.value),
+                  selected: e.key == _currentPage,
+                  selectedColor: AppColors.brand,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _pageController.animateToPage(
+                      e.key,
+                      duration: const Duration(milliseconds: 350),
+                      curve: Curves.easeOutCubic,
+                    );
+                  },
+                ),
+              ),
+          SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
         ],
       ),
-      body: Stack(
-        children: [
-          PageView(
-            controller: _ctrl,
-            onPageChanged: (p) => setState(() => _page = p),
-            children: const [
-              _FeedPage(),
-              _QuickActionsPage(),
-            ],
+    );
+  }
+}
+
+// ── Main feed page ─────────────────────────────────────────────────────────
+
+class _MainFeedPage extends StatelessWidget {
+  const _MainFeedPage({required this.topInset});
+
+  final double topInset;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: EdgeInsets.only(top: topInset, bottom: 120),
+      itemCount: _kPosts.length,
+      itemBuilder: (context, index) => _PostCard(post: _kPosts[index]),
+    );
+  }
+}
+
+// ── Per-club feed page ─────────────────────────────────────────────────────
+
+class _ClubFeedPage extends StatelessWidget {
+  const _ClubFeedPage({
+    required this.clubName,
+    required this.topInset,
+  });
+
+  final String clubName;
+  final double topInset;
+
+  @override
+  Widget build(BuildContext context) {
+    final clubPosts =
+        _kPosts.where((p) => p['author'] == clubName).toList();
+
+    if (clubPosts.isEmpty) {
+      return CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.only(top: topInset),
+            sliver: SliverFillRemaining(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.article_outlined,
+                      size: 64,
+                      color: AppColors.grey,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No posts yet',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyLarge
+                          ?.copyWith(color: AppColors.greyDark),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          Positioned(
-            bottom: 16,
-            left: 0,
-            right: 0,
+        ],
+      );
+    }
+
+    return ListView.builder(
+      padding: EdgeInsets.only(top: topInset, bottom: 120),
+      itemCount: clubPosts.length,
+      itemBuilder: (context, index) => _PostCard(post: clubPosts[index]),
+    );
+  }
+}
+
+// ── Post card ───────────────────────────────────────────────────────────────
+
+class _PostCard extends StatefulWidget {
+  const _PostCard({required this.post});
+
+  final Map<String, dynamic> post;
+
+  @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard> {
+  late int _likes;
+  bool _liked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _likes = widget.post['likes'] as int;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isPinned = widget.post['pinned'] == true;
+    final type = widget.post['type'] as String;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(2, (i) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: _page == i ? 20 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: _page == i ? AppColors.brand : AppColors.grey,
-                      borderRadius: BorderRadius.circular(4),
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppColors.brandLight,
+                  child: Text(
+                    (widget.post['author'] as String)[0],
+                    style: const TextStyle(
+                      color: AppColors.brandDark,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                );
-              }),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.post['author'] as String,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        widget.post['time'] as String,
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: AppColors.greyDark),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isPinned)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(
+                      Icons.push_pin,
+                      size: 16,
+                      color: AppColors.brand,
+                    ),
+                  ),
+                _TypeBadge(type: type),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Text(
+              widget.post['text'] as String,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+          if (type == 'gallery')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  height: 160,
+                  color: AppColors.grey.withValues(alpha: 0.4),
+                  child: const Center(
+                    child: Icon(
+                      Icons.photo_library_outlined,
+                      size: 40,
+                      color: AppColors.greyDark,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+            child: Row(
+              children: [
+                IconButton(
+                  icon: Icon(
+                    _liked ? Icons.favorite : Icons.favorite_border,
+                    color: _liked ? AppColors.danger : null,
+                    size: 20,
+                  ),
+                  onPressed: () => setState(() {
+                    _liked = !_liked;
+                    _likes += _liked ? 1 : -1;
+                  }),
+                ),
+                Text('$_likes', style: theme.textTheme.bodySmall),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                  onPressed: () {},
+                ),
+                Text(
+                  '${widget.post['comments']}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.share_outlined, size: 20),
+                  onPressed: () {},
+                ),
+              ],
             ),
           ),
         ],
@@ -98,208 +450,35 @@ class _PreviewFeedState extends State<PreviewFeed> {
   }
 }
 
-class _FeedPage extends StatelessWidget {
-  const _FeedPage();
+class _TypeBadge extends StatelessWidget {
+  const _TypeBadge({required this.type});
+
+  final String type;
 
   @override
   Widget build(BuildContext context) {
-    const posts = [
-      (
-        initial: 'T',
-        club: 'Tech Society',
-        time: '2h ago',
-        content:
-            '🎉 Annual Hackathon 2025 registration opens Monday. Teams of 3–5 welcome. Sign up now!',
-        likes: '24',
-        comments: '8',
-      ),
-      (
-        initial: 'P',
-        club: 'Photography Club',
-        time: '4h ago',
-        content:
-            '📸 Golden Hour shoot highlights are up in the Moment Bucket! Check out the amazing shots from our members.',
-        likes: '42',
-        comments: '12',
-      ),
-      (
-        initial: 'D',
-        club: 'Debate Society',
-        time: '1d ago',
-        content:
-            '🏆 Congratulations to our team for winning the Inter-University Debate Championship last weekend!',
-        likes: '31',
-        comments: '5',
-      ),
-    ];
+    final (label, color) = switch (type) {
+      'announcement' => ('Announcement', AppColors.brand),
+      'update' => ('Update', AppColors.info),
+      'gallery' => ('Gallery', AppColors.award),
+      'poll' => ('Poll', const Color(0xFF7B2FBE)),
+      _ => ('Post', AppColors.greyDark),
+    };
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      children: posts
-          .map((p) => _MockPostCard(
-                initial: p.initial,
-                club: p.club,
-                time: p.time,
-                content: p.content,
-                likes: p.likes,
-                comments: p.comments,
-              ))
-          .toList(),
-    );
-  }
-}
-
-class _MockPostCard extends StatelessWidget {
-  const _MockPostCard({
-    required this.initial,
-    required this.club,
-    required this.time,
-    required this.content,
-    required this.likes,
-    required this.comments,
-  });
-
-  final String initial, club, time, content, likes, comments;
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.white,
-        border: Border.all(color: AppColors.grey),
-        borderRadius: BorderRadius.circular(16),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: AppColors.brandLight,
-                child: Text(initial,
-                    style: TextStyle(
-                        color: AppColors.brand,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13)),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(club,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600)),
-                    Text(time,
-                        style: TextStyle(
-                            fontSize: 12, color: AppColors.greyDark)),
-                  ],
-                ),
-              ),
-              Icon(Icons.more_horiz, color: AppColors.greyDark, size: 20),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(content,
-              style: const TextStyle(fontSize: 14, height: 1.5)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _ActionBtn(Icons.favorite_border, likes),
-              const SizedBox(width: 16),
-              _ActionBtn(Icons.chat_bubble_outline, comments),
-              const SizedBox(width: 16),
-              _ActionBtn(Icons.share_outlined, null),
-            ],
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
-    );
-  }
-}
-
-class _ActionBtn extends StatelessWidget {
-  const _ActionBtn(this.icon, this.count);
-  final IconData icon;
-  final String? count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 18, color: AppColors.greyDark),
-        if (count != null) ...[
-          const SizedBox(width: 4),
-          Text(count!,
-              style: TextStyle(fontSize: 13, color: AppColors.greyDark)),
-        ],
-      ],
-    );
-  }
-}
-
-class _QuickActionsPage extends StatelessWidget {
-  const _QuickActionsPage();
-
-  @override
-  Widget build(BuildContext context) {
-    const actions = [
-      (Icons.add_circle_outline, 'Create Event'),
-      (Icons.inbox_outlined, 'View Applications'),
-      (Icons.group_outlined, 'Club Members'),
-      (Icons.bar_chart_outlined, 'Club Analytics'),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 24, 20, 16),
-          child: Text('Quick Actions',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.3,
-            children: actions.map((a) {
-              final (icon, label) = a;
-              return Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.grey),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, size: 28, color: AppColors.brand),
-                    const SizedBox(height: 10),
-                    Text(label,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Text('← Swipe to return to feed',
-              style: TextStyle(fontSize: 12, color: AppColors.greyDark)),
-        ),
-      ],
     );
   }
 }

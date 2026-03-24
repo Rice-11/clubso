@@ -57,6 +57,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_driver:
+    sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
 
@@ -99,6 +101,9 @@ flutter:
           weight: 800
         - asset: font/Pretendard-Black.otf
           weight: 900
+    - family: PretendardVariable
+      fonts:
+        - asset: font/PretendardVariable.ttf
 
 flutter_launcher_icons:
   android: true

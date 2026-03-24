@@ -59,14 +59,11 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'PROFILE',
-          style: TextStyle(letterSpacing: 2.5, fontWeight: FontWeight.w600),
-        ),
-        centerTitle: true,
+        title: const Text('Profile'),
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
-            icon: const Icon(Icons.history),
+            icon: const Icon(Icons.history_rounded, size: 20),
             onPressed: () => context.pushNamed(RouteNames.notifications),
           ),
         ],

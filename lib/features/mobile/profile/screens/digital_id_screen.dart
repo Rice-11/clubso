@@ -135,7 +135,14 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
       appBar: AppBar(
         backgroundColor: AppColors.black,
         foregroundColor: AppColors.white,
-        title: const Text('Digital Student ID'),
+        title: const Text(
+          'Digital Student ID',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.white,
+          ),
+        ),
         actions: [
           if (ref.watch(devToolsEnabledProvider) && profile != null)
             IconButton(

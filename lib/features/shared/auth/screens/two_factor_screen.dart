@@ -51,11 +51,11 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        title: const Text('Two-Factor Auth'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, size: 18),
           onPressed: () => context.go(RoutePaths.login),
         ),
-        title: const Text('Two-Factor Authentication'),
       ),
       body: SafeArea(
         child: Center(

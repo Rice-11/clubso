@@ -1,4 +1,3 @@
-export 'discover_events_tab.dart';
 export 'event_detail_screen.dart';
 export 'create_event_screen.dart';
 export 'my_events_screen.dart';

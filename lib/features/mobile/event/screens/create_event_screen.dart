@@ -458,6 +458,10 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         title: Text(
           widget.templateEvent != null ? 'Re-run Event' : 'Create Event',
         ),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, size: 20),
+          onPressed: () => context.pop(),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

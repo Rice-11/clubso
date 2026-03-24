@@ -28,9 +28,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: colorScheme,
-      textTheme: AppTypography.textTheme.apply(
-        fontFamilyFallback: ['Roboto'],
-      ),
+      textTheme: AppTypography.textTheme.apply(fontFamilyFallback: ['Roboto']),
       fontFamily: AppTypography.fontFamily,
 
       // Disable Android ripple effect app-wide
@@ -43,13 +41,19 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.backgroundLight,
 
       // AppBar
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 1,
         backgroundColor: AppColors.surfaceLight,
         foregroundColor: AppColors.textPrimaryLight,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        titleTextStyle: AppTypography.textTheme.titleLarge?.copyWith(
+        iconTheme: IconThemeData(size: 18),
+        titleTextStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
           color: AppColors.textPrimaryLight,
         ),
       ),
@@ -158,9 +162,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: colorScheme,
-      textTheme: AppTypography.textTheme.apply(
-        fontFamilyFallback: ['Roboto'],
-      ),
+      textTheme: AppTypography.textTheme.apply(fontFamilyFallback: ['Roboto']),
       fontFamily: AppTypography.fontFamily,
 
       // Disable Android ripple effect app-wide
@@ -173,13 +175,19 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.backgroundDark,
 
       // AppBar
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 1,
         backgroundColor: AppColors.surfaceDark,
         foregroundColor: AppColors.textPrimaryDark,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleTextStyle: AppTypography.textTheme.titleLarge?.copyWith(
+        iconTheme: IconThemeData(size: 18),
+        titleTextStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
           color: AppColors.textPrimaryDark,
         ),
       ),

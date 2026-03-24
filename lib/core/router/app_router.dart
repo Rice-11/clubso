@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -13,6 +14,7 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'login_transition_provider.dart';
 import 'route_names.dart';
 import 'package:clubso/core/services/governance_service.dart';
 import 'package:clubso/core/services/supabase_service.dart';
@@ -367,8 +369,60 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Mobile App Routes — Shell with Bottom Navigation
       // ======================================================
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return _MobileShell(navigationShell: navigationShell);
+        pageBuilder: (context, state, navigationShell) {
+          final origin = ref.read(loginTransitionOriginProvider);
+
+          // No origin set → instant navigation (tab-switches, back, etc.).
+          if (origin == null) {
+            return NoTransitionPage(
+              child: _MobileShell(navigationShell: navigationShell),
+            );
+          }
+
+          // Origin set → ShaderMask radial reveal from the Log In button centre.
+          return CustomTransitionPage<void>(
+            key: state.pageKey,
+            child: _MobileShell(navigationShell: navigationShell),
+            transitionDuration: const Duration(milliseconds: 1000),
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (context, animation, _, child) {
+              final size = MediaQuery.of(context).size;
+              final dx = math.max(origin.dx, size.width - origin.dx);
+              final dy = math.max(origin.dy, size.height - origin.dy);
+              final maxRadius = math.sqrt(dx * dx + dy * dy);
+              final curvedAnim = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              );
+              return AnimatedBuilder(
+                animation: curvedAnim,
+                builder: (_, animatedChild) {
+                  final radius = math.max(
+                    Tween<double>(
+                      begin: 80.0,
+                      end: maxRadius * 2.5,
+                    ).evaluate(curvedAnim),
+                    0.1,
+                  );
+                  return ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (_) => RadialGradient(
+                      colors: const [
+                        Colors.black,
+                        Colors.black,
+                        Colors.transparent,
+                      ],
+                      stops: const [0.0, 0.5, 1.0],
+                    ).createShader(
+                      Rect.fromCircle(center: origin, radius: radius),
+                    ),
+                    child: animatedChild!,
+                  );
+                },
+                child: child,
+              );
+            },
+          );
         },
         branches: [
           // ── Feed Tab ──────────────────────────────────────

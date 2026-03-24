@@ -232,11 +232,10 @@ class _TimetableWebViewScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sync Timetable'),
-        centerTitle: true,
         leading: _phase == _ImportPhase.instructions
             ? null
             : IconButton(
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: _phase == _ImportPhase.extracting
                     ? null
                     : () => setState(() {

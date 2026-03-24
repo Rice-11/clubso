@@ -87,16 +87,15 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Timetable'),
-        centerTitle: true,
         actions: [
           if (state.hasData)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
               tooltip: 'Clear timetable',
               onPressed: () => _confirmDelete(context, ref),
             ),
           IconButton(
-            icon: const Icon(Icons.sync_rounded),
+            icon: const Icon(Icons.sync_rounded, size: 20),
             tooltip: 'Sync timetable',
             onPressed: () => context.pushNamed(RouteNames.timetableImport),
           ),
@@ -166,17 +165,26 @@ class _TimetableBody extends ConsumerWidget {
         .read(timetableProvider.notifier)
         .entriesForDate(selectedDay);
 
+    // Compute week number and full label for the viewed week
+    final weekNum = state.weekNumberFor(weekStart);
+    final totalWks = state.totalWeeks;
+    final fullWeekLabel = weekNum != null && totalWks > 0
+        ? 'Week $weekNum of $totalWks · $weekRangeLabel'
+        : weekNum != null
+            ? 'Week $weekNum · $weekRangeLabel'
+            : weekRangeLabel;
+
     return Column(
       children: [
-        // ── Semester chip ────────────────────────────────────────────
-        if (state.semester != null && state.semester!.isNotEmpty)
+        // ── Semester / sync row ──────────────────────────────────────
+        if (state.formattedSemester.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    state.semester!,
+                    state.formattedSemester,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.greyDark,
                     ),
@@ -195,6 +203,39 @@ class _TimetableBody extends ConsumerWidget {
             ),
           ),
 
+        // ── Semester ended banner ────────────────────────────────────
+        if (state.isSemesterEnded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.grey.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.grey),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: AppColors.greyDark,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Semester ended — re-sync to load the next one.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
         // ── Week navigator ───────────────────────────────────────────
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -209,7 +250,7 @@ class _TimetableBody extends ConsumerWidget {
               ),
               Expanded(
                 child: Text(
-                  weekRangeLabel,
+                  fullWeekLabel,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,

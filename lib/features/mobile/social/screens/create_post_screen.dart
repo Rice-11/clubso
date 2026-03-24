@@ -116,6 +116,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create Post'),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         actions: [
           TextButton(
             onPressed: state.isLoading ? null : _submit,
@@ -128,8 +132,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 : Text(
                     'Post',
                     style: TextStyle(
-                      color: AppColors.brand,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: state.isLoading
+                          ? AppColors.grey
+                          : AppColors.brand,
                     ),
                   ),
           ),

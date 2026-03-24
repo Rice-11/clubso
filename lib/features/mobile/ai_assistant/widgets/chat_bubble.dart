@@ -12,12 +12,19 @@ class ChatBubble extends StatelessWidget {
 
   final ChatMessage message;
 
-  /// Strips [CLUB:id:name] and [EVENT:id:name] markers — those are rendered
-  /// as cards below the bubble, so we don't show them inline.
+  /// Replaces [CLUB:id:name] and [EVENT:id:name] markers with just the name
+  /// so the sentence reads naturally. The actual cards are rendered separately
+  /// below the bubble by the parent widget.
   String _displayText(String content) {
     return content
-        .replaceAll(RegExp(r'\[CLUB:[^\]]+\]'), '')
-        .replaceAll(RegExp(r'\[EVENT:[^\]]+\]'), '')
+        .replaceAllMapped(
+          RegExp(r'\[CLUB:[^:\]]+:([^\]]+)\]'),
+          (m) => m.group(1)!,
+        )
+        .replaceAllMapped(
+          RegExp(r'\[EVENT:[^:\]]+:([^\]]+)\]'),
+          (m) => m.group(1)!,
+        )
         .trim();
   }
 
@@ -86,8 +93,9 @@ class ChatBubble extends StatelessWidget {
                         listBullet: theme.textTheme.bodyMedium?.copyWith(
                           color: AppColors.black,
                         ),
-                        blockSpacing: 4,
+                        blockSpacing: 0,
                         listIndent: 12,
+                        pPadding: EdgeInsets.zero,
                       ),
                       shrinkWrap: true,
                     ),

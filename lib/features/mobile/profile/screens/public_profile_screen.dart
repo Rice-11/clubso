@@ -28,31 +28,10 @@ class PublicProfileScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: profileAsync.when(
-        loading: () => AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          foregroundColor: theme.colorScheme.onSurface,
-        ),
-        error: (_, __) => AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          foregroundColor: theme.colorScheme.onSurface,
-        ),
+        loading: () => AppBar(),
+        error: (_, __) => AppBar(),
         data: (profile) => AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          foregroundColor: theme.colorScheme.onSurface,
-          title: Text(
-            profile.fullName,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
-            ),
-          ),
-          centerTitle: true,
+          title: Text(profile.fullName),
         ),
       ),
       body: profileAsync.when(

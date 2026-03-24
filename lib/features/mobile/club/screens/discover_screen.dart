@@ -50,12 +50,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           slivers: [
             SliverAppBar(
               title: const Text('Discover'),
-              centerTitle: false,
               floating: true,
               snap: true,
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.smart_toy_outlined),
+                  icon: const Icon(Icons.smart_toy_outlined, size: 20),
                   tooltip: 'CLUBSO Assistant',
                   onPressed: () => context.pushNamed(RouteNames.aiAssistant),
                 ),

@@ -2,7 +2,63 @@
 library;
 
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/theme.dart';
+import 'preview_club_detail.dart';
+import 'preview_discover_search.dart';
+
+// ── Mock data ─────────────────────────────────────────────────────────────────
+
+const _kMockClubs = [
+  (
+    name: 'Computer Science Society',
+    category: 'Academic',
+    memberCount: 248,
+  ),
+  (
+    name: 'Photography Club',
+    category: 'Arts',
+    memberCount: 87,
+  ),
+  (
+    name: 'Debate Society',
+    category: 'Cultural',
+    memberCount: 63,
+  ),
+  (
+    name: 'Football Club',
+    category: 'Sports',
+    memberCount: 124,
+  ),
+  (
+    name: 'Music Society',
+    category: 'Arts',
+    memberCount: 56,
+  ),
+];
+
+const _kMockEvents = [
+  (
+    title: 'Hackathon 2024',
+    date: '15 Mar · 09:00',
+    isVolunteer: false,
+  ),
+  (
+    title: 'Photography Workshop',
+    date: '20 Mar · 14:00',
+    isVolunteer: false,
+  ),
+  (
+    title: 'Tree Planting Drive',
+    date: '22 Mar · 08:00',
+    isVolunteer: true,
+  ),
+  (
+    title: 'Inter-Club Debate',
+    date: '28 Mar · 10:00',
+    isVolunteer: false,
+  ),
+];
 
 class PreviewDiscover extends StatelessWidget {
   const PreviewDiscover({super.key});
@@ -12,170 +68,199 @@ class PreviewDiscover extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Preview: Discover'),
-        actions: [IconButton(icon: const Icon(Icons.search), onPressed: () {})],
-      ),
-      body: ListView(
-        children: [
-          // Search bar
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.search, color: AppColors.greyDark, size: 20),
-                    SizedBox(width: 10),
-                    Text(
-                      'Search clubs and events…',
-                      style: TextStyle(color: AppColors.greyDark, fontSize: 14),
-                    ),
-                  ],
-                ),
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            title: const Text('Discover'),
+            centerTitle: false,
+            floating: true,
+            snap: true,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.smart_toy_outlined),
+                tooltip: 'CLUBSO Assistant',
+                onPressed: () {},
               ),
-            ),
+            ],
           ),
-
-          // ── Clubs section ────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Popular Clubs',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                // Search bar (tap → search screen)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  child: GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PreviewDiscoverSearch(),
+                      ),
+                    ),
+                    child: AbsorbPointer(
+                      child: TextField(
+                        decoration: InputDecoration(
+                          hintText: 'Search clubs and events…',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: const Icon(Icons.tune_rounded),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          filled: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const Spacer(),
-                TextButton(onPressed: () {}, child: const Text('See All')),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 160,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: const [
-                _MockClubCard(name: 'Tech Society', members: 124, initial: 'T'),
-                _MockClubCard(
-                  name: 'Photography Club',
-                  members: 89,
-                  initial: 'P',
-                ),
-                _MockClubCard(
-                  name: 'Debate Society',
-                  members: 67,
-                  initial: 'D',
-                ),
-                _MockClubCard(name: 'Music Club', members: 52, initial: 'M'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
 
-          // ── Events section ────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Text(
-                  'Upcoming Events',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                // Clubs section
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Text(
+                    'Clubs',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                TextButton(onPressed: () {}, child: const Text('See All')),
+                SizedBox(
+                  height: 184,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    itemCount: _kMockClubs.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (_, i) => _ClubCard(club: _kMockClubs[i]),
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
+                // Events section
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Text(
+                    'Events',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 224,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    itemCount: _kMockEvents.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (_, i) => _EventCard(event: _kMockEvents[i]),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
               ],
             ),
           ),
-          const _MockEventCard(
-            title: 'Annual Hackathon 2024',
-            club: 'Tech Society',
-            date: 'Mon, 15 Mar · 9:00 AM',
-            spots: '42/100',
-          ),
-          const _MockEventCard(
-            title: 'Photography Workshop',
-            club: 'Photography Club',
-            date: 'Wed, 17 Mar · 2:00 PM',
-            spots: '18/30',
-          ),
-          const _MockEventCard(
-            title: 'Inter-Faculty Debate',
-            club: 'Debate Society',
-            date: 'Fri, 19 Mar · 10:00 AM',
-            spots: '24/50',
-          ),
-          const SizedBox(height: 24),
         ],
       ),
     );
   }
 }
 
-class _MockClubCard extends StatelessWidget {
-  const _MockClubCard({
-    required this.name,
-    required this.members,
-    required this.initial,
-  });
+// ── Club card ─────────────────────────────────────────────────────────────────
 
-  final String name;
-  final int members;
-  final String initial;
+typedef _ClubData = ({String name, String category, int memberCount});
+
+class _ClubCard extends StatelessWidget {
+  const _ClubCard({required this.club});
+
+  final _ClubData club;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 130,
-      margin: const EdgeInsets.symmetric(horizontal: 4),
+    final theme = Theme.of(context);
+
+    return SizedBox(
+      width: 132,
       child: Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
+        child: InkWell(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PreviewClubDetail()),
+          ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: AppColors.brandLight,
-                child: Text(
-                  initial,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.brand,
+              // Logo placeholder
+              SizedBox(
+                height: 100,
+                width: double.infinity,
+                child: Container(
+                  color: AppColors.brandLight,
+                  alignment: Alignment.center,
+                  child: Text(
+                    club.name[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.brand,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                name,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$members members',
-                style: const TextStyle(fontSize: 10, color: AppColors.greyDark),
+              // Name + category + member count
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      club.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      club.category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.people_outline,
+                          size: 11,
+                          color: AppColors.greyDark,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${club.memberCount}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.greyDark,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -185,83 +270,108 @@ class _MockClubCard extends StatelessWidget {
   }
 }
 
-class _MockEventCard extends StatelessWidget {
-  const _MockEventCard({
-    required this.title,
-    required this.club,
-    required this.date,
-    required this.spots,
-  });
+// ── Event card ────────────────────────────────────────────────────────────────
 
-  final String title;
-  final String club;
-  final String date;
-  final String spots;
+typedef _EventData = ({String title, String date, bool isVolunteer});
+
+class _EventCard extends StatelessWidget {
+  const _EventCard({required this.event});
+
+  final _EventData event;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        leading: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.brandLight,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.event, color: AppColors.brandDark),
+
+    return SizedBox(
+      width: 152,
+      child: Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
         ),
-        title: Text(
-          title,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              club,
-              style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
-            ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                const Icon(
-                  Icons.access_time,
-                  size: 12,
-                  color: AppColors.greyDark,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  date,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.greyDark,
+        clipBehavior: Clip.antiAlias,
+        elevation: 0,
+        child: InkWell(
+          onTap: () {},
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Event image placeholder
+              SizedBox(
+                height: 120,
+                width: double.infinity,
+                child: Container(
+                  color: AppColors.brandLight,
+                  alignment: Alignment.center,
+                  child: Icon(
+                    event.isVolunteer
+                        ? Icons.volunteer_activism
+                        : Icons.event_outlined,
+                    color: AppColors.brand,
+                    size: 32,
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.brandLight,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            spots,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: AppColors.brandDark,
-            ),
+              ),
+              // Info
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (event.isVolunteer)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.info.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Volunteer',
+                          style: TextStyle(
+                            fontSize: 9,
+                            color: AppColors.info,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      event.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.access_time,
+                          size: 11,
+                          color: AppColors.greyDark,
+                        ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            event.date,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.greyDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -3,7 +3,7 @@
 /// Stacking: different messages stack vertically — each new toast pushes
 /// existing ones down; when one dismisses, those below shift back up.
 ///
-/// Deduplication: the same message resets the hold timer (capped at 10 s)
+/// Deduplication: the same message resets the hold timer (capped at 3.5 s)
 /// instead of spawning a second toast.
 ///
 /// Usage:
@@ -38,8 +38,8 @@ abstract class AppToast {
   /// Live entries keyed by message string.
   static final Map<String, _ActiveEntry> _entries = {};
 
-  static const Duration _baseDuration = Duration(milliseconds: 2600);
-  static const Duration _maxDuration  = Duration(seconds: 10);
+  static const Duration _baseDuration = Duration(milliseconds: 3500);
+  static const Duration _maxDuration  = Duration(milliseconds: 3500);
 
   static void showError(BuildContext context, String message) =>
       _insert(context, message, AppColors.danger, Icons.error_outline);

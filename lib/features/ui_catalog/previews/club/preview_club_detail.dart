@@ -2,247 +2,706 @@
 library;
 
 import 'package:flutter/material.dart';
-import '../../../../core/theme/theme.dart';
 
-class PreviewClubDetail extends StatelessWidget {
+import '../../../../core/theme/theme.dart';
+import 'preview_club_apply.dart';
+import 'preview_club_events.dart';
+import 'preview_club_members.dart';
+
+// ── Mock data ─────────────────────────────────────────────────────────────────
+const _kClubName = 'Computer Science Society';
+const _kClubCategory = 'Academic';
+const _kClubDesc =
+    'A student-led society for CS enthusiasts. We host hackathons, workshops, and networking events throughout the year.';
+const _kMemberCount = 248;
+const _kPageBg = Color(0xFFF5F5F7);
+const _kCardBg = Color(0xFFE8EAED);
+const _kBannerHeight = 240.0;
+const _kAvatarRadius = 40.0;
+
+class PreviewClubDetail extends StatefulWidget {
   const PreviewClubDetail({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  State<PreviewClubDetail> createState() => _PreviewClubDetailState();
+}
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: FilledButton.icon(
-              onPressed: () {},
-              icon: const Icon(Icons.dashboard_outlined),
-              label: const Text('Club Dashboard'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brandDark,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+class _PreviewClubDetailState extends State<PreviewClubDetail> {
+  final _scrollCtrl = ScrollController();
+  double _barOpacity = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_updateBarOpacity);
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl
+      ..removeListener(_updateBarOpacity)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _updateBarOpacity() {
+    if (!_scrollCtrl.hasClients) return;
+    const collapseRange = 200.0;
+    final t = (_scrollCtrl.offset / collapseRange).clamp(0.0, 1.0);
+    if ((t - _barOpacity).abs() > 0.015) setState(() => _barOpacity = t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final expandedHeight = 380.0 - MediaQuery.paddingOf(context).top;
+    final barBg = Color.lerp(Colors.transparent, _kPageBg, _barOpacity)!;
+    final barFg = Color.lerp(Colors.white, AppColors.black, _barOpacity)!;
+
+    return Scaffold(
+      backgroundColor: _kPageBg,
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: FilledButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PreviewClubApply()),
+            ),
+            icon: const Icon(Icons.add),
+            label: const Text('Apply to Join'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brand,
+              foregroundColor: AppColors.black,
+              minimumSize: const Size(double.infinity, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
               ),
             ),
           ),
         ),
-        body: NestedScrollView(
-          headerSliverBuilder: (context, _) => [
+      ),
+      body: DefaultTabController(
+        length: 2,
+        child: NestedScrollView(
+          controller: _scrollCtrl,
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
-              expandedHeight: 240,
+              backgroundColor: barBg,
+              foregroundColor: barFg,
+              surfaceTintColor: Colors.transparent,
+              expandedHeight: expandedHeight,
               pinned: true,
-              title: const Text('Preview: Club Detail'),
-              flexibleSpace: FlexibleSpaceBar(
-                background: Container(
-                  color: AppColors.brandDark,
-                  child: const Center(
-                    child: Icon(Icons.photo, size: 60, color: Colors.white30),
-                  ),
+              forceElevated: innerBoxIsScrolled,
+              title: Text(
+                _kClubName,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: barFg,
                 ),
               ),
-              bottom: const TabBar(
-                tabs: [
-                  Tab(text: 'Details'),
-                  Tab(text: 'Posts'),
-                ],
+              flexibleSpace: FlexibleSpaceBar(
+                collapseMode: CollapseMode.none,
+                background: _HeroSection(),
+              ),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(56),
+                child: Container(
+                  color: _kPageBg,
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: AppColors.brand,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: TabBar(
+                        indicator: const BoxDecoration(
+                          color: AppColors.brand,
+                        ),
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        indicatorPadding: EdgeInsets.zero,
+                        dividerColor: Colors.transparent,
+                        splashBorderRadius: BorderRadius.circular(22),
+                        labelColor: Colors.white,
+                        unselectedLabelColor: AppColors.black,
+                        labelStyle: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                        tabs: const [
+                          Tab(text: 'Details'),
+                          Tab(text: 'Posts'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
           body: TabBarView(
             children: [
-              // Details tab
+              // ── Tab 0: Details ─────────────────────────────────────────
               ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
-                  const SizedBox(height: 20),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        radius: 36,
-                        backgroundColor: AppColors.brandLight,
-                        child: const Text(
-                          'T',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.brand,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Tech Society',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.success.withValues(
-                                      alpha: 0.15,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    'Active',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.success,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Technology',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.greyDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      Column(
+                  // Club Details stats card
+                  _SectionCard(
+                    title: 'Club Details',
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Row(
                         children: [
-                          Text(
-                            '124',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.brand,
+                          const Expanded(
+                            child: _StatItem(
+                              label: 'Members',
+                              value: '$_kMemberCount',
+                              icon: Icons.people_outline,
                             ),
                           ),
-                          Text(
-                            'Members',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: AppColors.greyDark,
+                          Container(
+                            width: 1,
+                            height: 40,
+                            color: AppColors.grey,
+                          ),
+                          const Expanded(
+                            child: _StatItem(
+                              label: 'Events',
+                              value: '12',
+                              icon: Icons.event_outlined,
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 40,
+                            color: AppColors.grey,
+                          ),
+                          const Expanded(
+                            child: _StatItem(
+                              label: 'Since',
+                              value: '2019',
+                              icon: Icons.calendar_today_outlined,
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  const Divider(height: 1),
-                  const SizedBox(height: 16),
-                  Text(
-                    'The Tech Society is a community of technology enthusiasts dedicated to learning, building, and sharing knowledge about the latest technologies.',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 20),
-                  const Divider(height: 1),
-                  const SizedBox(height: 20),
-                  // Membership banner
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.brandLight,
-                      borderRadius: BorderRadius.circular(12),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // About card
+                  const _SectionCard(
+                    title: 'About',
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text(
+                        _kClubDesc,
+                        style: TextStyle(height: 1.55),
+                      ),
                     ),
-                    child: Row(
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Membership section
+                  _SectionCard(
+                    title: 'Membership',
+                    child: Column(
                       children: [
-                        const Icon(
-                          Icons.check_circle_outline,
-                          size: 16,
-                          color: AppColors.brandDark,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'You are a member',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.brandDark,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.brand.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'President',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: AppColors.brand.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.badge_outlined,
+                                color: AppColors.brandDark,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Member',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.brandDark,
+                                      ),
+                                ),
+                                Text(
+                                  'Since Jan 2024',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: AppColors.greyDark),
+                                ),
+                              ],
+                            ),
+                            const Spacer(),
+                            const Icon(
+                              Icons.check_circle_outline,
+                              size: 18,
                               color: AppColors.brandDark,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _QuickLinkTile(
+                                icon: Icons.people_outlined,
+                                label: 'Members',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const PreviewClubMembers(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _QuickLinkTile(
+                                icon: Icons.event_outlined,
+                                label: 'Events',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const PreviewClubEvents(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: _QuickLinkTile(
+                                icon: Icons.folder_outlined,
+                                label: 'Documents',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          child: TextButton.icon(
+                            onPressed: () {},
+                            icon: const Icon(Icons.exit_to_app, size: 18),
+                            label: const Text('Leave Club'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.danger,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
+                ],
+              ),
+
+              // ── Tab 1: Posts ────────────────────────────────────────────
+              ListView(
+                padding: const EdgeInsets.all(16),
+                children: const [
+                  _MockPostCard(
+                    authorName: 'Ahmad Faiz',
+                    timeAgo: '2 hours ago',
+                    content:
+                        'Excited to announce our upcoming Hackathon 2024! Register now to secure your spot. Limited seats available.',
+                    likesCount: 24,
+                    commentsCount: 8,
+                  ),
+                  _MockPostCard(
+                    authorName: 'Sarah Lim',
+                    timeAgo: '1 day ago',
+                    content:
+                        'Great turnout for last week\'s workshop on Machine Learning! Thanks to everyone who attended.',
+                    likesCount: 47,
+                    commentsCount: 12,
+                  ),
+                  _MockPostCard(
+                    authorName: 'CS Society',
+                    timeAgo: '3 days ago',
+                    content:
+                        'New semester, new opportunities! Check out our event schedule for the upcoming months.',
+                    likesCount: 35,
+                    commentsCount: 5,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Hero section ──────────────────────────────────────────────────────────────
+
+class _HeroSection extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Stack(
+      children: [
+        // Page background
+        Positioned.fill(child: Container(color: _kPageBg)),
+
+        // Banner gradient placeholder
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: _kBannerHeight,
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF5E8E73), AppColors.brandDark],
+              ),
+            ),
+          ),
+        ),
+
+        // Dark scrim at top
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 110,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.68),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        // Avatar
+        Positioned(
+          top: _kBannerHeight - _kAvatarRadius * 0.4,
+          left: 16,
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: _kPageBg, width: 3),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: const CircleAvatar(
+              radius: _kAvatarRadius,
+              backgroundColor: AppColors.brandLight,
+              child: Text(
+                'C',
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brand,
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // Club name + category
+        Positioned(
+          top: _kBannerHeight + 8,
+          left: 16 + _kAvatarRadius * 2 + 14,
+          right: 16,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _kClubName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.black,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(
+                    _kClubCategory,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'Active',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.success,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Section card ──────────────────────────────────────────────────────────────
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.title,
+    required this.child,
+  });
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: _kCardBg,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.black,
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+// ── Stat item ─────────────────────────────────────────────────────────────────
+
+class _StatItem extends StatelessWidget {
+  const _StatItem({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: AppColors.greyDark),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: AppColors.black,
+          ),
+        ),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.greyDark,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Quick link tile ───────────────────────────────────────────────────────────
+
+class _QuickLinkTile extends StatelessWidget {
+  const _QuickLinkTile({
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.grey),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: AppColors.brandDark),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppColors.black,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Mock post card ────────────────────────────────────────────────────────────
+
+class _MockPostCard extends StatelessWidget {
+  const _MockPostCard({
+    required this.authorName,
+    required this.timeAgo,
+    required this.content,
+    required this.likesCount,
+    required this.commentsCount,
+  });
+
+  final String authorName;
+  final String timeAgo;
+  final String content;
+  final int likesCount;
+  final int commentsCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppColors.brandLight,
+                  child: Text(
+                    authorName[0],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.brand,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {},
-                          icon: const Icon(Icons.people_outlined),
-                          label: const Text('Members'),
+                      Text(
+                        authorName,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {},
-                          icon: const Icon(Icons.event_outlined),
-                          label: const Text('Events'),
+                      Text(
+                        timeAgo,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                          fontSize: 11,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 32),
-                ],
-              ),
-              // Posts tab (placeholder)
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.article_outlined,
-                      size: 64,
-                      color: AppColors.grey,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Club posts would appear here',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: AppColors.greyDark,
-                      ),
-                    ),
-                  ],
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              content,
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(Icons.favorite_border,
+                    size: 16, color: AppColors.greyDark),
+                const SizedBox(width: 4),
+                Text(
+                  '$likesCount',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: AppColors.greyDark),
+                ),
+                const SizedBox(width: 16),
+                const Icon(Icons.chat_bubble_outline,
+                    size: 16, color: AppColors.greyDark),
+                const SizedBox(width: 4),
+                Text(
+                  '$commentsCount',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: AppColors.greyDark),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

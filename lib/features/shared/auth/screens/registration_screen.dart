@@ -188,11 +188,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final domain = email.split('@').last;
     setState(() => _isLoading = true);
     try {
-      // 1. Validate university domain.
+      // 1. Validate university domain — exact case-insensitive match.
+      //    Previously used ILIKE '%$domain' which matched multiple universities
+      //    sharing a domain suffix (e.g. 'um.edu.my' also matched 'iium.edu.my').
+      //    .maybeSingle() throws when multiple rows are returned.
       final row = await SupabaseService.client
           .from(Tables.universities)
           .select('id')
-          .filter('domain', 'ilike', '%$domain')
+          .filter('domain', 'ilike', domain)
           .maybeSingle();
       if (!mounted) return;
       if (row == null) {
@@ -460,20 +463,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
-        backgroundColor: AppColors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        title: const Text(
-          'Register',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.black,
-          ),
-        ),
+        title: const Text('Register'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.black),
+          icon: const Icon(Icons.arrow_back, size: 18, color: AppColors.black),
           onPressed: _back,
         ),
       ),

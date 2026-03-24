@@ -4,113 +4,221 @@ library;
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
-class PreviewCheckInScanner extends StatelessWidget {
+class PreviewCheckInScanner extends StatefulWidget {
   const PreviewCheckInScanner({super.key});
 
   @override
+  State<PreviewCheckInScanner> createState() => _PreviewCheckInScannerState();
+}
+
+class _PreviewCheckInScannerState extends State<PreviewCheckInScanner> {
+  bool _showSuccess = false;
+  bool _showError = false;
+
+  void _simulateSuccess() {
+    setState(() {
+      _showSuccess = true;
+      _showError = false;
+    });
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showSuccess = false);
+    });
+  }
+
+  void _simulateError() {
+    setState(() {
+      _showError = true;
+      _showSuccess = false;
+    });
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showError = false);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Preview: QR Check-In')),
-      body: Column(
+      appBar: AppBar(
+        title: const Text('Scan Check-Ins'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.flash_on),
+            onPressed: () {},
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+      body: Stack(
         children: [
-          Expanded(
-            flex: 3,
+          // ── Simulated camera viewfinder ───────────────────────────
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            color: const Color(0xFF1A1A1A),
+            child: const Center(
+              child: Icon(
+                Icons.qr_code_scanner,
+                size: 120,
+                color: Color(0xFF444444),
+              ),
+            ),
+          ),
+
+          // ── Scan frame ────────────────────────────────────────────
+          Center(
             child: Container(
-              color: Colors.black87,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 220,
-                      height: 220,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.brand, width: 2),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.qr_code_scanner,
-                          size: 64,
-                          color: AppColors.brand,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Point camera at student\'s QR code',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                  ],
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.brand, width: 3),
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+          ),
+
+          // ── Instruction label ─────────────────────────────────────
+          Positioned(
+            bottom: 120,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Point at student\'s Digital ID QR',
+                  style: TextStyle(color: Colors.white),
                 ),
               ),
             ),
           ),
-          Expanded(
-            flex: 2,
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Recent Check-Ins',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _CheckInRow(
-                    name: 'Ahmad Razif',
-                    time: '10:02 AM',
-                    status: 'Checked In',
-                  ),
-                  _CheckInRow(
-                    name: 'Sarah Lim',
-                    time: '10:05 AM',
-                    status: 'Checked In',
-                  ),
-                  const Spacer(),
-                  Center(
-                    child: Text(
-                      '3/42 checked in',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.greyDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+
+          // ── Demo tap targets ──────────────────────────────────────
+          Positioned(
+            bottom: 40,
+            left: 0,
+            right: 0,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _DemoButton(
+                  label: 'Simulate Success',
+                  color: AppColors.brand,
+                  onTap: _simulateSuccess,
+                ),
+                const SizedBox(width: 12),
+                _DemoButton(
+                  label: 'Simulate Error',
+                  color: AppColors.danger,
+                  onTap: _simulateError,
+                ),
+              ],
             ),
           ),
+
+          // ── Result overlay ────────────────────────────────────────
+          if (_showSuccess)
+            const Center(
+              child: _ResultOverlay(success: true, message: 'Checked in!'),
+            ),
+          if (_showError)
+            const Center(
+              child: _ResultOverlay(
+                  success: false, message: 'Not registered for this event'),
+            ),
         ],
       ),
     );
   }
 }
 
-class _CheckInRow extends StatelessWidget {
-  const _CheckInRow({
-    required this.name,
-    required this.time,
-    required this.status,
+// ─────────────────────────────────────────
+// Demo button (overlaid on the scanner)
+// ─────────────────────────────────────────
+
+class _DemoButton extends StatelessWidget {
+  const _DemoButton({
+    required this.label,
+    required this.color,
+    required this.onTap,
   });
-  final String name, time, status;
+
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color == AppColors.brand ? AppColors.black : AppColors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Result overlay
+// ─────────────────────────────────────────
+
+class _ResultOverlay extends StatelessWidget {
+  const _ResultOverlay({required this.success, required this.message});
+
+  final bool success;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = success ? AppColors.brand : AppColors.danger;
+    final icon = success ? Icons.check_circle : Icons.error_outline;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(blurRadius: 12, color: Colors.black26)],
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.check_circle, size: 16, color: AppColors.success),
-          const SizedBox(width: 8),
-          Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const Spacer(),
+          Icon(
+            icon,
+            color: success ? AppColors.black : AppColors.white,
+            size: 28,
+          ),
+          const SizedBox(width: 12),
           Text(
-            time,
-            style: const TextStyle(fontSize: 12, color: AppColors.greyDark),
+            message,
+            style: TextStyle(
+              color: success ? AppColors.black : AppColors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),

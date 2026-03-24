@@ -24,6 +24,69 @@ class TimetableState {
 
   bool get hasData => entries.isNotEmpty;
 
+  /// Formats "202501 Semester 1" → "Year 2025 · Sem 1". Falls back to raw.
+  String get formattedSemester {
+    if (semester == null || semester!.isEmpty) return '';
+    final m = RegExp(r'(\d{4})\d{2}\s+Semester\s+(\d+)', caseSensitive: false)
+        .firstMatch(semester!);
+    if (m != null) return 'Year ${m.group(1)} · Sem ${m.group(2)}';
+    return semester!;
+  }
+
+  /// The date of the last known class entry — approximates semester end.
+  DateTime? get semesterEndDate {
+    DateTime? latest;
+    for (final e in entries) {
+      try {
+        final d = DateTime.parse(e.date);
+        if (latest == null || d.isAfter(latest)) latest = d;
+      } catch (_) {}
+    }
+    return latest;
+  }
+
+  /// True when today is past the last known class day.
+  bool get isSemesterEnded {
+    final end = semesterEndDate;
+    if (end == null) return false;
+    final endOfDay = DateTime(end.year, end.month, end.day, 23, 59, 59);
+    return DateTime.now().isAfter(endOfDay);
+  }
+
+  /// Parses entry week labels (e.g. "Week 8 : 2026-03-16 – 2026-03-22") to
+  /// find the week number that contains [date]. Returns null if not covered.
+  int? weekNumberFor(DateTime date) {
+    final target = DateTime(date.year, date.month, date.day);
+    final re = RegExp(
+      r'Week\s+(\d+)\s*[:\-]\s*(\d{4}-\d{2}-\d{2})\s*[–\-]\s*(\d{4}-\d{2}-\d{2})',
+    );
+    for (final e in entries) {
+      final m = re.firstMatch(e.week);
+      if (m == null) continue;
+      final n = int.tryParse(m.group(1)!);
+      final s = DateTime.tryParse(m.group(2)!);
+      final end = DateTime.tryParse(m.group(3)!);
+      if (n == null || s == null || end == null) continue;
+      final ws = DateTime(s.year, s.month, s.day);
+      final we = DateTime(end.year, end.month, end.day);
+      if (!target.isBefore(ws) && !target.isAfter(we)) return n;
+    }
+    return null;
+  }
+
+  /// Maximum week number present in loaded entries (typically 14).
+  int get totalWeeks {
+    var max = 0;
+    final re = RegExp(r'Week\s+(\d+)');
+    for (final e in entries) {
+      final m = re.firstMatch(e.week);
+      if (m == null) continue;
+      final n = int.tryParse(m.group(1)!) ?? 0;
+      if (n > max) max = n;
+    }
+    return max;
+  }
+
   TimetableState copyWith({
     bool? isLoading,
     List<TimetableEntry>? entries,

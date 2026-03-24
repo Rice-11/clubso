@@ -11,5 +11,3 @@ export 'club_dashboard_screen.dart';
 export 'club_documents_screen.dart';
 export 'leadership_transfer_screen.dart';
 export 'manage_member_sheet.dart';
-export 'club_directory_screen.dart';
-export 'club_profile_screen.dart';

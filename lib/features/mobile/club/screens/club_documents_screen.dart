@@ -150,7 +150,7 @@ class _ClubDocumentsScreenState extends ConsumerState<ClubDocumentsScreen> {
                     ),
                   )
                 : IconButton(
-                    icon: const Icon(Icons.upload_file_outlined),
+                    icon: const Icon(Icons.upload_file_outlined, size: 20),
                     onPressed: _uploadDocument,
                   ),
         ],
