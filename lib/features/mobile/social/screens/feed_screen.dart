@@ -35,6 +35,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   int _currentPageIndex = 0;
   int _prevPageIndex = 0;
 
+  // True for ~300 ms after a page change while the spring animation settles.
+  // During this window the PageView is switched to NeverScrollableScrollPhysics
+  // so its HorizontalDragGestureRecognizer never enters the gesture arena,
+  // allowing child ListViews to win the arena for vertical input unopposed.
+  bool _isPageSettling = false;
+  Timer? _settleTimer;
+
   // Shared mutable lock read by _StrongSwipePagePhysics.applyPhysicsToUserOffset.
   // Setting locked = true in the Listener phase (phase 1) means the PageView's
   // drag recognizer (phase 2) sees locked = true in the SAME pointer event and
@@ -54,9 +61,25 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   @override
   void dispose() {
     _pageSnapTimer?.cancel();
+    _settleTimer?.cancel();
     _pageController?.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onPageChanged(int index) {
+    _settleTimer?.cancel();
+    setState(() {
+      _prevPageIndex = _currentPageIndex;
+      _currentPageIndex = index;
+      _isPageSettling = true;
+    });
+    // The spring (mass=0.5, stiffness=500, damping=32) settles in ~160 ms.
+    // 300 ms gives margin for frame-timing variance across devices.
+    _settleTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _isPageSettling = false);
+      _settleTimer = null;
+    });
   }
 
   void _onScroll() {
@@ -70,6 +93,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(feedProvider);
+
     final unreadCount = ref.watch(unreadNotificationCountProvider);
     final profile = ref.watch(profileProvider).profile;
     final profileId = profile?.profileId ?? '';
@@ -86,11 +110,16 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         (_universityId != universityId || _memberClubIdsKey != idsKey)) {
       _universityId = universityId;
       _memberClubIdsKey = idsKey;
-      Future.microtask(
-        () => ref
-            .read(feedProvider.notifier)
-            .load(universityId, memberClubIds: memberClubIds),
-      );
+      // Skip the initial fetch if the feed was already pre-warmed by the login
+      // transition (posts exist and nothing is currently loading). This prevents
+      // a spinner appearing during the radial reveal animation.
+      if (state.posts.isEmpty && !state.isLoading) {
+        Future.microtask(
+          () => ref
+              .read(feedProvider.notifier)
+              .load(universityId, memberClubIds: memberClubIds),
+        );
+      }
     }
 
     final leaderClub =
@@ -151,15 +180,18 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           )
         : PageView(
             controller: _pageController!,
-            // Only commit to a page change when the horizontal fling is
-            // deliberate (high velocity). Low-velocity horizontal drift
-            // (e.g. an accidental component while scrolling the wheel)
-            // springs back to the current page instead of navigating.
-            physics: _StrongSwipePagePhysics(lock: _pageLock),
-            onPageChanged: (index) => setState(() {
-              _prevPageIndex = _currentPageIndex;
-              _currentPageIndex = index;
-            }),
+            // During the post-swipe spring settling window (~300 ms) use
+            // NeverScrollableScrollPhysics so the PageView's internal Scrollable
+            // does not register a HorizontalDragGestureRecognizer. This prevents
+            // the recognizer from winning the gesture arena against a child
+            // ListView's VerticalDragGestureRecognizer — fixing the "hover" bug
+            // where upward swipes were misread as horizontal during settling.
+            // Outside the settling window, _StrongSwipePagePhysics enforces the
+            // high-velocity threshold and spring-back behaviour as before.
+            physics: _isPageSettling
+                ? const NeverScrollableScrollPhysics()
+                : _StrongSwipePagePhysics(lock: _pageLock),
+            onPageChanged: _onPageChanged,
             children: [
               // Quick Actions is the leftmost page for leaders.
               // Swiping left from here reaches Main Feed naturally.

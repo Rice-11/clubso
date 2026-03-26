@@ -1,7 +1,7 @@
 library;
 
 import 'dart:async';
-import 'dart:math' show cos, pi;
+import 'dart:math' show cos, pi, pow;
 import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -255,11 +255,20 @@ class _IdCard extends StatefulWidget {
 
 class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
   double _rotation = 0.0;
+  // Tracks rotation at the moment a drag gesture begins.
+  double _dragStartRotation = 0.0;
+  // Accumulated horizontal drag pixels for the current gesture.
+  double _cumulativeDragDx = 0.0;
+
   late final AnimationController _snapCtrl;
   Animation<double>? _snapAnim;
 
-  static const double _kSensitivity = pi / 160;
   static const double _kFlickThreshold = 400;
+
+  // Power-law exponent: f(t) = π * t^α  where t = |drag| / screenWidth
+  // Chosen so that:  f(0.5) = 105°  and  f(1.0) = 180°
+  // 0.5^α = 105/180  →  α = log(105/180) / log(0.5) ≈ 0.778
+  static const double _kAlpha = 0.778;
 
   @override
   void initState() {
@@ -278,9 +287,21 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
     if (anim != null) setState(() => _rotation = anim.value);
   }
 
-  void _onDragUpdate(DragUpdateDetails d) {
+  void _onDragStart(DragStartDetails d) {
     _snapCtrl.stop();
-    setState(() => _rotation -= d.delta.dx * _kSensitivity);
+    _dragStartRotation = _rotation;
+    _cumulativeDragDx = 0.0;
+  }
+
+  void _onDragUpdate(DragUpdateDetails d) {
+    _cumulativeDragDx += d.delta.dx;
+    final screenWidth = MediaQuery.of(context).size.width;
+    // Normalised drag: 0 → 0°, 0.5 → 105°, 1.0 → 180°, >1.0 → capped at 180°
+    final double t = _cumulativeDragDx.abs() / screenWidth;
+    final double angle = (pi * pow(t, _kAlpha)).clamp(0.0, pi);
+    // Right drag (dx > 0) decreases rotation; left drag increases it.
+    final double sign = _cumulativeDragDx > 0 ? -1.0 : 1.0;
+    setState(() => _rotation = _dragStartRotation + sign * angle);
   }
 
   void _onDragEnd(DragEndDetails d) {
@@ -323,6 +344,7 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
       // Generous horizontal margin so the 3D perspective doesn't clip edges.
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
       child: GestureDetector(
+        onHorizontalDragStart: hasQr ? _onDragStart : null,
         onHorizontalDragUpdate: hasQr ? _onDragUpdate : null,
         onHorizontalDragEnd: hasQr ? _onDragEnd : null,
         child: Transform(

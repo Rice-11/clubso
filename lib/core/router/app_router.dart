@@ -14,8 +14,8 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'login_transition_provider.dart';
 import 'route_names.dart';
+import 'login_transition_provider.dart';
 import 'package:clubso/core/services/governance_service.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 // Deferred import for the entire admin dashboard module.
@@ -208,7 +208,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         // authenticated user (including non-admins) straight to the dashboard.
         if (ref.read(navBlockedProvider)) return null;
 
-        final isLoggedIn = SupabaseService.isInitialized &&
+        final isLoggedIn =
+            SupabaseService.isInitialized &&
             SupabaseService.currentUser != null;
         final isLoginPath =
             path == RoutePaths.login || path == RoutePaths.adminLogin;
@@ -339,8 +340,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           transitionsBuilder: (context, animation, secondaryAnimation, child) =>
               SlideTransition(
                 position: animation.drive(
-                  Tween(begin: const Offset(1.0, 0.0), end: Offset.zero)
-                      .chain(CurveTween(curve: Curves.easeOutCubic)),
+                  Tween(
+                    begin: const Offset(1.0, 0.0),
+                    end: Offset.zero,
+                  ).chain(CurveTween(curve: Curves.easeOutCubic)),
                 ),
                 child: child,
               ),
@@ -371,19 +374,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, navigationShell) {
           final origin = ref.read(loginTransitionOriginProvider);
-
-          // No origin set → instant navigation (tab-switches, back, etc.).
           if (origin == null) {
             return NoTransitionPage(
               child: _MobileShell(navigationShell: navigationShell),
             );
           }
-
-          // Origin set → ShaderMask radial reveal from the Log In button centre.
           return CustomTransitionPage<void>(
             key: state.pageKey,
             child: _MobileShell(navigationShell: navigationShell),
-            transitionDuration: const Duration(milliseconds: 1000),
+            transitionDuration: const Duration(milliseconds: 2500),
             reverseTransitionDuration: Duration.zero,
             transitionsBuilder: (context, animation, _, child) {
               final size = MediaQuery.of(context).size;
@@ -406,16 +405,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                   );
                   return ShaderMask(
                     blendMode: BlendMode.dstIn,
-                    shaderCallback: (_) => RadialGradient(
-                      colors: const [
-                        Colors.black,
-                        Colors.black,
-                        Colors.transparent,
-                      ],
-                      stops: const [0.0, 0.5, 1.0],
-                    ).createShader(
-                      Rect.fromCircle(center: origin, radius: radius),
-                    ),
+                    shaderCallback: (_) =>
+                        RadialGradient(
+                          colors: const [
+                            Colors.black,
+                            Colors.black,
+                            Colors.transparent,
+                          ],
+                          stops: const [0.0, 0.5, 1.0],
+                        ).createShader(
+                          Rect.fromCircle(center: origin, radius: radius),
+                        ),
                     child: animatedChild!,
                   );
                 },
@@ -851,8 +851,8 @@ class _AdminLoadingScreen extends StatelessWidget {
             Text(
               'Loading Admin Dashboard...',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurface.withValues(alpha: 0.55),
-                  ),
+                color: scheme.onSurface.withValues(alpha: 0.55),
+              ),
             ),
           ],
         ),
@@ -917,7 +917,10 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
 
   void _onScrollEnd() {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 250), _sampleBrightness);
+    _debounceTimer = Timer(
+      const Duration(milliseconds: 250),
+      _sampleBrightness,
+    );
   }
 
   Future<void> _sampleBrightness() async {
@@ -927,7 +930,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     try {
       // Very low pixel ratio keeps capture fast (~31×67 px on a typical phone).
       final image = await ro.toImage(pixelRatio: 0.08);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final byteData = await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
       image.dispose();
       if (byteData == null || !mounted) return;
 
@@ -943,12 +948,16 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       for (var y = startRow; y < h; y++) {
         for (var x = 0; x < w; x++) {
           final o = (y * w + x) * 4;
-          luma += (0.299 * bytes[o] + 0.587 * bytes[o + 1] + 0.114 * bytes[o + 2]) / 255;
+          luma +=
+              (0.299 * bytes[o] + 0.587 * bytes[o + 1] + 0.114 * bytes[o + 2]) /
+              255;
           n++;
         }
       }
       final dark = n > 0 && (luma / n) < 0.5;
-      if (mounted && dark != _isBackgroundDark) setState(() => _isBackgroundDark = dark);
+      if (mounted && dark != _isBackgroundDark) {
+        setState(() => _isBackgroundDark = dark);
+      }
     } catch (_) {}
   }
 

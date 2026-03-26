@@ -204,8 +204,11 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     final int nearest = (_wheelController.position.pixels / _itemExtent)
         .round()
         .clamp(0, _actions.length - 1);
-    // 0.25 factor: 1 s of item-height speed → 0.25 extra items of coasting.
-    final int fling = (-velocityDy / _itemExtent * 0.25).round().clamp(-4, 4);
+    // Only apply fling offset for deliberate throws (≥ 600 px/s).
+    // Below that threshold the user is hovering or dragging slowly — snap
+    // to nearest rather than overshooting into an unexpected slot.
+    if (velocityDy.abs() < 600) return nearest;
+    final int fling = (-velocityDy / _itemExtent * 0.20).round().clamp(-3, 3);
     return (nearest + fling).clamp(0, _actions.length - 1);
   }
 
@@ -363,9 +366,14 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
               // Tight cylinder: same as CupertinoPicker (1.07) but slightly
               // thicker for the label lengths here. Items at ±1 step are
               // visibly angled away — analogue drum, not a flat list.
-              perspective: 0.006,
-              diameterRatio: 1.5,
-              physics: const FixedExtentScrollPhysics(),
+              perspective: 0.001,
+              diameterRatio: 10.0,
+              // NeverScrollableScrollPhysics prevents the wheel's own
+              // FixedExtentScrollPhysics from firing createBallisticSimulation
+              // on every jumpTo call (jumpTo always ends with goBallistic(0)),
+              // which was the root cause of the "forces you up or down" feel.
+              // animateToItem works independently of physics and is unaffected.
+              physics: const NeverScrollableScrollPhysics(),
               onSelectedItemChanged: (i) {
                 HapticFeedback.selectionClick();
                 setState(() => _selectedIndex = i);
@@ -402,16 +410,14 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     return 14.0;
   }
 
-  // Font weight snaps at integer distance crossings only — NOT interpolated
-  // per frame. Changing FontWeight triggers TextPainter.layout() because
-  // advance widths change, which would cost a full text relayout on every
-  // scroll frame. By snapping discretely we pay that cost once per snap,
-  // not 60 times per second.
+  // Weight is tied to the integer selected index (not continuous absDist) so
+  // it never jumps mid-drag. The AnimatedDefaultTextStyle in _buildItem
+  // animates the change over ~160 ms whenever _selectedIndex updates.
   static FontWeight _fontWeightForDist(int dist) => switch (dist) {
-    0 => FontWeight.w700,
+    0 => FontWeight.w600,
     1 => FontWeight.w500,
-    2 => FontWeight.w300,
-    _ => FontWeight.w200,
+    2 => FontWeight.w400,
+    _ => FontWeight.w300,
   };
 
   static double _itemOpacity(double d) {
@@ -454,15 +460,24 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
         // frame. Transform.scale is compositor-only (no TextPainter.layout()).
         final double scale = _fontSize(absDist) / 32.0;
 
-        // Font weight uses integer distance so it only recalculates on snap,
-        // not on every scroll frame (weight changes advance widths → layout).
+        // Integer distance — weight only changes at item-boundary crossings,
+        // never mid-drag. AnimatedDefaultTextStyle below animates the step.
         final FontWeight weight =
             _fontWeightForDist((index - _selectedIndex).abs());
 
-        // Arrow fades in as the item approaches centre.
-        // Colour alpha is used instead of the Opacity widget to avoid
-        // saveLayer() compositing overhead.
-        final double arrowOpacity = (1.0 - absDist).clamp(0.0, 1.0);
+        // Arrow belongs to exactly one item at all times — the one nearest
+        // the current scroll centre. round() always resolves ties (e.g. absDist
+        // == 0.5 for two items simultaneously) to a single index, so the
+        // arrow never appears on two items at once while hovering between them.
+        final int nearestIndex = (_wheelController.hasClients &&
+                _wheelController.position.hasPixels)
+            ? (_wheelController.position.pixels / _itemExtent)
+                .round()
+                .clamp(0, _actions.length - 1)
+            : _initialIndex;
+        final double arrowOpacity = index == nearestIndex
+            ? (1.0 - absDist).clamp(0.0, 1.0)
+            : 0.0;
 
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -487,17 +502,26 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
                   child: Transform.scale(
                     scale: scale,
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      _actions[index].label,
+                    // AnimatedDefaultTextStyle animates fontWeight when
+                    // _selectedIndex changes (on snap), giving a smooth
+                    // weight transition without mid-drag jumps.
+                    // Color lives on Text.style so it stays continuous
+                    // (driven by absDist every frame, not lerped).
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
                       style: TextStyle(
                         fontFamily: 'Pretendard',
-                        fontSize: 32.0, // fixed — layout never recalculates
+                        fontSize: 32.0,
                         fontWeight: weight,
-                        color: _itemColor(absDist),
                         height: 1.2,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      child: Text(
+                        _actions[index].label,
+                        style: TextStyle(color: _itemColor(absDist)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ),

@@ -180,6 +180,15 @@ class PreviewDiscoverLayoutEventFirstTimeline extends StatelessWidget {
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: _ClubDiscoveryCue(
+                title: 'Also browse clubs',
+                subtitle: 'Tap into the club lane below anytime',
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: _SectionHeader(
                 title: 'Upcoming Events',
                 subtitle: 'Primary discovery lane with vertical timeline flow',
@@ -250,6 +259,14 @@ class PreviewDiscoverLayoutEventFilterRail extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: _PreviewSearchField(),
           ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: _ClubDiscoveryCue(
+              title: 'Clubs are available',
+              subtitle:
+                  'Use "From Your Clubs" and "Explore Clubs" sections below',
+            ),
+          ),
           SizedBox(
             height: 34,
             child: ListView.separated(
@@ -306,6 +323,80 @@ class PreviewDiscoverLayoutEventFilterRail extends StatelessWidget {
   }
 }
 
+class PreviewDiscoverLayoutEventAgenda extends StatelessWidget {
+  const PreviewDiscoverLayoutEventAgenda({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final agenda = <String, List<_EventData>>{};
+    for (final event in _kMockEvents) {
+      agenda.putIfAbsent(event.date, () => <_EventData>[]).add(event);
+    }
+    final days = agenda.keys.toList();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Discover (AI · Event Agenda)')),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: _PreviewSearchField(),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: _ClubDiscoveryCue(
+              title: 'Want clubs too?',
+              subtitle: 'Clubs remain visible after the date agenda',
+            ),
+          ),
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemBuilder: (context, index) =>
+                  _FilterPill(label: days[index], selected: index == 0),
+              separatorBuilder: (context, index) => const SizedBox(width: 8),
+              itemCount: days.length,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                const _SectionHeader(
+                  title: 'Next 7 Days',
+                  subtitle: 'Date-first agenda for rapid event decisions',
+                ),
+                const SizedBox(height: 10),
+                for (int i = 0; i < days.length; i++) ...[
+                  _AgendaDayCard(
+                    day: days[i],
+                    events: agenda[days[i]]!,
+                    highlighted: i == 0,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 12),
+                const _SectionHeader(
+                  title: 'Clubs (After Agenda)',
+                  subtitle: 'Secondary lane once event planning is done',
+                ),
+                const SizedBox(height: 10),
+                for (final club in _kMockClubs.take(2)) ...[
+                  _ClubCompactCard(club: club),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class PreviewDiscoverLayoutGroupedSections extends StatelessWidget {
   const PreviewDiscoverLayoutGroupedSections({super.key});
 
@@ -317,6 +408,11 @@ class PreviewDiscoverLayoutGroupedSections extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           const _PreviewSearchField(),
+          const SizedBox(height: 10),
+          const _ClubDiscoveryCue(
+            title: 'Events first, clubs still one scroll away',
+            subtitle: 'Club exploration stays visible in the lower lane',
+          ),
           const SizedBox(height: 18),
           Wrap(
             spacing: 8,
@@ -354,6 +450,117 @@ class PreviewDiscoverLayoutGroupedSections extends StatelessWidget {
           for (final club in _kMockClubs.skip(2).take(3)) ...[
             _ClubCompactCard(club: club),
             const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ClubDiscoveryCue extends StatelessWidget {
+  const _ClubDiscoveryCue({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.brandLight.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.brand.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: AppColors.brand.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.groups_outlined,
+              size: 18,
+              color: AppColors.brandDark,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.black,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AgendaDayCard extends StatelessWidget {
+  const _AgendaDayCard({
+    required this.day,
+    required this.events,
+    required this.highlighted,
+  });
+
+  final String day;
+  final List<_EventData> events;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final borderColor = highlighted
+        ? AppColors.brand.withValues(alpha: 0.45)
+        : AppColors.grey;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _FilterPill(label: day, selected: highlighted),
+              const Spacer(),
+              Text(
+                '${events.length} events',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < events.length; i++) ...[
+            _EventListCard(event: events[i]),
+            if (i < events.length - 1) const SizedBox(height: 8),
           ],
         ],
       ),

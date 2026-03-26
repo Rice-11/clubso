@@ -51,8 +51,8 @@ class _PreviewLeaderQuickActionsState extends State<PreviewLeaderQuickActions> {
         child: ListWheelScrollView.useDelegate(
           controller: _wheelController,
           itemExtent: 72,
-          perspective: 0.006,
-          diameterRatio: 1.5,
+          perspective: 0.001,
+          diameterRatio: 10.0,
           physics: const FixedExtentScrollPhysics(),
           onSelectedItemChanged: (i) => setState(() => _selectedIndex = i),
           childDelegate: ListWheelChildBuilderDelegate(
@@ -74,9 +74,9 @@ class _PreviewLeaderQuickActionsState extends State<PreviewLeaderQuickActions> {
               };
               final color = switch (distance) {
                 0 => AppColors.black,
-                1 => AppColors.black.withValues(alpha: 0.45),
-                2 => AppColors.greyDark.withValues(alpha: 0.25),
-                _ => AppColors.greyDark.withValues(alpha: 0.12),
+                1 => AppColors.black.withValues(alpha: 0.7),
+                2 => AppColors.greyDark.withValues(alpha: 0.6),
+                _ => AppColors.greyDark.withValues(alpha: 0.35),
               };
 
               return Padding(

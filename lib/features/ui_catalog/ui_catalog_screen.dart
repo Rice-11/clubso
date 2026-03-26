@@ -102,6 +102,13 @@ import 'previews/overlays/preview_comment_sheet.dart';
 import 'previews/overlays/preview_report_sheet.dart';
 import 'previews/overlays/preview_suspension_appeal_sheet.dart';
 import 'previews/overlays/preview_checkin_overlay.dart';
+import 'previews/overlays/preview_confirmation_dialogs.dart';
+import 'previews/overlays/preview_pin_confirmation_sheet.dart';
+import 'previews/overlays/preview_waitlist_sheet.dart';
+import 'previews/overlays/preview_schedule_conflict_sheet.dart';
+import 'previews/overlays/preview_class_conflict_sheet.dart';
+import 'previews/overlays/preview_venue_picker_sheet.dart';
+import 'previews/overlays/preview_badge_detail_sheet.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Root screen
@@ -509,6 +516,11 @@ class _ScreensTab extends StatelessWidget {
               () => const PreviewDiscoverLayoutEventFilterRail(),
             ),
             _ListItem(
+              'Discover — Event Agenda',
+              'date-first event planning flow',
+              () => const PreviewDiscoverLayoutEventAgenda(),
+            ),
+            _ListItem(
               'Discover — Flexible Grouped',
               'event-first grouped flow',
               () => const PreviewDiscoverLayoutGroupedSections(),
@@ -659,6 +671,41 @@ class _ScreensTab extends StatelessWidget {
               'Check-In Overlay',
               'digital ID scan success',
               () => const PreviewCheckinOverlay(),
+            ),
+            _ListItem(
+              'Confirmation Sheets',
+              'leave · delete · sign out · cancel · reject',
+              () => const PreviewConfirmationDialogs(),
+            ),
+            _ListItem(
+              'Pin Confirmation Sheet',
+              'pin post — manage existing pins',
+              () => const PreviewPinConfirmationSheet(),
+            ),
+            _ListItem(
+              'Waitlist Sheet',
+              'event waitlist positions',
+              () => const PreviewWaitlistSheet(),
+            ),
+            _ListItem(
+              'Schedule Conflict Sheet',
+              'overlapping event registration',
+              () => const PreviewScheduleConflictSheet(),
+            ),
+            _ListItem(
+              'Class Conflict Sheet',
+              'timetable clash on registration',
+              () => const PreviewClassConflictSheet(),
+            ),
+            _ListItem(
+              'Venue Picker Sheet',
+              'create event — venue selection',
+              () => const PreviewVenuePickerSheet(),
+            ),
+            _ListItem(
+              'Badge Detail Sheet',
+              'tap badge for details & rarity',
+              () => const PreviewBadgeDetailSheet(),
             ),
           ],
         ),

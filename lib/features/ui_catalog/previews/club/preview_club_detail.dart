@@ -15,9 +15,9 @@ const _kClubDesc =
     'A student-led society for CS enthusiasts. We host hackathons, workshops, and networking events throughout the year.';
 const _kMemberCount = 248;
 const _kPageBg = Color(0xFFF5F5F7);
-const _kCardBg = Color(0xFFE8EAED);
 const _kBannerHeight = 240.0;
 const _kAvatarRadius = 40.0;
+const _kDesignHeight = 380.0;
 
 class PreviewClubDetail extends StatefulWidget {
   const PreviewClubDetail({super.key});
@@ -53,7 +53,8 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
 
   @override
   Widget build(BuildContext context) {
-    final expandedHeight = 380.0 - MediaQuery.paddingOf(context).top;
+    final theme = Theme.of(context);
+    final expandedHeight = _kDesignHeight - MediaQuery.paddingOf(context).top;
     final barBg = Color.lerp(Colors.transparent, _kPageBg, _barOpacity)!;
     final barFg = Color.lerp(Colors.white, AppColors.black, _barOpacity)!;
 
@@ -73,8 +74,9 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
               backgroundColor: AppColors.brand,
               foregroundColor: AppColors.black,
               minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
+              shape: const StadiumBorder(),
+              textStyle: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -92,13 +94,20 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
               expandedHeight: expandedHeight,
               pinned: true,
               forceElevated: innerBoxIsScrolled,
+              centerTitle: true,
               title: Text(
                 _kClubName,
-                style: TextStyle(
+                style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: barFg,
                 ),
               ),
+              actions: [
+                IconButton(
+                  onPressed: () {},
+                  icon: const Icon(Icons.share_outlined, size: 20),
+                ),
+              ],
               flexibleSpace: FlexibleSpaceBar(
                 collapseMode: CollapseMode.none,
                 background: _HeroSection(),
@@ -114,24 +123,18 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
                       height: 44,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: AppColors.brand,
-                          width: 1.5,
-                        ),
+                        border: Border.all(color: AppColors.brand, width: 1.5),
                       ),
                       child: TabBar(
-                        indicator: const BoxDecoration(
-                          color: AppColors.brand,
-                        ),
+                        indicator: const BoxDecoration(color: AppColors.brand),
                         indicatorSize: TabBarIndicatorSize.tab,
                         indicatorPadding: EdgeInsets.zero,
                         dividerColor: Colors.transparent,
                         splashBorderRadius: BorderRadius.circular(22),
                         labelColor: Colors.white,
                         unselectedLabelColor: AppColors.black,
-                        labelStyle: const TextStyle(
+                        labelStyle: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
-                          fontSize: 14,
                         ),
                         tabs: const [
                           Tab(text: 'Details'),
@@ -195,13 +198,16 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
                   const SizedBox(height: 12),
 
                   // About card
-                  const _SectionCard(
+                  _SectionCard(
                     title: 'About',
                     child: Padding(
-                      padding: EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.only(top: 12),
                       child: Text(
                         _kClubDesc,
-                        style: TextStyle(height: 1.55),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.greyDark,
+                          height: 1.55,
+                        ),
                       ),
                     ),
                   ),
@@ -234,19 +240,15 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
                               children: [
                                 Text(
                                   'Member',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
+                                  style: Theme.of(context).textTheme.titleSmall
                                       ?.copyWith(
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w600,
                                         color: AppColors.brandDark,
                                       ),
                                 ),
                                 Text(
                                   'Since Jan 2024',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
+                                  style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(color: AppColors.greyDark),
                                 ),
                               ],
@@ -305,6 +307,9 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
                             label: const Text('Leave Club'),
                             style: TextButton.styleFrom(
                               foregroundColor: AppColors.danger,
+                              textStyle: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
@@ -424,7 +429,7 @@ class _HeroSection extends StatelessWidget {
                 'C',
                 style: TextStyle(
                   fontSize: 30,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.brand,
                 ),
               ),
@@ -446,7 +451,7 @@ class _HeroSection extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.black,
                 ),
               ),
@@ -460,24 +465,7 @@ class _HeroSection extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text(
-                      'Active',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.success,
-                      ),
-                    ),
-                  ),
+                  const _StatusTag(label: 'Active', color: AppColors.success),
                 ],
               ),
             ],
@@ -491,10 +479,7 @@ class _HeroSection extends StatelessWidget {
 // ── Section card ──────────────────────────────────────────────────────────────
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.title,
-    required this.child,
-  });
+  const _SectionCard({required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -502,25 +487,28 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      decoration: BoxDecoration(
-        color: _kCardBg,
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.grey),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: AppColors.black,
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.black,
+              ),
             ),
-          ),
-          child,
-        ],
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -550,7 +538,7 @@ class _StatItem extends StatelessWidget {
         Text(
           value,
           style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w700,
             color: AppColors.black,
           ),
         ),
@@ -568,11 +556,7 @@ class _StatItem extends StatelessWidget {
 // ── Quick link tile ───────────────────────────────────────────────────────────
 
 class _QuickLinkTile extends StatelessWidget {
-  const _QuickLinkTile({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
+  const _QuickLinkTile({required this.icon, required this.label, this.onTap});
 
   final IconData icon;
   final String label;
@@ -603,6 +587,32 @@ class _QuickLinkTile extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusTag extends StatelessWidget {
+  const _StatusTag({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -645,8 +655,8 @@ class _MockPostCard extends StatelessWidget {
                   backgroundColor: AppColors.brandLight,
                   child: Text(
                     authorName[0],
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                       color: AppColors.brand,
                     ),
                   ),
@@ -666,7 +676,6 @@ class _MockPostCard extends StatelessWidget {
                         timeAgo,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: AppColors.greyDark,
-                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -682,22 +691,30 @@ class _MockPostCard extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.favorite_border,
-                    size: 16, color: AppColors.greyDark),
+                const Icon(
+                  Icons.favorite_border,
+                  size: 16,
+                  color: AppColors.greyDark,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   '$likesCount',
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: AppColors.greyDark),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
                 ),
                 const SizedBox(width: 16),
-                const Icon(Icons.chat_bubble_outline,
-                    size: 16, color: AppColors.greyDark),
+                const Icon(
+                  Icons.chat_bubble_outline,
+                  size: 16,
+                  color: AppColors.greyDark,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   '$commentsCount',
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: AppColors.greyDark),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
                 ),
               ],
             ),

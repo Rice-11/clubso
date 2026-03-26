@@ -7,6 +7,7 @@
 ///   C18 — Deactivated accounts: "Your account has been deactivated."
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import '../../../../core/dev_tools_provider.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/login_transition_provider.dart';
+import '../../../mobile/social/providers/social_providers.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -162,10 +164,9 @@ class _LoginController extends Notifier<_LoginState> {
         failedAttempts: 0,
       );
 
-      // Safety-net: unblock navigation after 2000 ms in case the screen
-      // widget is disposed before _triggerTransition() fires.
-      // The normal path unblocks via _triggerTransition() at ~800 ms.
-      Future.delayed(const Duration(milliseconds: 2000), () {
+      // Safety-net: only fires if the widget is disposed before _triggerTransition()
+      // can run (first 800 ms).  _triggerTransition() itself handles all other cases.
+      Future.delayed(const Duration(seconds: 8), () {
         ref.read(navBlockedProvider.notifier).set(false);
       });
       return true;
@@ -313,13 +314,16 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     return success;
   }
 
-  /// Reads the Log In button's global centre, stores it in
-  /// [loginTransitionOriginProvider], then unblocks GoRouter so navigation
-  /// fires with the ShaderMask radial reveal page transition.
+  /// Pre-warms [feedProvider] then, once loading completes, triggers the
+  /// GoRouter navigation with a [CustomTransitionPage] ShaderMask reveal.
+  ///
+  /// Keeping [navBlockedProvider] true throughout means the login screen
+  /// (with "See you inside!" still frozen on it) stays visible as the
+  /// backdrop outside the expanding reveal circle — exactly matching the
+  /// reference transition in preview_login.dart.
   void _triggerTransition() {
     final box = _buttonKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) {
-      // Fallback: unblock without a transition origin (instant nav).
       ref.read(navBlockedProvider.notifier).set(false);
       return;
     }
@@ -327,18 +331,67 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
       Offset(box.size.width / 2, box.size.height / 2),
     );
 
-    // Store origin — GoRouter's StatefulShellRoute pageBuilder reads this
-    // to return a CustomTransitionPage with a ShaderMask radial reveal.
-    ref.read(loginTransitionOriginProvider.notifier).set(center);
+    // Fire the feed load NOW while still on the login screen.
+    // FeedNotifier.load() sets isLoading = true synchronously before any await,
+    // so _waitForFeedReady() correctly detects the in-progress load.
+    final universityId = ref.read(profileProvider).profile?.universityId ?? '';
+    if (universityId.isNotEmpty) {
+      ref.read(feedProvider.notifier).load(universityId);
+    }
 
-    // Unblock GoRouter — navigation fires immediately.
-    ref.read(navBlockedProvider.notifier).set(false);
-
-    // Clear origin after the transition completes so that future shell
-    // navigations (tab-switches, back, push, etc.) use NoTransitionPage.
-    Future.delayed(const Duration(milliseconds: 1200), () {
-      ref.read(loginTransitionOriginProvider.notifier).set(null);
+    // Wait for feed load to finish, then navigate.
+    _waitForFeedReady(preWarmed: universityId.isNotEmpty).then((_) {
+      if (!mounted) {
+        ref.read(navBlockedProvider.notifier).set(false);
+        return;
+      }
+      // Set origin — GoRouter's StatefulShellRoute pageBuilder reads this to
+      // return a CustomTransitionPage with the ShaderMask radial reveal.
+      ref.read(loginTransitionOriginProvider.notifier).set(center);
+      ref.read(navBlockedProvider.notifier).set(false);
+      // Clear origin after the 1000 ms transition completes so future
+      // tab-switches and back-navigations use NoTransitionPage.
+      Future.delayed(const Duration(milliseconds: 1200), () {
+        ref.read(loginTransitionOriginProvider.notifier).set(null);
+      });
     });
+  }
+
+  /// Completes when [feedProvider] finishes its in-progress load, or after a
+  /// 5-second absolute timeout.
+  ///
+  /// [preWarmed] must be true when we explicitly called [feedProvider.load()]
+  /// just before this; false means we skip waiting (no universityId available).
+  Future<void> _waitForFeedReady({required bool preWarmed}) {
+    if (!preWarmed) return Future.value();
+
+    final completer = Completer<void>();
+
+    // Absolute 5-second timeout.
+    Future.delayed(const Duration(seconds: 5), () {
+      if (!completer.isCompleted) completer.complete();
+    });
+
+    // Poll every 50 ms.  FeedNotifier.load() sets isLoading = true
+    // synchronously, so the very first tick already sees isLoading = true.
+    bool seenLoading = false;
+    Timer.periodic(const Duration(milliseconds: 50), (timer) {
+      try {
+        final isLoading = ref.read(feedProvider).isLoading;
+        if (isLoading) {
+          seenLoading = true;
+        } else if (seenLoading) {
+          // Was loading, now done (success or error).
+          timer.cancel();
+          if (!completer.isCompleted) completer.complete();
+        }
+      } catch (_) {
+        timer.cancel();
+        if (!completer.isCompleted) completer.complete();
+      }
+    });
+
+    return completer.future;
   }
 
   // Animate the PageView to show the registration screen.
@@ -981,6 +1034,7 @@ class _DevQuickLoginList extends StatelessWidget {
   }
 }
 
+
 class _DevRow extends StatelessWidget {
   const _DevRow({required this.label, required this.value, this.valueColor});
   final String label;
@@ -1012,4 +1066,3 @@ class _DevRow extends StatelessWidget {
     );
   }
 }
-
