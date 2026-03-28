@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../providers/providers.dart';
 import '../widgets/widgets.dart';
 
@@ -75,12 +76,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             onPressed: () => ctx.pop(false),
             child: const Text('nah'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('yeah, clear it'),
           ),
         ],
@@ -247,7 +246,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                   icon: const Icon(Icons.send),
                   style: IconButton.styleFrom(
                     backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
+                    foregroundColor: AppColors.white,
                     disabledBackgroundColor: AppColors.grey,
                   ),
                 ),

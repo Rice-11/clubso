@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/club_application_model.dart';
 import '../providers/providers.dart';
@@ -126,14 +127,10 @@ class _LeaderApplicationsScreenState
                     ),
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
+                  AppFilledButton(
                     onPressed: () => ref
                         .read(leaderApplicationsProvider.notifier)
                         .load(widget.clubId),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand,
-                      foregroundColor: AppColors.black,
-                    ),
                     child: const Text('Retry'),
                   ),
                 ],
@@ -421,12 +418,9 @@ class _ApplicationDetailSheetState
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              foregroundColor: AppColors.black,
-            ),
+            inline: true,
             child: const Text('Approve'),
           ),
         ],
@@ -493,16 +487,14 @@ class _ApplicationDetailSheetState
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () {
               final text = controller.text.trim();
               if (text.isEmpty) return;
               Navigator.of(ctx).pop(text);
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('Reject'),
           ),
         ],
@@ -807,29 +799,16 @@ class _ApplicationDetailSheetState
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: FilledButton.icon(
+                              child: AppFilledButton(
                                 onPressed: _isLoading ? null : _handleApprove,
-                                icon: _isLoading
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: AppColors.black,
-                                        ),
-                                      )
-                                    : const Icon(Icons.check_rounded, size: 16),
-                                label: Text(
-                                  _isLoading ? 'Processing…' : 'Approve',
-                                ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.brand,
-                                  foregroundColor: AppColors.black,
-                                  disabledBackgroundColor: AppColors.grey,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  shape: const StadiumBorder(),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.check_rounded, size: 16),
+                                    SizedBox(width: 6),
+                                    Text('Approve'),
+                                  ],
                                 ),
                               ),
                             ),

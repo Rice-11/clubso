@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../edge/tflite_moderator/moderator.dart';
 import '../models/club_application_model.dart';
@@ -308,21 +309,20 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     if (isManager) {
       bottomBar = SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: FilledButton.icon(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: AppFilledButton(
             onPressed: () => context.pushNamed(
               RouteNames.clubDashboard,
               pathParameters: {'id': widget.clubId},
             ),
-            icon: const Icon(Icons.dashboard_outlined),
-            label: const Text('Club Dashboard'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brandDark,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.dashboard_outlined),
+                SizedBox(width: 8),
+                Text('Club Dashboard'),
+              ],
             ),
           ),
         ),
@@ -330,20 +330,19 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     } else if (isBanned) {
       bottomBar = SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: FilledButton.icon(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: AppFilledButton(
             onPressed: null,
-            icon: const Icon(Icons.block),
-            label: const Text('You are banned from this club'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger.withValues(alpha: 0.15),
-              foregroundColor: AppColors.danger,
-              disabledBackgroundColor: AppColors.danger.withValues(alpha: 0.15),
-              disabledForegroundColor: AppColors.danger,
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
+            backgroundColor: AppColors.danger.withValues(alpha: 0.15),
+            foregroundColor: AppColors.danger,
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.block),
+                SizedBox(width: 8),
+                Text('You are banned from this club'),
+              ],
             ),
           ),
         ),
@@ -351,20 +350,19 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     } else if (isSuspended) {
       bottomBar = SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: FilledButton.icon(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: AppFilledButton(
             onPressed: null,
-            icon: const Icon(Icons.pause_circle_outline),
-            label: const Text('Membership Suspended'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.warning.withValues(alpha: 0.15),
-              foregroundColor: AppColors.warning,
-              disabledBackgroundColor: AppColors.warning.withValues(alpha: 0.15),
-              disabledForegroundColor: AppColors.warning,
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
+            backgroundColor: AppColors.warning.withValues(alpha: 0.15),
+            foregroundColor: AppColors.warning,
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.pause_circle_outline),
+                SizedBox(width: 8),
+                Text('Membership Suspended'),
+              ],
             ),
           ),
         ),
@@ -374,21 +372,20 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
         club.status == ClubStatus.active) {
       bottomBar = SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: FilledButton.icon(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: AppFilledButton(
             onPressed: () => context.pushNamed(
               RouteNames.clubApply,
               pathParameters: {'id': widget.clubId},
             ),
-            icon: const Icon(Icons.add),
-            label: const Text('Apply to Join'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              foregroundColor: AppColors.black,
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.add),
+                SizedBox(width: 8),
+                Text('Apply to Join'),
+              ],
             ),
           ),
         ),
@@ -1207,22 +1204,10 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          FilledButton(
+          AppFilledButton(
             onPressed: _saving ? null : _save,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              foregroundColor: AppColors.black,
-            ),
-            child: _saving
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.black,
-                    ),
-                  )
-                : const Text('Save'),
+            inline: true,
+            child: const Text('Save'),
           ),
         ],
       ),

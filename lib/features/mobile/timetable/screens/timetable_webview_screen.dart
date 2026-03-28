@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/timetable_entry_model.dart';
 import '../providers/timetable_providers.dart';
@@ -340,17 +341,16 @@ class _InstructionsView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 32),
-        FilledButton.icon(
-          icon: const Icon(Icons.open_in_browser_rounded),
-          label: const Text('Open TARUMT Intranet'),
+        AppFilledButton(
           onPressed: onOpen,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.brand,
-            foregroundColor: AppColors.white,
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.open_in_browser_rounded),
+              SizedBox(width: 8),
+              Text('Open TARUMT Intranet'),
+            ],
           ),
         ),
       ],

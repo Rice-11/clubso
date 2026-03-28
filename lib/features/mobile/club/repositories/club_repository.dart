@@ -80,6 +80,47 @@ class ClubRepository {
     }
   }
 
+  /// Returns the latest computed health score for [clubId].
+  ///
+  /// Uses the server-side `calculate_all_club_health` RPC so the dashboard
+  /// reflects live analytics instead of relying only on the persisted column.
+  Future<int> getLiveHealthScore(String clubId) async {
+    try {
+      final raw = await _client.rpc('calculate_all_club_health');
+
+      if (raw is! List) {
+        throw NetworkException.serverError(
+          'Unexpected response from calculate_all_club_health RPC',
+        );
+      }
+
+      Map<String, dynamic>? clubRow;
+      for (final row in raw) {
+        if (row is! Map) continue;
+        final rowMap = Map<String, dynamic>.from(row);
+        if (rowMap['club_id'] == clubId) {
+          clubRow = rowMap;
+          break;
+        }
+      }
+
+      if (clubRow == null) {
+        throw NotFoundException.resource('Club health score', clubId);
+      }
+
+      final score = (clubRow['score'] as num?)?.toDouble();
+      if (score == null) {
+        throw NetworkException.serverError(
+          'Missing score value from health RPC for club $clubId',
+        );
+      }
+
+      return score.round().clamp(0, 100);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   // ─────────────────────────────────────────
   // Membership
   // ─────────────────────────────────────────
@@ -745,9 +786,9 @@ class ClubRepository {
     String? bannerUrl,
   }) async {
     final updates = <String, dynamic>{
-      if (description != null) 'description': description,
-      if (logoUrl != null) 'logo_url': logoUrl,
-      if (bannerUrl != null) 'banner_url': bannerUrl,
+      'description':? description,
+      'logo_url':? logoUrl,
+      'banner_url':? bannerUrl,
     };
     if (updates.isEmpty) return;
     try {

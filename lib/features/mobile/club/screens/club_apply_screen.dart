@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/pulse_loading_button.dart';
 import '../providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 
@@ -121,17 +123,17 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
     }
   }
 
-  Future<void> _submit() async {
+  Future<bool> _submit() async {
     if (_reasonController.text.trim().isEmpty) {
       AppToast.showError(context, 'Please tell us why you want to join.');
-      return;
+      return false;
     }
     if (_commitmentLevel == null) {
       AppToast.showError(context, 'Please select your commitment level.');
-      return;
+      return false;
     }
     final profile = ref.read(profileProvider).profile;
-    if (profile == null) return;
+    if (profile == null) return false;
 
     final ok = await ref.read(clubApplyProvider.notifier).apply(
       clubId: widget.clubId,
@@ -146,23 +148,19 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
     );
 
     if (ok && mounted) {
-      AppToast.showSuccess(context, 'Application submitted successfully!');
-      Navigator.pop(context);
+      await Future.delayed(const Duration(milliseconds: 900));
+      if (mounted) {
+        AppToast.showSuccess(context, 'Application submitted!');
+        Navigator.pop(context);
+      }
     }
+    return ok;
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(clubApplyProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-
-    ref.listen(clubApplyProvider, (prev, next) {
-      if (next.errorMessage != null &&
-          next.errorMessage != prev?.errorMessage) {
-        AppToast.showError(context, next.errorMessage!);
-      }
-    });
 
     final anyPrefilled = _skillsPrefilled || _portfolioPrefilled;
 
@@ -270,16 +268,9 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
+                AppFilledButton(
                   onPressed: _addSkill,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
+                  inline: true,
                   child: const Text('Add'),
                 ),
               ],
@@ -335,28 +326,11 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
             const SizedBox(height: 36),
 
             // ── Submit ─────────────────────────────────────────────────
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: state.isLoading ? null : _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: const StadiumBorder(),
-                ),
-                child: state.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Submit Application',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-              ),
+            PulseLoadingButton(
+              text: 'Submit Application',
+              successText: 'Application sent!',
+              failureText: 'Failed — try again',
+              onPressed: _submit,
             ),
             const SizedBox(height: 24),
           ],

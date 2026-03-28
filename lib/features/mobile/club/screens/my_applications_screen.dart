@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/club_application_model.dart';
 import '../providers/providers.dart';
@@ -125,12 +126,10 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
             onPressed: () => ctx.pop(false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('Decline'),
           ),
         ],
@@ -165,12 +164,10 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
             onPressed: () => ctx.pop(false),
             child: const Text('Keep'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('Cancel Application'),
           ),
         ],
@@ -290,12 +287,9 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton(
+                      child: AppFilledButton(
                         onPressed: _accept,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brand,
-                          foregroundColor: AppColors.black,
-                        ),
+                        inline: true,
                         child: const Text('Accept'),
                       ),
                     ),

@@ -231,10 +231,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                   label: const Text('Add Image'),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: const StadiumBorder(),
                   ),
                 ),
             ],
@@ -391,10 +389,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               _galleryImages.isEmpty ? 'Add Photos' : 'Add More Photos',
             ),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              minimumSize: const Size(double.infinity, 52),
+              shape: const StadiumBorder(),
             ),
           ),
       ],

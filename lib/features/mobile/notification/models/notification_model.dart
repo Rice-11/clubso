@@ -12,7 +12,8 @@ enum NotificationType {
   emergencyAlert,
   checkInConfirmed,
   memberSuspended,
-  memberBanned;
+  memberBanned,
+  leadershipTransferRequested;
 
   static NotificationType fromString(String value) => switch (value) {
     'event_reminder' => eventReminder,
@@ -27,6 +28,7 @@ enum NotificationType {
     'check_in_confirmed' => checkInConfirmed,
     'member_suspended' => memberSuspended,
     'member_banned' => memberBanned,
+    'leadership_transfer_requested' => leadershipTransferRequested,
     _ => announcementPosted,
   };
 
@@ -43,6 +45,7 @@ enum NotificationType {
     checkInConfirmed => 'check_in_confirmed',
     memberSuspended => 'member_suspended',
     memberBanned => 'member_banned',
+    leadershipTransferRequested => 'leadership_transfer_requested',
   };
 }
 

@@ -107,6 +107,17 @@ final clubDetailProvider = FutureProvider.family<ClubModel, String>((
   return ClubRepository.instance.getClub(clubId);
 });
 
+/// Returns live health score from analytics RPC for a specific club.
+///
+/// Used by the mobile club dashboard so the progress ring reflects the
+/// latest calculated score instead of stale persisted data.
+final clubLiveHealthScoreProvider = FutureProvider.family<int, String>((
+  ref,
+  clubId,
+) {
+  return ClubRepository.instance.getLiveHealthScore(clubId);
+});
+
 // ─────────────────────────────────────────
 // My clubs (memberships)
 // ─────────────────────────────────────────
@@ -421,7 +432,10 @@ class ClubApplyNotifier extends Notifier<ClubApplyState> {
 
 /// Check if user already has a pending appeal for a club.
 final pendingAppealProvider =
-    FutureProvider.family<Map<String, dynamic>?, ({String clubId, String profileId})>(
+    FutureProvider.family<
+      Map<String, dynamic>?,
+      ({String clubId, String profileId})
+    >(
       (ref, args) => ClubRepository.instance.getPendingAppeal(
         clubId: args.clubId,
         profileId: args.profileId,

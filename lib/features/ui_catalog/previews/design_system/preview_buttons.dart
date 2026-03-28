@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 import 'ds_helpers.dart';
 import 'package:clubso/core/widgets/pulse_loading_button.dart';
-
+import '../../../../core/widgets/app_segmented_control.dart';
 class PreviewButtons extends StatelessWidget {
   const PreviewButtons({super.key});
 
@@ -1145,15 +1145,24 @@ class _BinaryCtaDemoState extends State<_BinaryCtaDemo> {
 // Segmented demo
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _SegmentedDemo extends StatelessWidget {
+class _SegmentedDemo extends StatefulWidget {
   const _SegmentedDemo();
 
+  @override
+  State<_SegmentedDemo> createState() => _SegmentedDemoState();
+}
+
+class _SegmentedDemoState extends State<_SegmentedDemo> {
   static const _kLabel = TextStyle(
     fontFamily: AppTypography.fontFamily,
     fontSize: 11,
     fontWeight: FontWeight.w500,
     color: AppColors.greyDark,
   );
+
+  int _val1 = 0;
+  int _val2 = 0;
+  int _val3 = 1;
 
   @override
   Widget build(BuildContext context) {
@@ -1163,17 +1172,26 @@ class _SegmentedDemo extends StatelessWidget {
         children: [
           const Text('3-segment', style: _kLabel),
           const SizedBox(height: 8),
-          const _PillSegmented(segments: ['All', 'Active', 'Past']),
+          AppSegmentedControl<int>(
+            segments: const {0: 'All', 1: 'Active', 2: 'Past'},
+            selectedValue: _val1,
+            onChanged: (v) => setState(() => _val1 = v),
+          ),
           const SizedBox(height: 20),
           const Text('2-segment', style: _kLabel),
           const SizedBox(height: 8),
-          const _PillSegmented(segments: ['Posts', 'Events']),
+          AppSegmentedControl<int>(
+            segments: const {0: 'Posts', 1: 'Events'},
+            selectedValue: _val2,
+            onChanged: (v) => setState(() => _val2 = v),
+          ),
           const SizedBox(height: 20),
           const Text('Pre-selected middle', style: _kLabel),
           const SizedBox(height: 8),
-          const _PillSegmented(
-            segments: ['Members', 'Events', 'Posts'],
-            initialIndex: 1,
+          AppSegmentedControl<int>(
+            segments: const {0: 'Members', 1: 'Events', 2: 'Posts'},
+            selectedValue: _val3,
+            onChanged: (v) => setState(() => _val3 = v),
           ),
         ],
       ),
@@ -1181,99 +1199,7 @@ class _SegmentedDemo extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// _PillSegmented — custom pill segmented control (max 3 segments)
-// Full-width tray with inner shadow; brand pill slides under text — no checkmark
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PillSegmented extends StatefulWidget {
-  const _PillSegmented({
-    required this.segments,
-    this.initialIndex = 0,
-  });
-
-  final List<String> segments;
-  final int initialIndex;
-
-  @override
-  State<_PillSegmented> createState() => _PillSegmentedState();
-}
-
-class _PillSegmentedState extends State<_PillSegmented> {
-  late int _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.initialIndex;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final n = widget.segments.length;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final totalW = constraints.maxWidth;
-        final segW = totalW / n;
-        const inset = 3.0;
-
-        return SizedBox(
-          height: 50,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8F9FA),
-              borderRadius: BorderRadius.circular(50),
-              border: Border.all(color: AppColors.grey, width: 1),
-            ),
-            child: Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  left: _selected * segW + inset,
-                  top: inset,
-                  bottom: inset,
-                  width: segW - inset * 2,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.brand,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: List.generate(n, (i) {
-                    final active = i == _selected;
-                    return Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _selected = i),
-                        behavior: HitTestBehavior.opaque,
-                        child: Center(
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 180),
-                            style: TextStyle(
-                              fontFamily: AppTypography.fontFamily,
-                              fontSize: 14,
-                              fontWeight:
-                                  active ? FontWeight.w600 : FontWeight.w500,
-                              color:
-                                  active ? AppColors.white : AppColors.black,
-                            ),
-                            child: Text(widget.segments[i]),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
+// Removed _PillSegmented since it is now in core/widgets/app_segmented_control.dart
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Toggle demo — text toggle + icon toggle + bookmark

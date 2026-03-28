@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/providers.dart';
 
@@ -122,33 +123,10 @@ class _EventCancelScreenState extends ConsumerState<EventCancelScreen> {
               ),
             ),
             const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: state.isLoading ? null : _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.danger,
-                  foregroundColor: AppColors.white,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: state.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Cancel Event & Notify',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-              ),
+            AppFilledButton(
+              onPressed: state.isLoading ? null : _submit,
+              backgroundColor: AppColors.danger,
+              child: const Text('Cancel Event & Notify'),
             ),
           ],
         ),

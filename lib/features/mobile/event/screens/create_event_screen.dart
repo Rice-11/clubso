@@ -9,7 +9,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/app_segmented_control.dart';
 import '../../club/providers/providers.dart';
 import '../models/event_model.dart';
 import '../models/venue_model.dart';
@@ -469,21 +471,13 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Event type ──────────────────────────────────────────
-            SegmentedButton<EventType>(
-              segments: const [
-                ButtonSegment(
-                  value: EventType.event,
-                  label: Text('Event'),
-                  icon: Icon(Icons.event),
-                ),
-                ButtonSegment(
-                  value: EventType.volunteer,
-                  label: Text('Volunteer'),
-                  icon: Icon(Icons.volunteer_activism),
-                ),
-              ],
-              selected: {_type},
-              onSelectionChanged: (s) => setState(() => _type = s.first),
+            AppSegmentedControl<EventType>(
+              segments: const {
+                EventType.event: 'Event',
+                EventType.volunteer: 'Volunteer',
+              },
+              selectedValue: _type,
+              onChanged: (v) => setState(() => _type = v),
             ),
             const SizedBox(height: 20),
 
@@ -907,30 +901,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
 
             const SizedBox(height: 32),
 
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _isValid && !busy ? _submit : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: busy
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Create Event',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-              ),
+            AppFilledButton(
+              onPressed: _isValid && !busy ? _submit : null,
+              child: const Text('Create Event'),
             ),
             const SizedBox(height: 24),
           ],

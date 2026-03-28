@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../event/repositories/event_repository.dart';
 import '../models/moment_bucket_model.dart';
@@ -255,24 +256,16 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
               const SizedBox(height: 8),
               const Text('Create an album so attendees can share event photos.'),
               const SizedBox(height: 24),
-              FilledButton.icon(
+              AppFilledButton(
                 onPressed: _isCreating ? null : _createBucket,
-                icon: _isCreating
-                    ? const SizedBox(
-                        height: 16,
-                        width: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            AppColors.black,
-                          ),
-                        ),
-                      )
-                    : const Icon(Icons.photo_library),
-                label: const Text('Create Moments Album'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.photo_library),
+                    SizedBox(width: 8),
+                    Text('Create Moments Album'),
+                  ],
                 ),
               ),
             ],

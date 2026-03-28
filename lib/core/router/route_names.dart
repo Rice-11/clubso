@@ -3,6 +3,11 @@
 /// Use these constants instead of hardcoded strings for navigation.
 library;
 
+/// Marker passed as GoRouter `extra` when a push originates from the Leader
+/// Quick Actions swipe gesture.  Routes that receive this value use a
+/// slide-from-left transition instead of the default slide-from-right.
+const kSwipeFromLeft = 'swipe_from_left';
+
 /// Route name constants.
 ///
 /// Usage:

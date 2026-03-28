@@ -28,105 +28,113 @@ class ClubDashboardScreen extends ConsumerWidget {
         error: (e, _) => Center(
           child: Text('Failed to load club', style: theme.textTheme.bodyLarge),
         ),
-        data: (club) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            _HealthCard(club: club),
-            const SizedBox(height: 16),
-            Text(
-              'Management',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _DashboardTile(
-              icon: Icons.people_outlined,
-              title: 'Members',
-              subtitle: '${club.memberCount} active members',
-              onTap: () => context.pushNamed(
-                RouteNames.clubMembers,
-                pathParameters: {'id': clubId},
-              ),
-            ),
-            _DashboardTile(
-              icon: Icons.assignment_outlined,
-              title: 'Applications',
-              subtitle: 'Review pending applications',
-              onTap: () => context.pushNamed(
-                RouteNames.leaderApplications,
-                pathParameters: {'id': clubId},
-              ),
-            ),
-            _DashboardTile(
-              icon: Icons.folder_outlined,
-              title: 'Documents',
-              subtitle: 'Club constitution and reports',
-              onTap: () => context.pushNamed(
-                RouteNames.clubDocuments,
-                pathParameters: {'id': clubId},
-              ),
-            ),
-            _DashboardTile(
-              icon: Icons.comment_outlined,
-              title: 'Comment Moderation',
-              subtitle: 'Review reported comments',
-              onTap: () => context.pushNamed(
-                RouteNames.commentModeration,
-                pathParameters: {'id': clubId},
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Events',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _DashboardTile(
-              icon: Icons.event_note_outlined,
-              title: 'Event Management',
-              subtitle: 'Manage and create club events',
-              onTap: () => context.pushNamed(
-                RouteNames.clubEvents,
-                pathParameters: {'id': clubId},
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (club.status == ClubStatus.active) ...[
+        data: (club) {
+          final liveScoreAsync = ref.watch(clubLiveHealthScoreProvider(clubId));
+          final displayScore = liveScoreAsync.maybeWhen(
+            data: (score) => score,
+            orElse: () => club.healthScore,
+          );
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _HealthCard(score: displayScore),
+              const SizedBox(height: 16),
               Text(
-                'Leadership',
+                'Management',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 8),
               _DashboardTile(
-                icon: Icons.swap_horiz,
-                title: 'Transfer Leadership',
-                subtitle: 'Transfer president role to another member',
+                icon: Icons.people_outlined,
+                title: 'Members',
+                subtitle: '${club.memberCount} active members',
                 onTap: () => context.pushNamed(
-                  RouteNames.leadershipTransfer,
+                  RouteNames.clubMembers,
                   pathParameters: {'id': clubId},
                 ),
               ),
+              _DashboardTile(
+                icon: Icons.assignment_outlined,
+                title: 'Applications',
+                subtitle: 'Review pending applications',
+                onTap: () => context.pushNamed(
+                  RouteNames.leaderApplications,
+                  pathParameters: {'id': clubId},
+                ),
+              ),
+              _DashboardTile(
+                icon: Icons.folder_outlined,
+                title: 'Documents',
+                subtitle: 'Club constitution and reports',
+                onTap: () => context.pushNamed(
+                  RouteNames.clubDocuments,
+                  pathParameters: {'id': clubId},
+                ),
+              ),
+              _DashboardTile(
+                icon: Icons.comment_outlined,
+                title: 'Comment Moderation',
+                subtitle: 'Review reported comments',
+                onTap: () => context.pushNamed(
+                  RouteNames.commentModeration,
+                  pathParameters: {'id': clubId},
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Events',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _DashboardTile(
+                icon: Icons.event_note_outlined,
+                title: 'Event Management',
+                subtitle: 'Manage and create club events',
+                onTap: () => context.pushNamed(
+                  RouteNames.clubEvents,
+                  pathParameters: {'id': clubId},
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (club.status == ClubStatus.active) ...[
+                Text(
+                  'Leadership',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _DashboardTile(
+                  icon: Icons.swap_horiz,
+                  title: 'Transfer Leadership',
+                  subtitle: 'Transfer president role to another member',
+                  onTap: () => context.pushNamed(
+                    RouteNames.leadershipTransfer,
+                    pathParameters: {'id': clubId},
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 }
 
 class _HealthCard extends StatelessWidget {
-  const _HealthCard({required this.club});
+  const _HealthCard({required this.score});
 
-  final ClubModel club;
+  final int score;
 
   @override
   Widget build(BuildContext context) {
-    final score = club.healthScore;
+    final normalizedScore = score.clamp(0, 100);
     final color = score >= 70
         ? AppColors.success
         : score >= 40
@@ -149,13 +157,13 @@ class _HealthCard extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 CircularProgressIndicator(
-                  value: score / 100,
+                  value: normalizedScore / 100,
                   strokeWidth: 6,
                   backgroundColor: color.withValues(alpha: 0.2),
                   valueColor: AlwaysStoppedAnimation(color),
                 ),
                 Text(
-                  '$score',
+                  '$normalizedScore',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,

@@ -349,9 +349,9 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
       // return a CustomTransitionPage with the ShaderMask radial reveal.
       ref.read(loginTransitionOriginProvider.notifier).set(center);
       ref.read(navBlockedProvider.notifier).set(false);
-      // Clear origin after the 1000 ms transition completes so future
+      // Clear origin after the 2500 ms transition completes so future
       // tab-switches and back-navigations use NoTransitionPage.
-      Future.delayed(const Duration(milliseconds: 1200), () {
+      Future.delayed(const Duration(milliseconds: 2600), () {
         ref.read(loginTransitionOriginProvider.notifier).set(null);
       });
     });

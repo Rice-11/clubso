@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../edge/schedule_engine/schedule_engine.dart';
 import '../models/event_model.dart';
@@ -368,18 +369,19 @@ class EventDetailScreen extends ConsumerWidget {
         event.eventType == EventType.event &&
         event.requiresCheckIn &&
         event.isWithinCheckInWindow) {
-      return FilledButton.icon(
-        icon: const Icon(Icons.qr_code_scanner),
-        label: const Text('Scan Check-Ins'),
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brand,
-          foregroundColor: AppColors.black,
-          shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(50),
-        ),
+      return AppFilledButton(
         onPressed: () => context.pushNamed(
           RouteNames.eventCheckIn,
           pathParameters: {'id': eventId},
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.qr_code_scanner),
+            SizedBox(width: 8),
+            Text('Scan Check-Ins'),
+          ],
         ),
       );
     }
@@ -395,9 +397,9 @@ class EventDetailScreen extends ConsumerWidget {
         label: const Text('Mark Attendance'),
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brand,
-          foregroundColor: AppColors.black,
+          foregroundColor: AppColors.white,
           shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(50),
+          minimumSize: const Size.fromHeight(52),
         ),
         onPressed: () => context.pushNamed(
           RouteNames.presenceMarking,
@@ -444,9 +446,9 @@ class EventDetailScreen extends ConsumerWidget {
               label: const Text('Moments'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black,
+                foregroundColor: AppColors.white,
                 shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
+                minimumSize: const Size.fromHeight(52),
               ),
               onPressed: () => context.pushNamed(
                 RouteNames.momentBucket,
@@ -468,7 +470,7 @@ class EventDetailScreen extends ConsumerWidget {
               label: const Text('Re-run'),
               style: OutlinedButton.styleFrom(
                 shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
+                minimumSize: const Size.fromHeight(52),
               ),
               onPressed: () => context.pushNamed(
                 RouteNames.createEvent,
@@ -543,9 +545,9 @@ class EventDetailScreen extends ConsumerWidget {
         label: const Text('Open Event Moments'),
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brand,
-          foregroundColor: AppColors.black,
+          foregroundColor: AppColors.white,
           shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(50),
+          minimumSize: const Size.fromHeight(52),
         ),
         onPressed: () => context.pushNamed(
           RouteNames.momentBucket,
@@ -602,7 +604,7 @@ class EventDetailScreen extends ConsumerWidget {
                 foregroundColor: AppColors.danger,
                 side: const BorderSide(color: AppColors.danger),
                 shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
+                minimumSize: const Size.fromHeight(52),
               ),
               child: const Text('Cancel Registration'),
             )
@@ -687,10 +689,10 @@ class EventDetailScreen extends ConsumerWidget {
               },
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black,
+                foregroundColor: AppColors.white,
                 disabledBackgroundColor: AppColors.grey,
                 shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
+                minimumSize: const Size.fromHeight(52),
               ),
               child: Text(
                 event.isFull ? 'Join Waitlist' : 'Register',
@@ -733,7 +735,7 @@ class _CompleteEventButton extends ConsumerWidget {
         backgroundColor: AppColors.success,
         foregroundColor: AppColors.white,
         shape: const StadiumBorder(),
-        minimumSize: const Size.fromHeight(50),
+        minimumSize: const Size.fromHeight(52),
       ),
     );
   }
@@ -765,9 +767,9 @@ class _SubmitForApprovalButton extends ConsumerWidget {
       label: const Text('Submit for Approval'),
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.brand,
-        foregroundColor: AppColors.black,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        foregroundColor: AppColors.white,
+        minimumSize: const Size.fromHeight(52),
+        shape: const StadiumBorder(),
       ),
     );
   }
@@ -804,8 +806,8 @@ class _PublishEventButton extends ConsumerWidget {
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.success,
         foregroundColor: AppColors.white,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size.fromHeight(52),
+        shape: const StadiumBorder(),
       ),
     );
   }
@@ -1392,7 +1394,7 @@ class _ScheduleConflictSheet extends StatelessWidget {
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black,
+                foregroundColor: AppColors.white,
                 shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(48),
               ),
@@ -1910,7 +1912,7 @@ class _ClassConflictSheet extends StatelessWidget {
                   onPressed: () => Navigator.pop(context, true),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
+                    foregroundColor: AppColors.white,
                     minimumSize: const Size.fromHeight(46),
                     shape: const StadiumBorder(),
                   ),

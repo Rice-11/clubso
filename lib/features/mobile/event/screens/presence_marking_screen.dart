@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/event_registration_model.dart';
 import '../providers/providers.dart';
@@ -133,22 +134,11 @@ class _PresenceMarkingScreenState extends ConsumerState<PresenceMarkingScreen> {
                 ),
                 trailing: isMarked
                     ? const Icon(Icons.check_circle, color: AppColors.success)
-                    : FilledButton(
+                    : AppFilledButton(
                         onPressed: () => _mark(reg.id),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brand,
-                          foregroundColor: AppColors.black,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
+                        inline: true,
                         child: const Text(
                           'Mark',
-                          style: TextStyle(fontSize: 12),
                         ),
                       ),
               );

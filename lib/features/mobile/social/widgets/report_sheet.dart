@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/report_model.dart';
 import '../repositories/social_repository.dart';
@@ -151,29 +152,12 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(
+            AppFilledButton(
               onPressed: _selectedReason != null && !_isLoading
                   ? _submit
                   : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.white,
-                        ),
-                      ),
-                    )
-                  : const Text('Submit Report'),
+              backgroundColor: AppColors.danger,
+              child: const Text('Submit Report'),
             ),
           ],
         ),

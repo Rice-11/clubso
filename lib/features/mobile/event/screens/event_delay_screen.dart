@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/providers.dart';
 
@@ -163,30 +164,11 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
               ),
             ),
             const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: state.isLoading ? null : _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.warning,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: state.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Delay Event & Notify',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-              ),
+            AppFilledButton(
+              onPressed: state.isLoading ? null : _submit,
+              backgroundColor: AppColors.warning,
+              foregroundColor: AppColors.black,
+              child: const Text('Delay Event & Notify'),
             ),
           ],
         ),

@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/services/services.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/pulse_loading_button.dart';
 import '../../club/providers/providers.dart';
 import '../../event/providers/providers.dart';
 import '../providers/profile_provider.dart';
@@ -34,26 +36,81 @@ class SettingsScreen extends ConsumerWidget {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: FilledButton.icon(
+          child: AppFilledButton(
             onPressed: () async {
-              final confirmed = await showDialog<bool>(
+              final confirmed = await showModalBottomSheet<bool>(
                 context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Sign Out'),
-                  content: const Text('Are you sure you want to sign out?'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => ctx.pop(false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => ctx.pop(true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.danger,
+                isScrollControlled: true,
+                backgroundColor: AppColors.white,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                  ),
+                ),
+                builder: (ctx) => Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.grey,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
                       ),
-                      child: const Text('Sign Out'),
-                    ),
-                  ],
+                      const SizedBox(height: 20),
+                      Text(
+                        'Sign Out',
+                        style: Theme.of(ctx).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Are you sure you want to sign out?',
+                        style: Theme.of(ctx)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: AppColors.greyDark),
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: PulseLoadingButton(
+                              text: 'Sign Out',
+                              successText: '',
+                              failureText: '',
+                              backgroundColor: AppColors.danger,
+                              foregroundColor: AppColors.white,
+                              onPressed: () async {
+                                ctx.pop(true);
+                                return true;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: PulseLoadingButton(
+                              text: 'Cancel',
+                              successText: '',
+                              failureText: '',
+                              backgroundColor: AppColors.black,
+                              foregroundColor: AppColors.white,
+                              onPressed: () async {
+                                ctx.pop(false);
+                                return true;
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               );
               if (confirmed == true) {
@@ -66,13 +123,15 @@ class SettingsScreen extends ConsumerWidget {
                 if (context.mounted) context.goNamed(RouteNames.login);
               }
             },
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign Out'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-              shape: const StadiumBorder(),
-              minimumSize: const Size.fromHeight(50),
+            backgroundColor: AppColors.danger,
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.logout),
+                SizedBox(width: 8),
+                Text('Sign Out'),
+              ],
             ),
           ),
         ),

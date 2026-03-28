@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/router/route_names.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
@@ -75,12 +76,10 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             onPressed: () => ctx.pop(false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('Remove'),
           ),
         ],
@@ -484,26 +483,19 @@ class _SuspendFormSheetState extends State<_SuspendFormSheet> {
             ),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _reasonController.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(
-                        context,
-                        _SuspendResult(
-                          reason: _reasonController.text.trim(),
-                          until: until,
-                        ),
+          AppFilledButton(
+            onPressed: _reasonController.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(
+                      context,
+                      _SuspendResult(
+                        reason: _reasonController.text.trim(),
+                        until: until,
                       ),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.warning,
-                foregroundColor: AppColors.black,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
-              ),
-              child: const Text('Suspend Member'),
-            ),
+                    ),
+            backgroundColor: AppColors.warning,
+            foregroundColor: AppColors.black,
+            child: const Text('Suspend Member'),
           ),
         ],
       ),
@@ -590,23 +582,15 @@ class _BanFormSheetState extends State<_BanFormSheet> {
             ),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _reasonController.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(
-                        context,
-                        _reasonController.text.trim(),
-                      ),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
-              ),
-              child: const Text('Ban Permanently'),
-            ),
+          AppFilledButton(
+            onPressed: _reasonController.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(
+                      context,
+                      _reasonController.text.trim(),
+                    ),
+            backgroundColor: AppColors.danger,
+            child: const Text('Ban Permanently'),
           ),
         ],
       ),

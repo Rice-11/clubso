@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../club/providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../models/event_model.dart';
@@ -119,23 +120,19 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
+                child: AppFilledButton(
                   onPressed: () => context.pushNamed(
                     RouteNames.createEvent,
                     queryParameters: {'clubId': widget.clubId},
                   ),
-                  icon: const Icon(Icons.add),
-                  label: const Text(
-                    'Create Event',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
-                    minimumSize: const Size(double.infinity, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                    ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add),
+                      SizedBox(width: 8),
+                      Text('Create Event'),
+                    ],
                   ),
                 ),
               ),

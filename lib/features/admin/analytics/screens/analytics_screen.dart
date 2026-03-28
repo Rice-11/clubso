@@ -94,14 +94,12 @@ class AnalyticsScreen extends ConsumerWidget {
                 label: const Text('Generate Executive Report'),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
+                  foregroundColor: AppColors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 14,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  shape: const StadiumBorder(),
                 ),
               ),
             ],

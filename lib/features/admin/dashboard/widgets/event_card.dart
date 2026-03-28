@@ -187,16 +187,13 @@ class EventCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: ElevatedButton(
+                          child: FilledButton(
                             onPressed: isLoading ? null : onApprove,
-                            style: ElevatedButton.styleFrom(
+                            style: FilledButton.styleFrom(
                               backgroundColor: AppColors.success,
                               foregroundColor: AppColors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
                             ),
                             child: isLoading
                                 ? const SizedBox(
@@ -232,9 +229,7 @@ class EventCard extends StatelessWidget {
                                 AppColors.danger.withValues(alpha: 0.08),
                             foregroundColor: AppColors.danger,
                             padding: const EdgeInsets.all(16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                            shape: const StadiumBorder(),
                           ),
                         ),
                       ],

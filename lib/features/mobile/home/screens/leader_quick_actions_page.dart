@@ -163,6 +163,9 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
   // always measured against the current gesture only.
   late VelocityTracker _velocityTracker;
 
+  // Minimum leftward velocity (px/s) to trigger swipe-left navigation.
+  static const double _kSwipeNavigateVelocity = 400.0;
+
   @override
   void initState() {
     super.initState();
@@ -237,32 +240,38 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
   void _navigateTo(int index) {
     final action = _actions[index];
     final clubId = widget.clubId;
+    const extra = kSwipeFromLeft;
 
     switch (action.route) {
       case 'createEvent':
         context.pushNamed(
           RouteNames.createEvent,
           queryParameters: {'clubId': clubId},
+          extra: extra,
         );
       case 'clubEvents':
         context.pushNamed(
           RouteNames.clubEvents,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
       case 'clubMembers':
         context.pushNamed(
           RouteNames.clubMembers,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
       case 'leaderApplications':
         context.pushNamed(
           RouteNames.leaderApplications,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
       case 'clubDashboard':
         context.pushNamed(
           RouteNames.clubDashboard,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
     }
   }
@@ -311,11 +320,20 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
             }
           },
           onPointerUp: (_) {
-            if (_listenerScrolling) {
-              _snapWheel(
-                velocityDy:
-                    _velocityTracker.getVelocity().pixelsPerSecond.dy,
-              );
+            if (_listenerScrolling || _guardHandling) {
+              if (_listenerScrolling) {
+                _snapWheel(
+                  velocityDy:
+                      _velocityTracker.getVelocity().pixelsPerSecond.dy,
+                );
+              }
+            } else {
+              // Swipe-left shortcut: navigate to the selected item without
+              // tapping — mirrors the bouncing arrow hint on the focused item.
+              final dx = _velocityTracker.getVelocity().pixelsPerSecond.dx;
+              if (dx > _kSwipeNavigateVelocity) {
+                _navigateTo(_selectedIndex);
+              }
             }
             widget.onVerticalScrollEnd?.call();
             _resetListenerState();

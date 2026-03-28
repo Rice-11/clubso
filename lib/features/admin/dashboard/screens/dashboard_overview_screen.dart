@@ -735,11 +735,9 @@ class DashboardOverviewScreen extends ConsumerWidget {
         label: const Text('Generate Summary'),
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brand,
-          foregroundColor: AppColors.black,
+          foregroundColor: AppColors.white,
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),

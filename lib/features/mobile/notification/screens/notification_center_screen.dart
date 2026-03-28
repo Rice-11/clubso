@@ -64,6 +64,7 @@ class _NotificationCenterScreenState
         }
       case NotificationType.memberSuspended:
       case NotificationType.memberBanned:
+      case NotificationType.leadershipTransferRequested:
         if (notif.referenceId != null) {
           context.pushNamed(
             RouteNames.clubDetail,
@@ -162,6 +163,7 @@ class _NotificationTile extends StatelessWidget {
     NotificationType.memberSuspended => Icons.pause_circle_outline,
     NotificationType.memberBanned => Icons.block,
     NotificationType.emergencyAlert => Icons.warning,
+    NotificationType.leadershipTransferRequested => Icons.swap_horiz,
   };
 
   @override

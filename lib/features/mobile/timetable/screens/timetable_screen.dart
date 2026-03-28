@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../models/timetable_entry_model.dart';
 import '../providers/timetable_providers.dart';
 
@@ -565,20 +566,16 @@ class _EmptyState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 28),
-            FilledButton.icon(
-              icon: const Icon(Icons.sync_rounded),
-              label: const Text('Sync Timetable'),
+            AppFilledButton(
               onPressed: onSync,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.sync_rounded),
+                  SizedBox(width: 8),
+                  Text('Sync Timetable'),
+                ],
               ),
             ),
           ],

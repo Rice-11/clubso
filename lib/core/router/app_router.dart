@@ -376,6 +376,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           final origin = ref.read(loginTransitionOriginProvider);
           if (origin == null) {
             return NoTransitionPage(
+              key: state.pageKey,
               child: _MobileShell(navigationShell: navigationShell),
             );
           }
@@ -599,17 +600,25 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'members',
             name: RouteNames.clubMembers,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return ClubMembersScreen(clubId: clubId);
+              final child = ClubMembersScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
           GoRoute(
             path: 'dashboard',
             name: RouteNames.clubDashboard,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return ClubDashboardScreen(clubId: clubId);
+              final child = ClubDashboardScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
           GoRoute(
@@ -623,9 +632,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'applications',
             name: RouteNames.leaderApplications,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return LeaderApplicationsScreen(clubId: clubId);
+              final child = LeaderApplicationsScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
           GoRoute(
@@ -647,9 +660,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'events',
             name: RouteNames.clubEvents,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return ClubEventsScreen(clubId: clubId);
+              final child = ClubEventsScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
         ],
@@ -663,15 +680,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.createEvent,
         name: RouteNames.createEvent,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final clubId = state.uri.queryParameters['clubId'] ?? '';
           final templateEvent = state.extra is EventModel
               ? state.extra as EventModel
               : null;
-          return CreateEventScreen(
+          final child = CreateEventScreen(
             clubId: clubId,
             templateEvent: templateEvent,
           );
+          if (state.extra == kSwipeFromLeft) {
+            return _slideFromLeftPage(key: state.pageKey, child: child);
+          }
+          return MaterialPage(key: state.pageKey, child: child);
         },
       ),
       GoRoute(
@@ -859,6 +880,36 @@ class _AdminLoadingScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+// ============================================================
+// Transition helpers
+// ============================================================
+
+/// Returns a [CustomTransitionPage] that slides in from the left — used when
+/// the user navigates via the Leader Quick Actions swipe gesture so the page
+/// motion follows the rightward finger direction.
+CustomTransitionPage<void> _slideFromLeftPage({
+  required LocalKey key,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: key,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 250),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(-1.0, 0.0),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        ),
+        child: child,
+      );
+    },
+  );
 }
 
 // ============================================================
