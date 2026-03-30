@@ -7,17 +7,57 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
+import '../../../../core/widgets/app_segmented_control.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/club_application_model.dart';
 import '../providers/providers.dart';
 import '../repositories/club_repository.dart';
 import '../../profile/providers/profile_provider.dart';
 
-class MyApplicationsScreen extends ConsumerWidget {
+// ─────────────────────────────────────────────────────────────────────────────
+// Main screen — Active | Accepted | Rejected
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum _Segment { active, accepted, rejected }
+
+class MyApplicationsScreen extends ConsumerStatefulWidget {
   const MyApplicationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyApplicationsScreen> createState() =>
+      _MyApplicationsScreenState();
+}
+
+class _MyApplicationsScreenState extends ConsumerState<MyApplicationsScreen> {
+  _Segment _segment = _Segment.active;
+
+  List<ClubApplicationModel> _filtered(List<ClubApplicationModel> apps) =>
+      switch (_segment) {
+        _Segment.active => apps
+            .where((a) =>
+                a.effectiveStatus == ApplicationStatus.pending ||
+                a.effectiveStatus == ApplicationStatus.approvedPendingStudent)
+            .toList(),
+        _Segment.accepted => apps
+            .where((a) => a.effectiveStatus == ApplicationStatus.accepted)
+            .toList(),
+        _Segment.rejected => apps
+            .where((a) => a.effectiveStatus == ApplicationStatus.rejectedByLeader)
+            .toList(),
+      };
+
+  (String label, IconData icon) get _empty => switch (_segment) {
+        _Segment.active => ('No active applications', Icons.inbox_outlined),
+        _Segment.accepted => (
+            'No accepted applications',
+            Icons.check_circle_outline_rounded
+          ),
+        _Segment.rejected => ('No rejections', Icons.do_not_disturb_outlined),
+      };
+
+  @override
+  Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider).profile;
     final theme = Theme.of(context);
 
@@ -33,57 +73,213 @@ class MyApplicationsScreen extends ConsumerWidget {
     final appsAsync = ref.watch(myApplicationsProvider(profile.profileId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Applications')),
-      body: appsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
-        ),
-        error: (e, _) => Center(
-          child: Text(
-            'Failed to load applications',
-            style: theme.textTheme.bodyLarge,
+      appBar: AppBar(
+        title: const Text('My Applications'),
+        actions: [
+          IconButton(
+            tooltip: 'History',
+            icon: const Icon(Icons.history_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    _ApplicationHistoryScreen(profileId: profile.profileId),
+              ),
+            ),
           ),
-        ),
-        data: (apps) => apps.isEmpty
-            ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.inbox_outlined,
-                      size: 64,
-                      color: AppColors.grey,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No applications yet',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: AppColors.greyDark,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: apps.length,
-                itemBuilder: (_, i) => _ApplicationCard(
-                  app: apps[i],
-                  profileId: profile.profileId,
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: AppSegmentedControl<_Segment>(
+              segments: const {
+                _Segment.active: 'Active',
+                _Segment.accepted: 'Accepted',
+                _Segment.rejected: 'Rejected',
+              },
+              selectedValue: _segment,
+              onChanged: (v) => setState(() => _segment = v),
+            ),
+          ),
+          Expanded(
+            child: appsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
+              error: (e, _) => Center(
+                child: Text(
+                  'Failed to load applications',
+                  style: theme.textTheme.bodyLarge,
                 ),
               ),
+              data: (apps) {
+                final filtered = _filtered(apps);
+                if (filtered.isEmpty) {
+                  final (label, icon) = _empty;
+                  return _EmptyState(label: label, icon: icon);
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  itemCount: filtered.length,
+                  itemBuilder: (_, i) => _ApplicationCard(
+                    app: filtered[i],
+                    profileId: profile.profileId,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ── Per-card widget with wired actions ───────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// History screen — Accepted | Cancelled (push page)
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum _HistSegment { accepted, cancelled }
+
+class _ApplicationHistoryScreen extends ConsumerStatefulWidget {
+  const _ApplicationHistoryScreen({required this.profileId});
+
+  final String profileId;
+
+  @override
+  ConsumerState<_ApplicationHistoryScreen> createState() =>
+      _ApplicationHistoryScreenState();
+}
+
+class _ApplicationHistoryScreenState
+    extends ConsumerState<_ApplicationHistoryScreen> {
+  _HistSegment _segment = _HistSegment.accepted;
+
+  List<ClubApplicationModel> _filtered(List<ClubApplicationModel> apps) =>
+      switch (_segment) {
+        _HistSegment.accepted => apps
+            .where((a) => a.effectiveStatus == ApplicationStatus.accepted)
+            .toList(),
+        _HistSegment.cancelled => apps
+            .where((a) =>
+                a.effectiveStatus == ApplicationStatus.rejectedByStudent ||
+                a.effectiveStatus == ApplicationStatus.expired)
+            .toList(),
+      };
+
+  (String label, IconData icon) get _empty => switch (_segment) {
+        _HistSegment.accepted => (
+            'No accepted applications',
+            Icons.check_circle_outline_rounded
+          ),
+        _HistSegment.cancelled => ('No cancelled applications', Icons.undo_rounded),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appsAsync = ref.watch(myApplicationsProvider(widget.profileId));
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('History')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: AppSegmentedControl<_HistSegment>(
+              segments: const {
+                _HistSegment.accepted: 'Accepted',
+                _HistSegment.cancelled: 'Cancelled',
+              },
+              selectedValue: _segment,
+              onChanged: (v) => setState(() => _segment = v),
+            ),
+          ),
+          Expanded(
+            child: appsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
+              error: (e, _) => Center(
+                child: Text(
+                  'Failed to load history',
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+              data: (apps) {
+                final filtered = _filtered(apps);
+                if (filtered.isEmpty) {
+                  final (label, icon) = _empty;
+                  return _EmptyState(label: label, icon: icon);
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  itemCount: filtered.length,
+                  itemBuilder: (_, i) => _ApplicationCard(
+                    app: filtered[i],
+                    profileId: widget.profileId,
+                    // Cancelled tab shows re-apply; accepted tab is read-only
+                    allowReapply: _segment == _HistSegment.cancelled,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared empty state
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.label, required this.icon});
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 64, color: AppColors.grey),
+          const SizedBox(height: 12),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Application card
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _ApplicationCard extends ConsumerStatefulWidget {
-  const _ApplicationCard({required this.app, required this.profileId});
+  const _ApplicationCard({
+    required this.app,
+    required this.profileId,
+    this.allowReapply = false,
+  });
 
   final ClubApplicationModel app;
   final String profileId;
+
+  /// When true, expired/cancelled cards show a Re-apply button instead of
+  /// the usual action set.  Used on the history Cancelled tab.
+  final bool allowReapply;
 
   @override
   ConsumerState<_ApplicationCard> createState() => _ApplicationCardState();
@@ -94,15 +290,12 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
 
   void _refresh() => ref.invalidate(myApplicationsProvider(widget.profileId));
 
-  // Accept an approved_pending_student application → creates membership
   Future<void> _accept() async {
     setState(() => _isLoading = true);
     try {
       await ClubRepository.instance.acceptApplication(widget.app.id);
       _refresh();
-      if (mounted) {
-        AppToast.showSuccess(context, 'Welcome to the club!');
-      }
+      if (mounted) AppToast.showSuccess(context, 'Welcome to the club!');
     } catch (e) {
       if (mounted) {
         AppToast.showError(context, 'Failed to accept: $e');
@@ -111,7 +304,6 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
     }
   }
 
-  // Decline an approved_pending_student application
   Future<void> _decline() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -125,12 +317,10 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
             onPressed: () => ctx.pop(false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('Decline'),
           ),
         ],
@@ -151,7 +341,6 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
     }
   }
 
-  // Cancel a pending application
   Future<void> _cancel() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -165,12 +354,10 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
             onPressed: () => ctx.pop(false),
             child: const Text('Keep'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('Cancel Application'),
           ),
         ],
@@ -191,7 +378,6 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
     }
   }
 
-  // Show rejection reason in a dialog
   void _viewReason() {
     showDialog(
       context: context,
@@ -257,9 +443,8 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
             const SizedBox(height: 6),
             Text(
               'Applied ${DateFormat('d MMM yyyy').format(widget.app.appliedAt)}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.greyDark,
-              ),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: AppColors.greyDark),
             ),
             if (widget.app.reason.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -271,10 +456,26 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
               ),
             ],
 
-            // ── Action row ──────────────────────────────────────────
+            // ── Actions ────────────────────────────────────────────────────
             if (!_isLoading) ...[
-              // approved_pending_student → Accept / Decline
-              if (status == ApplicationStatus.approvedPendingStudent) ...[
+              // History cancelled tab — re-apply on both expired & declined
+              if (widget.allowReapply &&
+                  (status == ApplicationStatus.expired ||
+                      status == ApplicationStatus.rejectedByStudent)) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => context.pushNamed(
+                      RouteNames.clubApply,
+                      pathParameters: {'id': widget.app.clubId},
+                    ),
+                    child: const Text('Re-apply'),
+                  ),
+                ),
+              ]
+              // Main screen actions
+              else if (status == ApplicationStatus.approvedPendingStudent) ...[
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -290,20 +491,15 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton(
+                      child: AppFilledButton(
                         onPressed: _accept,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brand,
-                          foregroundColor: AppColors.black,
-                        ),
+                        inline: true,
                         child: const Text('Accept'),
                       ),
                     ),
                   ],
                 ),
-              ]
-              // pending → Cancel
-              else if (status == ApplicationStatus.pending) ...[
+              ] else if (status == ApplicationStatus.pending) ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -316,9 +512,7 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                     child: const Text('Cancel Application'),
                   ),
                 ),
-              ]
-              // rejected_by_leader → View Reason
-              else if (status == ApplicationStatus.rejectedByLeader) ...[
+              ] else if (status == ApplicationStatus.rejectedByLeader) ...[
                 const SizedBox(height: 8),
                 TextButton.icon(
                   onPressed: _viewReason,
@@ -326,20 +520,6 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                   label: const Text('View Reason'),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.greyDark,
-                  ),
-                ),
-              ]
-              // expired → Re-apply
-              else if (status == ApplicationStatus.expired) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () => context.pushNamed(
-                      RouteNames.clubApply,
-                      pathParameters: {'id': widget.app.clubId},
-                    ),
-                    child: const Text('Re-apply'),
                   ),
                 ),
               ],
@@ -363,11 +543,11 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
   }
 
   Color _statusColor(ApplicationStatus status) => switch (status) {
-    ApplicationStatus.pending => AppColors.warning,
-    ApplicationStatus.approvedPendingStudent => AppColors.info,
-    ApplicationStatus.accepted => AppColors.success,
-    ApplicationStatus.rejectedByLeader => AppColors.danger,
-    ApplicationStatus.rejectedByStudent => AppColors.greyDark,
-    ApplicationStatus.expired => AppColors.greyDark,
-  };
+        ApplicationStatus.pending => AppColors.warning,
+        ApplicationStatus.approvedPendingStudent => AppColors.info,
+        ApplicationStatus.accepted => AppColors.success,
+        ApplicationStatus.rejectedByLeader => AppColors.danger,
+        ApplicationStatus.rejectedByStudent => AppColors.greyDark,
+        ApplicationStatus.expired => AppColors.greyDark,
+      };
 }

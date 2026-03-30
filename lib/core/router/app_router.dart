@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -14,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
+import 'login_transition_provider.dart';
 import 'package:clubso/core/services/governance_service.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 // Deferred import for the entire admin dashboard module.
@@ -349,8 +351,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           transitionsBuilder: (context, animation, secondaryAnimation, child) =>
               SlideTransition(
                 position: animation.drive(
-                  Tween(begin: const Offset(1.0, 0.0), end: Offset.zero)
-                      .chain(CurveTween(curve: Curves.easeOutCubic)),
+                  Tween(
+                    begin: const Offset(1.0, 0.0),
+                    end: Offset.zero,
+                  ).chain(CurveTween(curve: Curves.easeOutCubic)),
                 ),
                 child: child,
               ),
@@ -379,8 +383,58 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Mobile App Routes — Shell with Bottom Navigation
       // ======================================================
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return _MobileShell(navigationShell: navigationShell);
+        pageBuilder: (context, state, navigationShell) {
+          final origin = ref.read(loginTransitionOriginProvider);
+          if (origin == null) {
+            return NoTransitionPage(
+              key: state.pageKey,
+              child: _MobileShell(navigationShell: navigationShell),
+            );
+          }
+          return CustomTransitionPage<void>(
+            key: state.pageKey,
+            child: _MobileShell(navigationShell: navigationShell),
+            transitionDuration: const Duration(milliseconds: 2500),
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (context, animation, _, child) {
+              final size = MediaQuery.of(context).size;
+              final dx = math.max(origin.dx, size.width - origin.dx);
+              final dy = math.max(origin.dy, size.height - origin.dy);
+              final maxRadius = math.sqrt(dx * dx + dy * dy);
+              final curvedAnim = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              );
+              return AnimatedBuilder(
+                animation: curvedAnim,
+                builder: (_, animatedChild) {
+                  final radius = math.max(
+                    Tween<double>(
+                      begin: 80.0,
+                      end: maxRadius * 2.5,
+                    ).evaluate(curvedAnim),
+                    0.1,
+                  );
+                  return ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (_) =>
+                        RadialGradient(
+                          colors: const [
+                            Colors.black,
+                            Colors.black,
+                            Colors.transparent,
+                          ],
+                          stops: const [0.0, 0.5, 1.0],
+                        ).createShader(
+                          Rect.fromCircle(center: origin, radius: radius),
+                        ),
+                    child: animatedChild!,
+                  );
+                },
+                child: child,
+              );
+            },
+          );
         },
         branches: [
           // ── Feed Tab ──────────────────────────────────────
@@ -557,17 +611,25 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'members',
             name: RouteNames.clubMembers,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return ClubMembersScreen(clubId: clubId);
+              final child = ClubMembersScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
           GoRoute(
             path: 'dashboard',
             name: RouteNames.clubDashboard,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return ClubDashboardScreen(clubId: clubId);
+              final child = ClubDashboardScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
           GoRoute(
@@ -581,9 +643,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'applications',
             name: RouteNames.leaderApplications,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return LeaderApplicationsScreen(clubId: clubId);
+              final child = LeaderApplicationsScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
           GoRoute(
@@ -605,9 +671,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'events',
             name: RouteNames.clubEvents,
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final clubId = state.pathParameters['id']!;
-              return ClubEventsScreen(clubId: clubId);
+              final child = ClubEventsScreen(clubId: clubId);
+              if (state.extra == kSwipeFromLeft) {
+                return _slideFromLeftPage(key: state.pageKey, child: child);
+              }
+              return MaterialPage(key: state.pageKey, child: child);
             },
           ),
         ],
@@ -621,15 +691,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.createEvent,
         name: RouteNames.createEvent,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final clubId = state.uri.queryParameters['clubId'] ?? '';
           final templateEvent = state.extra is EventModel
               ? state.extra as EventModel
               : null;
-          return CreateEventScreen(
+          final child = CreateEventScreen(
             clubId: clubId,
             templateEvent: templateEvent,
           );
+          if (state.extra == kSwipeFromLeft) {
+            return _slideFromLeftPage(key: state.pageKey, child: child);
+          }
+          return MaterialPage(key: state.pageKey, child: child);
         },
       ),
       GoRoute(
@@ -836,14 +910,44 @@ class _AdminLoadingScreen extends StatelessWidget {
             Text(
               'Loading Admin Dashboard...',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurface.withValues(alpha: 0.55),
-                  ),
+                color: scheme.onSurface.withValues(alpha: 0.55),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+// ============================================================
+// Transition helpers
+// ============================================================
+
+/// Returns a [CustomTransitionPage] that slides in from the left — used when
+/// the user navigates via the Leader Quick Actions swipe gesture so the page
+/// motion follows the rightward finger direction.
+CustomTransitionPage<void> _slideFromLeftPage({
+  required LocalKey key,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: key,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 250),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(-1.0, 0.0),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        ),
+        child: child,
+      );
+    },
+  );
 }
 
 // ============================================================
@@ -902,7 +1006,10 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
 
   void _onScrollEnd() {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 250), _sampleBrightness);
+    _debounceTimer = Timer(
+      const Duration(milliseconds: 250),
+      _sampleBrightness,
+    );
   }
 
   Future<void> _sampleBrightness() async {
@@ -912,7 +1019,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     try {
       // Very low pixel ratio keeps capture fast (~31×67 px on a typical phone).
       final image = await ro.toImage(pixelRatio: 0.08);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final byteData = await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
       image.dispose();
       if (byteData == null || !mounted) return;
 
@@ -928,12 +1037,16 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       for (var y = startRow; y < h; y++) {
         for (var x = 0; x < w; x++) {
           final o = (y * w + x) * 4;
-          luma += (0.299 * bytes[o] + 0.587 * bytes[o + 1] + 0.114 * bytes[o + 2]) / 255;
+          luma +=
+              (0.299 * bytes[o] + 0.587 * bytes[o + 1] + 0.114 * bytes[o + 2]) /
+              255;
           n++;
         }
       }
       final dark = n > 0 && (luma / n) < 0.5;
-      if (mounted && dark != _isBackgroundDark) setState(() => _isBackgroundDark = dark);
+      if (mounted && dark != _isBackgroundDark) {
+        setState(() => _isBackgroundDark = dark);
+      }
     } catch (_) {}
   }
 

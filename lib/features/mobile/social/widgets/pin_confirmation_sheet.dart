@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/post_model.dart';
 import '../repositories/social_repository.dart';
@@ -210,28 +211,9 @@ class _PinConfirmationSheetState extends State<PinConfirmationSheet> {
             const Divider(height: 24),
           ],
 
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _confirming ? null : _proceed,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: _confirming
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text(
-                      'Proceed',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-            ),
+          AppFilledButton(
+            onPressed: _confirming ? null : _proceed,
+            child: const Text('Proceed'),
           ),
         ],
       ),

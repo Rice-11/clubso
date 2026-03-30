@@ -28,9 +28,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: colorScheme,
-      textTheme: AppTypography.textTheme.apply(
-        fontFamilyFallback: ['Roboto'],
-      ),
+      textTheme: AppTypography.textTheme.apply(fontFamilyFallback: ['Roboto']),
       fontFamily: AppTypography.fontFamily,
 
       // Disable Android ripple effect app-wide
@@ -43,13 +41,19 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.backgroundLight,
 
       // AppBar
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 1,
         backgroundColor: AppColors.surfaceLight,
         foregroundColor: AppColors.textPrimaryLight,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        titleTextStyle: AppTypography.textTheme.titleLarge?.copyWith(
+        iconTheme: IconThemeData(size: 18),
+        titleTextStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
           color: AppColors.textPrimaryLight,
         ),
       ),
@@ -102,26 +106,49 @@ abstract final class AppTheme {
       // Input Decoration
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceLight,
+        fillColor: AppColors.white,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: 20,
+          vertical: 15,
+        ),
+        hintStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 16,
+          color: Color(0xFFADB5BD),
+        ),
+        helperStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 12,
+          color: AppColors.greyDark,
+        ),
+        counterStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 11,
+          color: AppColors.greyDark,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.dividerLight),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.black, width: 0.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.dividerLight),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.black, width: 0.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colorScheme.primary, width: 2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.brand, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.danger),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.grey, width: 0.5),
         ),
       ),
 
@@ -158,9 +185,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: colorScheme,
-      textTheme: AppTypography.textTheme.apply(
-        fontFamilyFallback: ['Roboto'],
-      ),
+      textTheme: AppTypography.textTheme.apply(fontFamilyFallback: ['Roboto']),
       fontFamily: AppTypography.fontFamily,
 
       // Disable Android ripple effect app-wide
@@ -173,13 +198,19 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.backgroundDark,
 
       // AppBar
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 1,
         backgroundColor: AppColors.surfaceDark,
         foregroundColor: AppColors.textPrimaryDark,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleTextStyle: AppTypography.textTheme.titleLarge?.copyWith(
+        iconTheme: IconThemeData(size: 18),
+        titleTextStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
           color: AppColors.textPrimaryDark,
         ),
       ),
@@ -234,24 +265,47 @@ abstract final class AppTheme {
         filled: true,
         fillColor: AppColors.surfaceDark,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: 20,
+          vertical: 15,
+        ),
+        hintStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 16,
+          color: Color(0xFFADB5BD),
+        ),
+        helperStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 12,
+          color: AppColors.greyDark,
+        ),
+        counterStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 11,
+          color: AppColors.greyDark,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: AppColors.dividerDark),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: AppColors.dividerDark),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colorScheme.primary, width: 2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.brand, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.danger),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.grey, width: 0.5),
         ),
       ),
 

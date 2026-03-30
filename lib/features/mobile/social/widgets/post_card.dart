@@ -3,8 +3,10 @@ library;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../models/post_model.dart';
@@ -84,12 +86,40 @@ class _PostCardState extends ConsumerState<PostCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isPrivate = widget.post.visibility == PostVisibility.membersOnly;
+    final post = widget.post;
+    final isAnnouncement = post.isUniversityAnnouncement;
+    final isPrivate = post.visibility == PostVisibility.membersOnly;
     final profileId = ref.watch(profileProvider).profile?.profileId ?? '';
 
-    return Column(
+    final cardContent = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // ── University announcement accent banner ─────────────────
+        if (isAnnouncement)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            color: AppColors.info.withValues(alpha: 0.08),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.verified_rounded,
+                  size: 13,
+                  color: AppColors.info,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'OFFICIAL · University Administration',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.info,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: Column(
@@ -99,47 +129,69 @@ class _PostCardState extends ConsumerState<PostCard> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: AppColors.brandLight,
-                        backgroundImage: widget.post.clubLogoUrl != null
-                            ? CachedNetworkImageProvider(
-                                widget.post.clubLogoUrl!,
-                              )
-                            : null,
-                        child: widget.post.clubLogoUrl == null
-                            ? Text(
-                                (widget.post.clubName?.isNotEmpty == true)
-                                    ? widget.post.clubName![0].toUpperCase()
-                                    : '?',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.brandDark,
-                                ),
-                              )
-                            : null,
+                  // Avatar — shield icon for university announcements
+                  if (isAnnouncement)
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.info.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
                       ),
-                      if (isPrivate)
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: AppColors.greyDark,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.white,
-                                width: 1.5,
+                      child: const Icon(
+                        Icons.campaign_rounded,
+                        color: AppColors.info,
+                        size: 20,
+                      ),
+                    )
+                  else
+                    GestureDetector(
+                      onTap: post.clubId != null
+                          ? () => context.pushNamed(
+                                RouteNames.clubDetail,
+                                pathParameters: {'id': post.clubId!},
+                              )
+                          : null,
+                      child: Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppColors.brandLight,
+                            backgroundImage: post.clubLogoUrl != null
+                                ? CachedNetworkImageProvider(post.clubLogoUrl!)
+                                : null,
+                            child: post.clubLogoUrl == null
+                                ? Text(
+                                    (post.clubName?.isNotEmpty == true)
+                                        ? post.clubName![0].toUpperCase()
+                                        : '?',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.brandDark,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          if (isPrivate)
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: AppColors.greyDark,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.white,
+                                    width: 1.5,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
-                  ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -147,7 +199,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       children: [
                         Row(
                           children: [
-                            if (widget.post.isPinned) ...[
+                            if (post.isPinned && !isAnnouncement) ...[
                               const Icon(
                                 Icons.push_pin,
                                 size: 12,
@@ -157,9 +209,12 @@ class _PostCardState extends ConsumerState<PostCard> {
                             ],
                             Flexible(
                               child: Text(
-                                widget.post.clubName ?? 'Club',
+                                isAnnouncement
+                                    ? 'University Administration'
+                                    : (post.clubName ?? 'Club'),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
+                                  color: isAnnouncement ? AppColors.info : null,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -168,22 +223,45 @@ class _PostCardState extends ConsumerState<PostCard> {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          _postTypeLabel(widget.post.postType),
+                          isAnnouncement
+                              ? 'ANNOUNCEMENT'
+                              : _postTypeLabel(post.postType),
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: AppColors.greyDark,
+                            color: isAnnouncement
+                                ? AppColors.info.withValues(alpha: 0.8)
+                                : AppColors.greyDark,
                             letterSpacing: 0.6,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        if (!isAnnouncement &&
+                            post.posterName != null &&
+                            post.posterName!.isNotEmpty) ...[
+                          const SizedBox(height: 1),
+                          GestureDetector(
+                            onTap: () => context.pushNamed(
+                              RouteNames.publicProfile,
+                              pathParameters: {'id': post.postedById},
+                            ),
+                            child: Text(
+                              'by ${post.posterName}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: AppColors.greyDark,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  _PostMenuButton(
-                    post: widget.post,
-                    profileId: profileId,
-                    canPin: widget.canPin,
-                    onPinToggle: widget.onPinToggle,
-                  ),
+                  // No three-dot menu for official announcements
+                  if (!isAnnouncement)
+                    _PostMenuButton(
+                      post: post,
+                      profileId: profileId,
+                      canPin: widget.canPin,
+                      onPinToggle: widget.onPinToggle,
+                    ),
                 ],
               ),
 
@@ -239,7 +317,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       child: Icon(
                         _liked ? Icons.favorite : Icons.favorite_border,
                         key: ValueKey(_liked),
-                        size: 18,
+                        size: 22,
                         color: _liked
                             ? const Color(0xFFE0628E)
                             : AppColors.greyDark,
@@ -247,10 +325,13 @@ class _PostCardState extends ConsumerState<PostCard> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    '${widget.post.likeCount + _likeDelta}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: AppColors.greyDark,
+                  SizedBox(
+                    width: 32,
+                    child: Text(
+                      '${widget.post.likeCount + _likeDelta}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -259,7 +340,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     onTap: () => CommentSheet.show(context, widget.post),
                     child: const Icon(
                       Icons.chat_bubble_outline,
-                      size: 18,
+                      size: 22,
                       color: AppColors.greyDark,
                     ),
                   ),
@@ -268,7 +349,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     onTap: () => CommentSheet.show(context, widget.post),
                     child: Text(
                       '${widget.post.commentCount}',
-                      style: theme.textTheme.labelMedium?.copyWith(
+                      style: theme.textTheme.labelLarge?.copyWith(
                         color: AppColors.greyDark,
                       ),
                     ),
@@ -278,8 +359,21 @@ class _PostCardState extends ConsumerState<PostCard> {
             ],
           ),
         ),
-        const Divider(height: 1, thickness: 1),
+        const Divider(height: 1, thickness: 1, indent: 16, endIndent: 16),
       ],
+    );
+
+    // University announcements get a blue left accent border.
+    if (!isAnnouncement) return cardContent;
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(color: AppColors.info, width: 3.5),
+        ),
+        color: AppColors.info.withValues(alpha: 0.03),
+      ),
+      child: cardContent,
     );
   }
 
@@ -397,7 +491,7 @@ class _PostMenuButtonState extends State<_PostMenuButton> {
     } else {
       await PinConfirmationSheet.show(
         context,
-        clubId: widget.post.clubId,
+        clubId: widget.post.clubId ?? '',
         onConfirmPin: () => widget.onPinToggle!(true),
       );
     }

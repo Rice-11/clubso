@@ -80,6 +80,47 @@ class ClubRepository {
     }
   }
 
+  /// Returns the latest computed health score for [clubId].
+  ///
+  /// Uses the server-side `calculate_all_club_health` RPC so the dashboard
+  /// reflects live analytics instead of relying only on the persisted column.
+  Future<int> getLiveHealthScore(String clubId) async {
+    try {
+      final raw = await _client.rpc('calculate_all_club_health');
+
+      if (raw is! List) {
+        throw NetworkException.serverError(
+          'Unexpected response from calculate_all_club_health RPC',
+        );
+      }
+
+      Map<String, dynamic>? clubRow;
+      for (final row in raw) {
+        if (row is! Map) continue;
+        final rowMap = Map<String, dynamic>.from(row);
+        if (rowMap['club_id'] == clubId) {
+          clubRow = rowMap;
+          break;
+        }
+      }
+
+      if (clubRow == null) {
+        throw NotFoundException.resource('Club health score', clubId);
+      }
+
+      final score = (clubRow['score'] as num?)?.toDouble();
+      if (score == null) {
+        throw NetworkException.serverError(
+          'Missing score value from health RPC for club $clubId',
+        );
+      }
+
+      return score.round().clamp(0, 100);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   // ─────────────────────────────────────────
   // Membership
   // ─────────────────────────────────────────
@@ -250,6 +291,8 @@ class ClubRepository {
     String? reason,
     List<String>? skillTags,
     String? portfolioUrl,
+    String? commitmentLevel,
+    String? desiredRole,
   }) async {
     // Check club is active before accepting applications
     final club = await getClub(clubId);
@@ -329,6 +372,8 @@ class ClubRepository {
             'reason': reason,
             'skill_tags': skillTags,
             'portfolio_url': portfolioUrl,
+            'commitment_level': commitmentLevel,
+            'desired_role': desiredRole,
             'expires_at': expiresAt,
           })
           .select()
@@ -369,7 +414,8 @@ class ClubRepository {
           .from(Tables.clubApplication)
           .select('''
             *,
-            profile:profile!profile_id(id, full_name, avatar_url, email)
+            profile:profile!profile_id(id, full_name, avatar_url, email, interests),
+            student:student!student_id(student_id_number, faculty, program, academic_year, semester)
             ''')
           .eq('club_id', clubId)
           .eq('status', 'pending')
@@ -589,12 +635,13 @@ class ClubRepository {
     }
   }
 
-  /// Permanently removes a pending application (student-initiated cancel).
+  /// Marks a pending application as rejected_by_student (student-initiated cancel).
+  /// Soft-delete so the record appears in history and the student can re-apply.
   Future<void> cancelApplication(String applicationId) async {
     try {
       await _client
           .from(Tables.clubApplication)
-          .delete()
+          .update({'status': 'rejected_by_student'})
           .eq('id', applicationId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
@@ -740,9 +787,9 @@ class ClubRepository {
     String? bannerUrl,
   }) async {
     final updates = <String, dynamic>{
-      if (description != null) 'description': description,
-      if (logoUrl != null) 'logo_url': logoUrl,
-      if (bannerUrl != null) 'banner_url': bannerUrl,
+      'description':? description,
+      'logo_url':? logoUrl,
+      'banner_url':? bannerUrl,
     };
     if (updates.isEmpty) return;
     try {

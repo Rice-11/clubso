@@ -60,6 +60,22 @@ class TimetableRepository {
     ]);
   }
 
+  // ── Semester-advance tracking ────────────────────────────────────────────
+
+  static const _advancePrefix = 'timetable_advance_v1_';
+
+  /// Returns true if the semester-advance has already been applied for [semester].
+  Future<bool> hasSemesterBeenAdvanced(String semester) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool('$_advancePrefix${semester.hashCode}') ?? false;
+  }
+
+  /// Records that the semester-advance has been applied for [semester].
+  Future<void> markSemesterAdvanced(String semester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('$_advancePrefix${semester.hashCode}', true);
+  }
+
   List<TimetableEntry> filterForDate(
     List<TimetableEntry> entries,
     DateTime date,
@@ -70,7 +86,7 @@ class TimetableRepository {
         '${date.day.toString().padLeft(2, '0')}';
     final filtered =
         entries.where((e) => e.date == dateStr).toList()
-          ..sort((a, b) => a.startTime.compareTo(b.startTime));
+          ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
     return filtered;
   }
 }

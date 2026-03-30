@@ -54,19 +54,8 @@ const _kInterests = [
 const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
 
-/// TAR UMT faculty list (used when the registered university is TAR UMT).
-/// Shown as a picker so the user selects rather than free-types.
-const _kFaculties = [
-  'Faculty of Accountancy, Finance and Business',
-  'Faculty of Applied Sciences and Computing',
-  'Faculty of Built Environment',
-  'Faculty of Communication and Creative Industries',
-  'Faculty of Engineering and Technology',
-  'Faculty of Liberal Arts and Social Sciences',
-  'Faculty of Pharmacy and Health Sciences',
-  'Centre for Extension and Continuing Education',
-  'Preparatory Centre for Science and Technology',
-];
+// Faculty list is fetched dynamically from the universities table after the
+// email domain is validated — see _onEmailNext(). No hardcoded list here.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Step enum
@@ -110,6 +99,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   List<String> _interests = const [];
   String? _universityId;
 
+  /// Faculty options fetched from the universities table after domain validation.
+  /// Empty when the university has no faculty data — falls back to free-text.
+  List<String> _faculties = const [];
+
   // Text controllers
   final _emailCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
@@ -118,6 +111,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  final _facultyCtrl = TextEditingController(); // used when university has no faculty list
   final _programmeCtrl = TextEditingController();
   final _studentIdCtrl = TextEditingController();
 
@@ -147,6 +141,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
+    _facultyCtrl.dispose();
     _programmeCtrl.dispose();
     _studentIdCtrl.dispose();
     super.dispose();
@@ -193,11 +188,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final domain = email.split('@').last;
     setState(() => _isLoading = true);
     try {
-      // 1. Validate university domain.
+      // 1. Validate university domain — exact case-insensitive match.
+      //    Previously used ILIKE '%$domain' which matched multiple universities
+      //    sharing a domain suffix (e.g. 'um.edu.my' also matched 'iium.edu.my').
+      //    .maybeSingle() throws when multiple rows are returned.
       final row = await SupabaseService.client
           .from(Tables.universities)
           .select('id')
-          .filter('domain', 'ilike', '%$domain')
+          .filter('domain', 'ilike', domain)
           .maybeSingle();
       if (!mounted) return;
       if (row == null) {
@@ -208,6 +206,18 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         return;
       }
       _universityId = row['id'] as String;
+
+      // 2. Fetch the faculty list for this university from the faculty table.
+      //    Empty result is valid — the academic step falls back to free-text.
+      final facultyRows = await SupabaseService.client
+          .from(Tables.faculty)
+          .select('name')
+          .eq('university_id', _universityId!)
+          .order('name');
+      if (!mounted) return;
+      _faculties = (facultyRows as List<dynamic>)
+          .map((r) => (r as Map<String, dynamic>)['name'] as String)
+          .toList();
       _email = email;
 
       // 2. RBAC gate — block students from registering with an admin email.
@@ -346,6 +356,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   void _onAcademicNext() {
     _programme = _programmeCtrl.text.trim();
+    // When no faculty picker list exists, read from the free-text controller.
+    if (_faculties.isEmpty) _faculty = _facultyCtrl.text.trim();
     if (_academicYear.isEmpty ||
         _semester.isEmpty ||
         _faculty.isEmpty ||
@@ -465,20 +477,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
-        backgroundColor: AppColors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        title: const Text(
-          'Register',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.black,
-          ),
-        ),
+        title: const Text('Register'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.black),
+          icon: const Icon(Icons.arrow_back, size: 18, color: AppColors.black),
           onPressed: _back,
         ),
       ),
@@ -671,16 +672,26 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        _DropdownField(
-          hint: 'Faculty',
-          value: _faculty,
-          onTap: () => _showPicker(
-            'Faculty',
-            _kFaculties,
-            _faculty,
-            (v) => setState(() => _faculty = v),
+        // Show a picker when the university has a faculty list, otherwise
+        // fall back to a free-text field (handles universities without data).
+        if (_faculties.isNotEmpty)
+          _DropdownField(
+            hint: 'Faculty',
+            value: _faculty,
+            onTap: () => _showPicker(
+              'Faculty',
+              _faculties,
+              _faculty,
+              (v) => setState(() => _faculty = v),
+            ),
+          )
+        else
+          _RegField(
+            controller: _facultyCtrl,
+            hint: 'Faculty',
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
           ),
-        ),
         const SizedBox(height: 12),
         _RegField(
           controller: _programmeCtrl,
@@ -885,24 +896,42 @@ class _RegField extends StatelessWidget {
       textCapitalization: textCapitalization,
       inputFormatters: inputFormatters,
       onSubmitted: onSubmitted,
-      style: const TextStyle(fontSize: 15, color: AppColors.black),
+      style: const TextStyle(
+        fontFamily: AppTypography.fontFamily,
+        fontSize: 16,
+        fontWeight: FontWeight.w400,
+        color: AppColors.black,
+      ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(
-          fontSize: 14,
-          color: AppColors.greyDark.withValues(alpha: 0.7),
+        hintStyle: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 16,
+          color: Color(0xFFADB5BD),
         ),
         filled: true,
         fillColor: AppColors.white,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 17,
+          horizontal: 20,
+          vertical: 15,
         ),
         border: border,
         enabledBorder: border,
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: AppColors.brand, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.brand, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.grey, width: 0.5),
         ),
         suffixIcon: suffixIcon,
       ),

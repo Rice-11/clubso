@@ -2,11 +2,12 @@
 ///
 /// Spec rules:
 ///   C6  — 5 failed login attempts = 5-minute lockout.
-///   C5  — Presidents / VPs must have 2FA (enforced at settings; here we just
-///          honour the `is2FAEnabled` flag already set on the profile).
+///   C5  — 2FA is optional for all roles; login honours the `is2FAEnabled`
+///          flag on the profile.
 ///   C18 — Deactivated accounts: "Your account has been deactivated."
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import '../../../../core/dev_tools_provider.dart';
@@ -14,9 +15,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/login_transition_provider.dart';
+import '../../../mobile/social/providers/social_providers.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/pulse_loading_button.dart';
 import '../providers/auth_providers.dart';
 import '../repositories/auth_repository.dart';
 import '../../../mobile/profile/providers/profile_provider.dart';
@@ -67,8 +71,8 @@ class _LoginController extends Notifier<_LoginState> {
   @override
   _LoginState build() => const _LoginState();
 
-  Future<void> signIn({required String email, required String password}) async {
-    if (state.isLocked) return;
+  Future<bool> signIn({required String email, required String password}) async {
+    if (state.isLocked) return false;
 
     state = state.copyWith(isLoading: true, clearError: true);
     ref.read(navBlockedProvider.notifier).set(true);
@@ -95,7 +99,7 @@ class _LoginController extends Notifier<_LoginState> {
           failedAttempts: attempts,
         );
       }
-      return;
+      return false;
     }
 
     try {
@@ -111,7 +115,7 @@ class _LoginController extends Notifier<_LoginState> {
               'This email is registered as an administrator. Please use the Admin Portal.',
           failedAttempts: 0,
         );
-        return;
+        return false;
       }
 
       final profile = await ProfileRepository.instance.getMyProfile();
@@ -125,7 +129,7 @@ class _LoginController extends Notifier<_LoginState> {
               'Account not found. Please complete registration first.',
           failedAttempts: 0,
         );
-        return;
+        return false;
       }
 
       if (!profile.isActive) {
@@ -136,7 +140,7 @@ class _LoginController extends Notifier<_LoginState> {
           errorMessage: 'Your account has been deactivated. Contact support.',
           failedAttempts: 0,
         );
-        return;
+        return false;
       }
 
       final meta = AuthRepository.instance.currentUser?.userMetadata;
@@ -153,13 +157,19 @@ class _LoginController extends Notifier<_LoginState> {
       if (profile.is2FAEnabled) {
         ref.read(pendingTwoFactorEmailProvider.notifier).set(email);
       }
-      ref.read(navBlockedProvider.notifier).set(false);
 
       state = state.copyWith(
         isLoading: false,
         clearError: true,
         failedAttempts: 0,
       );
+
+      // Safety-net: only fires if the widget is disposed before _triggerTransition()
+      // can run (first 800 ms).  _triggerTransition() itself handles all other cases.
+      Future.delayed(const Duration(seconds: 8), () {
+        ref.read(navBlockedProvider.notifier).set(false);
+      });
+      return true;
     } catch (e) {
       ref.read(navBlockedProvider.notifier).set(false);
       await AuthRepository.instance.signOut();
@@ -167,6 +177,7 @@ class _LoginController extends Notifier<_LoginState> {
         isLoading: false,
         errorMessage: 'Something went wrong. Please try again.',
       );
+      return false;
     }
   }
 
@@ -205,6 +216,7 @@ class StudentLoginScreen extends ConsumerStatefulWidget {
 class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
+  final _buttonKey = GlobalKey();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
@@ -260,13 +272,13 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     });
   }
 
-  Future<void> _submit() async {
+  Future<bool> _submit() async {
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
 
     // Validate without touching the layout — use floating toast per design rules.
     if (email.isEmpty || password.isEmpty) {
-      if (!mounted) return;
+      if (!mounted) return false;
       AppToast.showError(
         context,
         email.isEmpty && password.isEmpty
@@ -275,21 +287,111 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
             ? 'Please enter your email'
             : 'Please enter your password',
       );
-      return;
+      return false;
     }
     if (!email.contains('@')) {
-      if (!mounted) return;
+      if (!mounted) return false;
       AppToast.showError(
         context,
         'Use your university email (e.g. name@tarumt.edu.my)',
       );
-      return;
+      return false;
     }
 
     FocusScope.of(context).unfocus();
-    await ref
+    final success = await ref
         .read(_loginControllerProvider.notifier)
         .signIn(email: email, password: password);
+
+    if (success && mounted) {
+      // Wait for the button's erase animation (800 ms) to finish, then
+      // launch the ShaderMask radial reveal page transition.
+      Future.delayed(
+        const Duration(milliseconds: 800),
+        () { if (mounted) _triggerTransition(); },
+      );
+    }
+    return success;
+  }
+
+  /// Pre-warms [feedProvider] then, once loading completes, triggers the
+  /// GoRouter navigation with a [CustomTransitionPage] ShaderMask reveal.
+  ///
+  /// Keeping [navBlockedProvider] true throughout means the login screen
+  /// (with "See you inside!" still frozen on it) stays visible as the
+  /// backdrop outside the expanding reveal circle — exactly matching the
+  /// reference transition in preview_login.dart.
+  void _triggerTransition() {
+    final box = _buttonKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) {
+      ref.read(navBlockedProvider.notifier).set(false);
+      return;
+    }
+    final center = box.localToGlobal(
+      Offset(box.size.width / 2, box.size.height / 2),
+    );
+
+    // Fire the feed load NOW while still on the login screen.
+    // FeedNotifier.load() sets isLoading = true synchronously before any await,
+    // so _waitForFeedReady() correctly detects the in-progress load.
+    final universityId = ref.read(profileProvider).profile?.universityId ?? '';
+    if (universityId.isNotEmpty) {
+      ref.read(feedProvider.notifier).load(universityId);
+    }
+
+    // Wait for feed load to finish, then navigate.
+    _waitForFeedReady(preWarmed: universityId.isNotEmpty).then((_) {
+      if (!mounted) {
+        ref.read(navBlockedProvider.notifier).set(false);
+        return;
+      }
+      // Set origin — GoRouter's StatefulShellRoute pageBuilder reads this to
+      // return a CustomTransitionPage with the ShaderMask radial reveal.
+      ref.read(loginTransitionOriginProvider.notifier).set(center);
+      ref.read(navBlockedProvider.notifier).set(false);
+      // Clear origin after the 2500 ms transition completes so future
+      // tab-switches and back-navigations use NoTransitionPage.
+      Future.delayed(const Duration(milliseconds: 2600), () {
+        ref.read(loginTransitionOriginProvider.notifier).set(null);
+      });
+    });
+  }
+
+  /// Completes when [feedProvider] finishes its in-progress load, or after a
+  /// 5-second absolute timeout.
+  ///
+  /// [preWarmed] must be true when we explicitly called [feedProvider.load()]
+  /// just before this; false means we skip waiting (no universityId available).
+  Future<void> _waitForFeedReady({required bool preWarmed}) {
+    if (!preWarmed) return Future.value();
+
+    final completer = Completer<void>();
+
+    // Absolute 5-second timeout.
+    Future.delayed(const Duration(seconds: 5), () {
+      if (!completer.isCompleted) completer.complete();
+    });
+
+    // Poll every 50 ms.  FeedNotifier.load() sets isLoading = true
+    // synchronously, so the very first tick already sees isLoading = true.
+    bool seenLoading = false;
+    Timer.periodic(const Duration(milliseconds: 50), (timer) {
+      try {
+        final isLoading = ref.read(feedProvider).isLoading;
+        if (isLoading) {
+          seenLoading = true;
+        } else if (seenLoading) {
+          // Was loading, now done (success or error).
+          timer.cancel();
+          if (!completer.isCompleted) completer.complete();
+        }
+      } catch (_) {
+        timer.cancel();
+        if (!completer.isCompleted) completer.complete();
+      }
+    });
+
+    return completer.future;
   }
 
   // Animate the PageView to show the registration screen.
@@ -419,7 +521,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                       width: 70,
                       height: 732,
                       child: Image.asset(
-                        'mascot_waving.png',
+                        'assets/mascot_waving.png',
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
@@ -594,8 +696,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                     decoration: InputDecoration(
                       hintText: 'Email',
-                      hintStyle: TextStyle(
-                        color: AppColors.greyDark.withValues(alpha: 0.7),
+                      hintStyle: const TextStyle(
+                        color: Color(0xFFADB5BD),
                       ),
                       filled: true,
                       fillColor: AppColors.white,
@@ -637,8 +739,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                     decoration: InputDecoration(
                       hintText: 'Password',
-                      hintStyle: TextStyle(
-                        color: AppColors.greyDark.withValues(alpha: 0.7),
+                      hintStyle: const TextStyle(
+                        color: Color(0xFFADB5BD),
                       ),
                       filled: true,
                       fillColor: AppColors.white,
@@ -707,7 +809,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                       onSelect: (email, password) async {
                         _emailCtrl.text = email;
                         _passwordCtrl.text = password;
-                        await _submit();
+                        await _submit(); // bool discarded; button state handled internally
                       },
                     ),
                   ],
@@ -716,13 +818,15 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                   // minH shrinks and the Spacer naturally collapses from ~137 → 24 px.
                   const Spacer(),
 
-                  // ── Log In button (same Figma spec: pill, brand green) ──────
+                  // ── Log In button (pill, brand green, with success/failure states) ──
                   Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 28),
-                    child: _LoginButton(
-                      isLoading: loginState.isLoading,
-                      isLocked: loginState.isLocked,
-                      onTap: _submit,
+                    child: PulseLoadingButton(
+                      key: _buttonKey,
+                      text: 'Log In',
+                      successText: 'See you inside!',
+                      failureText: 'Sign in failed',
+                      onPressed: _submit,
                     ),
                   ),
                 ],
@@ -772,59 +876,6 @@ class _ClubsoBackground extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Pinned Log In button
-// Figma: W:340 H:50, corner radius 50 (pill), fill #8AB8A0, white text Bold 16
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _LoginButton extends StatelessWidget {
-  const _LoginButton({
-    required this.isLoading,
-    required this.isLocked,
-    required this.onTap,
-  });
-
-  final bool isLoading;
-  final bool isLocked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      child: FilledButton(
-        onPressed: (isLoading || isLocked) ? null : onTap,
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brand,
-          disabledBackgroundColor: AppColors.brand.withValues(alpha: 0.5),
-          foregroundColor: AppColors.white,
-          shape: const StadiumBorder(),
-          elevation: 0,
-          padding: EdgeInsets.zero,
-        ),
-        child: isLoading
-            ? const SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: AppColors.white,
-                ),
-              )
-            : const Text(
-                'Log In',
-                style: TextStyle(
-                  fontFamily: 'Pretendard',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.white,
-                ),
-              ),
       ),
     );
   }
@@ -982,6 +1033,7 @@ class _DevQuickLoginList extends StatelessWidget {
     );
   }
 }
+
 
 class _DevRow extends StatelessWidget {
   const _DevRow({required this.label, required this.value, this.valueColor});

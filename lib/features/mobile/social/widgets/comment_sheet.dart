@@ -3,8 +3,10 @@ library;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../profile/providers/profile_provider.dart';
@@ -148,69 +150,49 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
                   color: bg,
                   border: Border(top: BorderSide(color: AppColors.grey)),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _textController,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _submit(profileId),
-                        decoration: InputDecoration(
-                          hintText: 'Add a comment…',
-                          filled: true,
-                          fillColor: AppColors.grey.withValues(alpha: 0.35),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                        ),
-                      ),
+                child: TextField(
+                  controller: _textController,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _submit(profileId),
+                  decoration: InputDecoration(
+                    hintText: 'Add a comment…',
+                    hintStyle: const TextStyle(
+                      fontSize: 15,
+                      color: Color(0xFFADB5BD),
                     ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: commentsState.isSubmitting
+                    filled: true,
+                    fillColor: const Color(0xFFF2F3F5),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 11,
+                    ),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        Icons.arrow_upward_rounded,
+                        color: commentsState.isSubmitting
+                            ? AppColors.grey
+                            : AppColors.brand,
+                        size: 20,
+                      ),
+                      onPressed: commentsState.isSubmitting
                           ? null
                           : () => _submit(profileId),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: commentsState.isSubmitting
-                              ? AppColors.grey
-                              : AppColors.brand,
-                          shape: BoxShape.circle,
-                        ),
-                        child: commentsState.isSubmitting
-                            ? const Padding(
-                                padding: EdgeInsets.all(10),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.arrow_upward_rounded,
-                                color: AppColors.black,
-                                size: 20,
-                              ),
-                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -278,25 +260,31 @@ class _CommentTile extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Avatar
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: AppColors.brandLight,
-            backgroundImage: comment.authorAvatarUrl != null
-                ? CachedNetworkImageProvider(comment.authorAvatarUrl!)
-                : null,
-            child: comment.authorAvatarUrl == null
-                ? Text(
-                    (comment.authorName?.isNotEmpty == true)
-                        ? comment.authorName![0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.brandDark,
-                    ),
-                  )
-                : null,
+          // Avatar — tap to view author's public profile
+          GestureDetector(
+            onTap: () => context.pushNamed(
+              RouteNames.publicProfile,
+              pathParameters: {'id': comment.authorId},
+            ),
+            child: CircleAvatar(
+              radius: 16,
+              backgroundColor: AppColors.brandLight,
+              backgroundImage: comment.authorAvatarUrl != null
+                  ? CachedNetworkImageProvider(comment.authorAvatarUrl!)
+                  : null,
+              child: comment.authorAvatarUrl == null
+                  ? Text(
+                      (comment.authorName?.isNotEmpty == true)
+                          ? comment.authorName![0].toUpperCase()
+                          : '?',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brandDark,
+                      ),
+                    )
+                  : null,
+            ),
           ),
           const SizedBox(width: 10),
 
@@ -307,10 +295,16 @@ class _CommentTile extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      comment.authorName ?? 'Anonymous',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    GestureDetector(
+                      onTap: () => context.pushNamed(
+                        RouteNames.publicProfile,
+                        pathParameters: {'id': comment.authorId},
+                      ),
+                      child: Text(
+                        comment.authorName ?? 'Anonymous',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),

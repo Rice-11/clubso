@@ -60,6 +60,26 @@ class SocialRepository {
     }
   }
 
+  /// Returns university-wide announcements (posts with no club scope).
+  ///
+  /// These are created by admins via [AdminContentService] — they have
+  /// `club_id IS NULL`. Uses a minimal query to avoid referencing optional
+  /// columns (`status`, `is_sticky`) that may not exist on all DB versions.
+  Future<List<PostModel>> getUniversityAnnouncements() async {
+    try {
+      final data = await _client
+          .from(Tables.posts)
+          .select('*, post_comments(count)')
+          .isFilter('club_id', null)
+          .order('created_at', ascending: false)
+          .limit(10);
+
+      return (data as List).map((e) => PostModel.fromJson(e)).toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   /// Returns posts for a specific [clubId].
   ///
   /// Spec: Non-members see only **public** posts. Members see all posts.

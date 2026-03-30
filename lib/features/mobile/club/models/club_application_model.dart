@@ -59,6 +59,8 @@ class ClubApplicationModel {
     required this.reason,
     this.skillTags = const [],
     this.portfolioUrl,
+    this.commitmentLevel,
+    this.desiredRole,
     this.rejectionReason,
     required this.appliedAt,
     this.reviewedAt,
@@ -71,6 +73,11 @@ class ClubApplicationModel {
     this.applicantAvatarUrl,
     this.applicantEmail,
     this.applicantStudentId,
+    this.applicantFaculty,
+    this.applicantProgramme,
+    this.applicantYearOfStudy,
+    this.applicantSemester,
+    this.applicantInterests = const [],
   });
 
   final String id;
@@ -87,6 +94,14 @@ class ClubApplicationModel {
   /// Optional portfolio/evidence URL.
   final String? portfolioUrl;
 
+  /// How much time per week the applicant can commit.
+  /// Values: 'casual' | 'moderate' | 'dedicated'
+  final String? commitmentLevel;
+
+  /// The role the applicant aspires to in the long term.
+  /// Values mirror MembershipRole: 'member' | 'committee' | 'secretary' | 'treasurer' | 'vice_president' | 'president'
+  final String? desiredRole;
+
   /// Reason provided when rejecting (by leader).
   final String? rejectionReason;
 
@@ -101,11 +116,16 @@ class ClubApplicationModel {
   final String? clubLogoUrl;
   final String? clubCategory;
 
-  // Joined from profile
+  // Joined from profile + student table
   final String? applicantName;
   final String? applicantAvatarUrl;
   final String? applicantEmail;
   final String? applicantStudentId;
+  final String? applicantFaculty;
+  final String? applicantProgramme;
+  final int? applicantYearOfStudy;
+  final int? applicantSemester;
+  final List<String> applicantInterests;
 
   bool get isExpired =>
       status == ApplicationStatus.pending && DateTime.now().isAfter(expiresAt);
@@ -116,6 +136,7 @@ class ClubApplicationModel {
   factory ClubApplicationModel.fromJson(Map<String, dynamic> json) {
     final club = json['club'] as Map<String, dynamic>?;
     final profile = json['profile'] as Map<String, dynamic>?;
+    final student = json['student'] as Map<String, dynamic>?;
 
     return ClubApplicationModel(
       id: json['id'] as String,
@@ -131,6 +152,8 @@ class ClubApplicationModel {
               .toList() ??
           [],
       portfolioUrl: json['portfolio_url'] as String?,
+      commitmentLevel: json['commitment_level'] as String?,
+      desiredRole: json['desired_role'] as String?,
       rejectionReason: json['rejection_reason'] as String?,
       appliedAt: DateTime.parse(json['created_at'] as String),
       reviewedAt: json['reviewed_at'] != null
@@ -149,7 +172,18 @@ class ClubApplicationModel {
           profile?['avatar_url'] as String?,
       applicantEmail:
           json['applicant_email'] as String? ?? profile?['email'] as String?,
-      applicantStudentId: json['applicant_student_id'] as String?,
+      applicantStudentId:
+          json['applicant_student_id'] as String? ??
+          student?['student_id_number'] as String?,
+      applicantFaculty: student?['faculty'] as String?,
+      applicantProgramme: student?['program'] as String?,
+      applicantYearOfStudy: student?['academic_year'] as int?,
+      applicantSemester: student?['semester'] as int?,
+      applicantInterests:
+          (profile?['interests'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          [],
     );
   }
 
@@ -161,6 +195,8 @@ class ClubApplicationModel {
     'reason': reason,
     'skill_tags': skillTags,
     'portfolio_url': portfolioUrl,
+    'commitment_level': commitmentLevel,
+    'desired_role': desiredRole,
     'rejection_reason': rejectionReason,
     'applied_at': appliedAt.toIso8601String(),
     'reviewed_at': reviewedAt?.toIso8601String(),
@@ -175,6 +211,8 @@ class ClubApplicationModel {
     String? reason,
     List<String>? skillTags,
     String? portfolioUrl,
+    String? commitmentLevel,
+    String? desiredRole,
     String? rejectionReason,
     DateTime? appliedAt,
     DateTime? reviewedAt,
@@ -186,6 +224,11 @@ class ClubApplicationModel {
     String? applicantAvatarUrl,
     String? applicantEmail,
     String? applicantStudentId,
+    String? applicantFaculty,
+    String? applicantProgramme,
+    int? applicantYearOfStudy,
+    int? applicantSemester,
+    List<String>? applicantInterests,
   }) {
     return ClubApplicationModel(
       id: id ?? this.id,
@@ -195,6 +238,8 @@ class ClubApplicationModel {
       reason: reason ?? this.reason,
       skillTags: skillTags ?? this.skillTags,
       portfolioUrl: portfolioUrl ?? this.portfolioUrl,
+      commitmentLevel: commitmentLevel ?? this.commitmentLevel,
+      desiredRole: desiredRole ?? this.desiredRole,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       appliedAt: appliedAt ?? this.appliedAt,
       reviewedAt: reviewedAt ?? this.reviewedAt,
@@ -206,6 +251,11 @@ class ClubApplicationModel {
       applicantAvatarUrl: applicantAvatarUrl ?? this.applicantAvatarUrl,
       applicantEmail: applicantEmail ?? this.applicantEmail,
       applicantStudentId: applicantStudentId ?? this.applicantStudentId,
+      applicantFaculty: applicantFaculty ?? this.applicantFaculty,
+      applicantProgramme: applicantProgramme ?? this.applicantProgramme,
+      applicantYearOfStudy: applicantYearOfStudy ?? this.applicantYearOfStudy,
+      applicantSemester: applicantSemester ?? this.applicantSemester,
+      applicantInterests: applicantInterests ?? this.applicantInterests,
     );
   }
 }

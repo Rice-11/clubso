@@ -1,133 +1,306 @@
-/// Preview: My Events — static replica.
+/// Static preview of [MyEventsScreen] — 5-tab event list with status chips.
 library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
+
+const _kEventName = 'Annual Hackathon 2025';
+const _kEventDate = 'Sat, 15 Mar 2025 · 9:00 AM';
+const _kEventVenue = 'MPH Block A, Level 2';
+const _kClubName = 'Computer Science Society';
+
+// ─────────────────────────────────────────
+// Mock data model
+// ─────────────────────────────────────────
+
+class _MockRegistration {
+  const _MockRegistration({
+    required this.eventTitle,
+    required this.clubName,
+    required this.date,
+    required this.venue,
+    required this.statusLabel,
+    required this.statusColor,
+    required this.icon,
+    this.isVolunteer = false,
+  });
+
+  final String eventTitle;
+  final String clubName;
+  final String date;
+  final String venue;
+  final String statusLabel;
+  final Color statusColor;
+  final IconData icon;
+  final bool isVolunteer;
+}
+
+const _upcoming = [
+  _MockRegistration(
+    eventTitle: _kEventName,
+    clubName: _kClubName,
+    date: _kEventDate,
+    venue: _kEventVenue,
+    statusLabel: 'Registered',
+    statusColor: AppColors.success,
+    icon: Icons.event,
+  ),
+  _MockRegistration(
+    eventTitle: 'Tech Talk: Flutter & Dart',
+    clubName: _kClubName,
+    date: 'Mon, 24 Mar 2025 · 3:00 PM',
+    venue: 'Auditorium Block B',
+    statusLabel: 'Registered',
+    statusColor: AppColors.success,
+    icon: Icons.event,
+  ),
+];
+
+const _waitlisted = [
+  _MockRegistration(
+    eventTitle: 'Web Dev Workshop',
+    clubName: 'Web Development Society',
+    date: 'Fri, 28 Mar 2025 · 10:00 AM',
+    venue: 'Lab 201, Block C',
+    statusLabel: 'Waitlisted',
+    statusColor: AppColors.warning,
+    icon: Icons.event,
+  ),
+];
+
+const _past = [
+  _MockRegistration(
+    eventTitle: 'CS Society Orientation Night',
+    clubName: _kClubName,
+    date: 'Sat, 1 Feb 2025 · 7:00 PM',
+    venue: 'MPH Block A',
+    statusLabel: 'Attended',
+    statusColor: AppColors.brand,
+    icon: Icons.check_circle_outline,
+  ),
+  _MockRegistration(
+    eventTitle: 'Campus Cleanup Drive',
+    clubName: 'Green Earth Club',
+    date: 'Sun, 9 Feb 2025 · 8:00 AM',
+    venue: 'Main Campus Grounds',
+    statusLabel: 'Attended',
+    statusColor: AppColors.brand,
+    icon: Icons.volunteer_activism,
+    isVolunteer: true,
+  ),
+];
+
+const _cancelled = [
+  _MockRegistration(
+    eventTitle: 'Python Bootcamp',
+    clubName: _kClubName,
+    date: 'Sat, 22 Feb 2025 · 9:00 AM',
+    venue: 'Lab 302, Block C',
+    statusLabel: 'Event Cancelled',
+    statusColor: AppColors.greyDark,
+    icon: Icons.event_busy,
+  ),
+];
+
+// ─────────────────────────────────────────
+// Screen
+// ─────────────────────────────────────────
 
 class PreviewMyEvents extends StatelessWidget {
   const PreviewMyEvents({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Preview: My Events')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Upcoming',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+    return DefaultTabController(
+      length: 5,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('My Events'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
           ),
-          const SizedBox(height: 8),
-          const _EventTile(
-            title: 'Annual Hackathon 2024',
-            club: 'Tech Society',
-            date: 'Mon, 15 Mar · 9:00 AM',
-            status: 'Registered',
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            indicatorColor: AppColors.brand,
+            labelColor: AppColors.brand,
+            unselectedLabelColor: AppColors.greyDark,
+            tabs: [
+              Tab(text: 'Upcoming'),
+              Tab(text: 'Waitlisted'),
+              Tab(text: 'Ongoing'),
+              Tab(text: 'Past'),
+              Tab(text: 'Cancelled'),
+            ],
           ),
-          const _EventTile(
-            title: 'Photography Workshop',
-            club: 'Photography Club',
-            date: 'Wed, 17 Mar · 2:00 PM',
-            status: 'Registered',
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Past',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const _EventTile(
-            title: 'Debate Training',
-            club: 'Debate Society',
-            date: 'Fri, 10 Mar · 10:00 AM',
-            status: 'Attended',
-          ),
-          const _EventTile(
-            title: 'Welcome Week',
-            club: 'Student Council',
-            date: 'Mon, 1 Mar · 8:00 AM',
-            status: 'Attended',
-          ),
-        ],
+        ),
+        body: TabBarView(
+          children: [
+            _EventList(regs: _upcoming, emptyIcon: Icons.event_available, emptyMessage: 'No upcoming events'),
+            _EventList(regs: _waitlisted, emptyIcon: Icons.hourglass_top_outlined, emptyMessage: 'Not on any waitlists'),
+            _EventList(regs: const [], emptyIcon: Icons.play_circle_outline, emptyMessage: 'No events happening right now'),
+            _EventList(regs: _past, emptyIcon: Icons.history, emptyMessage: 'No past events yet'),
+            _EventList(regs: _cancelled, emptyIcon: Icons.event_busy, emptyMessage: 'No cancelled events'),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _EventTile extends StatelessWidget {
-  const _EventTile({
-    required this.title,
-    required this.club,
-    required this.date,
-    required this.status,
+// ─────────────────────────────────────────
+// Tab list
+// ─────────────────────────────────────────
+
+class _EventList extends StatelessWidget {
+  const _EventList({
+    required this.regs,
+    required this.emptyIcon,
+    required this.emptyMessage,
   });
-  final String title, club, date, status;
+
+  final List<_MockRegistration> regs;
+  final IconData emptyIcon;
+  final String emptyMessage;
 
   @override
   Widget build(BuildContext context) {
-    final isPast = status == 'Attended';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: isPast
-                ? AppColors.grey.withValues(alpha: 0.3)
-                : AppColors.brandLight,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.event,
-            color: isPast ? AppColors.greyDark : AppColors.brandDark,
-          ),
-        ),
-        title: Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+
+    if (regs.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
+            Icon(emptyIcon, size: 64, color: AppColors.grey),
+            const SizedBox(height: 12),
             Text(
-              club,
-              style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
-            ),
-            Text(
-              date,
-              style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
+              emptyMessage,
+              style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
             ),
           ],
         ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: (isPast ? AppColors.greyDark : AppColors.success).withValues(
-              alpha: 0.12,
-            ),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            status,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: isPast ? AppColors.greyDark : AppColors.success,
-            ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: regs.length,
+      itemBuilder: (_, i) => _RegistrationCard(reg: regs[i]),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Registration card
+// ─────────────────────────────────────────
+
+class _RegistrationCard extends StatelessWidget {
+  const _RegistrationCard({required this.reg});
+
+  final _MockRegistration reg;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = reg.statusColor;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {},
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(reg.icon, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      reg.eventTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      reg.clubName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: AppColors.greyDark),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.access_time, size: 12, color: AppColors.greyDark),
+                        const SizedBox(width: 3),
+                        Text(
+                          reg.date,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined,
+                            size: 12, color: AppColors.greyDark),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            reg.venue,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.greyDark,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        reg.statusLabel,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: color,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.grey),
+            ],
           ),
         ),
-        onTap: () {},
       ),
     );
   }

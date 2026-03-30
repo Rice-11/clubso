@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/pulse_loading_button.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../providers/providers.dart';
 
@@ -38,12 +39,15 @@ class _SuspensionAppealSheetState
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<bool> _submit() async {
     final reason = _controller.text.trim();
-    if (reason.isEmpty) return;
+    if (reason.isEmpty) {
+      AppToast.showError(context, 'Please write your appeal first');
+      return false;
+    }
 
     final profile = ref.read(profileProvider).profile;
-    if (profile == null) return;
+    if (profile == null) return false;
 
     final ok = await ref.read(suspensionAppealProvider.notifier).submit(
       clubId: widget.clubId,
@@ -52,22 +56,24 @@ class _SuspensionAppealSheetState
     );
 
     if (ok && mounted) {
-      // Invalidate so the banner updates to "under review"
       ref.invalidate(
         pendingAppealProvider((
           clubId: widget.clubId,
           profileId: profile.profileId,
         )),
       );
-      AppToast.showSuccess(context, 'Appeal submitted successfully');
-      Navigator.pop(context);
+      await Future.delayed(const Duration(milliseconds: 900));
+      if (mounted) {
+        AppToast.showSuccess(context, 'Appeal submitted successfully');
+        Navigator.pop(context);
+      }
     }
+    return ok;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final state = ref.watch(suspensionAppealProvider);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     ref.listen(suspensionAppealProvider, (prev, next) {
@@ -125,34 +131,17 @@ class _SuspensionAppealSheetState
               decoration: InputDecoration(
                 hintText: 'Describe the reason for your appeal...',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
             const SizedBox(height: 16),
 
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: state.isLoading ? null : _submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: const StadiumBorder(),
-                ),
-                child: state.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Submit Appeal',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-              ),
+            PulseLoadingButton(
+              text: 'Submit Appeal',
+              successText: 'Submitted!',
+              failureText: 'Failed — try again',
+              onPressed: _submit,
             ),
           ],
         ),

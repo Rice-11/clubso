@@ -64,6 +64,7 @@ class _NotificationCenterScreenState
         }
       case NotificationType.memberSuspended:
       case NotificationType.memberBanned:
+      case NotificationType.leadershipTransferRequested:
         if (notif.referenceId != null) {
           context.pushNamed(
             RouteNames.clubDetail,
@@ -89,7 +90,14 @@ class _NotificationCenterScreenState
               onPressed: () => ref
                   .read(notificationsProvider.notifier)
                   .markAllAsRead(widget.profileId),
-              child: const Text('Mark all read'),
+              child: const Text(
+                'Mark all read',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.brand,
+                ),
+              ),
             ),
         ],
       ),
@@ -155,6 +163,7 @@ class _NotificationTile extends StatelessWidget {
     NotificationType.memberSuspended => Icons.pause_circle_outline,
     NotificationType.memberBanned => Icons.block,
     NotificationType.emergencyAlert => Icons.warning,
+    NotificationType.leadershipTransferRequested => Icons.swap_horiz,
   };
 
   @override

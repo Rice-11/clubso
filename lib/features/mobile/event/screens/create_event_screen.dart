@@ -1,18 +1,60 @@
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/app_segmented_control.dart';
 import '../../club/providers/providers.dart';
 import '../models/event_model.dart';
 import '../models/venue_model.dart';
 import '../providers/providers.dart';
 import '../repositories/event_repository.dart';
 import '../../profile/providers/profile_provider.dart';
+
+// ── Hardcoded event categories (mirrors spec: Academic, Sports, Social…) ──────
+
+const _kEventCategories = [
+  'Academic',
+  'Arts & Culture',
+  'Community Service',
+  'Leadership',
+  'Recreation & Sports',
+  'Social',
+  'Technology',
+  'Volunteer',
+  'Other',
+];
+
+// ── Agenda item holds two controllers ─────────────────────────────────────────
+
+class _AgendaItem {
+  _AgendaItem()
+    : timeCtrl = TextEditingController(),
+      actCtrl = TextEditingController();
+
+  final TextEditingController timeCtrl; // e.g. "0:00-0:10"
+  final TextEditingController actCtrl; // e.g. "Ice Breaking"
+
+  void dispose() {
+    timeCtrl.dispose();
+    actCtrl.dispose();
+  }
+
+  bool get isEmpty =>
+      timeCtrl.text.trim().isEmpty && actCtrl.text.trim().isEmpty;
+
+  String serialize() => '${timeCtrl.text.trim()} - ${actCtrl.text.trim()}';
+}
+
+// ── Screen ────────────────────────────────────────────────────────────────────
 
 class CreateEventScreen extends ConsumerStatefulWidget {
   const CreateEventScreen({super.key, required this.clubId, this.templateEvent});
@@ -35,11 +77,18 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   EventType _type = EventType.event;
   DateTime? _startTime;
   DateTime? _endTime;
-
   DateTime? _deadline;
   VenueModel? _selectedVenue;
   bool _useCustomVenue = false;
   bool _isOnline = false;
+
+  // New fields
+  File? _pickedImage;
+  String? _selectedCategory;
+  bool _requiresCheckIn = true;
+  bool _enableMomentBucket = false;
+  final List<_AgendaItem> _agendaItems = [];
+  bool _isSubmitting = false;
 
   // Conflict check
   bool _checkingConflicts = false;
@@ -55,9 +104,25 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       _capacityController.text = '${t.capacity}';
       _type = t.eventType;
       _isOnline = t.isOnline;
+      _requiresCheckIn = t.requiresCheckIn;
+      _selectedCategory = t.categoryName;
       if (!t.isOnline && t.venueName != null && t.venueId == null) {
         _useCustomVenue = true;
         _customVenueController.text = t.venueName!;
+      }
+      // Pre-fill agenda from template
+      if (t.agenda != null && t.agenda!.isNotEmpty) {
+        for (final line in t.agenda!.split('\n')) {
+          final item = _AgendaItem();
+          final dashIdx = line.indexOf(' - ');
+          if (dashIdx != -1) {
+            item.timeCtrl.text = line.substring(0, dashIdx).trim();
+            item.actCtrl.text = line.substring(dashIdx + 3).trim();
+          } else {
+            item.actCtrl.text = line.trim();
+          }
+          _agendaItems.add(item);
+        }
       }
     }
   }
@@ -68,6 +133,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     _descController.dispose();
     _capacityController.dispose();
     _customVenueController.dispose();
+    for (final item in _agendaItems) {
+      item.dispose();
+    }
     super.dispose();
   }
 
@@ -76,6 +144,11 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       _startTime != null &&
       _endTime != null &&
       _endTime!.isAfter(_startTime!);
+
+  bool get _isBusy {
+    final state = ref.read(createEventProvider);
+    return state.isLoading || _isSubmitting;
+  }
 
   String? get _effectiveVenueName {
     if (_isOnline) return null;
@@ -89,19 +162,24 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   String? get _effectiveVenueId =>
       (!_isOnline && !_useCustomVenue) ? _selectedVenue?.id : null;
 
+  String? _buildAgendaString() {
+    final lines = _agendaItems
+        .where((i) => !i.isEmpty)
+        .map((i) => i.serialize())
+        .toList();
+    return lines.isEmpty ? null : lines.join('\n');
+  }
+
   // ── Date / time pickers ────────────────────────────────────────────────────
 
   Future<void> _pickDeadline() async {
     final now = DateTime.now();
-    // Default the picker to start time (the implicit deadline) so the user
-    // can move it earlier if they want an earlier cutoff.
     final initialDate = _startTime?.toLocal() ?? now.add(const Duration(days: 1));
 
     final date = await showDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: now,
-      // Must be ≤ start time — if no start set yet, allow any future date.
       lastDate: _startTime?.toLocal() ?? now.add(const Duration(days: 365)),
     );
     if (date == null || !mounted) return;
@@ -115,7 +193,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     if (time == null || !mounted) return;
 
     final dt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    // Clamp to start time if the user somehow picked after it.
     final clamped = (_startTime != null && dt.isAfter(_startTime!))
         ? _startTime!
         : dt;
@@ -124,8 +201,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
 
   Future<void> _pickDateTime({required bool isStart}) async {
     final now = DateTime.now();
-    // For end time, default to start date so same-day events don't require
-    // re-selecting the date.
     final initialDate = isStart
         ? now.add(const Duration(days: 1))
         : (_startTime?.toLocal() ?? now.add(const Duration(days: 1)));
@@ -138,13 +213,10 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     );
     if (date == null || !mounted) return;
 
-    // For end time, suggest one hour after start on the same date.
     final defaultTime = isStart
         ? TimeOfDay.now()
         : (_startTime != null
-              ? TimeOfDay.fromDateTime(
-                  _startTime!.add(const Duration(hours: 1)),
-                )
+              ? TimeOfDay.fromDateTime(_startTime!.add(const Duration(hours: 1)))
               : TimeOfDay.now());
 
     final time = await showTimePicker(
@@ -153,28 +225,33 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     );
     if (time == null || !mounted) return;
 
-    final dt = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
+    final dt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
     setState(() {
       if (isStart) {
         _startTime = dt;
-        // Reset end time if it's now before the new start.
         if (_endTime != null && !_endTime!.isAfter(dt)) _endTime = null;
-        // Clear deadline if it's now after the new start time.
         if (_deadline != null && _deadline!.isAfter(dt)) _deadline = null;
       } else {
         _endTime = dt;
       }
     });
 
-    // Re-check conflicts when times change.
     if (_effectiveVenueId != null) _checkConflicts();
   }
+
+  // ── Image picker ───────────────────────────────────────────────────────────
+
+  Future<void> _pickImage() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 1200,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _pickedImage = File(picked.path));
+  }
+
+  void _removeImage() => setState(() => _pickedImage = null);
 
   // ── Venue picker ───────────────────────────────────────────────────────────
 
@@ -228,7 +305,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       );
       if (mounted) setState(() => _conflictTitles = titles);
     } catch (_) {
-      // Non-fatal — just hide the check indicator.
+      // Non-fatal
     } finally {
       if (mounted) setState(() => _checkingConflicts = false);
     }
@@ -237,7 +314,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   // ── Submit ─────────────────────────────────────────────────────────────────
 
   Future<void> _submit() async {
-    if (!_isValid) return;
+    if (!_isValid || _isBusy) return;
     final profile = ref.read(profileProvider).profile;
     if (profile == null) {
       AppToast.showError(context, 'Profile not loaded. Please try again.');
@@ -250,27 +327,66 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       );
       return;
     }
+
+    setState(() => _isSubmitting = true);
+
     final capacity = int.tryParse(_capacityController.text.trim()) ?? 50;
 
-    final event = await ref
-        .read(createEventProvider.notifier)
-        .create(
-          clubId: widget.clubId,
-          createdById: profile.profileId,
-          universityId: profile.universityId,
-          title: _titleController.text.trim(),
-          description: _descController.text.trim(),
-          eventType: _type,
-          startTime: _startTime!,
-          endTime: _endTime!,
-          venueId: _effectiveVenueId,
-          venueName: _effectiveVenueName,
-          isOnline: _isOnline,
-          capacity: capacity,
-          registrationDeadline: _deadline,
-        );
+    final event = await ref.read(createEventProvider.notifier).create(
+      clubId: widget.clubId,
+      createdById: profile.profileId,
+      universityId: profile.universityId,
+      title: _titleController.text.trim(),
+      description: _descController.text.trim(),
+      eventType: _type,
+      startTime: _startTime!,
+      endTime: _endTime!,
+      venueId: _effectiveVenueId,
+      venueName: _effectiveVenueName,
+      isOnline: _isOnline,
+      capacity: capacity,
+      requiresCheckIn: _requiresCheckIn,
+      registrationDeadline: _deadline,
+      categoryName: _selectedCategory,
+      agenda: _buildAgendaString(),
+    );
 
-    if (event != null && mounted) {
+    if (event == null) {
+      setState(() => _isSubmitting = false);
+      return;
+    }
+
+    // Upload banner image (best-effort — failure doesn't block)
+    if (_pickedImage != null) {
+      try {
+        await EventRepository.instance.uploadEventImage(
+          eventId: event.id,
+          file: _pickedImage!,
+        );
+      } catch (_) {
+        if (mounted) {
+          AppToast.showInfo(
+            context,
+            'Event created, but image upload failed. You can add it later.',
+          );
+        }
+      }
+    }
+
+    // Create MomentBucket if enabled
+    if (_enableMomentBucket && _requiresCheckIn) {
+      try {
+        await EventRepository.instance.createMomentBucket(
+          eventId: event.id,
+          createdById: profile.profileId,
+        );
+      } catch (_) {
+        // Non-fatal
+      }
+    }
+
+    if (mounted) {
+      setState(() => _isSubmitting = false);
       AppToast.showSuccess(
         context,
         'Event created! Submit for approval when ready.',
@@ -285,6 +401,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(createEventProvider);
     final theme = Theme.of(context);
+    final busy = state.isLoading || _isSubmitting;
 
     // ── Role guard: committee and above only ─────────────────────────────
     final profile = ref.watch(profileProvider).profile;
@@ -315,11 +432,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.lock_outline,
-                  size: 56,
-                  color: AppColors.greyDark,
-                ),
+                const Icon(Icons.lock_outline, size: 56, color: AppColors.greyDark),
                 const SizedBox(height: 16),
                 Text(
                   'Committee members and above can create events.',
@@ -347,6 +460,10 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         title: Text(
           widget.templateEvent != null ? 'Re-run Event' : 'Create Event',
         ),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, size: 20),
+          onPressed: () => context.pop(),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -354,23 +471,25 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Event type ──────────────────────────────────────────
-            SegmentedButton<EventType>(
-              segments: const [
-                ButtonSegment(
-                  value: EventType.event,
-                  label: Text('Event'),
-                  icon: Icon(Icons.event),
-                ),
-                ButtonSegment(
-                  value: EventType.volunteer,
-                  label: Text('Volunteer'),
-                  icon: Icon(Icons.volunteer_activism),
-                ),
-              ],
-              selected: {_type},
-              onSelectionChanged: (s) => setState(() => _type = s.first),
+            AppSegmentedControl<EventType>(
+              segments: const {
+                EventType.event: 'Event',
+                EventType.volunteer: 'Volunteer',
+              },
+              selectedValue: _type,
+              onChanged: (v) => setState(() => _type = v),
             ),
             const SizedBox(height: 20),
+
+            // ── Banner image ─────────────────────────────────────────
+            _Label('Banner Image'),
+            const SizedBox(height: 6),
+            _ImagePickerTile(
+              pickedFile: _pickedImage,
+              onPick: _pickImage,
+              onRemove: _removeImage,
+            ),
+            const SizedBox(height: 16),
 
             // ── Title ────────────────────────────────────────────────
             _Label('Title *'),
@@ -381,7 +500,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               decoration: InputDecoration(
                 hintText: 'Event title',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -396,9 +515,51 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               decoration: InputDecoration(
                 hintText: 'What is this event about?',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Category ─────────────────────────────────────────────
+            _Label('Category'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _kEventCategories.map((cat) {
+                final selected = _selectedCategory == cat;
+                return GestureDetector(
+                  onTap: () => setState(
+                    () => _selectedCategory = selected ? null : cat,
+                  ),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.brand : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: selected ? AppColors.brand : AppColors.grey,
+                        width: selected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Text(
+                      cat,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                        color: selected ? AppColors.black : AppColors.greyDark,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
             const SizedBox(height: 16),
 
@@ -419,9 +580,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               value: _endTime,
               hint: 'Select end date & time',
               onTap: () => _pickDateTime(isStart: false),
-              note: _startTime != null
-                  ? 'Defaults to same date as start'
-                  : null,
+              note: _startTime != null ? 'Defaults to same date as start' : null,
             ),
             if (_startTime != null &&
                 _endTime != null &&
@@ -562,39 +721,291 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.people_outline),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Agenda ───────────────────────────────────────────────
+            Row(
+              children: [
+                const Expanded(child: _Label('Agenda')),
+                TextButton.icon(
+                  onPressed: () {
+                    setState(() => _agendaItems.add(_AgendaItem()));
+                  },
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Add Item'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.brandDark,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_agendaItems.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 8),
+                child: Text(
+                  'Optional — add a time-based breakdown of your event.',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ),
+            ..._agendaItems.asMap().entries.map((entry) {
+              final idx = entry.key;
+              final item = entry.value;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Time slot
+                    SizedBox(
+                      width: 100,
+                      child: TextField(
+                        controller: item.timeCtrl,
+                        decoration: InputDecoration(
+                          hintText: '0:00-0:30',
+                          hintStyle: const TextStyle(fontSize: 12),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Activity description
+                    Expanded(
+                      child: TextField(
+                        controller: item.actCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'Activity description',
+                          hintStyle: const TextStyle(fontSize: 12),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    // Remove button
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 16),
+                      color: AppColors.greyDark,
+                      padding: const EdgeInsets.all(8),
+                      constraints: const BoxConstraints(),
+                      onPressed: () {
+                        final removed = _agendaItems.removeAt(idx);
+                        removed.dispose();
+                        setState(() {});
+                      },
+                    ),
+                  ],
+                ),
+              );
+            }),
+            const SizedBox(height: 16),
+
+            // ── Options ──────────────────────────────────────────────
+            _Label('Options'),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.grey),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  // Check-in toggle
+                  SwitchListTile(
+                    value: _requiresCheckIn,
+                    onChanged: (v) => setState(() {
+                      _requiresCheckIn = v;
+                      if (!v) _enableMomentBucket = false;
+                    }),
+                    title: const Text(
+                      'Require Check-in',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _type == EventType.event
+                          ? 'Students check in via QR scan'
+                          : 'Manual presence marking by leaders',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                    activeColor: AppColors.brand,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  // MomentBucket toggle
+                  SwitchListTile(
+                    value: _enableMomentBucket,
+                    onChanged: _requiresCheckIn
+                        ? (v) => setState(() => _enableMomentBucket = v)
+                        : null,
+                    title: const Text(
+                      'Enable MomentBucket',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _requiresCheckIn
+                          ? 'Shared photo album for attendees'
+                          : 'Requires check-in to be enabled',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _requiresCheckIn
+                            ? AppColors.greyDark
+                            : AppColors.grey,
+                      ),
+                    ),
+                    activeColor: AppColors.brand,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                  ),
+                ],
               ),
             ),
 
             const SizedBox(height: 32),
 
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _isValid && !state.isLoading ? _submit : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: state.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Create Event',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-              ),
+            AppFilledButton(
+              onPressed: _isValid && !busy ? _submit : null,
+              child: const Text('Create Event'),
             ),
             const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Image picker tile ──────────────────────────────────────────────────────────
+
+class _ImagePickerTile extends StatelessWidget {
+  const _ImagePickerTile({
+    required this.pickedFile,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final File? pickedFile;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    if (pickedFile != null) {
+      return Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.file(
+              pickedFile!,
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: const BoxDecoration(
+                  color: Colors.black54,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.close, size: 16, color: Colors.white),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 8,
+            right: 8,
+            child: GestureDetector(
+              onTap: onPick,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.edit, size: 12, color: Colors.white),
+                    SizedBox(width: 4),
+                    Text(
+                      'Change',
+                      style: TextStyle(fontSize: 11, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return GestureDetector(
+      onTap: onPick,
+      child: Container(
+        height: 120,
+        decoration: BoxDecoration(
+          color: AppColors.grey.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppColors.grey,
+            style: BorderStyle.solid,
+          ),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_photo_alternate_outlined,
+                size: 32, color: AppColors.greyDark),
+            SizedBox(height: 6),
+            Text(
+              'Tap to add a banner image',
+              style: TextStyle(fontSize: 12, color: AppColors.greyDark),
+            ),
           ],
         ),
       ),
@@ -635,12 +1046,12 @@ class _DateTimeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
           border: Border.all(color: AppColors.grey),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
@@ -713,7 +1124,7 @@ class _VenueTile extends StatelessWidget {
             onPressed: onTap, // re-opens picker to switch
             tooltip: 'Change venue',
           ),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
       );
     }
@@ -722,19 +1133,17 @@ class _VenueTile extends StatelessWidget {
         ? 'Online / Remote'
         : selectedVenue?.displayName ?? 'Select a venue';
     final sublabel = isOnline ? null : selectedVenue?.locationInfo;
-    final icon = isOnline
-        ? Icons.videocam_outlined
-        : Icons.location_on_outlined;
+    final icon = isOnline ? Icons.videocam_outlined : Icons.location_on_outlined;
     final hasValue = isOnline || selectedVenue != null;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
           border: Border.all(color: AppColors.grey),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
@@ -853,16 +1262,26 @@ class _VenuePickerSheetState extends ConsumerState<_VenuePickerSheet> {
               child: TextField(
                 controller: _searchController,
                 onChanged: (v) => setState(() => _query = v.toLowerCase()),
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   hintText: 'Search venues…',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  isDense: true,
+                  prefixIcon: Icon(Icons.search, size: 20),
+                  filled: true,
+                  fillColor: Color(0xFFF2F3F5),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.all(Radius.circular(50)),
+                    borderSide: BorderSide.none,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(50)),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(50)),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 11,
                   ),
                 ),
               ),
@@ -949,7 +1368,6 @@ class _VenuePickerSheetState extends ConsumerState<_VenuePickerSheet> {
     BuildContext context,
     List<VenueModel> venues,
   ) {
-    // Group by building
     final groups = <String, List<VenueModel>>{};
     for (final v in venues) {
       final key = v.building ?? 'Other';

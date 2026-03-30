@@ -1,10 +1,14 @@
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../providers/providers.dart';
 import '../widgets/widgets.dart';
 
@@ -42,6 +46,14 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     });
   }
 
+  void _scrollToBottomInstant() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
+  }
+
   Future<void> _send() async {
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
@@ -55,22 +67,20 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear Chat'),
+        title: const Text('clear this chat?'),
         content: const Text(
-          'All messages will be permanently deleted from this device.',
+          'all messages will be gone from your device. no take-backs.',
         ),
         actions: [
           TextButton(
             onPressed: () => ctx.pop(false),
-            child: const Text('Cancel'),
+            child: const Text('nah'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
-            child: const Text('Clear'),
+            backgroundColor: AppColors.danger,
+            inline: true,
+            child: const Text('yeah, clear it'),
           ),
         ],
       ),
@@ -86,11 +96,20 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final messages = state.session?.messages ?? [];
     final theme = Theme.of(context);
 
+    // Auto-scroll as streaming text comes in.
+    ref.listen<ChatState>(chatProvider, (prev, next) {
+      if (next.isStreaming &&
+          next.streamingContent != prev?.streamingContent) {
+        _scrollToBottomInstant();
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
-        title: Row(
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 14,
               backgroundColor: AppColors.brandLight,
               child: Icon(
@@ -99,13 +118,13 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 color: AppColors.brandDark,
               ),
             ),
-            const SizedBox(width: 8),
-            const Text('CLUBSO Assistant'),
+            SizedBox(width: 8),
+            Text('CLUBSO Assistant'),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_sweep_outlined),
+            icon: const Icon(Icons.delete_sweep_outlined, size: 20),
             onPressed: messages.isEmpty ? null : _clearSession,
           ),
         ],
@@ -122,7 +141,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    'Chats are stored locally on this device only',
+                    'btw, this chat stays on your phone only',
                     style: TextStyle(fontSize: 10, color: AppColors.greyDark),
                   ),
                 ),
@@ -139,7 +158,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     padding: const EdgeInsets.all(16),
                     itemCount:
                         messages.length +
-                        (state.isLoading ? 1 : 0) +
+                        (state.isLoading || state.isStreaming ? 1 : 0) +
                         (state.errorMessage != null ? 1 : 0),
                     itemBuilder: (_, i) {
                       if (i < messages.length) {
@@ -156,7 +175,13 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                           ],
                         );
                       }
-                      if (state.isLoading && i == messages.length) {
+                      if ((state.isLoading || state.isStreaming) &&
+                          i == messages.length) {
+                        if (state.isStreaming) {
+                          return _StreamingBubble(
+                            content: state.streamingContent ?? '',
+                          );
+                        }
                         return const _TypingIndicator();
                       }
                       if (state.errorMessage != null) {
@@ -200,28 +225,40 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     minLines: 1,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
-                    decoration: InputDecoration(
-                      hintText: 'Ask me anything about clubs and events…',
-                      hintStyle: const TextStyle(fontSize: 13),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
+                    decoration: const InputDecoration(
+                      hintText: 'type anything...',
+                      hintStyle: TextStyle(
+                        fontSize: 15,
+                        color: Color(0xFFADB5BD),
                       ),
                       filled: true,
-                      contentPadding: const EdgeInsets.symmetric(
+                      fillColor: Color(0xFFF2F3F5),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
                         horizontal: 16,
-                        vertical: 10,
+                        vertical: 11,
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: state.isLoading ? null : _send,
+                  onPressed: (state.isLoading || state.isStreaming) ? null : _send,
                   icon: const Icon(Icons.send),
                   style: IconButton.styleFrom(
                     backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
+                    foregroundColor: AppColors.white,
                     disabledBackgroundColor: AppColors.grey,
                   ),
                 ),
@@ -237,17 +274,27 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   /// Parses [CLUB:id:name] and [EVENT:id:name] markers from AI response.
   List<Widget> _parseRecommendations(String content) {
     final cards = <Widget>[];
+    final upcomingEvents = ref.read(chatProvider).upcomingEvents;
+
     final clubRegex = RegExp(r'\[CLUB:([^:\]]+):([^\]]+)\]');
     for (final m in clubRegex.allMatches(content)) {
-      // Strip any stray brackets/spaces the model may have added around the ID
       final clubId = m.group(1)!.replaceAll(RegExp(r'[\[\]\s]'), '');
       cards.add(RecommendationCard(clubId: clubId, clubName: m.group(2)!));
     }
+
     final eventRegex = RegExp(r'\[EVENT:([^:\]]+):([^\]]+)\]');
     for (final m in eventRegex.allMatches(content)) {
       final eventId = m.group(1)!.replaceAll(RegExp(r'[\[\]\s]'), '');
+      final eventName = m.group(2)!;
+      // Look up the event in the cached catalog to enrich the card.
+      final event = upcomingEvents.where((e) => e.id == eventId).firstOrNull;
       cards.add(
-        EventRecommendationCard(eventId: eventId, eventName: m.group(2)!),
+        EventRecommendationCard(
+          eventId: eventId,
+          eventName: eventName,
+          startTime: event?.startTime,
+          clubName: event?.clubName,
+        ),
       );
     }
     return cards;
@@ -265,28 +312,28 @@ class _EmptyState extends StatelessWidget {
           const Icon(Icons.smart_toy_outlined, size: 64, color: AppColors.grey),
           const SizedBox(height: 12),
           Text(
-            'Hi! I\'m your CLUBSO assistant',
+            'hey',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Ask me about clubs, events, or get personalized recommendations.',
+            'ask me about clubs, events, whatever',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: AppColors.greyDark,
             ),
           ),
           const SizedBox(height: 24),
-          Wrap(
+          const Wrap(
             spacing: 8,
             runSpacing: 8,
             alignment: WrapAlignment.center,
-            children: const [
-              _SuggestionChip('Recommend clubs for me'),
-              _SuggestionChip('Events this week'),
-              _SuggestionChip('Popular clubs'),
+            children: [
+              _SuggestionChip('recommend clubs for me'),
+              _SuggestionChip('what\'s on this week'),
+              _SuggestionChip('popular clubs'),
             ],
           ),
         ],
@@ -307,6 +354,125 @@ class _SuggestionChip extends ConsumerWidget {
       onPressed: () => ref.read(chatProvider.notifier).sendMessage(text),
       backgroundColor: AppColors.brandLight,
       side: const BorderSide(color: AppColors.brand, width: 0.5),
+    );
+  }
+}
+
+/// Streaming bubble — shows partial AI text with a blinking cursor as chunks
+/// arrive from Gemini. When [content] is empty it falls back to the 3-dot
+/// indicator while waiting for the first chunk.
+class _StreamingBubble extends StatefulWidget {
+  const _StreamingBubble({required this.content});
+
+  final String content;
+
+  @override
+  State<_StreamingBubble> createState() => _StreamingBubbleState();
+}
+
+class _StreamingBubbleState extends State<_StreamingBubble> {
+  bool _cursorVisible = true;
+  Timer? _cursorTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _cursorTimer = Timer.periodic(const Duration(milliseconds: 530), (_) {
+      if (mounted) setState(() => _cursorVisible = !_cursorVisible);
+    });
+  }
+
+  @override
+  void dispose() {
+    _cursorTimer?.cancel();
+    super.dispose();
+  }
+
+  String _displayText(String content) {
+    return content
+        .replaceAllMapped(
+          RegExp(r'\[CLUB:[^:\]]+:([^\]]+)\]'),
+          (m) => m.group(1)!,
+        )
+        .replaceAllMapped(
+          RegExp(r'\[EVENT:[^:\]]+:([^\]]+)\]'),
+          (m) => m.group(1)!,
+        )
+        .trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final displayText = _displayText(widget.content);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          const CircleAvatar(
+            radius: 14,
+            backgroundColor: AppColors.brandLight,
+            child: Icon(
+              Icons.smart_toy_outlined,
+              size: 16,
+              color: AppColors.brandDark,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.72,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.brandLight,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(18),
+                  topRight: Radius.circular(18),
+                  bottomLeft: Radius.circular(4),
+                  bottomRight: Radius.circular(18),
+                ),
+              ),
+              child: widget.content.isEmpty
+                  // Still waiting for first chunk — show the 3 dots.
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Dot(),
+                        SizedBox(width: 4),
+                        _Dot(),
+                        SizedBox(width: 4),
+                        _Dot(),
+                      ],
+                    )
+                  // Text is flowing — render with blinking cursor.
+                  : MarkdownBody(
+                      data: '$displayText${_cursorVisible ? ' ▌' : ''}',
+                      styleSheet: MarkdownStyleSheet(
+                        p: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.black,
+                        ),
+                        strong: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.black,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        listBullet: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.black,
+                        ),
+                        blockSpacing: 0,
+                        listIndent: 12,
+                        pPadding: EdgeInsets.zero,
+                      ),
+                      shrinkWrap: true,
+                    ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

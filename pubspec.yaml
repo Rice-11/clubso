@@ -57,6 +57,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_driver:
+    sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
 
@@ -76,24 +78,32 @@ flutter:
 
   assets:
     - assets/ml_models/
-    - mascot_waving.png
+    - assets/mascot_waving.png
   
   fonts:
     - family: Pretendard
       fonts:
-        # PERF: Pruned from 9 variants (~14.5 MB) → 3 essential variants (~4.8 MB).
-        # Flutter synthesizes missing weights (Thin, Light, SemiBold, ExtraBold, Black)
-        # automatically at runtime. No visual regression expected.
-        - asset: font/Pretendard-Regular.otf
+        - asset: assets/fonts/Pretendard-Thin.otf
+          weight: 100
+        - asset: assets/fonts/Pretendard-ExtraLight.otf
+          weight: 200
+        - asset: assets/fonts/Pretendard-Light.otf
+          weight: 300
+        - asset: assets/fonts/Pretendard-Regular.otf
           weight: 400
-        - asset: font/Pretendard-Medium.otf
+        - asset: assets/fonts/Pretendard-Medium.otf
           weight: 500
-        - asset: font/Pretendard-Bold.otf
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
           weight: 700
-        - asset: font/Pretendard-ExtraBold.otf
+        - asset: assets/fonts/Pretendard-ExtraBold.otf
           weight: 800
-        - asset: font/Pretendard-Black.otf
+        - asset: assets/fonts/Pretendard-Black.otf
           weight: 900
+    - family: PretendardVariable
+      fonts:
+        - asset: assets/fonts/PretendardVariable.ttf
 
 flutter_launcher_icons:
   android: true

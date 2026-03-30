@@ -123,46 +123,6 @@ final filteredClubListProvider = Provider<AsyncValue<List<ClubModel>>>((ref) {
 });
 
 // ============================================================
-// Club Detail Providers
-// ============================================================
-
-/// Club detail model combining club data with Exco members and member count.
-class ClubDetail {
-  final ClubModel club;
-  final List<MembershipModel> excoMembers;
-  final int memberCount;
-
-  const ClubDetail({
-    required this.club,
-    required this.excoMembers,
-    required this.memberCount,
-  });
-}
-
-/// Fetches full club details including Exco members (used by ClubProfileScreen).
-final clubRegistryDetailProvider = FutureProvider.autoDispose.family<ClubDetail?, String>((
-  ref,
-  clubId,
-) async {
-  final service = ref.watch(clubRegistryServiceProvider);
-
-  final club = await service.fetchClubDetail(clubId);
-  if (club == null) return null;
-
-  // Fetch Exco members and count in parallel
-  final results = await Future.wait([
-    service.fetchExcoMembers(clubId),
-    service.fetchMemberCount(clubId),
-  ]);
-
-  return ClubDetail(
-    club: club,
-    excoMembers: results[0] as List<MembershipModel>,
-    memberCount: results[1] as int,
-  );
-});
-
-// ============================================================
 // Membership Providers
 // ============================================================
 

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/timetable_entry_model.dart';
 import '../providers/timetable_providers.dart';
@@ -232,11 +233,10 @@ class _TimetableWebViewScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sync Timetable'),
-        centerTitle: true,
         leading: _phase == _ImportPhase.instructions
             ? null
             : IconButton(
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: _phase == _ImportPhase.extracting
                     ? null
                     : () => setState(() {
@@ -341,17 +341,16 @@ class _InstructionsView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 32),
-        FilledButton.icon(
-          icon: const Icon(Icons.open_in_browser_rounded),
-          label: const Text('Open TARUMT Intranet'),
+        AppFilledButton(
           onPressed: onOpen,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.brand,
-            foregroundColor: AppColors.white,
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.open_in_browser_rounded),
+              SizedBox(width: 8),
+              Text('Open TARUMT Intranet'),
+            ],
           ),
         ),
       ],
@@ -651,6 +650,7 @@ const _kGetWeekInfoScript = '''
 const _kParseCurrentPageScript = '''
   const entries = [];
 
+  // ── 1. Locate the main timetable table ───────────────────────────────────
   let timetableTable = null;
   for (const t of document.querySelectorAll('table')) {
     if (/Mon|Tue|Wed|Thu|Fri/i.test(t.textContent)) {
@@ -658,7 +658,6 @@ const _kParseCurrentPageScript = '''
       break;
     }
   }
-
   if (!timetableTable) return JSON.stringify({ entries });
 
   const weekSel = document.querySelector('select');
@@ -666,6 +665,63 @@ const _kParseCurrentPageScript = '''
     ? (weekSel.options[weekSel.selectedIndex]?.text?.trim() || '')
     : '';
 
+  // ── 2. Build code → subject name map ─────────────────────────────────────
+  //
+  // Source A: hover tooltips on timetable cells.
+  // JSP portals commonly store the full subject name in the <td> title attr
+  // or a Bootstrap data-original-title / data-bs-title attribute.
+  const codeNameMap = {};
+
+  for (const cell of timetableTable.querySelectorAll('td')) {
+    const tip =
+      cell.getAttribute('title') ||
+      cell.getAttribute('data-original-title') ||
+      cell.getAttribute('data-bs-title') ||
+      cell.querySelector('[title]')?.getAttribute('title') ||
+      cell.querySelector('[data-original-title]')?.getAttribute('data-original-title') || '';
+    if (!tip || tip.length < 4) continue;
+    const codeM = cell.textContent.match(/([A-Z]{2,5}\\d{4}[A-Z]?)/);
+    if (!codeM) continue;
+    // Strip "CODE - " prefix if the tooltip contains it.
+    let tipName = tip.trim().replace(/^[A-Z]{2,5}\\d{4}[A-Z]?\\s*[-–:]\\s*/i, '').trim();
+    // The tooltip often contains full details: "NAME (Session) Lecturer (Venue)".
+    // Take only the text before the first '(' to isolate the subject name.
+    const pi = tipName.indexOf('(');
+    if (pi > 3) tipName = tipName.substring(0, pi).trim();
+    if (tipName.length > 3 && !codeNameMap[codeM[1]]) {
+      codeNameMap[codeM[1]] = tipName;
+    }
+  }
+
+  // Source B: other tables on the page (the subject legend often appears as a
+  // separate 2-column table: "Subject Code" | "Subject Name").
+  for (const t of document.querySelectorAll('table')) {
+    if (t === timetableTable) continue;
+    for (const row of t.querySelectorAll('tr')) {
+      const cells = Array.from(row.querySelectorAll('td'));
+      if (cells.length < 2) continue;
+      const code = cells[0].textContent.trim();
+      const name = cells[1].textContent.trim();
+      if (/^[A-Z]{2,5}\\d{4}[A-Z]?\$/.test(code) && name.length > 3 && !codeNameMap[code]) {
+        codeNameMap[code] = name;
+      }
+    }
+  }
+
+  // Source C: plain-text "CODE - Subject Name" or "CODE : Subject Name" lines
+  // that appear anywhere in the visible page text (common in footer legends).
+  if (Object.keys(codeNameMap).length === 0) {
+    const bodyText = (document.body.innerText || '').replace(/[ \\t]+/g, ' ');
+    const legendRe = /([A-Z]{2,5}\\d{4}[A-Z]?)\\s*[-–:]\\s*([A-Za-z][A-Za-z0-9 &,().\\/]{3,80})/g;
+    let lm;
+    while ((lm = legendRe.exec(bodyText)) !== null) {
+      const code = lm[1];
+      const name = lm[2].trim().replace(/\\s+/g, ' ');
+      if (!codeNameMap[code]) codeNameMap[code] = name;
+    }
+  }
+
+  // ── 3. Parse rows ─────────────────────────────────────────────────────────
   let currentDate = null;
 
   for (const row of timetableTable.querySelectorAll('tr')) {
@@ -698,13 +754,14 @@ const _kParseCurrentPageScript = '''
       const repMatch = raw.match(/[Rr]eplac\\w*\\s+class\\s+for\\s+(\\d{4}-\\d{2}-\\d{2})/);
 
       entries.push({
-        subjectCode:  subjectMatch[1],
-        sessionType:  subjectMatch[2],
-        venue:        mid[0] || '',
-        lecturer:     mid[1] || '',
-        date:         currentDate,
-        startTime:    timeMatch[1].trim(),
-        endTime:      timeMatch[2].trim(),
+        subjectCode:   subjectMatch[1],
+        subjectName:   codeNameMap[subjectMatch[1]] || '',
+        sessionType:   subjectMatch[2],
+        venue:         mid[0] || '',
+        lecturer:      mid[1] || '',
+        date:          currentDate,
+        startTime:     timeMatch[1].trim(),
+        endTime:       timeMatch[2].trim(),
         isReplacement: !!repMatch,
         replacesDate:  repMatch ? repMatch[1] : null,
         week:          weekLabel,

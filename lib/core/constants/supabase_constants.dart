@@ -37,6 +37,9 @@ abstract final class Tables {
   /// Universities registered in the system.
   static const String universities = 'universities';
 
+  /// Faculties belonging to a university.
+  static const String faculty = 'faculty';
+
   /// User profiles (linked to Supabase Auth).
   static const String profile = 'profile';
 

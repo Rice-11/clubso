@@ -5,13 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/router/route_names.dart';
+
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
 import '../models/club_membership_model.dart';
 import '../repositories/club_repository.dart';
-import '../../profile/repositories/profile_repository.dart';
 
 class ManageMemberSheet extends ConsumerStatefulWidget {
   const ManageMemberSheet({
@@ -45,13 +47,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
         membershipId: widget.membership.id,
         newRole: newRole,
       );
-      // Spec C5/C15: Presidents and VPs must have 2FA — enable it automatically.
-      if (newRole.isLeadership) {
-        await ProfileRepository.instance.set2FAEnabled(
-          profileId: widget.membership.profileId,
-          enabled: true,
-        );
-      }
       if (mounted) {
         AppToast.showSuccess(
           context,
@@ -81,12 +76,10 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             onPressed: () => ctx.pop(false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => ctx.pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: AppColors.white,
-            ),
+            backgroundColor: AppColors.danger,
+            inline: true,
             child: const Text('Remove'),
           ),
         ],
@@ -234,17 +227,46 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(
-            widget.membership.memberName ?? 'Member',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text(
-            'Current role: ${current.displayName}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.greyDark,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.membership.memberName ?? 'Member',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Current role: ${current.displayName}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  context.pushNamed(
+                    RouteNames.publicProfile,
+                    pathParameters: {'id': widget.membership.profileId},
+                  );
+                },
+                icon: const Icon(Icons.person_outline, size: 16),
+                label: const Text('View Profile'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brand,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+              ),
+            ],
           ),
 
           // C13: Change Role — President only
@@ -456,31 +478,24 @@ class _SuspendFormSheetState extends State<_SuspendFormSheet> {
             decoration: InputDecoration(
               hintText: 'Explain why the member is being suspended…',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _reasonController.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(
-                        context,
-                        _SuspendResult(
-                          reason: _reasonController.text.trim(),
-                          until: until,
-                        ),
+          AppFilledButton(
+            onPressed: _reasonController.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(
+                      context,
+                      _SuspendResult(
+                        reason: _reasonController.text.trim(),
+                        until: until,
                       ),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.warning,
-                foregroundColor: AppColors.black,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
-              ),
-              child: const Text('Suspend Member'),
-            ),
+                    ),
+            backgroundColor: AppColors.warning,
+            foregroundColor: AppColors.black,
+            child: const Text('Suspend Member'),
           ),
         ],
       ),
@@ -562,28 +577,20 @@ class _BanFormSheetState extends State<_BanFormSheet> {
             decoration: InputDecoration(
               hintText: 'Explain why the member is being banned…',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _reasonController.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(
-                        context,
-                        _reasonController.text.trim(),
-                      ),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
-              ),
-              child: const Text('Ban Permanently'),
-            ),
+          AppFilledButton(
+            onPressed: _reasonController.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(
+                      context,
+                      _reasonController.text.trim(),
+                    ),
+            backgroundColor: AppColors.danger,
+            child: const Text('Ban Permanently'),
           ),
         ],
       ),

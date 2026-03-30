@@ -1,6 +1,8 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show cos, pi, pow;
+import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/dev_tools_provider.dart';
@@ -45,7 +47,6 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
       vsync: this,
       duration: const Duration(milliseconds: 500),
     );
-    // Start listening after the first frame so profile is available.
     WidgetsBinding.instance.addPostFrameCallback((_) => _listenForCheckIn());
   }
 
@@ -57,9 +58,6 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
     super.dispose();
   }
 
-  /// Subscribe to realtime changes on event_registrations for this student.
-  /// When `checked_in_at` transitions from null → non-null, show a
-  /// celebratory overlay so the student knows they've been scanned.
   void _listenForCheckIn() {
     final profile = ref.read(profileProvider).profile;
     if (profile == null) return;
@@ -78,10 +76,7 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
           callback: (payload) {
             final oldCheckedIn = payload.oldRecord['checked_in_at'];
             final newCheckedIn = payload.newRecord['checked_in_at'];
-
-            // Only fire when checked_in_at goes from null to non-null.
             if (oldCheckedIn == null && newCheckedIn != null && mounted) {
-              // Try to fetch the event title for a richer message.
               final eventId = payload.newRecord['event_id'] as String?;
               _fetchEventTitleAndShowOverlay(eventId);
             }
@@ -107,7 +102,6 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
       _showCheckedInOverlay = true;
     });
     _overlayAnim.forward(from: 0);
-    // Auto-dismiss after 5 seconds.
     Future.delayed(const Duration(seconds: 5), () {
       if (mounted) {
         _overlayAnim.reverse().then((_) {
@@ -141,7 +135,14 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
       appBar: AppBar(
         backgroundColor: AppColors.black,
         foregroundColor: AppColors.white,
-        title: const Text('Digital Student ID'),
+        title: const Text(
+          'Digital Student ID',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.white,
+          ),
+        ),
         actions: [
           if (ref.watch(devToolsEnabledProvider) && profile != null)
             IconButton(
@@ -240,220 +241,463 @@ class _CheckedInOverlay extends StatelessWidget {
   }
 }
 
-class _IdCard extends StatelessWidget {
-  const _IdCard({required this.profile});
+// ─────────────────────────────────────────────────────────────────────────────
+// Coin-flip ID card
+// ─────────────────────────────────────────────────────────────────────────────
 
+class _IdCard extends StatefulWidget {
+  const _IdCard({required this.profile});
   final UserProfileModel profile;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      margin: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.brand.withValues(alpha: 0.3),
-            blurRadius: 20,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              color: AppColors.brand,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.school, color: AppColors.black, size: 24),
-                const SizedBox(width: 8),
-                Text(
-                  profile.universityName ?? 'University',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.black,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Body
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Avatar
-                CircleAvatar(
-                  radius: 44,
-                  backgroundColor: AppColors.brandLight,
-                  backgroundImage: profile.avatarUrl != null
-                      ? CachedNetworkImageProvider(profile.avatarUrl!)
-                      : null,
-                  child: profile.avatarUrl == null
-                      ? Text(
-                          profile.fullName.isNotEmpty
-                              ? profile.fullName[0].toUpperCase()
-                              : '?',
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.white,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 16),
-
-                // Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        profile.fullName,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      if (profile.studentId.isNotEmpty)
-                        _Field(label: 'Student ID', value: profile.studentId),
-                      if (profile.faculty != null)
-                        _Field(label: 'Faculty', value: profile.faculty!),
-                      if (profile.programme != null)
-                        _Field(label: 'Programme', value: profile.programme!),
-                      if (profile.yearOfStudy != null)
-                        _Field(
-                          label: 'Year',
-                          value: 'Year ${profile.yearOfStudy}',
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // QR (or prompt if student ID not yet set)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: profile.studentId.isEmpty
-                ? _MissingStudentIdPrompt()
-                : QrImageView(
-                    data: 'clubso://student/${profile.studentId}',
-                    version: QrVersions.auto,
-                    size: 140,
-                    backgroundColor: AppColors.white,
-                  ),
-          ),
-
-          // Footer
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: const BoxDecoration(
-              color: AppColors.brandLight,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-            ),
-            child: Center(
-              child: Text(
-                'CLUBSO · Student Card',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: AppColors.brandDark,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  State<_IdCard> createState() => _IdCardState();
 }
 
-/// Shown in place of the QR when the student hasn't set their university ID.
-class _MissingStudentIdPrompt extends StatelessWidget {
+class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
+  double _rotation = 0.0;
+  // Tracks rotation at the moment a drag gesture begins.
+  double _dragStartRotation = 0.0;
+  // Accumulated horizontal drag pixels for the current gesture.
+  double _cumulativeDragDx = 0.0;
+
+  late final AnimationController _snapCtrl;
+  Animation<double>? _snapAnim;
+
+  static const double _kFlickThreshold = 400;
+
+  // Power-law exponent: f(t) = π * t^α  where t = |drag| / screenWidth
+  // Chosen so that:  f(0.5) = 105°  and  f(1.0) = 180°
+  // 0.5^α = 105/180  →  α = log(105/180) / log(0.5) ≈ 0.778
+  static const double _kAlpha = 0.778;
+
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 200,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.badge_outlined, color: AppColors.warning, size: 32),
-          const SizedBox(height: 8),
-          Text(
-            'University ID required',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: AppColors.greyDark,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Add your student ID number to generate your check-in QR.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.greyDark,
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.tonal(
-            onPressed: () => context.pushNamed(RouteNames.editProfile),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.warning.withValues(alpha: 0.2),
-              foregroundColor: AppColors.greyDark,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text(
-              'Add Student ID',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
+  void initState() {
+    super.initState();
+    _snapCtrl = AnimationController(vsync: this)..addListener(_onSnapTick);
   }
-}
 
-class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.value});
+  @override
+  void dispose() {
+    _snapCtrl.dispose();
+    super.dispose();
+  }
 
-  final String label;
-  final String value;
+  void _onSnapTick() {
+    final anim = _snapAnim;
+    if (anim != null) setState(() => _rotation = anim.value);
+  }
+
+  void _onDragStart(DragStartDetails d) {
+    _snapCtrl.stop();
+    _dragStartRotation = _rotation;
+    _cumulativeDragDx = 0.0;
+  }
+
+  void _onDragUpdate(DragUpdateDetails d) {
+    _cumulativeDragDx += d.delta.dx;
+    final screenWidth = MediaQuery.of(context).size.width;
+    // Normalised drag: 0 → 0°, 0.5 → 105°, 1.0 → 180°, >1.0 → capped at 180°
+    final double t = _cumulativeDragDx.abs() / screenWidth;
+    final double angle = (pi * pow(t, _kAlpha)).clamp(0.0, pi);
+    // Right drag (dx > 0) decreases rotation; left drag increases it.
+    final double sign = _cumulativeDragDx > 0 ? -1.0 : 1.0;
+    setState(() => _rotation = _dragStartRotation + sign * angle);
+  }
+
+  void _onDragEnd(DragEndDetails d) {
+    final pxVel = -d.velocity.pixelsPerSecond.dx;
+    final halfTurns = _rotation / pi;
+
+    final double target;
+    if (pxVel.abs() > _kFlickThreshold) {
+      target = pxVel > 0
+          ? (halfTurns.floor() + 1) * pi
+          : (halfTurns.ceil() - 1) * pi;
+    } else {
+      target = halfTurns.round() * pi;
+    }
+
+    final dist = (target - _rotation).abs();
+    _snapCtrl.duration = Duration(
+      milliseconds: (dist / pi * 300 + 150).clamp(150, 650).toInt(),
+    );
+    _snapAnim = Tween<double>(begin: _rotation, end: target).animate(
+      CurvedAnimation(parent: _snapCtrl, curve: Curves.decelerate),
+    );
+    _snapCtrl.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final hasQr = widget.profile.studentId.isNotEmpty;
+    final showBack = cos(_rotation) < 0;
+
+    Widget face = showBack
+        ? Transform(
+            transform: Matrix4.identity()..rotateY(pi),
+            alignment: Alignment.center,
+            child: _CardBack(profile: widget.profile),
+          )
+        : _CardFront(profile: widget.profile, hasQr: hasQr);
+
     return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: RichText(
-        text: TextSpan(
-          style: const TextStyle(color: AppColors.greyDark, fontSize: 11),
+      // Generous horizontal margin so the 3D perspective doesn't clip edges.
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+      child: GestureDetector(
+        onHorizontalDragStart: hasQr ? _onDragStart : null,
+        onHorizontalDragUpdate: hasQr ? _onDragUpdate : null,
+        onHorizontalDragEnd: hasQr ? _onDragEnd : null,
+        child: Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.001)
+            ..rotateY(_rotation),
+          child: AspectRatio(
+            // Portrait card — same proportions as the reference design.
+            aspectRatio: 0.72,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.5),
+                    blurRadius: 40,
+                    offset: const Offset(0, 18),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: face,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Front face ──────────────────────────────────────────────────────────────
+
+class _CardFront extends StatelessWidget {
+  const _CardFront({required this.profile, required this.hasQr});
+
+  final UserProfileModel profile;
+  final bool hasQr;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // White background
+        const ColoredBox(color: Colors.white),
+
+        // Centre content: avatar → name → programme → year
+        Positioned(
+          top: 0,
+          left: 16,
+          right: 16,
+          bottom: 76,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // University name
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.school_rounded,
+                    color: AppColors.brand,
+                    size: 13,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      profile.universityName ?? 'University',
+                      style: const TextStyle(
+                        color: AppColors.greyDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.2,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Avatar
+              CircleAvatar(
+                radius: 54,
+                backgroundColor: AppColors.brandLight,
+                backgroundImage: profile.avatarUrl != null
+                    ? CachedNetworkImageProvider(profile.avatarUrl!)
+                    : null,
+                child: profile.avatarUrl == null
+                    ? Text(
+                        profile.fullName.isNotEmpty
+                            ? profile.fullName[0].toUpperCase()
+                            : '?',
+                        style: const TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 18),
+
+              // Student name
+              Text(
+                profile.fullName,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.black,
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 5),
+
+              // Programme
+              if (profile.programme != null)
+                Text(
+                  profile.programme!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.greyDark,
+                    fontSize: 12,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+
+              // Year
+              if (profile.yearOfStudy != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Year ${profile.yearOfStudy}',
+                  style: const TextStyle(
+                    color: AppColors.grey,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        // Bottom info bar
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: _FrontGlassBar(profile: profile, hasQr: hasQr),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Front glass bar ─────────────────────────────────────────────────────────
+
+class _FrontGlassBar extends StatelessWidget {
+  const _FrontGlassBar({required this.profile, required this.hasQr});
+
+  final UserProfileModel profile;
+  final bool hasQr;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: Color(0x14000000), width: 1),
+        ),
+      ),
+      child: Row(
+        children: [
+          // Small avatar
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: AppColors.brandLight,
+            backgroundImage: profile.avatarUrl != null
+                ? CachedNetworkImageProvider(profile.avatarUrl!)
+                : null,
+            child: profile.avatarUrl == null
+                ? Text(
+                    profile.fullName.isNotEmpty
+                        ? profile.fullName[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(width: 10),
+
+          // Student ID + faculty
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  profile.studentId.isNotEmpty
+                      ? profile.studentId
+                      : 'No student ID',
+                  style: const TextStyle(
+                    color: AppColors.black,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                if (profile.faculty != null)
+                  Text(
+                    profile.faculty!,
+                    style: const TextStyle(
+                      color: AppColors.greyDark,
+                      fontSize: 11,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // Action pill
+          if (hasQr) const _SwipePill() else const _AddIdPill(),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Swipe pill (animated, front face) ───────────────────────────────────────
+
+class _SwipePill extends StatefulWidget {
+  const _SwipePill();
+
+  @override
+  State<_SwipePill> createState() => _SwipePillState();
+}
+
+class _SwipePillState extends State<_SwipePill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _slide;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    )..repeat(reverse: true);
+    _slide = Tween<double>(begin: -4, end: 4).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+    _opacity = Tween<double>(begin: 0.6, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) => Opacity(
+        opacity: _opacity.value,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: AppColors.black.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: AppColors.black.withValues(alpha: 0.12),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Transform.translate(
+                offset: Offset(_slide.value, 0),
+                child: const Icon(
+                  Icons.swipe_rounded,
+                  size: 14,
+                  color: AppColors.black,
+                ),
+              ),
+              const SizedBox(width: 5),
+              const Text(
+                'Flip for QR',
+                style: TextStyle(
+                  color: AppColors.black,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Add-ID pill (shown when no student ID) ───────────────────────────────────
+
+class _AddIdPill extends StatelessWidget {
+  const _AddIdPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => context.pushNamed(RouteNames.editProfile),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: AppColors.warning.withValues(alpha: 0.25),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: AppColors.warning.withValues(alpha: 0.55),
+            width: 1,
+          ),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            TextSpan(text: '$label: '),
-            TextSpan(
-              text: value,
-              style: const TextStyle(
-                color: AppColors.black,
+            Icon(Icons.add_rounded, size: 13, color: Colors.white),
+            SizedBox(width: 4),
+            Text(
+              'Add ID',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -463,6 +707,206 @@ class _Field extends StatelessWidget {
     );
   }
 }
+
+// ─── Back face ───────────────────────────────────────────────────────────────
+
+class _CardBack extends StatelessWidget {
+  const _CardBack({required this.profile});
+
+  final UserProfileModel profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Deep brand-tinted dark gradient background
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF2A4D3E),
+                Color(0xFF1A3330),
+                Color(0xFF0D1C18),
+              ],
+              stops: [0.0, 0.5, 1.0],
+            ),
+          ),
+        ),
+
+        // Radial brand glow — top-right corner accent
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0.8, -0.8),
+                radius: 1.1,
+                colors: [
+                  AppColors.brand.withValues(alpha: 0.28),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        // Top label
+        Positioned(
+          top: 24,
+          left: 20,
+          right: 20,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.qr_code_2_rounded,
+                color: Colors.white60,
+                size: 14,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                profile.universityName ?? 'Scan to Check In',
+                style: const TextStyle(
+                  color: Colors.white60,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // QR code on a white card — centred
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: QrImageView(
+              data: 'clubso://student/${profile.studentId}',
+              version: QrVersions.auto,
+              size: 158,
+              backgroundColor: Colors.white,
+            ),
+          ),
+        ),
+
+        // Bottom frosted glass bar
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: _BackGlassBar(profile: profile),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Back glass bar ───────────────────────────────────────────────────────────
+
+class _BackGlassBar extends StatelessWidget {
+  const _BackGlassBar({required this.profile});
+
+  final UserProfileModel profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.transparent, Colors.white],
+        stops: [0.0, 0.42],
+      ).createShader(bounds),
+      blendMode: BlendMode.dstIn,
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+            color: Colors.white.withValues(alpha: 0.08),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      profile.fullName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (profile.studentId.isNotEmpty)
+                      Text(
+                        profile.studentId,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.58),
+                          fontSize: 12,
+                          letterSpacing: 1.4,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Flip-back pill
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    width: 1,
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.swipe_rounded, size: 13, color: Colors.white60),
+                    SizedBox(width: 4),
+                    Text(
+                      'Flip back',
+                      style: TextStyle(
+                        color: Colors.white60,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  }
+}
+
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DEV: Send test notification sheet (debug builds only)

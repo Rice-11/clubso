@@ -123,6 +123,7 @@ class EventModel {
     this.imageUrl,
     this.categoryId,
     this.categoryName,
+    this.agenda,
     this.delayMinutes,
     this.delayReason,
     this.registrationDeadline,
@@ -169,6 +170,9 @@ class EventModel {
   final String? imageUrl;
   final String? categoryId;
   final String? categoryName;
+
+  /// Free-text agenda — newline-separated items like "0:00-0:10 - Ice Breaking".
+  final String? agenda;
 
   // Delay info
   final int? delayMinutes;
@@ -265,6 +269,7 @@ class EventModel {
       imageUrl: json['image_url'] as String?,
       categoryId: json['category_id'] as String?,
       categoryName: json['category_name'] as String?,
+      agenda: json['agenda'] as String?,
       delayMinutes: json['delay_minutes'] as int?,
       delayReason: json['delay_reason'] as String?,
       registrationDeadline: json['registration_deadline'] != null
@@ -306,6 +311,7 @@ class EventModel {
     'check_in_window_mins': checkInWindowMins,
     'image_url': imageUrl,
     'category_id': categoryId,
+    'agenda': agenda,
     'delay_minutes': delayMinutes,
     'delay_reason': delayReason,
     if (registrationDeadline != null)
@@ -338,6 +344,8 @@ class EventModel {
     String? imageUrl,
     String? categoryId,
     String? categoryName,
+    String? agenda,
+    bool clearAgenda = false,
     int? delayMinutes,
     String? delayReason,
     DateTime? registrationDeadline,
@@ -372,6 +380,7 @@ class EventModel {
       imageUrl: imageUrl ?? this.imageUrl,
       categoryId: categoryId ?? this.categoryId,
       categoryName: categoryName ?? this.categoryName,
+      agenda: clearAgenda ? null : (agenda ?? this.agenda),
       delayMinutes: delayMinutes ?? this.delayMinutes,
       delayReason: delayReason ?? this.delayReason,
       registrationDeadline: clearDeadline

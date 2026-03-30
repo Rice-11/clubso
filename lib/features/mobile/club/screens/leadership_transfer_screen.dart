@@ -7,11 +7,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../models/club_membership_model.dart';
 import '../providers/providers.dart';
 import '../repositories/club_repository.dart';
 import '../../profile/providers/profile_provider.dart';
+import '../../notification/models/notification_model.dart';
+import '../../notification/repositories/notification_repository.dart';
 import '../../../shared/auth/screens/two_factor_screen.dart';
 
 class LeadershipTransferScreen extends ConsumerStatefulWidget {
@@ -32,16 +35,28 @@ class _LeadershipTransferScreenState
   Future<void> _transfer() async {
     if (_selectedMemberId == null) return;
 
-    // Navigate to 2FA verification first
+    // Navigate to 2FA verification first — use isVerificationOnly so it pops
+    // with a bool result instead of navigating to home.
     final email = SupabaseService.currentUser?.email ?? '';
     final verified = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => TwoFactorScreen(email: email)),
+      MaterialPageRoute(
+        builder: (_) =>
+            TwoFactorScreen(email: email, isVerificationOnly: true),
+      ),
     );
     if (verified != true || !mounted) return;
 
     final profile = ref.read(profileProvider).profile;
     if (profile == null) return;
+
+    // Capture the selected member name before async gap.
+    final members = ref.read(clubMembersProvider(widget.clubId)).asData?.value;
+    final newLeader = members?.firstWhere(
+      (m) => m.profileId == _selectedMemberId,
+      orElse: () => members.first,
+    );
+    final newLeaderName = newLeader?.memberName ?? 'the selected member';
 
     setState(() => _isLoading = true);
     try {
@@ -50,12 +65,25 @@ class _LeadershipTransferScreenState
         fromProfileId: profile.profileId,
         toProfileId: _selectedMemberId!,
       );
-      if (mounted) {
-        AppToast.showSuccess(
-          context,
-          'Leadership transfer initiated successfully',
+
+      // Notify the incoming leader.
+      try {
+        await NotificationRepository.instance.sendNotification(
+          recipientProfileId: _selectedMemberId!,
+          type: NotificationType.leadershipTransferRequested,
+          title: 'Leadership Transfer Request',
+          body:
+              '${profile.fullName} has nominated you as the new club president. Please check your club dashboard to accept.',
+          referenceId: widget.clubId,
+          referenceType: 'club',
         );
-        context.pop();
+      } catch (_) {
+        // Notification failure is non-fatal.
+      }
+
+      if (mounted) {
+        await _showSuccessDialog(newLeaderName);
+        if (mounted) context.pop();
       }
     } catch (e) {
       if (mounted) {
@@ -63,6 +91,40 @@ class _LeadershipTransferScreenState
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  Future<void> _showSuccessDialog(String newLeaderName) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        icon: const Icon(
+          Icons.check_circle_outline,
+          color: AppColors.success,
+          size: 48,
+        ),
+        title: const Text(
+          'Transfer Initiated',
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          'A leadership transfer request has been sent to $newLeaderName. '
+          'They will be notified and must accept before the transfer is complete.',
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          AppFilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            inline: true,
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -188,32 +250,11 @@ class _LeadershipTransferScreenState
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _selectedMemberId == null || _isLoading
-                    ? null
-                    : _transfer,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  disabledBackgroundColor: AppColors.grey,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        'Transfer Leadership',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-              ),
+            child: AppFilledButton(
+              onPressed: _selectedMemberId == null || _isLoading
+                  ? null
+                  : _transfer,
+              child: const Text('Transfer Leadership'),
             ),
           ),
         ],

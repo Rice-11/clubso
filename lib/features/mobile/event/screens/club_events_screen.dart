@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_filled_button.dart';
 import '../../club/providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../models/event_model.dart';
@@ -105,7 +106,8 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              Icons.history,
+              Icons.history_rounded,
+              size: 20,
               color: _pastEventsMode ? AppColors.brand : null,
             ),
             tooltip: _pastEventsMode ? 'Back to Active' : 'Past Events',
@@ -118,23 +120,19 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
+                child: AppFilledButton(
                   onPressed: () => context.pushNamed(
                     RouteNames.createEvent,
                     queryParameters: {'clubId': widget.clubId},
                   ),
-                  icon: const Icon(Icons.add),
-                  label: const Text(
-                    'Create Event',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
-                    minimumSize: const Size(double.infinity, 52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                    ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add),
+                      SizedBox(width: 8),
+                      Text('Create Event'),
+                    ],
                   ),
                 ),
               ),
@@ -150,23 +148,31 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                 Expanded(
                   child: TextField(
                     onChanged: (v) => setState(() => _searchQuery = v),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       hintText: 'Search',
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search,
                         size: 20,
-                        color: AppColors.greyDark,
+                        color: AppColors.black,
                       ),
                       filled: true,
-                      fillColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withValues(alpha: 0.5),
+                      fillColor: Color(0xFFF2F3F5),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
                     ),
                   ),
                 ),
@@ -180,11 +186,8 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                     decoration: BoxDecoration(
                       color: _typeFilter != null
                           ? AppColors.brandLight
-                          : Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest
-                                .withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(12),
+                          : const Color(0xFFF2F3F5),
+                      shape: BoxShape.circle,
                       border: _typeFilter != null
                           ? Border.all(color: AppColors.brand)
                           : null,

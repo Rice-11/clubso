@@ -116,6 +116,10 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create Post'),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         actions: [
           TextButton(
             onPressed: state.isLoading ? null : _submit,
@@ -128,8 +132,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 : Text(
                     'Post',
                     style: TextStyle(
-                      color: AppColors.brand,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: state.isLoading
+                          ? AppColors.grey
+                          : AppColors.brand,
                     ),
                   ),
           ),
@@ -181,7 +188,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     ? 'Ask your question...'
                     : 'What would you like to share?',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -224,10 +231,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                   label: const Text('Add Image'),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: const StadiumBorder(),
                   ),
                 ),
             ],
@@ -384,10 +389,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               _galleryImages.isEmpty ? 'Add Photos' : 'Add More Photos',
             ),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              minimumSize: const Size(double.infinity, 52),
+              shape: const StadiumBorder(),
             ),
           ),
       ],
@@ -413,11 +416,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     decoration: InputDecoration(
                       hintText: 'Option ${i + 1}',
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
+                        horizontal: 20,
+                        vertical: 15,
                       ),
                     ),
                   ),

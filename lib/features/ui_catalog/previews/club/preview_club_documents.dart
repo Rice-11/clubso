@@ -2,83 +2,151 @@
 library;
 
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/theme.dart';
 
-class PreviewClubDocuments extends StatelessWidget {
+// ── Mock data ─────────────────────────────────────────────────────────────────
+
+typedef _DocData = ({String id, String name, String date, String type});
+
+const _kDocs = <_DocData>[
+  (
+    id: 'doc-001',
+    name: 'CS Society Constitution 2024.pdf',
+    date: '1 Jan 2024',
+    type: 'constitution',
+  ),
+  (
+    id: 'doc-002',
+    name: 'Annual Report 2023.pdf',
+    date: '15 Dec 2023',
+    type: 'report',
+  ),
+  (
+    id: 'doc-003',
+    name: 'Event Proposal — Hackathon 2024.docx',
+    date: '10 Feb 2024',
+    type: 'general',
+  ),
+  (
+    id: 'doc-004',
+    name: 'Budget Plan Q1 2024.pdf',
+    date: '5 Jan 2024',
+    type: 'general',
+  ),
+];
+
+class PreviewClubDocuments extends StatefulWidget {
   const PreviewClubDocuments({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Preview: Club Documents')),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {},
-        backgroundColor: AppColors.brand,
-        child: const Icon(Icons.upload_file, color: AppColors.black),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: const [
-          _DocTile(
-            name: 'Constitution.pdf',
-            size: '1.2 MB',
-            date: '12 Jan 2024',
-            icon: Icons.picture_as_pdf,
+  State<PreviewClubDocuments> createState() => _PreviewClubDocumentsState();
+}
+
+class _PreviewClubDocumentsState extends State<PreviewClubDocuments> {
+  void _showDeleteDialog(String docName) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Document'),
+        content: const Text('This cannot be undone. Continue?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
           ),
-          _DocTile(
-            name: 'Meeting Minutes — Feb 2024.docx',
-            size: '340 KB',
-            date: '28 Feb 2024',
-            icon: Icons.description,
-          ),
-          _DocTile(
-            name: 'Budget Proposal 2024.xlsx',
-            size: '480 KB',
-            date: '5 Mar 2024',
-            icon: Icons.table_chart,
-          ),
-          _DocTile(
-            name: 'Event Photos.zip',
-            size: '15.3 MB',
-            date: '10 Mar 2024',
-            icon: Icons.folder_zip,
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
   }
-}
-
-class _DocTile extends StatelessWidget {
-  const _DocTile({
-    required this.name,
-    required this.size,
-    required this.date,
-    required this.icon,
-  });
-  final String name, size, date;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: AppColors.brandLight,
-        child: Icon(icon, color: AppColors.brandDark, size: 20),
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Documents'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.upload_file_outlined),
+            onPressed: () {},
+          ),
+        ],
       ),
-      title: Text(
-        name,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      subtitle: Text(
-        '$size · $date',
-        style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
-      ),
-      trailing: IconButton(
-        icon: const Icon(Icons.download, size: 20, color: AppColors.greyDark),
-        onPressed: () {},
+      body: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _kDocs.length,
+        itemBuilder: (_, i) {
+          final doc = _kDocs[i];
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ListTile(
+              onTap: () {},
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.brandLight,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.description_outlined,
+                  color: AppColors.brandDark,
+                  size: 20,
+                ),
+              ),
+              title: Text(
+                doc.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                doc.date,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(
+                      Icons.open_in_new,
+                      size: 20,
+                      color: AppColors.brand,
+                    ),
+                    tooltip: 'Open document',
+                    onPressed: () {},
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: AppColors.danger,
+                    ),
+                    tooltip: 'Delete',
+                    onPressed: () => _showDeleteDialog(doc.name),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

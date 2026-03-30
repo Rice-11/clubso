@@ -124,7 +124,7 @@ class PollOption {
 class PostModel {
   const PostModel({
     required this.id,
-    required this.clubId,
+    this.clubId,
     required this.postedById,
     required this.postType,
     required this.caption,
@@ -147,7 +147,9 @@ class PostModel {
   });
 
   final String id;
-  final String clubId;
+
+  /// Null for university-wide announcements posted by admins (club_id IS NULL).
+  final String? clubId;
   final String postedById;
   final PostType postType;
   final String caption;
@@ -174,6 +176,9 @@ class PostModel {
   final String? posterAvatarUrl;
 
   bool get isVisible => moderationStatus.isVisible;
+
+  /// True for admin-posted university-wide announcements (no club scope).
+  bool get isUniversityAnnouncement => clubId == null || clubId!.isEmpty;
 
   factory PostModel.fromJson(Map<String, dynamic> json) {
     final club = json['club'] as Map<String, dynamic>?;
@@ -208,7 +213,7 @@ class PostModel {
 
     return PostModel(
       id: json['id'] as String,
-      clubId: json['club_id'] as String,
+      clubId: json['club_id'] as String?,
       // DB column is posts_by_id (not posted_by_id)
       postedById:
           json['posts_by_id'] as String? ??
@@ -231,7 +236,9 @@ class PostModel {
       moderationStatus: ModerationStatus.fromString(
         json['moderation_status'] as String? ?? 'approved',
       ),
-      isPinned: json['is_pinned'] as bool? ?? false,
+      // is_sticky is set by admin announcements; is_pinned by club posts.
+      isPinned: (json['is_pinned'] as bool? ?? false) ||
+          (json['is_sticky'] as bool? ?? false),
       pinnedUntil: null, // not in DB
       likeCount: json['like_count'] as int? ?? 0,
       commentCount: _parseCommentCount(json),

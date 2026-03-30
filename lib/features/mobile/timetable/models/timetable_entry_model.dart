@@ -3,6 +3,7 @@ library;
 class TimetableEntry {
   const TimetableEntry({
     required this.subjectCode,
+    this.subjectName = '',
     required this.sessionType,
     required this.venue,
     required this.lecturer,
@@ -15,6 +16,7 @@ class TimetableEntry {
   });
 
   final String subjectCode;
+  final String subjectName; // Full name, e.g. "Mobile Software Engineering"
   final String sessionType; // 'T', 'P', 'L', 'W'
   final String venue;
   final String lecturer;
@@ -24,6 +26,25 @@ class TimetableEntry {
   final bool isReplacement;
   final String? replacesDate; // date this replaces, if any
   final String week;       // 'Week 8 : 2026-03-16 – 2026-03-22'
+
+  /// Display title — full name when available, otherwise falls back to code.
+  String get displayTitle => subjectName.isNotEmpty ? subjectName : subjectCode;
+
+  /// Parses '8:00 AM' / '12:30 PM' → minutes since midnight for sorting.
+  int get startMinutes {
+    try {
+      final parts = startTime.trim().split(' ');
+      final timeParts = parts[0].split(':');
+      var hour = int.parse(timeParts[0]);
+      final minute = int.parse(timeParts[1]);
+      final isPm = parts[1].toUpperCase() == 'PM';
+      if (isPm && hour != 12) hour += 12;
+      if (!isPm && hour == 12) hour = 0;
+      return hour * 60 + minute;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   DateTime get dateTime {
     try {
@@ -50,6 +71,7 @@ class TimetableEntry {
 
   Map<String, dynamic> toJson() => {
         'subjectCode': subjectCode,
+        'subjectName': subjectName,
         'sessionType': sessionType,
         'venue': venue,
         'lecturer': lecturer,
@@ -63,6 +85,7 @@ class TimetableEntry {
 
   factory TimetableEntry.fromJson(Map<String, dynamic> json) => TimetableEntry(
         subjectCode: json['subjectCode'] as String? ?? '',
+        subjectName: json['subjectName'] as String? ?? '',
         sessionType: json['sessionType'] as String? ?? '',
         venue: json['venue'] as String? ?? '',
         lecturer: json['lecturer'] as String? ?? '',

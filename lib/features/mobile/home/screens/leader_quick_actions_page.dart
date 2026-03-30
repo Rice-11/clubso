@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
@@ -158,9 +159,17 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
   static const int _windowSize = 5;
   static const double _tan15 = 0.2679; // tan(15°)
 
+  // Velocity tracker — reset on every new gesture so fling momentum is
+  // always measured against the current gesture only.
+  late VelocityTracker _velocityTracker;
+
+  // Minimum leftward velocity (px/s) to trigger swipe-left navigation.
+  static const double _kSwipeNavigateVelocity = 400.0;
+
   @override
   void initState() {
     super.initState();
+    _velocityTracker = VelocityTracker.withKind(PointerDeviceKind.touch);
     _wheelController = FixedExtentScrollController(initialItem: _initialIndex);
     _arrowController = AnimationController(
       vsync: this,
@@ -190,14 +199,33 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     return sumDy > sumDx * _tan15;
   }
 
-  void _snapWheel() {
-    final int item = (_wheelController.position.pixels / _itemExtent)
+  // Computes the snap target accounting for fling momentum.
+  // velocityDy: positive = finger moved down = scroll toward lower indices.
+  // We invert the sign because pixels and index increase together (higher
+  // item = higher scroll position), but down-finger decreases pixels.
+  int _snapTarget(double velocityDy) {
+    final int nearest = (_wheelController.position.pixels / _itemExtent)
         .round()
         .clamp(0, _actions.length - 1);
+    // Only apply fling offset for deliberate throws (≥ 600 px/s).
+    // Below that threshold the user is hovering or dragging slowly — snap
+    // to nearest rather than overshooting into an unexpected slot.
+    if (velocityDy.abs() < 600) return nearest;
+    final int fling = (-velocityDy / _itemExtent * 0.20).round().clamp(-3, 3);
+    return (nearest + fling).clamp(0, _actions.length - 1);
+  }
+
+  void _snapWheel({double velocityDy = 0}) {
+    final int target = _snapTarget(velocityDy);
+    final int distance = (target - _selectedIndex).abs().clamp(1, 4);
     _wheelController.animateToItem(
-      item,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
+      target,
+      // Duration scales with distance so a 1-step click is crisp (220 ms)
+      // and a 4-step fling still decelerates naturally (340 ms).
+      duration: Duration(milliseconds: 180 + distance * 40),
+      // easeOutQuart decelerates more sharply than easeOutCubic — the drum
+      // stops with a decisive "clunk" instead of a smooth coast.
+      curve: Curves.easeOutQuart,
     );
   }
 
@@ -206,37 +234,44 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     _listenerScrolling = false;
     _verticalStartDispatched = false;
     _recentDeltas.clear();
+    _velocityTracker = VelocityTracker.withKind(PointerDeviceKind.touch);
   }
 
   void _navigateTo(int index) {
     final action = _actions[index];
     final clubId = widget.clubId;
+    const extra = kSwipeFromLeft;
 
     switch (action.route) {
       case 'createEvent':
         context.pushNamed(
           RouteNames.createEvent,
           queryParameters: {'clubId': clubId},
+          extra: extra,
         );
       case 'clubEvents':
         context.pushNamed(
           RouteNames.clubEvents,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
       case 'clubMembers':
         context.pushNamed(
           RouteNames.clubMembers,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
       case 'leaderApplications':
         context.pushNamed(
           RouteNames.leaderApplications,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
       case 'clubDashboard':
         context.pushNamed(
           RouteNames.clubDashboard,
           pathParameters: {'id': clubId},
+          extra: extra,
         );
     }
   }
@@ -256,6 +291,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
             _resetListenerState();
           },
           onPointerMove: (PointerMoveEvent event) {
+            _velocityTracker.addPosition(event.timeStamp, event.position);
             _recentDeltas.add(event.delta);
             if (_recentDeltas.length > _windowSize) {
               _recentDeltas.removeAt(0);
@@ -284,12 +320,26 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
             }
           },
           onPointerUp: (_) {
-            if (_listenerScrolling) _snapWheel();
+            if (_listenerScrolling || _guardHandling) {
+              if (_listenerScrolling) {
+                _snapWheel(
+                  velocityDy:
+                      _velocityTracker.getVelocity().pixelsPerSecond.dy,
+                );
+              }
+            } else {
+              // Swipe-left shortcut: navigate to the selected item without
+              // tapping — mirrors the bouncing arrow hint on the focused item.
+              final dx = _velocityTracker.getVelocity().pixelsPerSecond.dx;
+              if (dx > _kSwipeNavigateVelocity) {
+                _navigateTo(_selectedIndex);
+              }
+            }
             widget.onVerticalScrollEnd?.call();
             _resetListenerState();
           },
           onPointerCancel: (_) {
-            if (_listenerScrolling) _snapWheel();
+            if (_listenerScrolling) _snapWheel(); // no fling on cancel
             widget.onVerticalScrollEnd?.call();
             _resetListenerState();
           },
@@ -303,6 +353,12 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
                   instance
                     ..onUpdate = (DragUpdateDetails details) {
                       _guardHandling = true;
+                      if (details.sourceTimeStamp != null) {
+                        _velocityTracker.addPosition(
+                          details.sourceTimeStamp!,
+                          details.globalPosition,
+                        );
+                      }
                       final double pos =
                           (_wheelController.position.pixels - details.delta.dy)
                               .clamp(
@@ -312,7 +368,12 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
                       _wheelController.jumpTo(pos);
                     }
                     ..onEnd = (DragEndDetails _) {
-                      _snapWheel();
+                      _snapWheel(
+                        velocityDy: _velocityTracker
+                            .getVelocity()
+                            .pixelsPerSecond
+                            .dy,
+                      );
                     };
                 },
               ),
@@ -320,10 +381,21 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
             child: ListWheelScrollView.useDelegate(
               controller: _wheelController,
               itemExtent: _itemExtent,
+              // Tight cylinder: same as CupertinoPicker (1.07) but slightly
+              // thicker for the label lengths here. Items at ±1 step are
+              // visibly angled away — analogue drum, not a flat list.
               perspective: 0.001,
               diameterRatio: 10.0,
-              physics: const FixedExtentScrollPhysics(),
-              onSelectedItemChanged: (i) => setState(() => _selectedIndex = i),
+              // NeverScrollableScrollPhysics prevents the wheel's own
+              // FixedExtentScrollPhysics from firing createBallisticSimulation
+              // on every jumpTo call (jumpTo always ends with goBallistic(0)),
+              // which was the root cause of the "forces you up or down" feel.
+              // animateToItem works independently of physics and is unaffected.
+              physics: const NeverScrollableScrollPhysics(),
+              onSelectedItemChanged: (i) {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedIndex = i);
+              },
               childDelegate: ListWheelChildBuilderDelegate(
                 childCount: _actions.length,
                 builder: (context, index) => _buildItem(index),
@@ -335,80 +407,166 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     );
   }
 
+  // ── Continuous style interpolation ───────────────────────────────────────
+  //
+  // Each helper takes `d` — the absolute fractional distance of an item from
+  // the wheel's current centre (e.g. d=0.5 = halfway between two items).
+  // All properties interpolate linearly across three distance bands:
+  //   [0 → 1]  selected  → adjacent
+  //   [1 → 2]  adjacent  → far
+  //   [2 → 3]  far       → very far
+  // This makes the size / weight / colour transition continuous and follows
+  // the finger in real time rather than snapping on each integer index step.
+
+  static double _lerp(double a, double b, double t) =>
+      a + (b - a) * t.clamp(0.0, 1.0);
+
+  static double _fontSize(double d) {
+    if (d <= 1.0) return _lerp(32.0, 24.0, d);
+    if (d <= 2.0) return _lerp(24.0, 18.0, d - 1.0);
+    if (d <= 3.0) return _lerp(18.0, 14.0, d - 2.0);
+    return 14.0;
+  }
+
+  // Weight is tied to the integer selected index (not continuous absDist) so
+  // it never jumps mid-drag. The AnimatedDefaultTextStyle in _buildItem
+  // animates the change over ~160 ms whenever _selectedIndex updates.
+  static FontWeight _fontWeightForDist(int dist) => switch (dist) {
+    0 => FontWeight.w600,
+    1 => FontWeight.w500,
+    2 => FontWeight.w400,
+    _ => FontWeight.w300,
+  };
+
+  static double _itemOpacity(double d) {
+    // Steeper falloff emphasises the single active slot — adjacent items
+    // already read as "out of focus" at d=1, distant ones nearly invisible.
+    if (d <= 1.0) return _lerp(1.0, 0.45, d);
+    if (d <= 2.0) return _lerp(0.45, 0.25, d - 1.0);
+    if (d <= 3.0) return _lerp(0.25, 0.12, d - 2.0);
+    return 0.12;
+  }
+
+  static Color _itemColor(double d) {
+    final double op = _itemOpacity(d);
+    if (d <= 1.0) return AppColors.black.withValues(alpha: op);
+    // Blend base colour from black → greyDark beyond distance 1
+    final Color base = Color.lerp(
+      AppColors.black,
+      AppColors.greyDark,
+      (d - 1.0).clamp(0.0, 1.0),
+    )!;
+    return base.withValues(alpha: op);
+  }
+
   Widget _buildItem(int index) {
-    final isSelected = index == _selectedIndex;
-    final distance = (index - _selectedIndex).abs();
+    // AnimatedBuilder listens to the scroll controller so this item rebuilds
+    // on every scroll frame, giving a perfectly continuous style transition
+    // instead of a discrete snap when _selectedIndex changes.
+    return AnimatedBuilder(
+      animation: _wheelController,
+      builder: (context, _) {
+        // Fractional distance of this item from the current wheel centre.
+        // e.g. halfway between items 2 and 3 (pixels=180, itemExtent=72):
+        // item 2 → absDist = 0.5, item 0 → absDist = 2.5.
+        final double absDist = (_wheelController.hasClients &&
+                _wheelController.position.hasPixels)
+            ? (_wheelController.position.pixels / _itemExtent - index).abs()
+            : (index - _initialIndex).abs().toDouble();
 
-    // Progressive sizing: selected → adjacent → far
-    final fontSize = switch (distance) {
-      0 => 32.0,
-      1 => 24.0,
-      2 => 18.0,
-      _ => 14.0,
-    };
-    final fontWeight = switch (distance) {
-      0 => FontWeight.w700,
-      1 => FontWeight.w500,
-      2 => FontWeight.w300,
-      _ => FontWeight.w200,
-    };
-    final color = switch (distance) {
-      0 => AppColors.black,
-      1 => AppColors.black.withValues(alpha: 0.7),
-      2 => AppColors.greyDark.withValues(alpha: 0.6),
-      _ => AppColors.greyDark.withValues(alpha: 0.35),
-    };
+        // Scale factor from a fixed 32px base — avoids changing fontSize per
+        // frame. Transform.scale is compositor-only (no TextPainter.layout()).
+        final double scale = _fontSize(absDist) / 32.0;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        if (isSelected) {
-          _navigateTo(index);
-        } else {
-          _wheelController.animateToItem(
-            index,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-          );
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Text(
-                _actions[index].label,
-                style: TextStyle(
-                  fontFamily: 'Pretendard',
-                  fontSize: fontSize,
-                  fontWeight: fontWeight,
-                  color: color,
-                  height: 1.2,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (isSelected) ...[
-              const SizedBox(width: 10),
-              AnimatedBuilder(
-                animation: _arrowAnim,
-                builder: (_, _) => Transform.translate(
-                  offset: Offset(-_arrowAnim.value, 0),
-                  child: Icon(
-                    Icons.arrow_left_rounded,
-                    color: AppColors.greyDark.withValues(alpha: 0.5),
-                    size: 28,
+        // Integer distance — weight only changes at item-boundary crossings,
+        // never mid-drag. AnimatedDefaultTextStyle below animates the step.
+        final FontWeight weight =
+            _fontWeightForDist((index - _selectedIndex).abs());
+
+        // Arrow belongs to exactly one item at all times — the one nearest
+        // the current scroll centre. round() always resolves ties (e.g. absDist
+        // == 0.5 for two items simultaneously) to a single index, so the
+        // arrow never appears on two items at once while hovering between them.
+        final int nearestIndex = (_wheelController.hasClients &&
+                _wheelController.position.hasPixels)
+            ? (_wheelController.position.pixels / _itemExtent)
+                .round()
+                .clamp(0, _actions.length - 1)
+            : _initialIndex;
+        final double arrowOpacity = index == nearestIndex
+            ? (1.0 - absDist).clamp(0.0, 1.0)
+            : 0.0;
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (_selectedIndex == index) {
+              _navigateTo(index);
+            } else {
+              _wheelController.animateToItem(
+                index,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+              );
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.centerLeft,
+                    // AnimatedDefaultTextStyle animates fontWeight when
+                    // _selectedIndex changes (on snap), giving a smooth
+                    // weight transition without mid-drag jumps.
+                    // Color lives on Text.style so it stays continuous
+                    // (driven by absDist every frame, not lerped).
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
+                      style: TextStyle(
+                        fontFamily: 'Pretendard',
+                        fontSize: 32.0,
+                        fontWeight: weight,
+                        height: 1.2,
+                      ),
+                      child: Text(
+                        _actions[index].label,
+                        style: TextStyle(color: _itemColor(absDist)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ],
-        ),
-      ),
+                if (arrowOpacity > 0.01)
+                  AnimatedBuilder(
+                    animation: _arrowAnim,
+                    builder: (_, _) => Transform.translate(
+                      // Bounce amplitude scales with proximity to centre so
+                      // the pulse materialises as the item slides into focus.
+                      offset: Offset(-_arrowAnim.value * arrowOpacity, 0),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 10),
+                        child: Icon(
+                          Icons.arrow_left_rounded,
+                          // Colour alpha instead of Opacity widget — no saveLayer
+                          color: AppColors.greyDark
+                              .withValues(alpha: 0.5 * arrowOpacity),
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

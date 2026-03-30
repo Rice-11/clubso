@@ -432,13 +432,13 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
           TextField(
             controller: _reasonController,
             maxLines: 3,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: 'Emergency reason (required)...',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.all(Radius.circular(14)),
               ),
               filled: true,
-              fillColor: Theme.of(context).colorScheme.surface,
+              fillColor: AppColors.white,
             ),
           ),
           const SizedBox(height: 16),
@@ -680,14 +680,14 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                             Icons.location_on_outlined,
                             size: 20,
                           ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                          border: const OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(14)),
                           ),
                           filled: true,
-                          fillColor: Theme.of(context).colorScheme.surface,
+                          fillColor: AppColors.white,
                           contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
+                            horizontal: 20,
+                            vertical: 15,
                           ),
                         ),
                         hint: const Text('Choose a venue...'),

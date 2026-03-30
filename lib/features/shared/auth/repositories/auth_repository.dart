@@ -240,6 +240,8 @@ class AuthRepository {
       );
     } on AuthException catch (e) {
       throw app_errors.AuthException(e.message, originalError: e);
+    } catch (e) {
+      throw app_errors.NetworkException.serverError(e.toString());
     }
   }
 

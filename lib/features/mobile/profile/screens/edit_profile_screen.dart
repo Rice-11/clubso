@@ -10,7 +10,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/profile_provider.dart';
-import '../repositories/profile_repository.dart';
 
 // ── Predefined options ────────────────────────────────────────────────────────
 
@@ -130,20 +129,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
     if (file == null) return;
 
-    final profile = ref.read(profileProvider).profile;
-    if (profile == null) return;
-
     setState(() => _isUploadingAvatar = true);
     try {
-      await ProfileRepository.instance.uploadAvatar(
-        profileId: profile.profileId,
-        file: File(file.path),
-      );
-      await ref.read(profileProvider.notifier).loadMyProfile();
-    } catch (e) {
-      if (mounted) AppToast.showError(context, 'Upload failed: $e');
+      final ok = await ref
+          .read(profileProvider.notifier)
+          .uploadAvatar(file: File(file.path));
+      if (!ok && mounted) {
+        AppToast.showError(context, 'Upload failed. Please try again.');
+      }
     } finally {
-      setState(() => _isUploadingAvatar = false);
+      if (mounted) setState(() => _isUploadingAvatar = false);
     }
   }
 
@@ -234,6 +229,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Edit Profile'),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         actions: [
           TextButton(
             onPressed: state.isLoading || !_isFormValid ? null : _save,
@@ -246,8 +245,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 : Text(
                     'Save',
                     style: TextStyle(
-                      color: AppColors.brand,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: _isFormValid
+                          ? AppColors.brand
+                          : AppColors.grey,
                     ),
                   ),
           ),
@@ -345,7 +347,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 prefixIcon: const Icon(Icons.alternate_email),
                 errorText: _usernameError,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 helperText:
                     'Lowercase letters, numbers, underscores · 3–20 chars',
@@ -361,7 +363,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'Phone Number',
                 prefixIcon: const Icon(Icons.phone_outlined),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -376,7 +378,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'About',
                 hintText: 'Tell others about yourself',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -390,7 +392,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'Portfolio / LinkedIn URL',
                 prefixIcon: const Icon(Icons.link_outlined),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -407,7 +409,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'Student ID Number',
                 prefixIcon: const Icon(Icons.badge_outlined),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

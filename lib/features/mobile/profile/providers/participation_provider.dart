@@ -85,10 +85,15 @@ final participationSummaryProvider =
             .count(CountOption.exact);
 
         return ParticipationSummary(
-          eventsAttended: registrations
-              .where((r) => r.eventType == 'event')
-              .length,
-          volunteerHours: volunteerCount * 2,
+          eventsAttended: registrations.length,
+          volunteerHours: registrations
+              .where((r) => r.eventType == 'volunteer')
+              .fold(0, (sum, r) {
+                final start = r.eventStartTime;
+                final end = r.eventEndTime;
+                if (start == null || end == null) return sum + 2;
+                return sum + end.difference(start).inHours;
+              }),
           clubsJoined: membershipData.count,
           badgesEarned: badges,
           registrations: registrations,

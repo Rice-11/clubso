@@ -13,9 +13,19 @@ import '../providers/auth_providers.dart';
 import '../providers/two_factor_controller.dart';
 
 class TwoFactorScreen extends ConsumerStatefulWidget {
-  const TwoFactorScreen({super.key, required this.email});
+  /// When [isVerificationOnly] is true the screen is used as an in-flow
+  /// verification step (e.g. leadership transfer) and pops with a [bool]
+  /// result instead of navigating to home.
+  const TwoFactorScreen({
+    super.key,
+    required this.email,
+    this.isVerificationOnly = false,
+  });
 
   final String email;
+
+  /// If true, pops with `true` on success instead of going to home.
+  final bool isVerificationOnly;
 
   @override
   ConsumerState<TwoFactorScreen> createState() => _TwoFactorScreenState();
@@ -51,11 +61,13 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        title: const Text('Two-Factor Auth'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go(RoutePaths.login),
+          icon: const Icon(Icons.arrow_back, size: 18),
+          onPressed: () => widget.isVerificationOnly
+              ? Navigator.of(context).pop(false)
+              : context.go(RoutePaths.login),
         ),
-        title: const Text('Two-Factor Authentication'),
       ),
       body: SafeArea(
         child: Center(
@@ -121,23 +133,26 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                       ? () async {
                           final success = await controller.verifyOtp();
                           if (success && context.mounted) {
-                            // Clear the login 2FA gate so the router allows
-                            // normal navigation again.
-                            ref
-                                .read(pendingTwoFactorEmailProvider.notifier)
-                                .set(null);
-                            context.go(RoutePaths.home);
+                            if (widget.isVerificationOnly) {
+                              // Return result to caller — do not touch router.
+                              Navigator.of(context).pop(true);
+                            } else {
+                              // Clear the login 2FA gate so the router allows
+                              // normal navigation again.
+                              ref
+                                  .read(pendingTwoFactorEmailProvider.notifier)
+                                  .set(null);
+                              context.go(RoutePaths.home);
+                            }
                           }
                         }
                       : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
+                    foregroundColor: AppColors.white,
                     disabledBackgroundColor: AppColors.grey,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    minimumSize: const Size.fromHeight(52),
+                    shape: const StadiumBorder(),
                   ),
                   child: state.isLoading
                       ? const SizedBox(
@@ -145,7 +160,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                           width: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppColors.black,
+                            color: AppColors.white,
                           ),
                         )
                       : const Text(
