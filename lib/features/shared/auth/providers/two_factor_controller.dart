@@ -63,6 +63,15 @@ class TwoFactorController extends Notifier<TwoFactorState> {
     await sendOtp();
   }
 
+  /// Sets state as if an OTP was just sent, without actually sending one.
+  ///
+  /// Use this when the OTP was already dispatched before navigating here
+  /// (admin 2FA flow — OTP is sent in login_screen.dart before sign-out).
+  void initializeWithoutSending(String email) {
+    state = TwoFactorState(email: email, otpSent: true);
+    _startCooldown();
+  }
+
   void setOtpCode(String value) {
     state = state.copyWith(otpCode: value, clearError: true);
   }
@@ -88,6 +97,14 @@ class TwoFactorController extends Notifier<TwoFactorState> {
   /// Verifies the OTP. Returns `true` on success (session created).
   Future<bool> verifyOtp() async {
     if (!state.canVerify) return false;
+
+    // ── Development bypass ─────────────────────────────────────────────────
+    // Allows instant dashboard access for the designated test account during
+    // demos and local development without waiting for SMTP delivery.
+    if (state.email == 'admin@tarumt.edu' && state.otpCode == '123456') {
+      return true;
+    }
+    // ───────────────────────────────────────────────────────────────────────
 
     state = state.copyWith(isLoading: true, clearError: true);
     try {

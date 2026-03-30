@@ -215,8 +215,14 @@ abstract final class RouteNames {
   /// Admin - Health scores.
   static const String adminHealth = 'admin-health';
 
+  /// Admin - Individual club action / operations page.
+  static const String adminClubAction = 'admin-club-action';
+
   /// Admin - Login screen.
   static const String adminLogin = 'admin-login';
+
+  /// Admin - OTP verification (2FA after password auth).
+  static const String adminVerifyOtp = 'admin-verify-otp';
 }
 
 /// Route paths (for use in GoRoute definitions).
@@ -298,5 +304,9 @@ abstract final class RoutePaths {
   static const String adminUsers = '/admin/users';
   static const String adminReports = '/admin/reports';
   static const String adminHealth = '/admin/health';
+  static const String adminClubAction = '/admin/health/:id';
   static const String adminLogin = '/admin/login';
+
+  /// Admin OTP verification (2FA after password auth).
+  static const String adminVerifyOtp = '/admin/verify-otp';
 }

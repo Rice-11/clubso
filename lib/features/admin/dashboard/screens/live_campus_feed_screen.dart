@@ -12,13 +12,13 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/admin/dashboard/providers/live_feed_provider.dart';
 import 'package:clubso/features/admin/dashboard/services/identity_reveal_service.dart';
 import 'package:clubso/features/admin/dashboard/widgets/moderator_post_card.dart';
+import 'package:clubso/features/admin/moderation/presentation/widgets/post_details_dialog.dart';
 import 'package:clubso/features/mobile/social/models/post_model.dart';
 import 'package:clubso/features/mobile/social/repositories/social_repository.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-const _kPageBg       = Color(0xFFF1F5F9);  // slate-100
-const _kHeaderBg     = Colors.white;
-const _kDivider      = Color(0xFFE2E8F0);  // slate-200
+const _kPageBg   = Color(0xFFF1F5F9);  // slate-100
+const _kHeaderBg = Colors.white;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// System-wide post moderation screen.
@@ -281,12 +281,16 @@ class _FeedList extends StatelessWidget {
       itemCount: posts.length,
       itemBuilder: (context, index) {
         final post = posts[index];
-        return ModeratorPostCard(
-          post: post,
-          isTracing: tracingIds.contains(post.id),
-          isTakingDown: takingDownIds.contains(post.id),
-          onTrace: () => onTrace(post),
-          onTakeDown: () => onTakeDown(post),
+        return InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => showPostDetailsDialog(context, post),
+          child: ModeratorPostCard(
+            post: post,
+            isTracing: tracingIds.contains(post.id),
+            isTakingDown: takingDownIds.contains(post.id),
+            onTrace: () => onTrace(post),
+            onTakeDown: () => onTakeDown(post),
+          ),
         );
       },
     );

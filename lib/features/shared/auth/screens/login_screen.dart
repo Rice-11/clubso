@@ -13,6 +13,7 @@ import 'package:clubso/core/router/route_names.dart';
 import 'package:clubso/core/services/auth_service.dart';
 import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
+import 'package:clubso/features/shared/auth/repositories/auth_repository.dart';
 
 /// Login screen for admin authentication.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -38,9 +39,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // explanatory banner after the first frame so the Scaffold is ready.
     final expired = ref.read(sessionExpiredProvider);
     if (expired) {
-      ref.read(sessionExpiredProvider.notifier).set(false);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        // Reset the flag after the tree is built to avoid mutating a provider
+        // during the build phase (which throws a Riverpod assertion error).
+        ref.read(sessionExpiredProvider.notifier).set(false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -93,12 +96,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted) return;
 
       if (guardResult.isAuthorized) {
-        // Unblock before navigating so the router can process the destination.
-        ref.read(navBlockedProvider.notifier).set(false);
-        _showSuccessSnackBar(
-          'Login successful! Welcome, ${profile.displayName}',
+        // ── Admin 2FA gate ──────────────────────────────────────
+        // Send OTP now (while the password session is still live so Supabase
+        // confirms the account exists). Then set the pending-email gate,
+        // revoke the password session, and unblock nav. The router will see
+        // pendingEmail != null and redirect to /admin/verify-otp.
+        final email = _emailController.text.trim();
+        await AuthRepository.instance.signInWithOtp(
+          email: email,
+          shouldCreateUser: false,
         );
-        if (mounted) context.go(RoutePaths.adminDashboard);
+        // Set gate BEFORE sign-out — auth stream fires on sign-out and the
+        // router must already know we are in the 2FA flow before it reacts.
+        ref.read(pendingTwoFactorEmailProvider.notifier).set(email);
+        // For the dev bypass account the password session must remain active
+        // because verifyOtp() will return immediately without creating a new
+        // Supabase session. All other accounts have their password session
+        // revoked here so that only OTP-verified sessions reach the dashboard.
+        if (email != 'admin@tarumt.edu') await _authService.signOut();
+        ref.read(navBlockedProvider.notifier).set(false);
+        // Router handles the redirect to /admin/verify-otp.
       } else {
         // Sign out first, then unblock. This ensures the router re-evaluates
         // only after the session is gone (currentUser == null), so it does not

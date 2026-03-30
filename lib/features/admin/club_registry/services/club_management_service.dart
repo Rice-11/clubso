@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../mobile/club/providers/club_registry_providers.dart';
@@ -77,6 +78,54 @@ class ClubManagementService {
       clubName: clubName,
       newStatus: 'active',
       actionLabel: 'restored',
+    );
+  }
+
+  /// Updates a club's name, category, and status.
+  ///
+  /// Guards against duplicate names (case-insensitive, excluding the club
+  /// being edited). Writes an audit trail entry on success.
+  Future<void> updateClubDetails({
+    required String clubId,
+    required String oldName,
+    required String newName,
+    required String newCategory,
+    required String newStatus,
+  }) async {
+    // Duplicate name guard — only check if the name actually changed.
+    if (newName.toLowerCase() != oldName.toLowerCase()) {
+      final existing = await SupabaseService.from(Tables.club)
+          .select('id')
+          .ilike('name', newName)
+          .neq('id', clubId)
+          .maybeSingle();
+      if (existing != null) {
+        throw Exception(
+          'A club named "$newName" already exists. Choose a different name.',
+        );
+      }
+    }
+
+    await SupabaseService.from(Tables.club).update({
+      'name': newName,
+      'category': newCategory,
+      'status': newStatus,
+    }).eq('id', clubId);
+
+    final adminProfile = ref.read(adminProfileProvider).value;
+    AuditService.instance.logAction(
+      action: 'CLUB_DETAILS_UPDATE',
+      entity: 'club',
+      description:
+          '[CLUB_DETAILS_UPDATE] Admin ${adminProfile?.id ?? 'unknown'} '
+          'updated details for club: $oldName',
+      metadata: {
+        'club_id': clubId,
+        'old_name': oldName,
+        'new_name': newName,
+        'new_category': newCategory,
+        'new_status': newStatus,
+      },
     );
   }
 }

@@ -6,9 +6,13 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../edge/health_score/health_score_result.dart';
 import '../providers/analytics_providers.dart';
+import '../providers/club_health_providers.dart';
 import '../services/report_generator.dart';
 import '../widgets/engagement_bar_chart.dart';
 import '../widgets/impact_tiles.dart';
@@ -123,14 +127,14 @@ class AnalyticsScreen extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Pie Chart
+              // Donut Chart
               Expanded(
                 child: ParticipationPieChart(
                   distribution: data.eventTypeDistribution,
                 ),
               ),
               const SizedBox(width: 20),
-              // Bar Chart
+              // Spline Line Chart
               Expanded(
                 child: EngagementBarChart(
                   monthlyAttendance: data.monthlyAttendance,
@@ -141,7 +145,7 @@ class AnalyticsScreen extends ConsumerWidget {
 
           const SizedBox(height: 20),
 
-          // ── At-Risk Clubs Section ─────────────────────
+          // ── At-Risk Clubs Summary (max 5) ─────────────
           if (data.atRiskClubs.isNotEmpty) ...[
             _buildAtRiskSection(context, data),
           ],
@@ -151,6 +155,8 @@ class AnalyticsScreen extends ConsumerWidget {
   }
 
   Widget _buildAtRiskSection(BuildContext context, AnalyticsData data) {
+    final total = data.atRiskClubs.length;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -162,6 +168,7 @@ class AnalyticsScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header with "View All" affordance
           Row(
             children: [
               Icon(
@@ -171,47 +178,40 @@ class AnalyticsScreen extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'At-Risk Clubs (${data.atRiskClubs.length})',
+                'Action Required: Inactive Clubs ($total)',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: AppColors.danger,
                 ),
               ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => context.goNamed(RouteNames.adminHealth),
+                icon: Icon(
+                  Icons.open_in_full_rounded,
+                  size: 14,
+                  color: AppColors.danger,
+                ),
+                label: Text(
+                  'View All',
+                  style: TextStyle(
+                    color: AppColors.danger,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          ...data.atRiskClubs.map(
-            (club) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  Text(
-                    '•  ${club.clubName}',
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Score: ${club.displayScore}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.danger,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          const SizedBox(height: 16),
+          // Show max 5 lowest-scoring clubs
+          const _AtRiskClubsTable(limit: 5),
         ],
       ),
     );
@@ -219,5 +219,211 @@ class AnalyticsScreen extends ConsumerWidget {
 
   void _generateReport(BuildContext context, AnalyticsData data) {
     ReportGenerator.generateAndPreview(context, data);
+  }
+}
+
+// ── At-Risk Clubs Summary Table ───────────────────────────────────────────────
+
+/// Compact at-risk clubs table for the Analytics dashboard.
+///
+/// Shows up to [limit] clubs sorted by health score ascending (worst first).
+/// Fetches enriched data (including last event date) from [atRiskClubsProvider].
+class _AtRiskClubsTable extends ConsumerWidget {
+  /// Maximum number of rows to display. Null = show all.
+  final int? limit;
+
+  const _AtRiskClubsTable({this.limit});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncData = ref.watch(atRiskClubsProvider);
+
+    return asyncData.when(
+      loading: () => const Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+      error: (err, stack) => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text('Could not load club details.'),
+      ),
+      data: (clubs) => _buildTable(context, clubs),
+    );
+  }
+
+  Widget _buildTable(BuildContext context, List<AtRiskClubData> clubs) {
+    if (clubs.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          'No at-risk clubs at this time.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
+
+    // Sort worst-first (lowest score at top)
+    final sorted = [...clubs]
+      ..sort(
+        (a, b) => a.healthResult.score.compareTo(b.healthResult.score),
+      );
+    final displayed =
+        limit != null ? sorted.take(limit!).toList() : sorted;
+    final hiddenCount = sorted.length - displayed.length;
+
+    final headerStyle = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.5,
+      color: Theme.of(
+        context,
+      ).colorScheme.onSurface.withValues(alpha: 0.45),
+    );
+
+    return Column(
+      children: [
+        // Table header
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: Text('CLUB NAME', style: headerStyle),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text('LAST ACTIVE', style: headerStyle),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text('HEALTH SCORE', style: headerStyle),
+              ),
+              const SizedBox(width: 44),
+            ],
+          ),
+        ),
+        Divider(
+          color: AppColors.danger.withValues(alpha: 0.18),
+          height: 1,
+          thickness: 1,
+        ),
+        const SizedBox(height: 4),
+        ...displayed.map((club) => _buildRow(context, club)),
+        // Footer note when rows are truncated
+        if (hiddenCount > 0) ...[
+          const SizedBox(height: 8),
+          Divider(
+            color: AppColors.danger.withValues(alpha: 0.1),
+            height: 1,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '+ $hiddenCount more club${hiddenCount == 1 ? '' : 's'} — tap "View All" for the full list.',
+            style: TextStyle(
+              fontSize: 11,
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.45),
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildRow(BuildContext context, AtRiskClubData club) {
+    final isGhost = club.healthResult.status == HealthStatus.ghost;
+    final scoreColor = isGhost ? AppColors.danger : AppColors.warning;
+    final lastActive = club.lastEventDate != null
+        ? _formatDate(club.lastEventDate!)
+        : 'No events';
+
+    return InkWell(
+      onTap: () => context.pushNamed(
+        RouteNames.adminClubAction,
+        pathParameters: {'id': club.healthResult.clubId},
+      ),
+      hoverColor: scoreColor.withValues(alpha: 0.05),
+      mouseCursor: SystemMouseCursors.click,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+        child: Row(
+          children: [
+            // Club Name
+            Expanded(
+              flex: 3,
+              child: Text(
+                club.healthResult.clubName,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            // Last Active
+            Expanded(
+              flex: 2,
+              child: Text(
+                lastActive,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+            ),
+            // Health Score badge
+            Expanded(
+              flex: 2,
+              child: Container(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scoreColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${club.healthResult.displayScore} · ${club.healthResult.status.label}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: scoreColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Static chevron hint
+            SizedBox(
+              width: 44,
+              child: Icon(
+                Icons.chevron_right_rounded,
+                color: scoreColor.withValues(alpha: 0.5),
+                size: 20,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 }

@@ -1,176 +1,302 @@
-/// Club Health Card widget for the Analytics dashboard.
+/// Club Health Card widget for the Admin Health Monitor.
 ///
-/// Displays a single club's health score with a circular gauge,
-/// status badge, trend icon, and per-pillar breakdown.
+/// Two interaction zones:
+///   • Top section (InkWell) — entire row navigates to the club action page.
+///   • Bottom action strip  — Mark Ghost / Deactivate / Restore execute inline.
+///
+/// Layout (top row, four columns):
+///   Left   — Circular score ring, colour-coded to health status
+///   Middle — Club name + status badge + last active date
+///   Right  — Explicit 40/40/20 breakdown with labelled progress bars
+///   Edge   — Static chevron hint (non-interactive)
 library;
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../edge/health_score/health_score_result.dart';
+import '../../analytics/providers/analytics_providers.dart';
+import '../../analytics/providers/club_health_providers.dart';
+import '../../club_registry/services/club_management_service.dart';
+import '../../../mobile/club/providers/club_registry_providers.dart';
 
-/// Card displaying a club's health score and breakdown.
-class ClubHealthCard extends StatelessWidget {
-  final HealthScoreResult result;
+/// Fully interactive club health card.
+///
+/// Accepts [AtRiskClubData] so it can display the last-active date alongside
+/// the three scored health pillars, and execute governance actions inline.
+class ClubHealthCard extends ConsumerStatefulWidget {
+  final AtRiskClubData club;
 
-  const ClubHealthCard({super.key, required this.result});
+  const ClubHealthCard({super.key, required this.club});
+
+  @override
+  ConsumerState<ClubHealthCard> createState() => _ClubHealthCardState();
+}
+
+class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
+  /// Which action is currently executing — null when idle.
+  String? _submittingAction;
+
+  Future<void> _handleAction(String action) async {
+    if (_submittingAction != null) return; // prevent concurrent calls
+    setState(() => _submittingAction = action);
+
+    try {
+      final service = ref.read(clubManagementServiceProvider);
+      final club = widget.club.club;
+
+      switch (action) {
+        case 'ghost':
+          await service.markAsGhost(club.id, club.name);
+        case 'inactive':
+          await service.deactivateClub(club.id, club.name);
+        case 'active':
+          await service.restoreClub(club.id, club.name);
+      }
+
+      if (mounted) {
+        // Refresh all downstream providers so the list updates.
+        ref.invalidate(atRiskClubsProvider);
+        ref.invalidate(adminClubListProvider);
+        ref.invalidate(clubHealthProvider);
+        ref.invalidate(analyticsDataProvider);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '✅ ${widget.club.club.name} updated successfully.',
+            ),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Error: $e'),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submittingAction = null);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = _colorForStatus(result.status);
+    final hr = widget.club.healthResult;
+    final statusColor = _colorForStatus(hr.status);
+    final lastActive = widget.club.lastEventDate != null
+        ? _formatDate(widget.club.lastEventDate!)
+        : 'Unknown';
+
+    final eventsWeighted = (hr.eventsScore * 0.4).round();
+    final membersWeighted = (hr.membersScore * 0.4).round();
+    final postsWeighted = (hr.postsScore * 0.2).round();
 
     return Card(
       elevation: 0,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.15),
-        ),
+        side: BorderSide(color: statusColor.withValues(alpha: 0.22)),
       ),
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            // ── Score Gauge ────────────────────────────
-            SizedBox(
-              width: 64,
-              height: 64,
-              child: CustomPaint(
-                painter: _ScoreGaugePainter(
-                  score: result.score,
-                  color: statusColor,
-                ),
-                child: Center(
-                  child: Text(
-                    '${result.displayScore}',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: statusColor,
-                    ),
-                  ),
-                ),
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ══════════════════════════════════════════════
+          // TOP SECTION — clickable, navigates to detail
+          // ══════════════════════════════════════════════
+          InkWell(
+            onTap: () => context.pushNamed(
+              RouteNames.adminClubAction,
+              pathParameters: {'id': hr.clubId},
             ),
-
-            const SizedBox(width: 16),
-
-            // ── Club Info ─────────────────────────────
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            hoverColor: statusColor.withValues(alpha: 0.05),
+            mouseCursor: SystemMouseCursors.click,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Name + Trend
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          result.clubName,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
+                  // ── Circular score ring ────────────────
+                  _ScoreRing(
+                    score: hr.score,
+                    displayScore: hr.displayScore,
+                    color: statusColor,
+                  ),
+
+                  const SizedBox(width: 16),
+
+                  // ── Club identity ──────────────────────
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hr.clubName,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
                           overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
                         ),
-                      ),
-                      _buildTrendIcon(result.trend),
-                    ],
+                        const SizedBox(height: 5),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                hr.status.label,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Last active: $lastActive',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withValues(alpha: 0.45),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
 
-                  const SizedBox(height: 6),
+                  const SizedBox(width: 14),
 
-                  // Status Badge
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      result.status.label,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  // ── 40/40/20 breakdown with bars ───────
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _HealthFactor(
+                          icon: Icons.event_rounded,
+                          label: 'Events',
+                          weighted: eventsWeighted,
+                          maxPoints: 40,
+                          color: statusColor,
+                        ),
+                        const SizedBox(height: 5),
+                        _HealthFactor(
+                          icon: Icons.people_rounded,
+                          label: 'Members',
+                          weighted: membersWeighted,
+                          maxPoints: 40,
+                          color: statusColor,
+                        ),
+                        const SizedBox(height: 5),
+                        _HealthFactor(
+                          icon: Icons.article_rounded,
+                          label: 'Posts',
+                          weighted: postsWeighted,
+                          maxPoints: 20,
+                          color: statusColor,
+                        ),
+                      ],
                     ),
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(width: 4),
 
-                  // Pillar Breakdown
-                  Row(
-                    children: [
-                      _buildPillar(
-                        'Events',
-                        result.eventsScore,
-                        Icons.event_rounded,
-                      ),
-                      const SizedBox(width: 12),
-                      _buildPillar(
-                        'Members',
-                        result.membersScore,
-                        Icons.people_outline_rounded,
-                      ),
-                      const SizedBox(width: 12),
-                      _buildPillar(
-                        'Posts',
-                        result.postsScore,
-                        Icons.article_outlined,
-                      ),
-                    ],
+                  // ── Chevron hint ───────────────────────
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.25),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
+          ),
 
-  Widget _buildTrendIcon(HealthTrend trend) {
-    switch (trend) {
-      case HealthTrend.up:
-        return Icon(
-          Icons.trending_up_rounded,
-          color: AppColors.success,
-          size: 22,
-        );
-      case HealthTrend.down:
-        return Icon(
-          Icons.trending_down_rounded,
-          color: AppColors.danger,
-          size: 22,
-        );
-      case HealthTrend.stable:
-        return Icon(
-          Icons.trending_flat_rounded,
-          color: AppColors.greyDark,
-          size: 22,
-        );
-    }
-  }
-
-  Widget _buildPillar(String label, double score, IconData icon) {
-    return Expanded(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: AppColors.greyDark),
-          const SizedBox(width: 3),
-          Text(
-            '${score.round()}',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.greyDark,
+          // ══════════════════════════════════════════════
+          // BOTTOM SECTION — inline governance actions
+          // ══════════════════════════════════════════════
+          Divider(
+            height: 1,
+            thickness: 1,
+            color:
+                statusColor.withValues(alpha: 0.12),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ActionButton(
+                    icon: Icons.visibility_off_rounded,
+                    label: 'Mark Ghost',
+                    description: 'Monitor for 30 days',
+                    color: AppColors.warning,
+                    isLoading: _submittingAction == 'ghost',
+                    disabled: _submittingAction != null,
+                    onTap: () => _handleAction('ghost'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ActionButton(
+                    icon: Icons.block_rounded,
+                    label: 'Deactivate',
+                    description: 'Suspend venue access',
+                    color: AppColors.danger,
+                    isLoading: _submittingAction == 'inactive',
+                    disabled: _submittingAction != null,
+                    onTap: () => _handleAction('inactive'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ActionButton(
+                    icon: Icons.settings_backup_restore_rounded,
+                    label: 'Restore',
+                    description: 'Reset to active',
+                    color: AppColors.success,
+                    isLoading: _submittingAction == 'active',
+                    disabled: _submittingAction != null,
+                    onTap: () => _handleAction('active'),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -178,57 +304,220 @@ class ClubHealthCard extends StatelessWidget {
     );
   }
 
-  Color _colorForStatus(HealthStatus status) {
-    switch (status) {
-      case HealthStatus.healthy:
-        return AppColors.success;
-      case HealthStatus.atRisk:
-        return AppColors.warning;
-      case HealthStatus.ghost:
-        return AppColors.danger;
-    }
+  static Color _colorForStatus(HealthStatus status) => switch (status) {
+        HealthStatus.healthy => AppColors.success,
+        HealthStatus.atRisk => AppColors.warning,
+        HealthStatus.ghost => AppColors.danger,
+      };
+
+  static String _formatDate(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 }
 
-/// Custom painter for a circular score gauge arc.
-class _ScoreGaugePainter extends CustomPainter {
+// ── Circular score ring ────────────────────────────────────────────────────────
+
+class _ScoreRing extends StatelessWidget {
   final double score;
+  final int displayScore;
   final Color color;
 
-  _ScoreGaugePainter({required this.score, required this.color});
+  const _ScoreRing({
+    required this.score,
+    required this.displayScore,
+    required this.color,
+  });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 4;
-
-    // Background track
-    final trackPaint = Paint()
-      ..color = color.withValues(alpha: 0.12)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, trackPaint);
-
-    // Score arc
-    final arcPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
-
-    final sweepAngle = (score / 100) * 2 * math.pi;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2, // Start from top
-      sweepAngle,
-      false,
-      arcPaint,
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 60,
+      height: 60,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CircularProgressIndicator(
+            value: (score / 100).clamp(0.0, 1.0),
+            strokeWidth: 5.5,
+            strokeCap: StrokeCap.round,
+            backgroundColor: color.withValues(alpha: 0.12),
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+          Text(
+            '$displayScore',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+// ── Health factor row (icon + label + bar + score/max) ────────────────────────
+
+class _HealthFactor extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final int weighted;
+  final int maxPoints;
+  final Color color;
+
+  const _HealthFactor({
+    required this.icon,
+    required this.label,
+    required this.weighted,
+    required this.maxPoints,
+    required this.color,
+  });
 
   @override
-  bool shouldRepaint(covariant _ScoreGaugePainter old) =>
-      old.score != score || old.color != color;
+  Widget build(BuildContext context) {
+    final fraction = (weighted / maxPoints).clamp(0.0, 1.0);
+
+    return Row(
+      children: [
+        Icon(icon, size: 11, color: color.withValues(alpha: 0.55)),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 46,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.5),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 4,
+              backgroundColor: color.withValues(alpha: 0.08),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                color.withValues(alpha: 0.65),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        SizedBox(
+          width: 30,
+          child: Text(
+            '$weighted/$maxPoints',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: color.withValues(alpha: 0.8),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Inline governance action button ───────────────────────────────────────────
+
+class _ActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String description;
+  final Color color;
+  final bool isLoading;
+  final bool disabled;
+  final VoidCallback onTap;
+
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.description,
+    required this.color,
+    required this.isLoading,
+    required this.disabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveOpacity = disabled && !isLoading ? 0.4 : 1.0;
+
+    return Opacity(
+      opacity: effectiveOpacity,
+      child: InkWell(
+        onTap: disabled ? null : onTap,
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: color.withValues(alpha: 0.06),
+        mouseCursor:
+            disabled ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withValues(alpha: 0.22)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  isLoading
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: color,
+                          ),
+                        )
+                      : Icon(icon, size: 16, color: color),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.45),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

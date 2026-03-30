@@ -397,7 +397,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
           asyncAtRisk.when(
             loading: () =>
                 const _SkeletonLine(width: double.infinity, height: 80),
-            error: (_, __) => Padding(
+            error: (_, _) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -583,7 +583,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
           asyncAudit.when(
             loading: () =>
                 const _SkeletonLine(width: double.infinity, height: 120),
-            error: (_, __) => Padding(
+            error: (_, _) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -762,7 +762,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
 class _KpiCard extends StatelessWidget {
   final AsyncValue<int> asyncValue;
   final String title;
-  final String? subtitle;
   final IconData icon;
   final Color accentColor;
   final VoidCallback? onTap;
@@ -773,7 +772,6 @@ class _KpiCard extends StatelessWidget {
     required this.title,
     required this.icon,
     required this.accentColor,
-    this.subtitle,
     this.onTap,
     this.onRetry,
   });
@@ -854,19 +852,6 @@ class _KpiCard extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-
-              // Subtitle
-              if (subtitle != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle!,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: accentColor,
-                  ),
-                ),
-              ],
             ],
           ),
         ),

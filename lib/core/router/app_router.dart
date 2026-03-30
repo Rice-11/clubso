@@ -90,7 +90,10 @@ import 'package:clubso/features/mobile/timetable/screens/screens.dart';
 import 'package:clubso/features/ui_catalog/ui_catalog_screen.dart';
 
 // Admin
+import 'package:clubso/features/admin/analytics/screens/club_health_screen.dart';
+import 'package:clubso/features/admin/analytics/screens/admin_club_action_screen.dart';
 import 'package:clubso/features/shared/auth/screens/login_screen.dart';
+import 'package:clubso/features/shared/auth/screens/admin_otp_screen.dart';
 import 'package:clubso/features/shared/splash/app_splash_screen.dart';
 
 // ============================================================
@@ -206,13 +209,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         // authenticated user (including non-admins) straight to the dashboard.
         if (ref.read(navBlockedProvider)) return null;
 
+        // Admin 2FA gate — password auth succeeded, OTP not yet verified.
+        // pendingEmail is set before the password session is revoked, so the
+        // router always sees it on the auth-stream event that follows sign-out.
+        final pendingEmail = ref.read(pendingTwoFactorEmailProvider);
+        final isAdminOtpPath = path == RoutePaths.adminVerifyOtp;
+        if (pendingEmail != null) {
+          return isAdminOtpPath ? null : RoutePaths.adminVerifyOtp;
+        }
+
         final isLoggedIn = SupabaseService.isInitialized &&
             SupabaseService.currentUser != null;
         final isLoginPath =
             path == RoutePaths.login || path == RoutePaths.adminLogin;
 
-        // Unauthenticated → admin login page
-        if (!isLoggedIn && !isLoginPath && !isMaintenancePath) {
+        // Unauthenticated → admin login page (adminVerifyOtp handled above)
+        if (!isLoggedIn && !isLoginPath && !isAdminOtpPath && !isMaintenancePath) {
           return RoutePaths.adminLogin;
         }
         // Authenticated on non-admin route → dashboard
@@ -725,6 +737,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const LoginScreen(),
       ),
 
+      // Admin OTP — 2FA screen presented after successful password auth.
+      // Top-level so it is accessible while isLoggedIn=false (password session
+      // has been revoked; OTP verification creates a new session).
+      GoRoute(
+        path: RoutePaths.adminVerifyOtp,
+        name: RouteNames.adminVerifyOtp,
+        builder: (context, state) {
+          final email = ref.read(pendingTwoFactorEmailProvider) ?? '';
+          return AdminOtpScreen(email: email);
+        },
+      ),
+
       GoRoute(
         path: RoutePaths.adminDashboard,
         name: RouteNames.adminDashboard,
@@ -767,6 +791,21 @@ final routerProvider = Provider<GoRouter>((ref) {
             name: RouteNames.adminUsers,
             builder: (context, state) =>
                 const _PlaceholderScreen(title: 'Admin: Users'),
+          ),
+          GoRoute(
+            path: 'health',
+            name: RouteNames.adminHealth,
+            builder: (context, state) => const ClubHealthScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                name: RouteNames.adminClubAction,
+                builder: (context, state) {
+                  final clubId = state.pathParameters['id'] ?? '';
+                  return AdminClubActionScreen(clubId: clubId);
+                },
+              ),
+            ],
           ),
         ],
       ),

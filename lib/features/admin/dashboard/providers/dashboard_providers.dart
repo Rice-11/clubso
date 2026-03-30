@@ -7,7 +7,6 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/models/audit_log_model.dart';
 import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';

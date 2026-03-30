@@ -1,6 +1,7 @@
-/// Monthly Engagement Bar Chart.
+/// Monthly Engagement Spline Chart.
 ///
-/// Visualizes student attendance trends over the semester.
+/// Smooth curved line chart visualizing student attendance trends over
+/// the semester, with a semi-transparent gradient fill below the line.
 library;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -8,7 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Bar chart showing monthly attendance counts.
+/// Smooth spline line chart showing monthly attendance counts.
 class EngagementBarChart extends StatelessWidget {
   /// Map of month name → attendance count.
   final Map<String, int> monthlyAttendance;
@@ -26,6 +27,7 @@ class EngagementBarChart extends StatelessWidget {
         .fold<int>(0, (max, e) => e.value > max ? e.value : max)
         .toDouble();
     final ceiling = maxY > 0 ? (maxY * 1.2).ceilToDouble() : 10.0;
+    final interval = (ceiling / 4).clamp(1.0, double.infinity);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -58,14 +60,15 @@ class EngagementBarChart extends StatelessWidget {
 
           SizedBox(
             height: 200,
-            child: BarChart(
-              BarChartData(
-                maxY: ceiling,
+            child: LineChart(
+              LineChartData(
                 minY: 0,
+                maxY: ceiling,
+                clipData: const FlClipData.all(),
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: false,
-                  horizontalInterval: (ceiling / 4).toDouble(),
+                  horizontalInterval: interval,
                   getDrawingHorizontalLine: (value) => FlLine(
                     color: Theme.of(
                       context,
@@ -85,21 +88,20 @@ class EngagementBarChart extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 36,
-                      interval: (ceiling / 4).toDouble(),
-                      getTitlesWidget: (value, meta) {
-                        return Text(
-                          value.toInt().toString(),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: AppColors.greyDark,
-                          ),
-                        );
-                      },
+                      interval: interval,
+                      getTitlesWidget: (value, meta) => Text(
+                        value.toInt().toString(),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.greyDark,
+                        ),
+                      ),
                     ),
                   ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
+                      interval: 1,
                       getTitlesWidget: (value, meta) {
                         final idx = value.toInt();
                         if (idx < 0 || idx >= entries.length) {
@@ -120,40 +122,60 @@ class EngagementBarChart extends StatelessWidget {
                     ),
                   ),
                 ),
-                barGroups: entries.asMap().entries.map((entry) {
-                  final idx = entry.key;
-                  final data = entry.value;
-                  return BarChartGroupData(
-                    x: idx,
-                    barRods: [
-                      BarChartRodData(
-                        toY: data.value.toDouble(),
-                        width: 28,
-                        color: AppColors.brand,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(6),
-                          topRight: Radius.circular(6),
-                        ),
-                        backDrawRodData: BackgroundBarChartRodData(
-                          show: true,
-                          toY: ceiling,
-                          color: AppColors.brand.withValues(alpha: 0.06),
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
-                barTouchData: BarTouchData(
-                  touchTooltipData: BarTouchTooltipData(
-                    getTooltipItem: (group, groupIdx, rod, rodIdx) {
-                      return BarTooltipItem(
-                        '${entries[group.x].key}\n${rod.toY.toInt()} events',
-                        const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.white,
-                        ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: entries.asMap().entries.map((e) {
+                      return FlSpot(
+                        e.key.toDouble(),
+                        e.value.value.toDouble(),
                       );
+                    }).toList(),
+                    isCurved: true,
+                    curveSmoothness: 0.4,
+                    color: AppColors.brand,
+                    barWidth: 2.5,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(
+                      show: true,
+                      getDotPainter: (spot, pct, bar, idx) =>
+                          FlDotCirclePainter(
+                        radius: 3.5,
+                        color: AppColors.brand,
+                        strokeWidth: 2,
+                        strokeColor: Theme.of(context).colorScheme.surface,
+                      ),
+                    ),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.brand.withValues(alpha: 0.28),
+                          AppColors.brand.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipItems: (touchedSpots) {
+                      return touchedSpots.map((spot) {
+                        final idx = spot.x.toInt();
+                        final label =
+                            (idx >= 0 && idx < entries.length)
+                                ? entries[idx].key
+                                : '';
+                        return LineTooltipItem(
+                          '$label\n${spot.y.toInt()} attendees',
+                          const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.white,
+                          ),
+                        );
+                      }).toList();
                     },
                   ),
                 ),
@@ -184,7 +206,7 @@ class EngagementBarChart extends StatelessWidget {
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 32),
-          Icon(Icons.bar_chart_rounded, size: 48, color: AppColors.greyDark),
+          Icon(Icons.show_chart_rounded, size: 48, color: AppColors.greyDark),
           const SizedBox(height: 8),
           Text(
             'No attendance data yet',

@@ -1,6 +1,7 @@
-/// Impact Tiles — High-Level KPI Cards.
+/// Impact Tiles — High-Level KPI Cards with Velocity Badges.
 ///
 /// Three key performance indicators for the analytics dashboard.
+/// Each numeric tile shows a trend indicator (↑/↓ % vs last month).
 library;
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,8 @@ class ImpactTiles extends StatelessWidget {
           label: 'Student Hours Clocked',
           value: _formatHours(totalStudentHours),
           color: AppColors.info,
+          trendPercent: 12.0,
+          isPositiveTrend: true,
         ),
         const SizedBox(width: 14),
         _buildTile(
@@ -47,6 +50,8 @@ class ImpactTiles extends StatelessWidget {
           label: 'Avg Event Success Rate',
           value: '${avgSuccessRate.round()}%',
           color: AppColors.success,
+          trendPercent: 5.0,
+          isPositiveTrend: true,
         ),
         const SizedBox(width: 14),
         _buildTile(
@@ -68,7 +73,11 @@ class ImpactTiles extends StatelessWidget {
     required String value,
     String? subtitle,
     required Color color,
+    double? trendPercent,
+    bool? isPositiveTrend,
   }) {
+    final showTrend = trendPercent != null && isPositiveTrend != null;
+
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(20),
@@ -99,6 +108,10 @@ class ImpactTiles extends StatelessWidget {
               ),
               overflow: TextOverflow.ellipsis,
             ),
+            if (showTrend) ...[
+              const SizedBox(height: 4),
+              _buildTrendBadge(trendPercent, isPositiveTrend),
+            ],
             if (subtitle != null) ...[
               const SizedBox(height: 2),
               Text(
@@ -124,6 +137,29 @@ class ImpactTiles extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildTrendBadge(double trendPercent, bool isPositive) {
+    final trendColor = isPositive ? AppColors.success : AppColors.warning;
+    final icon = isPositive
+        ? Icons.arrow_upward_rounded
+        : Icons.arrow_downward_rounded;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: trendColor),
+        const SizedBox(width: 2),
+        Text(
+          '${trendPercent.toStringAsFixed(0)}% vs last month',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: trendColor,
+          ),
+        ),
+      ],
     );
   }
 

@@ -54,7 +54,7 @@ class ClubCard extends StatelessWidget {
                         child: Image.network(
                           club.logoUrl!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
+                          errorBuilder: (_, _, _) =>
                               _buildCategoryIcon(club.category, theme),
                         ),
                       )

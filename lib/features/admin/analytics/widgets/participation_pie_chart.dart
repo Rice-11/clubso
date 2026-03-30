@@ -1,6 +1,8 @@
-/// Participation Distribution Pie Chart.
+/// Participation Distribution Donut Chart.
 ///
-/// Shows event type breakdown using fl_chart.
+/// Modern hollow ring chart with the grand total rendered in the center.
+/// Categories beyond 4 are collapsed into a single "Other" slice to
+/// reduce visual noise. Supports hover/touch highlight states.
 library;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -8,12 +10,19 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Pie chart showing event category distribution.
-class ParticipationPieChart extends StatelessWidget {
+/// Donut chart showing event category distribution with centered total.
+class ParticipationPieChart extends StatefulWidget {
   /// Map of category name → event count.
   final Map<String, int> distribution;
 
   const ParticipationPieChart({super.key, required this.distribution});
+
+  @override
+  State<ParticipationPieChart> createState() => _ParticipationPieChartState();
+}
+
+class _ParticipationPieChartState extends State<ParticipationPieChart> {
+  int? _touchedIndex;
 
   static const _colors = [
     AppColors.brand,
@@ -26,15 +35,29 @@ class ParticipationPieChart extends StatelessWidget {
     AppColors.greyDark,
   ];
 
+  // Group entries beyond 4 into "Other" to reduce chart noise.
+  static const _maxSlices = 4;
+
+  List<MapEntry<String, int>> _consolidate(
+    List<MapEntry<String, int>> sorted,
+  ) {
+    if (sorted.length <= _maxSlices) return sorted;
+    final top = sorted.take(_maxSlices).toList();
+    final otherTotal =
+        sorted.skip(_maxSlices).fold<int>(0, (sum, e) => sum + e.value);
+    return [...top, MapEntry('Other', otherTotal)];
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (distribution.isEmpty) {
+    if (widget.distribution.isEmpty) {
       return _buildEmpty(context);
     }
 
-    final total = distribution.values.fold<int>(0, (a, b) => a + b);
-    final entries = distribution.entries.toList()
+    final total = widget.distribution.values.fold<int>(0, (a, b) => a + b);
+    final sorted = widget.distribution.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final entries = _consolidate(sorted);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -65,48 +88,99 @@ class ParticipationPieChart extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Chart + Legend
+          // Donut + Legend row
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Pie Chart
+              // Donut ring with center total overlay
               SizedBox(
-                width: 160,
-                height: 160,
-                child: PieChart(
-                  PieChartData(
-                    sectionsSpace: 2,
-                    centerSpaceRadius: 36,
-                    sections: entries.asMap().entries.map((entry) {
-                      final idx = entry.key;
-                      final data = entry.value;
-                      final pct = (data.value / total) * 100;
-                      return PieChartSectionData(
-                        value: data.value.toDouble(),
-                        color: _colors[idx % _colors.length],
-                        radius: 40,
-                        title: '${pct.round()}%',
-                        titleStyle: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.white,
+                width: 180,
+                height: 180,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 62,
+                        pieTouchData: PieTouchData(
+                          touchCallback: (event, response) {
+                            setState(() {
+                              if (!event.isInterestedForInteractions ||
+                                  response?.touchedSection == null) {
+                                _touchedIndex = null;
+                                return;
+                              }
+                              _touchedIndex = response!
+                                  .touchedSection!.touchedSectionIndex;
+                            });
+                          },
                         ),
-                      );
-                    }).toList(),
-                  ),
+                        sections: entries.asMap().entries.map((entry) {
+                          final idx = entry.key;
+                          final data = entry.value;
+                          final isTouched = idx == _touchedIndex;
+                          return PieChartSectionData(
+                            value: data.value.toDouble(),
+                            color: _colors[idx % _colors.length],
+                            radius: isTouched ? 38 : 32,
+                            title: '',
+                            borderSide: isTouched
+                                ? BorderSide(
+                                    color: _colors[idx % _colors.length]
+                                        .withValues(alpha: 0.55),
+                                    width: 2,
+                                  )
+                                : const BorderSide(
+                                    color: Colors.transparent,
+                                    width: 0,
+                                  ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    // Grand total in the center hole
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '$total',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          'events',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
 
-              const SizedBox(width: 24),
+              const SizedBox(width: 20),
 
-              // Legend
+              // Legend column
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: entries.asMap().entries.map((entry) {
                     final idx = entry.key;
                     final data = entry.value;
+                    final pct = total > 0
+                        ? (data.value / total * 100).round()
+                        : 0;
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         children: [
                           Container(
@@ -126,10 +200,13 @@ class ParticipationPieChart extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${data.value}',
-                            style: const TextStyle(
-                              fontSize: 12,
+                            '$pct%',
+                            style: TextStyle(
+                              fontSize: 11,
                               fontWeight: FontWeight.w600,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withValues(alpha: 0.65),
                             ),
                           ),
                         ],
@@ -164,7 +241,7 @@ class ParticipationPieChart extends StatelessWidget {
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 32),
-          Icon(Icons.pie_chart_outline, size: 48, color: AppColors.greyDark),
+          Icon(Icons.donut_large_rounded, size: 48, color: AppColors.greyDark),
           const SizedBox(height: 8),
           Text(
             'No event data yet',

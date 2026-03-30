@@ -173,6 +173,30 @@ class AuthRepository {
   }
 
   // ============================================================
+  // RBAC registration eligibility
+  // ============================================================
+
+  /// Checks whether [email] is already registered under a conflicting role.
+  ///
+  /// Calls the `check_email_registration_eligibility` RPC. Fails open (returns
+  /// all false) so a DB error never blocks a legitimate registration attempt.
+  Future<({bool isAdminEmail, bool isStudentEmail})>
+      checkEmailRegistrationEligibility(String email) async {
+    try {
+      final result = await SupabaseService.client.rpc(
+        'check_email_registration_eligibility',
+        params: {'p_email': email},
+      ) as Map<String, dynamic>;
+      return (
+        isAdminEmail: result['is_admin_email'] as bool? ?? false,
+        isStudentEmail: result['is_student_email'] as bool? ?? false,
+      );
+    } catch (_) {
+      return (isAdminEmail: false, isStudentEmail: false);
+    }
+  }
+
+  // ============================================================
   // Admin detection
   // ============================================================
 

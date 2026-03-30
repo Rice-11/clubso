@@ -212,6 +212,54 @@ class UserDirectoryService {
     }
   }
 
+  // ── Club Role Assignment ────────────────────────────────────
+
+  /// Assigns (or updates) a user's role within a specific club.
+  ///
+  /// Upserts a [club_memberships] row for the given [profileId] + [clubId].
+  /// If a membership already exists for this pair, its role is updated.
+  /// If no membership exists, a new active membership is created.
+  ///
+  /// Writes an immutable audit log entry (FR 1.3) on every change.
+  Future<void> assignClubRole({
+    required String profileId,
+    required String clubId,
+    required String clubName,
+    required String role,
+  }) async {
+    try {
+      await SupabaseService.from(Tables.clubMemberships).upsert(
+        {
+          'student_id': profileId,
+          'club_id': clubId,
+          'role': role,
+          'status': 'active',
+          'joined_at': DateTime.now().toIso8601String(),
+        },
+        onConflict: 'student_id,club_id',
+      );
+    } on PostgrestException catch (e) {
+      throw Exception('Club role assignment failed: ${e.message}');
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+
+    // Fire-and-forget audit entry (FR 1.3).
+    AuditService.instance.logAction(
+      action: 'CLUB_ROLE_ASSIGNED',
+      entity: 'club_memberships',
+      description:
+          '[CLUB_ROLE_ASSIGNED] Admin assigned role "$role" '
+          'in club "$clubName" to profile $profileId',
+      metadata: {
+        'profile_id': profileId,
+        'club_id': clubId,
+        'club_name': clubName,
+        'role': role,
+      },
+    );
+  }
+
   // ── Mutate ─────────────────────────────────────────────────
 
   /// Promotes or revokes a user's system role.

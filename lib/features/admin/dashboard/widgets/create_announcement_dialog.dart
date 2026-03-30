@@ -286,7 +286,7 @@ class _CreateAnnouncementDialogState
                           color: _isSticky ? _kAccent : _kSubtext,
                           size: 20,
                         ),
-                        activeColor: _kAccent,
+                        activeThumbColor: _kAccent,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 4,

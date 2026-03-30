@@ -435,12 +435,13 @@ class _JoinButtonState extends ConsumerState<_JoinButton> {
         height: 52,
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, __) => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
     );
   }
 
   Future<void> _handleJoin(BuildContext context) async {
     final club = widget.club;
+    final messenger = ScaffoldMessenger.of(context);
 
     // ── Academic Integrity Check ──────────────────
     // If club is Academic, verify the student's faculty matches
@@ -449,23 +450,20 @@ class _JoinButtonState extends ConsumerState<_JoinButton> {
         currentStudentFacultyProvider.future,
       );
 
+      if (!mounted) return;
       if (studentFaculty == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Unable to verify your faculty. Please complete your student profile first.',
-              ),
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to verify your faculty. Please complete your student profile first.',
             ),
-          );
-        }
+          ),
+        );
         return;
       }
 
       if (studentFaculty != club.facultyId) {
-        if (mounted) {
-          _showFacultyMismatchDialog(context, club.facultyId!, studentFaculty);
-        }
+        _showFacultyMismatchDialog(context, club.facultyId!, studentFaculty);
         return;
       }
     }
@@ -478,35 +476,32 @@ class _JoinButtonState extends ConsumerState<_JoinButton> {
 
       // Get current user's profile ID
       final profileData = await _getCurrentProfileId();
+      if (!mounted) return;
       if (profileData == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please sign in to join a club.')),
-          );
-        }
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Please sign in to join a club.')),
+        );
         return;
       }
 
       await service.joinClub(clubId: widget.clubId, studentId: profileData);
 
+      if (!mounted) return;
       // Refresh the membership status
       ref.invalidate(membershipStatusProvider(widget.clubId));
       ref.invalidate(clubRegistryDetailProvider(widget.clubId));
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('You have joined the club!'),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-          ),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('You have joined the club!'),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to join: $e')));
-      }
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Failed to join: $e')),
+      );
     } finally {
       if (mounted) {
         setState(() => _isJoining = false);

@@ -210,7 +210,21 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       _universityId = row['id'] as String;
       _email = email;
 
-      // 2. Check if this email already has an auth account.
+      // 2. RBAC gate — block students from registering with an admin email.
+      final eligibility =
+          await AuthRepository.instance.checkEmailRegistrationEligibility(
+        email,
+      );
+      if (!mounted) return;
+      if (eligibility.isAdminEmail) {
+        AppToast.showError(
+          context,
+          'This email is registered as an administrator. Please use the Admin Portal.',
+        );
+        return;
+      }
+
+      // 3. Check if this email already has an auth account.
       final status = await AuthRepository.instance.checkRegistrationStatus(
         email,
       );

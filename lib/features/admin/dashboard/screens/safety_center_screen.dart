@@ -672,7 +672,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                     children: [
                       // Dropdown
                       DropdownButtonFormField<String>(
-                        value: _selectedVenueId,
+                        initialValue: _selectedVenueId,
                         isExpanded: true,
                         decoration: InputDecoration(
                           labelText: 'Select venue',
