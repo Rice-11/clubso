@@ -500,7 +500,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               decoration: InputDecoration(
                 hintText: 'Event title',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -515,7 +515,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               decoration: InputDecoration(
                 hintText: 'What is this event about?',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -721,7 +721,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.people_outline),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -780,7 +780,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                             vertical: 10,
                           ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         style: const TextStyle(fontSize: 13),
@@ -800,7 +800,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                             vertical: 10,
                           ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         style: const TextStyle(fontSize: 13),
@@ -1046,12 +1046,12 @@ class _DateTimeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
           border: Border.all(color: AppColors.grey),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
@@ -1124,7 +1124,7 @@ class _VenueTile extends StatelessWidget {
             onPressed: onTap, // re-opens picker to switch
             tooltip: 'Change venue',
           ),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
       );
     }
@@ -1138,12 +1138,12 @@ class _VenueTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
           border: Border.all(color: AppColors.grey),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
@@ -1262,16 +1262,26 @@ class _VenuePickerSheetState extends ConsumerState<_VenuePickerSheet> {
               child: TextField(
                 controller: _searchController,
                 onChanged: (v) => setState(() => _query = v.toLowerCase()),
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   hintText: 'Search venues…',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  isDense: true,
+                  prefixIcon: Icon(Icons.search, size: 20),
+                  filled: true,
+                  fillColor: Color(0xFFF2F3F5),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.all(Radius.circular(50)),
+                    borderSide: BorderSide.none,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(50)),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(50)),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 11,
                   ),
                 ),
               ),

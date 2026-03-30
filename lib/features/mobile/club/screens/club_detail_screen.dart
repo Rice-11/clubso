@@ -1198,9 +1198,12 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
             decoration: InputDecoration(
               hintText: 'Describe your club…',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
-              contentPadding: const EdgeInsets.all(12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 15,
+              ),
             ),
           ),
           const SizedBox(height: 16),

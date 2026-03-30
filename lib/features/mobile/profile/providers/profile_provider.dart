@@ -216,6 +216,21 @@ class ProfileNotifier extends Notifier<ProfileState> {
   void setProfile(UserProfileModel profile) {
     state = state.copyWith(profile: profile);
   }
+
+  /// Increments the stored semester by 1. Rolls over (sem 3 → sem 1, year+1)
+  /// following the trimester model. No-op when profile is not loaded.
+  Future<void> advanceSemester() async {
+    final profile = state.profile;
+    if (profile == null) return;
+
+    final currentSem = profile.semester ?? 1;
+    final currentYear = profile.yearOfStudy ?? 1;
+
+    final newSem = currentSem >= 3 ? 1 : currentSem + 1;
+    final newYear = currentSem >= 3 ? currentYear + 1 : currentYear;
+
+    await updateProfile(yearOfStudy: newYear, semester: newSem);
+  }
 }
 
 // ─────────────────────────────────────────

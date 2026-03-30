@@ -521,7 +521,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                       width: 70,
                       height: 732,
                       child: Image.asset(
-                        'mascot_waving.png',
+                        'assets/mascot_waving.png',
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
@@ -696,8 +696,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                     decoration: InputDecoration(
                       hintText: 'Email',
-                      hintStyle: TextStyle(
-                        color: AppColors.greyDark.withValues(alpha: 0.7),
+                      hintStyle: const TextStyle(
+                        color: Color(0xFFADB5BD),
                       ),
                       filled: true,
                       fillColor: AppColors.white,
@@ -739,8 +739,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                     decoration: InputDecoration(
                       hintText: 'Password',
-                      hintStyle: TextStyle(
-                        color: AppColors.greyDark.withValues(alpha: 0.7),
+                      hintStyle: const TextStyle(
+                        color: Color(0xFFADB5BD),
                       ),
                       filled: true,
                       fillColor: AppColors.white,

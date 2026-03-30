@@ -635,12 +635,13 @@ class ClubRepository {
     }
   }
 
-  /// Permanently removes a pending application (student-initiated cancel).
+  /// Marks a pending application as rejected_by_student (student-initiated cancel).
+  /// Soft-delete so the record appears in history and the student can re-apply.
   Future<void> cancelApplication(String applicationId) async {
     try {
       await _client
           .from(Tables.clubApplication)
-          .delete()
+          .update({'status': 'rejected_by_student'})
           .eq('id', applicationId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);

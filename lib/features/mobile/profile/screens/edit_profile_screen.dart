@@ -347,7 +347,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 prefixIcon: const Icon(Icons.alternate_email),
                 errorText: _usernameError,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 helperText:
                     'Lowercase letters, numbers, underscores · 3–20 chars',
@@ -363,7 +363,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'Phone Number',
                 prefixIcon: const Icon(Icons.phone_outlined),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -378,7 +378,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'About',
                 hintText: 'Tell others about yourself',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -392,7 +392,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'Portfolio / LinkedIn URL',
                 prefixIcon: const Icon(Icons.link_outlined),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -409,7 +409,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 labelText: 'Student ID Number',
                 prefixIcon: const Icon(Icons.badge_outlined),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

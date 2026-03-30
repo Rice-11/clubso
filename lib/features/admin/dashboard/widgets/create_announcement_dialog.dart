@@ -184,12 +184,14 @@ class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
                           size: 20,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide:
-                              const BorderSide(color: _kAccent, width: 2),
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: AppColors.brand,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                       validator: (v) {
@@ -217,12 +219,14 @@ class _CreateAnnouncementDialogState extends State<CreateAnnouncementDialog> {
                             'Be clear and concise for students.',
                         alignLabelWithHint: true,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide:
-                              const BorderSide(color: _kAccent, width: 2),
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: AppColors.brand,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                       validator: (v) {

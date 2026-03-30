@@ -1556,7 +1556,7 @@ class _DisputeCheckInTileState extends ConsumerState<_DisputeCheckInTile> {
               decoration: InputDecoration(
                 hintText: 'Briefly describe what happened (optional)',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

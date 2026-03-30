@@ -141,7 +141,7 @@ class _EventApprovalScreenState extends ConsumerState<EventApprovalScreen> {
                   hintText: 'e.g. Venue is unavailable for this date...',
                   alignLabelWithHint: true,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 validator: (v) {

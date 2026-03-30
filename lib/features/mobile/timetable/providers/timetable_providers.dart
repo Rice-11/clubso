@@ -74,6 +74,43 @@ class TimetableState {
     return null;
   }
 
+  /// Computes the academic week number for [date] by counting 7-day blocks
+  /// from the first week's start. Used as a fallback when [weekNumberFor]
+  /// cannot match the exact week-label format.
+  int? weekIndexFor(DateTime date) {
+    final first = firstWeekStart;
+    if (first == null) return null;
+    final target = DateTime(date.year, date.month, date.day);
+    final firstDay = DateTime(first.year, first.month, first.day);
+    final diff = target.difference(firstDay).inDays;
+    if (diff < 0) return null;
+    final week = (diff ~/ 7) + 1;
+    final total = totalWeeks;
+    return (total > 0 && week > total) ? null : week;
+  }
+
+  /// The Monday of Week 1 — the earliest valid navigation boundary.
+  DateTime? get firstWeekStart {
+    final re = RegExp(r'Week\s+1\s*[:\-]\s*(\d{4}-\d{2}-\d{2})');
+    for (final e in entries) {
+      final m = re.firstMatch(e.week);
+      if (m != null) return DateTime.tryParse(m.group(1)!);
+    }
+    return null;
+  }
+
+  /// The Monday of the last week — the latest valid navigation boundary.
+  DateTime? get lastWeekStart {
+    final total = totalWeeks;
+    if (total == 0) return null;
+    final re = RegExp('Week\\s+$total\\s*[:\\-]\\s*(\\d{4}-\\d{2}-\\d{2})');
+    for (final e in entries) {
+      final m = re.firstMatch(e.week);
+      if (m != null) return DateTime.tryParse(m.group(1)!);
+    }
+    return null;
+  }
+
   /// Maximum week number present in loaded entries (typically 14).
   int get totalWeeks {
     var max = 0;
@@ -155,6 +192,21 @@ class TimetableNotifier extends Notifier<TimetableState> {
 
   List<TimetableEntry> entriesForDate(DateTime date) =>
       _repo.filterForDate(state.entries, date);
+
+  /// Returns true when the semester has ended AND the advance hasn't run yet.
+  Future<bool> shouldAdvanceSemester() async {
+    if (!state.isSemesterEnded) return false;
+    final sem = state.semester;
+    if (sem == null || sem.isEmpty) return false;
+    return !(await _repo.hasSemesterBeenAdvanced(sem));
+  }
+
+  /// Marks the current semester's advance as done so it doesn't repeat.
+  Future<void> markSemesterAdvanced() async {
+    final sem = state.semester;
+    if (sem == null || sem.isEmpty) return;
+    await _repo.markSemesterAdvanced(sem);
+  }
 }
 
 final timetableProvider =

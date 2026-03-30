@@ -90,7 +90,7 @@ class _EventCancelScreenState extends ConsumerState<EventCancelScreen> {
                 hintText:
                     'e.g. Venue unavailable, insufficient registrations...',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

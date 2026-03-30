@@ -35,11 +35,19 @@ class DiscoverScreen extends ConsumerStatefulWidget {
 
 class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   _DiscoverEventFilter _selectedFilter = _DiscoverEventFilter.all;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _load() {
@@ -60,10 +68,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
   List<EventModel> _filteredEvents(List<EventModel> events) {
     final now = DateTime.now();
-    final sorted = [...events]
-      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    var sorted = [...events]..sort((a, b) => a.startTime.compareTo(b.startTime));
 
-    return switch (_selectedFilter) {
+    sorted = switch (_selectedFilter) {
       _DiscoverEventFilter.all => sorted,
       _DiscoverEventFilter.thisWeek => sorted.where((event) {
         final start = event.startTime.toLocal();
@@ -71,9 +78,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             start.isBefore(now.add(const Duration(days: 7)));
       }).toList(),
       _DiscoverEventFilter.volunteer =>
-        sorted
-            .where((event) => event.eventType == EventType.volunteer)
-            .toList(),
+        sorted.where((event) => event.eventType == EventType.volunteer).toList(),
       _DiscoverEventFilter.workshops =>
         sorted.where((event) => _matchesKeyword(event, 'workshop')).toList(),
       _DiscoverEventFilter.sports =>
@@ -86,6 +91,23 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             )
             .toList(),
     };
+
+    if (_searchQuery.trim().isNotEmpty) {
+      sorted = sorted.where((e) => _matchesKeyword(e, _searchQuery)).toList();
+    }
+    return sorted;
+  }
+
+  List<ClubModel> _filteredClubs(List<ClubModel> clubs) {
+    if (_searchQuery.trim().isEmpty) return clubs;
+    final q = _searchQuery.toLowerCase();
+    return clubs
+        .where(
+          (c) =>
+              c.name.toLowerCase().contains(q) ||
+              c.category.toLowerCase().contains(q),
+        )
+        .toList();
   }
 
   List<EventModel> _fromMyClubsEvents(
@@ -116,7 +138,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
     final filteredEvents = _filteredEvents(eventState.events);
     final suggestedEvents = filteredEvents.take(4).toList();
-    final exploreClubs = clubState.clubs.take(6).toList();
+    final exploreClubs = _filteredClubs(clubState.clubs).take(6).toList();
     final myClubEvents = activeMembershipsAsync.when(
       data: (memberships) => _fromMyClubsEvents(filteredEvents, memberships),
       loading: () => <EventModel>[],
@@ -146,63 +168,48 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () =>
-                            context.pushNamed(RouteNames.discoverSearch),
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF2F3F5),
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 16),
-                              const Icon(
-                                Icons.search,
-                                color: AppColors.greyDark,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Search clubs and events…',
-                                style: TextStyle(
-                                  fontFamily: 'PretendardVariable',
-                                  fontVariations: const [
-                                    FontVariation('wght', 400),
-                                  ],
-                                  fontSize: 14,
-                                  color: AppColors.greyDark
-                                      .withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  decoration: InputDecoration(
+                    hintText: 'Search clubs and events…',
+                    filled: true,
+                    fillColor: const Color(0xFFF2F3F5),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppColors.greyDark,
+                      size: 20,
                     ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () =>
-                          context.pushNamed(RouteNames.discoverSearch),
-                      child: Container(
-                        width: 46,
-                        height: 46,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF2F3F5),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.tune_rounded,
-                          color: AppColors.greyDark,
-                          size: 18,
-                        ),
-                      ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.close,
+                              size: 18,
+                              color: AppColors.greyDark,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
                     ),
-                  ],
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 11,
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -476,7 +476,7 @@ class _ApplicationDetailSheetState
               decoration: InputDecoration(
                 hintText: "e.g. We've reached our member capacity…",
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

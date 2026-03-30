@@ -78,32 +78,32 @@ flutter:
 
   assets:
     - assets/ml_models/
-    - mascot_waving.png
+    - assets/mascot_waving.png
   
   fonts:
     - family: Pretendard
       fonts:
-        - asset: font/Pretendard-Thin.otf
+        - asset: assets/fonts/Pretendard-Thin.otf
           weight: 100
-        - asset: font/Pretendard-ExtraLight.otf
+        - asset: assets/fonts/Pretendard-ExtraLight.otf
           weight: 200
-        - asset: font/Pretendard-Light.otf
+        - asset: assets/fonts/Pretendard-Light.otf
           weight: 300
-        - asset: font/Pretendard-Regular.otf
+        - asset: assets/fonts/Pretendard-Regular.otf
           weight: 400
-        - asset: font/Pretendard-Medium.otf
+        - asset: assets/fonts/Pretendard-Medium.otf
           weight: 500
-        - asset: font/Pretendard-SemiBold.otf
+        - asset: assets/fonts/Pretendard-SemiBold.otf
           weight: 600
-        - asset: font/Pretendard-Bold.otf
+        - asset: assets/fonts/Pretendard-Bold.otf
           weight: 700
-        - asset: font/Pretendard-ExtraBold.otf
+        - asset: assets/fonts/Pretendard-ExtraBold.otf
           weight: 800
-        - asset: font/Pretendard-Black.otf
+        - asset: assets/fonts/Pretendard-Black.otf
           weight: 900
     - family: PretendardVariable
       fonts:
-        - asset: font/PretendardVariable.ttf
+        - asset: assets/fonts/PretendardVariable.ttf
 
 flutter_launcher_icons:
   android: true

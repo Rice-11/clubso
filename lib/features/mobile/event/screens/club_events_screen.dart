@@ -148,23 +148,31 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                 Expanded(
                   child: TextField(
                     onChanged: (v) => setState(() => _searchQuery = v),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       hintText: 'Search',
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search,
                         size: 20,
-                        color: AppColors.greyDark,
+                        color: AppColors.black,
                       ),
                       filled: true,
-                      fillColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withValues(alpha: 0.5),
+                      fillColor: Color(0xFFF2F3F5),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(50)),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
                     ),
                   ),
                 ),
@@ -178,11 +186,8 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                     decoration: BoxDecoration(
                       color: _typeFilter != null
                           ? AppColors.brandLight
-                          : Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest
-                                .withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(12),
+                          : const Color(0xFFF2F3F5),
+                      shape: BoxShape.circle,
                       border: _typeFilter != null
                           ? Border.all(color: AppColors.brand)
                           : null,

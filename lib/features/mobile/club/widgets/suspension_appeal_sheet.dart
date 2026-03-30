@@ -131,7 +131,7 @@ class _SuspensionAppealSheetState
               decoration: InputDecoration(
                 hintText: 'Describe the reason for your appeal...',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

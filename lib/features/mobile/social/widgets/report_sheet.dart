@@ -147,7 +147,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               decoration: InputDecoration(
                 hintText: 'Additional details (optional)',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

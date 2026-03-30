@@ -478,7 +478,7 @@ class _SuspendFormSheetState extends State<_SuspendFormSheet> {
             decoration: InputDecoration(
               hintText: 'Explain why the member is being suspended…',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),
@@ -577,7 +577,7 @@ class _BanFormSheetState extends State<_BanFormSheet> {
             decoration: InputDecoration(
               hintText: 'Explain why the member is being banned…',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),

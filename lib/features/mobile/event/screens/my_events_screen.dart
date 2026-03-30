@@ -7,16 +7,55 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_segmented_control.dart';
 import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 
-class MyEventsScreen extends ConsumerWidget {
+// ─────────────────────────────────────────────────────────────────────────────
+// Main screen — Upcoming | Ongoing | Waitlisted
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum _Segment { upcoming, ongoing, waitlisted }
+
+class MyEventsScreen extends ConsumerStatefulWidget {
   const MyEventsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyEventsScreen> createState() => _MyEventsScreenState();
+}
+
+class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
+  _Segment _segment = _Segment.upcoming;
+
+  List<EventRegistrationModel> _filtered(List<EventRegistrationModel> regs) =>
+      switch (_segment) {
+        _Segment.upcoming => regs.where((r) {
+            if (r.status != RegistrationStatus.registered) return false;
+            if (r.eventStatus == EventStatus.cancelled) return false;
+            return r.isEventUpcoming;
+          }).toList(),
+        _Segment.ongoing => regs.where((r) {
+            if (r.status == RegistrationStatus.cancelled) return false;
+            if (r.eventStatus == EventStatus.cancelled) return false;
+            return r.isEventOngoing;
+          }).toList(),
+        _Segment.waitlisted => regs.where((r) {
+            if (r.status != RegistrationStatus.waitlisted) return false;
+            if (r.eventStatus == EventStatus.cancelled) return false;
+            return r.isEventUpcoming;
+          }).toList(),
+      };
+
+  (String label, IconData icon) get _empty => switch (_segment) {
+        _Segment.upcoming => ('No upcoming events', Icons.event_available),
+        _Segment.ongoing => ('No events happening right now', Icons.play_circle_outline),
+        _Segment.waitlisted => ('Not on any waitlists', Icons.hourglass_top_outlined),
+      };
+
+  @override
+  Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider).profile;
     final theme = Theme.of(context);
 
@@ -31,155 +70,197 @@ class MyEventsScreen extends ConsumerWidget {
 
     final registrationsAsync = ref.watch(myEventsProvider(profile.profileId));
 
-    return DefaultTabController(
-      length: 5,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('My Events'),
-          bottom: const TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            indicatorColor: AppColors.brand,
-            labelColor: AppColors.brand,
-            unselectedLabelColor: AppColors.greyDark,
-            tabs: [
-              Tab(text: 'Upcoming'),
-              Tab(text: 'Waitlisted'),
-              Tab(text: 'Ongoing'),
-              Tab(text: 'Past'),
-              Tab(text: 'Cancelled'),
-            ],
-          ),
-        ),
-        body: registrationsAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.brand),
-          ),
-          error: (e, _) => Center(
-            child: Text(
-              'Failed to load events',
-              style: theme.textTheme.bodyLarge,
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Events'),
+        actions: [
+          IconButton(
+            tooltip: 'History',
+            icon: const Icon(Icons.history_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    _EventHistoryScreen(profileId: profile.profileId),
+              ),
             ),
           ),
-          data: (regs) {
-            // Upcoming: confirmed seat (registered), event hasn't started yet
-            final upcoming = regs.where((r) {
-              if (r.status != RegistrationStatus.registered) return false;
-              if (r.eventStatus == EventStatus.cancelled) return false;
-              return r.isEventUpcoming;
-            }).toList();
-
-            // Waitlisted: in queue, event not yet started/cancelled
-            final waitlisted = regs.where((r) {
-              if (r.status != RegistrationStatus.waitlisted) return false;
-              if (r.eventStatus == EventStatus.cancelled) return false;
-              return r.isEventUpcoming;
-            }).toList();
-
-            // Ongoing: event currently running, registration not cancelled.
-            // Includes attended users who are still physically at the event.
-            final ongoing = regs.where((r) {
-              if (r.status == RegistrationStatus.cancelled) return false;
-              if (r.eventStatus == EventStatus.cancelled) return false;
-              return r.isEventOngoing;
-            }).toList();
-
-            // Past: attended/missing AND the event has actually ended.
-            // Do not move here while the event clock is still running.
-            final past = regs.where((r) {
-              if (r.status != RegistrationStatus.attended &&
-                  r.status != RegistrationStatus.missing) {
-                return false;
-              }
-              final endTime = r.eventEndTime;
-              if (endTime == null) { return true; }
-              return DateTime.now().isAfter(endTime) ||
-                  r.eventStatus == EventStatus.completed ||
-                  r.eventStatus == EventStatus.cancelled;
-            }).toList();
-
-            // Cancelled: cancelled registration OR event cancelled
-            final cancelled = regs.where((r) {
-              return r.status == RegistrationStatus.cancelled ||
-                  r.eventStatus == EventStatus.cancelled;
-            }).toList();
-
-            return TabBarView(
-              children: [
-                _EventList(
-                  regs: upcoming,
-                  emptyIcon: Icons.event_available,
-                  emptyMessage: 'No upcoming events',
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: AppSegmentedControl<_Segment>(
+              segments: const {
+                _Segment.upcoming: 'Upcoming',
+                _Segment.ongoing: 'Ongoing',
+                _Segment.waitlisted: 'Waitlisted',
+              },
+              selectedValue: _segment,
+              onChanged: (v) => setState(() => _segment = v),
+            ),
+          ),
+          Expanded(
+            child: registrationsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
+              error: (e, _) => Center(
+                child: Text(
+                  'Failed to load events',
+                  style: theme.textTheme.bodyLarge,
                 ),
-                _EventList(
-                  regs: waitlisted,
-                  emptyIcon: Icons.hourglass_top_outlined,
-                  emptyMessage: 'Not on any waitlists',
-                ),
-                _EventList(
-                  regs: ongoing,
-                  emptyIcon: Icons.play_circle_outline,
-                  emptyMessage: 'No events happening right now',
-                ),
-                _EventList(
-                  regs: past,
-                  emptyIcon: Icons.history,
-                  emptyMessage: 'No past events yet',
-                ),
-                _EventList(
-                  regs: cancelled,
-                  emptyIcon: Icons.event_busy,
-                  emptyMessage: 'No cancelled events',
-                ),
-              ],
-            );
-          },
-        ),
+              ),
+              data: (regs) {
+                final filtered = _filtered(regs);
+                if (filtered.isEmpty) {
+                  final (label, icon) = _empty;
+                  return _EmptyState(label: label, icon: icon);
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  itemCount: filtered.length,
+                  itemBuilder: (_, i) =>
+                      _RegistrationCard(registration: filtered[i]),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _EventList extends StatelessWidget {
-  const _EventList({
-    required this.regs,
-    required this.emptyIcon,
-    required this.emptyMessage,
-  });
+// ─────────────────────────────────────────────────────────────────────────────
+// History screen — Past | Cancelled
+// ─────────────────────────────────────────────────────────────────────────────
 
-  final List<EventRegistrationModel> regs;
-  final IconData emptyIcon;
-  final String emptyMessage;
+enum _HistSegment { past, cancelled }
+
+class _EventHistoryScreen extends ConsumerStatefulWidget {
+  const _EventHistoryScreen({required this.profileId});
+
+  final String profileId;
+
+  @override
+  ConsumerState<_EventHistoryScreen> createState() =>
+      _EventHistoryScreenState();
+}
+
+class _EventHistoryScreenState extends ConsumerState<_EventHistoryScreen> {
+  _HistSegment _segment = _HistSegment.past;
+
+  List<EventRegistrationModel> _filtered(List<EventRegistrationModel> regs) =>
+      switch (_segment) {
+        _HistSegment.past => regs.where((r) {
+            if (r.status != RegistrationStatus.attended &&
+                r.status != RegistrationStatus.missing) {
+              return false;
+            }
+            final endTime = r.eventEndTime;
+            if (endTime == null) return true;
+            return DateTime.now().isAfter(endTime) ||
+                r.eventStatus == EventStatus.completed ||
+                r.eventStatus == EventStatus.cancelled;
+          }).toList(),
+        _HistSegment.cancelled => regs.where((r) {
+            return r.status == RegistrationStatus.cancelled ||
+                r.eventStatus == EventStatus.cancelled;
+          }).toList(),
+      };
+
+  (String label, IconData icon) get _empty => switch (_segment) {
+        _HistSegment.past => ('No past events yet', Icons.history_rounded),
+        _HistSegment.cancelled => ('No cancelled events', Icons.event_busy),
+      };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final registrationsAsync = ref.watch(myEventsProvider(widget.profileId));
 
-    if (regs.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(emptyIcon, size: 64, color: AppColors.grey),
-            const SizedBox(height: 12),
-            Text(
-              emptyMessage,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: AppColors.greyDark,
-              ),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Event History')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: AppSegmentedControl<_HistSegment>(
+              segments: const {
+                _HistSegment.past: 'Past',
+                _HistSegment.cancelled: 'Cancelled',
+              },
+              selectedValue: _segment,
+              onChanged: (v) => setState(() => _segment = v),
             ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: regs.length,
-      itemBuilder: (_, i) => _RegistrationCard(registration: regs[i]),
+          ),
+          Expanded(
+            child: registrationsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
+              error: (e, _) => Center(
+                child: Text(
+                  'Failed to load history',
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+              data: (regs) {
+                final filtered = _filtered(regs);
+                if (filtered.isEmpty) {
+                  final (label, icon) = _empty;
+                  return _EmptyState(label: label, icon: icon);
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  itemCount: filtered.length,
+                  itemBuilder: (_, i) =>
+                      _RegistrationCard(registration: filtered[i]),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared empty state
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.label, required this.icon});
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 64, color: AppColors.grey),
+          const SizedBox(height: 12),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Registration card
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _RegistrationCard extends StatelessWidget {
   const _RegistrationCard({required this.registration});
@@ -208,7 +289,6 @@ class _RegistrationCard extends StatelessWidget {
         registration.isEventUpcoming) {
       return 'Delayed';
     }
-
     return registration.status.displayLabel;
   }
 
@@ -227,7 +307,6 @@ class _RegistrationCard extends StatelessWidget {
     final theme = Theme.of(context);
     final color = _statusColor;
 
-    // Location info
     String? location;
     if (registration.eventIsOnline == true) {
       location = 'Online';
@@ -248,7 +327,7 @@ class _RegistrationCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              // Icon
+              // Icon container
               Container(
                 width: 48,
                 height: 48,

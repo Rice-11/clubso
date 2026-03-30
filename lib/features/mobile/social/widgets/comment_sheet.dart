@@ -150,69 +150,49 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
                   color: bg,
                   border: Border(top: BorderSide(color: AppColors.grey)),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _textController,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _submit(profileId),
-                        decoration: InputDecoration(
-                          hintText: 'Add a comment…',
-                          filled: true,
-                          fillColor: AppColors.grey.withValues(alpha: 0.35),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                        ),
-                      ),
+                child: TextField(
+                  controller: _textController,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _submit(profileId),
+                  decoration: InputDecoration(
+                    hintText: 'Add a comment…',
+                    hintStyle: const TextStyle(
+                      fontSize: 15,
+                      color: Color(0xFFADB5BD),
                     ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: commentsState.isSubmitting
+                    filled: true,
+                    fillColor: const Color(0xFFF2F3F5),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(50)),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 11,
+                    ),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        Icons.arrow_upward_rounded,
+                        color: commentsState.isSubmitting
+                            ? AppColors.grey
+                            : AppColors.brand,
+                        size: 20,
+                      ),
+                      onPressed: commentsState.isSubmitting
                           ? null
                           : () => _submit(profileId),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: commentsState.isSubmitting
-                              ? AppColors.grey
-                              : AppColors.brand,
-                          shape: BoxShape.circle,
-                        ),
-                        child: commentsState.isSubmitting
-                            ? const Padding(
-                                padding: EdgeInsets.all(10),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.arrow_upward_rounded,
-                                color: AppColors.black,
-                                size: 20,
-                              ),
-                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],

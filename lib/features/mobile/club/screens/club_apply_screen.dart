@@ -187,7 +187,7 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
                 hintText:
                     'Share what excites you about this club, your goals, and what you hope to contribute…',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -257,11 +257,11 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
                     decoration: InputDecoration(
                       hintText: 'e.g. Graphic Design, Photography…',
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                        horizontal: 20,
+                        vertical: 15,
                       ),
                     ),
                     onSubmitted: (_) => _addSkill(),
@@ -319,7 +319,7 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
                 hintText: 'https://…',
                 prefixIcon: const Icon(Icons.link_rounded),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -476,7 +476,7 @@ class _CommitmentPicker extends StatelessWidget {
                       : (isDark
                             ? AppColors.brand.withValues(alpha: 0.08)
                             : AppColors.brand.withValues(alpha: 0.05)),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isSelected
                         ? AppColors.brand
@@ -539,11 +539,11 @@ class _RoleDropdown extends StatelessWidget {
       isExpanded: true,
       decoration: InputDecoration(
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 20,
+          vertical: 15,
         ),
       ),
       items: [

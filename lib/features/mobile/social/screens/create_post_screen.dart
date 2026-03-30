@@ -188,7 +188,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     ? 'Ask your question...'
                     : 'What would you like to share?',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
@@ -416,11 +416,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     decoration: InputDecoration(
                       hintText: 'Option ${i + 1}',
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
+                        horizontal: 20,
+                        vertical: 15,
                       ),
                     ),
                   ),

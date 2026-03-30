@@ -135,7 +135,7 @@ class _EventDelayScreenState extends ConsumerState<EventDelayScreen> {
               decoration: InputDecoration(
                 hintText: 'e.g. Speaker running late',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
