@@ -242,7 +242,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
                 child: _SectionHeader(
                   title: 'Suggested Events',
-                  subtitle: 'Fast event browsing with simple filter pivots',
                 ),
               ),
             ),
@@ -287,7 +286,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
                 child: _SectionHeader(
                   title: 'From Your Clubs',
-                  subtitle: 'Events from clubs you already follow',
                 ),
               ),
             ),
@@ -332,7 +330,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
                 child: _SectionHeader(
                   title: 'Explore Clubs',
-                  subtitle: 'Optional, lower-priority discovery lane',
                 ),
               ),
             ),
@@ -396,10 +393,10 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 // ── Section Header ────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.subtitle});
+  const _SectionHeader({required this.title, this.subtitle});
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -413,13 +410,15 @@ class _SectionHeader extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          subtitle,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: AppColors.greyDark,
+        if (subtitle != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle!,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
