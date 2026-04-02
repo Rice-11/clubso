@@ -13,7 +13,16 @@ import '../../../../core/models/event_model.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/active_events_provider.dart';
 
-// ── Sort and Filter Enums ──────────────────────────────────────────────────
+// ── Enums ─────────────────────────────────────────────────────────────────
+
+enum EventTabFilter {
+  today('Happening Today'),
+  thisWeek('This Week'),
+  all('All Events');
+
+  const EventTabFilter(this.label);
+  final String label;
+}
 
 enum SortOption {
   dateAsc('Oldest First'),
@@ -50,7 +59,7 @@ enum StatusFilter {
 
 // ── Main Screen ────────────────────────────────────────────────────────────
 
-/// Active Events Screen.
+/// Active Events Screen with tabs for Today, This Week, and All.
 class ActiveEventsScreen extends ConsumerStatefulWidget {
   const ActiveEventsScreen({super.key});
 
@@ -58,8 +67,9 @@ class ActiveEventsScreen extends ConsumerStatefulWidget {
   ConsumerState<ActiveEventsScreen> createState() => _ActiveEventsScreenState();
 }
 
-class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> {
+class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> with SingleTickerProviderStateMixin {
   late TextEditingController _searchController;
+  late TabController _tabController;
   String _searchQuery = '';
   SortOption _sortOption = SortOption.dateAsc;
   StatusFilter _statusFilter = StatusFilter.all;
@@ -67,6 +77,7 @@ class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> {
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
     _searchController = TextEditingController();
     _searchController.addListener(() {
       setState(() => _searchQuery = _searchController.text.trim());
@@ -75,6 +86,7 @@ class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> {
 
   @override
   void dispose() {
+    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -105,137 +117,214 @@ class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> {
             ],
           ),
         ),
-        data: (entries) => _buildEventsList(context, entries),
+        data: (entries) => Column(
+          children: [
+            // ── Tab bar ──
+            Material(
+              color: colorScheme.surface,
+              child: TabBar(
+                controller: _tabController,
+                tabs: EventTabFilter.values
+                    .map((filter) => Tab(text: filter.label))
+                    .toList(),
+                indicatorColor: AppColors.brand,
+                labelColor: AppColors.brand,
+                unselectedLabelColor: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            // ── Tab content ──
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildTabContent(context, entries, EventTabFilter.today),
+                  _buildTabContent(context, entries, EventTabFilter.thisWeek),
+                  _buildTabContent(context, entries, EventTabFilter.all),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildEventsList(BuildContext context, List<ActiveEventEntry> entries) {
-    final filtered = _getFilteredAndSortedEvents(entries);
+  Widget _buildTabContent(
+    BuildContext context,
+    List<ActiveEventEntry> entries,
+    EventTabFilter tabFilter,
+  ) {
+    // Filter by tab (today/this week/all)
+    final tabFiltered = entries.where((e) {
+      switch (tabFilter) {
+        case EventTabFilter.today:
+          return _isEventToday(e.event.startTime);
+        case EventTabFilter.thisWeek:
+          return _isEventThisWeek(e.event.startTime);
+        case EventTabFilter.all:
+          return true;
+      }
+    }).toList();
+
+    final filtered = _getFilteredAndSortedEvents(tabFiltered);
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Summary counts
+    // Summary counts (all entries, not just this tab)
     final approvedCount = entries.where((e) => e.event.status == 'approved' || e.event.status == 'published').length;
     final pendingCount = entries.where((e) => e.event.status == 'pending_approval').length;
     final delayedCount = entries.where((e) => e.event.status == 'delayed').length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 1200, minHeight: MediaQuery.of(context).size.height - 48),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Summary chips ──
-            Row(
-              children: [
-                _SummaryChip(label: 'Approved', count: approvedCount, color: AppColors.success),
-                const SizedBox(width: 12),
-                _SummaryChip(label: 'Pending', count: pendingCount, color: AppColors.warning),
-                const SizedBox(width: 12),
-                _SummaryChip(label: 'Delayed', count: delayedCount, color: const Color(0xFFEA580C)),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // ── Search bar ──
-            TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search events by title or club name...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => _searchController.clear(),
-                      )
-                    : null,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // ── Summary chips (centered) ──
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  _SummaryChip(label: 'Approved', count: approvedCount, color: AppColors.success),
+                  _SummaryChip(label: 'Pending', count: pendingCount, color: AppColors.warning),
+                  _SummaryChip(label: 'Delayed', count: delayedCount, color: const Color(0xFFEA580C)),
+                ],
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 24),
 
-            // ── Filter chips ──
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+              // ── Search bar (centered max-width) ──
+              SizedBox(
+                width: 400,
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Search events...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => _searchController.clear(),
+                          )
+                        : null,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // ── Filter chips (centered) ──
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final filter in StatusFilter.values)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(filter.label),
-                        selected: _statusFilter == filter,
-                        onSelected: (_) => setState(() => _statusFilter = filter),
-                        backgroundColor: colorScheme.surfaceContainerHigh,
-                        selectedColor: AppColors.brand.withValues(alpha: 0.3),
-                        labelStyle: TextStyle(
-                          color: _statusFilter == filter ? AppColors.brand : null,
-                          fontWeight: _statusFilter == filter ? FontWeight.w600 : null,
-                        ),
+                    FilterChip(
+                      label: Text(filter.label),
+                      selected: _statusFilter == filter,
+                      onSelected: (_) => setState(() => _statusFilter = filter),
+                      backgroundColor: colorScheme.surfaceContainerHigh,
+                      selectedColor: AppColors.brand.withValues(alpha: 0.3),
+                      labelStyle: TextStyle(
+                        color: _statusFilter == filter ? AppColors.brand : null,
+                        fontWeight: _statusFilter == filter ? FontWeight.w600 : null,
                       ),
                     ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 16),
 
-            // ── Sort dropdown ──
-            Row(
-              children: [
-                const Text('Sort by: ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                DropdownButton<SortOption>(
-                  value: _sortOption,
-                  items: SortOption.values
-                      .map((opt) => DropdownMenuItem(value: opt, child: Text(opt.label)))
-                      .toList(),
-                  onChanged: (opt) => setState(() => _sortOption = opt ?? SortOption.dateAsc),
-                  underline: const SizedBox(),
+              // ── Sort dropdown (centered) ──
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ],
-            ),
-            const SizedBox(height: 20),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Sort: ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    DropdownButton<SortOption>(
+                      value: _sortOption,
+                      items: SortOption.values
+                          .map((opt) => DropdownMenuItem(value: opt, child: Text(opt.label)))
+                          .toList(),
+                      onChanged: (opt) => setState(() => _sortOption = opt ?? SortOption.dateAsc),
+                      underline: const SizedBox(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
 
-            // ── Events list ──
-            if (filtered.isEmpty)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(48),
-                  child: Column(
-                    children: [
-                      Icon(Icons.event_busy, size: 48, color: colorScheme.outline),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No events found',
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Try adjusting your filters or search',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.outline,
+              // ── Events list (centered) ──
+              if (filtered.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(48),
+                    child: Column(
+                      children: [
+                        Icon(Icons.event_busy, size: 48, color: colorScheme.outline),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No events found',
+                          style: Theme.of(context).textTheme.bodyLarge,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          'Try adjusting your filters or search',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colorScheme.outline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      return _ActiveEventCard(entry: filtered[index], onRefresh: () => setState(() {}));
+                    },
                   ),
                 ),
-              )
-            else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: filtered.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  return _ActiveEventCard(entry: filtered[index], onRefresh: () => setState(() {}));
-                },
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  bool _isEventToday(DateTime eventTime) {
+    final now = DateTime.now();
+    final eventDate = eventTime.toLocal();
+    final todayDate = now.toLocal();
+    return eventDate.year == todayDate.year &&
+        eventDate.month == todayDate.month &&
+        eventDate.day == todayDate.day;
+  }
+
+  bool _isEventThisWeek(DateTime eventTime) {
+    final now = DateTime.now();
+    final eventDate = eventTime.toLocal();
+    final todayDate = now.toLocal();
+    final endOfWeek = todayDate.add(Duration(days: 7 - todayDate.weekday));
+
+    return !_isEventToday(eventTime) &&
+        eventDate.isAfter(todayDate) &&
+        eventDate.isBefore(endOfWeek.add(const Duration(days: 1)));
   }
 
   List<ActiveEventEntry> _getFilteredAndSortedEvents(List<ActiveEventEntry> entries) {
@@ -309,7 +398,6 @@ class _ActiveEventCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final event = entry.event;
     final colorScheme = Theme.of(context).colorScheme;
-    final isToday = DateTime.now().toLocal().difference(event.startTime.toLocal()).inDays == 0;
 
     return Card(
       elevation: 0,
@@ -332,25 +420,7 @@ class _ActiveEventCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            _StatusChip(status: event.status),
-                            if (isToday) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.warning.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  'TODAY',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.warning),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                        _StatusChip(status: event.status),
                         const SizedBox(height: 8),
                         Text(
                           event.title,
