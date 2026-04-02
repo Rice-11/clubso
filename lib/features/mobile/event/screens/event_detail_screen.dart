@@ -118,23 +118,30 @@ class EventDetailScreen extends ConsumerWidget {
           child: CustomScrollView(
           slivers: [
             SliverAppBar(
-              expandedHeight: 220,
+              expandedHeight: 260,
               pinned: true,
               flexibleSpace: FlexibleSpaceBar(
-                title: Text(
-                  event.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(shadows: [Shadow(blurRadius: 4)]),
+                background: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    event.imageUrl != null
+                        ? CachedNetworkImage(
+                            imageUrl: event.imageUrl!,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(color: AppColors.brandDark),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Color(0xB8000000)],
+                          stops: [0.35, 1.0],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                background: event.imageUrl != null
-                    ? CachedNetworkImage(
-                        imageUrl: event.imageUrl!,
-                        fit: BoxFit.cover,
-                        color: Colors.black26,
-                        colorBlendMode: BlendMode.darken,
-                      )
-                    : Container(color: AppColors.brandDark),
               ),
               actions: [
                 if (isLeader)
@@ -178,13 +185,27 @@ class EventDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Title
+                    Text(
+                      event.title,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
                     // Status badges
                     Wrap(
                       spacing: 6,
+                      runSpacing: 6,
                       children: [
                         _StatusBadge(event: event),
                         if (event.eventType == EventType.volunteer)
                           const _TypeBadge(),
+                        if (event.categoryName != null)
+                          _CategoryChip(label: event.categoryName!),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -296,13 +317,62 @@ class EventDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(event.description, style: theme.textTheme.bodyMedium),
-                    const SizedBox(height: 8),
+
+                    // Agenda
+                    if (event.agenda != null && event.agenda!.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        'Agenda',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ...event.agenda!
+                          .split('\n')
+                          .where((l) => l.trim().isNotEmpty)
+                          .map(
+                            (line) => Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    margin: const EdgeInsets.only(
+                                      top: 7,
+                                      right: 8,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.brand,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      line.trim(),
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                    ],
 
                     // Missed event banner
                     if (!isLeader &&
                         myReg?.status == RegistrationStatus.missing) ...[
                       const SizedBox(height: 8),
                       _MissedEventBanner(event: event),
+                    ],
+
+                    // Organiser
+                    if (event.clubName != null) ...[
+                      const SizedBox(height: 8),
+                      const Divider(height: 24),
+                      _OrganizerRow(event: event),
                     ],
 
                     // Moments entry
@@ -392,18 +462,19 @@ class EventDetailScreen extends ConsumerWidget {
         event.hasStarted &&
         !event.hasEnded &&
         event.status == EventStatus.published) {
-      return FilledButton.icon(
-        icon: const Icon(Icons.checklist),
-        label: const Text('Mark Attendance'),
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brand,
-          foregroundColor: AppColors.white,
-          shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(52),
-        ),
+      return AppFilledButton(
         onPressed: () => context.pushNamed(
           RouteNames.presenceMarking,
           pathParameters: {'id': eventId},
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.checklist),
+            SizedBox(width: 8),
+            Text('Mark Attendance'),
+          ],
         ),
       );
     }
@@ -422,6 +493,12 @@ class EventDetailScreen extends ConsumerWidget {
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.checklist),
                 label: const Text('Attendance'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brand,
+                  side: const BorderSide(color: AppColors.brand),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 onPressed: () => context.pushNamed(
                   RouteNames.presenceMarking,
                   pathParameters: {'id': eventId},
@@ -441,15 +518,7 @@ class EventDetailScreen extends ConsumerWidget {
       return Row(
         children: [
           Expanded(
-            child: FilledButton.icon(
-              icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('Moments'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.white,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(52),
-              ),
+            child: AppFilledButton(
               onPressed: () => context.pushNamed(
                 RouteNames.momentBucket,
                 pathParameters: {'id': event.id},
@@ -461,6 +530,15 @@ class EventDetailScreen extends ConsumerWidget {
                   'eventEndTime': event.effectiveEndTime.toIso8601String(),
                 },
               ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.photo_library_outlined),
+                  SizedBox(width: 8),
+                  Text('Moments'),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -469,6 +547,8 @@ class EventDetailScreen extends ConsumerWidget {
               icon: const Icon(Icons.copy),
               label: const Text('Re-run'),
               style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brand,
+                side: const BorderSide(color: AppColors.brand),
                 shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(52),
               ),
@@ -496,6 +576,12 @@ class EventDetailScreen extends ConsumerWidget {
               ),
               icon: const Icon(Icons.schedule),
               label: const Text('Delay'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brand,
+                side: const BorderSide(color: AppColors.brand),
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(52),
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -511,6 +597,8 @@ class EventDetailScreen extends ConsumerWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
                 side: const BorderSide(color: AppColors.danger),
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(52),
               ),
             ),
           ),
@@ -529,8 +617,10 @@ class EventDetailScreen extends ConsumerWidget {
         icon: const Icon(Icons.qr_code),
         label: const Text('Show My QR to Check In'),
         style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.brand,
+          side: const BorderSide(color: AppColors.brand),
           shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(50),
+          minimumSize: const Size.fromHeight(52),
         ),
         onPressed: () => context.pushNamed(RouteNames.digitalId),
       );
@@ -540,15 +630,7 @@ class EventDetailScreen extends ConsumerWidget {
     if (!isLeader &&
         myReg != null &&
         myReg.status == RegistrationStatus.attended) {
-      return FilledButton.icon(
-        icon: const Icon(Icons.photo_library_outlined),
-        label: const Text('Open Event Moments'),
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brand,
-          foregroundColor: AppColors.white,
-          shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(52),
-        ),
+      return AppFilledButton(
         onPressed: () => context.pushNamed(
           RouteNames.momentBucket,
           pathParameters: {'id': event.id},
@@ -560,6 +642,15 @@ class EventDetailScreen extends ConsumerWidget {
             'eventEndTime': event.effectiveEndTime.toIso8601String(),
           },
         ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.photo_library_outlined),
+            SizedBox(width: 8),
+            Text('Open Event Moments'),
+          ],
+        ),
       );
     }
 
@@ -568,21 +659,17 @@ class EventDetailScreen extends ConsumerWidget {
       // If the registration deadline has passed and the student isn't already
       // registered/waitlisted, show a closed pill — no action possible.
       if (!event.isRegistrationOpen && !isRegistered) {
-        return Container(
-          width: double.infinity,
-          height: 50,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.grey.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(100),
-          ),
-          child: Text(
-            'Registration Closed',
-            style: TextStyle(
-              color: AppColors.greyDark,
-              fontWeight: FontWeight.w600,
-              fontSize: 15,
-            ),
+        return const AppFilledButton(
+          onPressed: null,
+          backgroundColor: AppColors.greyDark,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.lock_outline_rounded, size: 16),
+              SizedBox(width: 8),
+              Text('Registration Closed'),
+            ],
           ),
         );
       }
@@ -608,7 +695,7 @@ class EventDetailScreen extends ConsumerWidget {
               ),
               child: const Text('Cancel Registration'),
             )
-          : FilledButton(
+          : AppFilledButton(
               onPressed: () async {
                 // 1. QR check-in requires an official university student ID.
                 if (profile.studentId.isEmpty) {
@@ -687,17 +774,7 @@ class EventDetailScreen extends ConsumerWidget {
                   );
                 }
               },
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.white,
-                disabledBackgroundColor: AppColors.grey,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(52),
-              ),
-              child: Text(
-                event.isFull ? 'Join Waitlist' : 'Register',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+              child: Text(event.isFull ? 'Join Waitlist' : 'Register'),
             );
     }
 
@@ -713,7 +790,8 @@ class _CompleteEventButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(eventActionProvider);
-    return FilledButton.icon(
+    return AppFilledButton(
+      backgroundColor: AppColors.success,
       onPressed: state.isLoading
           ? null
           : () async {
@@ -729,13 +807,14 @@ class _CompleteEventButton extends ConsumerWidget {
                 }
               }
             },
-      icon: const Icon(Icons.check_circle_outline),
-      label: const Text('Complete'),
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.success,
-        foregroundColor: AppColors.white,
-        shape: const StadiumBorder(),
-        minimumSize: const Size.fromHeight(52),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.check_circle_outline),
+          SizedBox(width: 8),
+          Text('Complete'),
+        ],
       ),
     );
   }
@@ -749,7 +828,7 @@ class _SubmitForApprovalButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(createEventProvider);
-    return FilledButton.icon(
+    return AppFilledButton(
       onPressed: state.isLoading
           ? null
           : () async {
@@ -763,13 +842,14 @@ class _SubmitForApprovalButton extends ConsumerWidget {
                 );
               }
             },
-      icon: const Icon(Icons.send_outlined),
-      label: const Text('Submit for Approval'),
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.brand,
-        foregroundColor: AppColors.white,
-        minimumSize: const Size.fromHeight(52),
-        shape: const StadiumBorder(),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.send_outlined),
+          SizedBox(width: 8),
+          Text('Submit for Approval'),
+        ],
       ),
     );
   }
@@ -783,7 +863,8 @@ class _PublishEventButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(createEventProvider);
-    return FilledButton.icon(
+    return AppFilledButton(
+      backgroundColor: AppColors.success,
       onPressed: state.isLoading
           ? null
           : () async {
@@ -801,13 +882,14 @@ class _PublishEventButton extends ConsumerWidget {
                 }
               }
             },
-      icon: const Icon(Icons.public),
-      label: const Text('Publish Event'),
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.success,
-        foregroundColor: AppColors.white,
-        minimumSize: const Size.fromHeight(52),
-        shape: const StadiumBorder(),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.public),
+          SizedBox(width: 8),
+          Text('Publish Event'),
+        ],
       ),
     );
   }
@@ -845,16 +927,16 @@ class _StatusBadge extends StatelessWidget {
       }
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
           color: color,
         ),
       ),
@@ -868,17 +950,42 @@ class _TypeBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.info.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.info.withValues(alpha: 0.5)),
       ),
       child: const Text(
         'Volunteer',
         style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
           color: AppColors.info,
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.grey,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: AppColors.greyDark,
         ),
       ),
     );
@@ -901,9 +1008,9 @@ class _InfoRow extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
         ),
       ],
@@ -974,7 +1081,19 @@ class _MomentsRow extends ConsumerWidget {
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.photo_library_outlined, color: AppColors.brand),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: AppColors.brandLight,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(
+          Icons.photo_library_outlined,
+          color: AppColors.brand,
+          size: 20,
+        ),
+      ),
       title: const Text('Moments'),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1009,6 +1128,60 @@ class _MomentsRow extends ConsumerWidget {
           'eventEndTime': event.effectiveEndTime.toIso8601String(),
         },
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Organiser row
+// ─────────────────────────────────────────
+
+class _OrganizerRow extends StatelessWidget {
+  const _OrganizerRow({required this.event});
+
+  final EventModel event;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.brandLight,
+            borderRadius: BorderRadius.circular(10),
+            image: event.clubLogoUrl != null
+                ? DecorationImage(
+                    image: CachedNetworkImageProvider(event.clubLogoUrl!),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
+          child: event.clubLogoUrl == null
+              ? const Icon(Icons.groups_rounded, color: AppColors.brand, size: 22)
+              : null,
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Organiser',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
+            Text(
+              event.clubName!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -1433,24 +1606,31 @@ class _StatBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.brandLight.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.grey),
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               value,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: valueColor ?? AppColors.black,
               ),
             ),
+            const SizedBox(height: 2),
             Text(
               label,
-              style: const TextStyle(fontSize: 10, color: AppColors.greyDark),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: AppColors.greyDark,
+              ),
             ),
           ],
         ),

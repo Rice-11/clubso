@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_filled_button.dart';
+import '../../../../core/widgets/app_segmented_control.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../edge/tflite_moderator/moderator.dart';
 import '../models/club_application_model.dart';
@@ -31,10 +32,10 @@ import '../widgets/suspension_appeal_sheet.dart';
 // ── Page-level constants ──────────────────────────────────────────────────────
 const _kBannerHeight = 240.0;
 const _kAvatarRadius = 40.0;
-// Total design height = banner(240) + identity(84) + tabbar(56) = 380.
+// Total design height = banner(240) + identity(84) + tabbar(62) = 386.
 // Flutter adds MediaQuery.padding.top to expandedHeight internally, so we
-// subtract it here so the background always fills exactly 380px total.
-const _kDesignHeight = 380.0;
+// subtract it here so the background always fills exactly 386px total.
+const _kDesignHeight = 386.0;
 const _kPageBg = Color(0xFFF5F5F7);
 const _kCardBg = Color(0xFFE8EAED);
 
@@ -406,7 +407,29 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
               surfaceTintColor: Colors.transparent,
               expandedHeight: expandedHeight,
               pinned: true,
+              centerTitle: true,
               forceElevated: innerBoxIsScrolled,
+              automaticallyImplyLeading: false,
+              leading: GestureDetector(
+                onTap: () => context.pop(),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(
+                        alpha: (1.0 - _barOpacity) * 0.28,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: barFg,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ),
               title: Text(
                 club.name,
                 style: TextStyle(
@@ -427,51 +450,45 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
               ),
               actions: [
                 if (ref.watch(devToolsEnabledProvider))
-                  IconButton(
-                    icon: const Icon(Icons.build_outlined),
-                    tooltip: 'DEV: Set role',
-                    onPressed: () =>
-                        _showDevSheet(context, widget.clubId, widget.profileId),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(
+                          alpha: (1.0 - _barOpacity) * 0.28,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: IconButton(
+                        icon: Icon(Icons.build_outlined, color: barFg),
+                        tooltip: 'DEV: Set role',
+                        onPressed: () => _showDevSheet(
+                          context,
+                          widget.clubId,
+                          widget.profileId,
+                        ),
+                      ),
+                    ),
                   ),
               ],
               bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(56),
+                preferredSize: const Size.fromHeight(62),
                 child: Container(
                   color: _kPageBg,
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                  // ClipRRect ensures the filled indicator is clipped to the
-                  // pill shape — Border.all alone won't clip the tab painter.
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: AppColors.brand,
-                          width: 1.5,
+                  child: Builder(
+                    builder: (context) {
+                      final tabCtrl = DefaultTabController.of(context);
+                      return AnimatedBuilder(
+                        animation: tabCtrl,
+                        builder: (_, _) => AppSegmentedControl<int>(
+                          segments: const {0: 'Details', 1: 'Posts'},
+                          selectedValue: tabCtrl.index,
+                          onChanged: (i) => tabCtrl.animateTo(i),
                         ),
-                      ),
-                      child: TabBar(
-                        indicator: const BoxDecoration(
-                          color: AppColors.brand,
-                        ),
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        indicatorPadding: EdgeInsets.zero,
-                        dividerColor: Colors.transparent,
-                        splashBorderRadius: BorderRadius.circular(22),
-                        labelColor: Colors.white,
-                        unselectedLabelColor: AppColors.black,
-                        labelStyle: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                        tabs: const [
-                          Tab(text: 'Details'),
-                          Tab(text: 'Posts'),
-                        ],
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -1493,13 +1510,23 @@ class _ClubPostsTab extends ConsumerWidget {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.pushNamed(
-                      RouteNames.createPost,
-                      queryParameters: {'clubId': clubId},
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.pushNamed(
+                        RouteNames.createPost,
+                        queryParameters: {'clubId': clubId},
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.brand,
+                        side: const BorderSide(color: AppColors.brand),
+                        textStyle: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('New Post'),
                     ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('New Post'),
                   ),
                 ),
               ),
