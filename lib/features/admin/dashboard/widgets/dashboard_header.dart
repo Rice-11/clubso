@@ -190,11 +190,15 @@ class DashboardHeader extends ConsumerWidget {
           context: context,
           builder: (context) => Dialog(
             insetPadding: EdgeInsets.zero,
+            backgroundColor: const Color(0xFF1B2B29),
             child: SizedBox(
               width: 400,
               height: double.infinity,
               child: Scaffold(
+                backgroundColor: const Color(0xFF1B2B29),
                 appBar: AppBar(
+                  backgroundColor: const Color(0xFF1B2B29),
+                  foregroundColor: AppColors.white,
                   title: const Text('Notifications'),
                   centerTitle: true,
                   automaticallyImplyLeading: false,
@@ -202,6 +206,8 @@ class DashboardHeader extends ConsumerWidget {
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
+                  elevation: 0,
+                  surfaceTintColor: Colors.transparent,
                 ),
                 body: const _NotificationPanelContent(),
               ),
@@ -366,7 +372,6 @@ class _NotificationPanelContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notificationsAsync = ref.watch(adminNotificationsProvider);
-    final colorScheme = Theme.of(context).colorScheme;
 
     return notificationsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -374,15 +379,17 @@ class _NotificationPanelContent extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
+            const Icon(
               Icons.error_outline,
               size: 48,
-              color: colorScheme.error,
+              color: AppColors.danger,
             ),
             const SizedBox(height: 16),
             Text(
               'Failed to load notifications',
-              style: Theme.of(context).textTheme.bodyLarge,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: AppColors.white,
+              ),
             ),
           ],
         ),
@@ -395,18 +402,20 @@ class _NotificationPanelContent extends ConsumerWidget {
                   Icon(
                     Icons.notifications_none_rounded,
                     size: 48,
-                    color: colorScheme.outline,
+                    color: AppColors.white.withValues(alpha: 0.4),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     'No notifications',
-                    style: Theme.of(context).textTheme.bodyLarge,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: AppColors.white,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'You\'re all caught up!',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.outline,
+                      color: AppColors.white.withValues(alpha: 0.6),
                     ),
                   ),
                 ],
@@ -417,7 +426,7 @@ class _NotificationPanelContent extends ConsumerWidget {
               itemCount: notifications.length,
               separatorBuilder: (_, __) => Divider(
                 height: 1,
-                color: colorScheme.outlineVariant,
+                color: AppColors.white.withValues(alpha: 0.1),
               ),
               itemBuilder: (context, index) {
                 final notification = notifications[index];
@@ -436,24 +445,25 @@ class _NotificationItemTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final controller = ref.read(notificationControllerProvider);
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       tileColor: notification.isRead
           ? null
-          : colorScheme.primaryContainer.withValues(alpha: 0.3),
+          : AppColors.brandDark.withValues(alpha: 0.2),
       leading: SizedBox(
         width: 48,
         child: Center(
-          child: _buildIcon(notification.type, colorScheme),
+          child: _buildIcon(notification.type),
         ),
       ),
       title: Text(
         notification.title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+        style: TextStyle(
+          fontSize: 14,
           fontWeight: notification.isRead ? FontWeight.w500 : FontWeight.w600,
+          color: AppColors.white,
         ),
       ),
       subtitle: Column(
@@ -465,13 +475,17 @@ class _NotificationItemTile extends ConsumerWidget {
             notification.body,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.white.withValues(alpha: 0.7),
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             _formatTime(notification.createdAt),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colorScheme.outline,
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.white.withValues(alpha: 0.5),
             ),
           ),
         ],
@@ -496,15 +510,15 @@ class _NotificationItemTile extends ConsumerWidget {
           PopupMenuItem(
             child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.delete_outline,
                   size: 18,
-                  color: colorScheme.error,
+                  color: AppColors.danger,
                 ),
                 const SizedBox(width: 8),
-                Text(
+                const Text(
                   'Delete',
-                  style: TextStyle(color: colorScheme.error),
+                  style: TextStyle(color: AppColors.danger),
                 ),
               ],
             ),
@@ -522,7 +536,7 @@ class _NotificationItemTile extends ConsumerWidget {
     );
   }
 
-  Widget _buildIcon(AdminNotificationType type, ColorScheme colorScheme) {
+  Widget _buildIcon(AdminNotificationType type) {
     final iconData = switch (type) {
       AdminNotificationType.conflictAlert => Icons.warning_rounded,
       AdminNotificationType.healthWarning => Icons.health_and_safety_rounded,
@@ -533,12 +547,12 @@ class _NotificationItemTile extends ConsumerWidget {
     };
 
     final color = switch (type) {
-      AdminNotificationType.conflictAlert => colorScheme.error,
+      AdminNotificationType.conflictAlert => AppColors.danger,
       AdminNotificationType.healthWarning => AppColors.warning,
-      AdminNotificationType.eventPending => colorScheme.primary,
-      AdminNotificationType.clubPending => colorScheme.primary,
-      AdminNotificationType.contentModeration => colorScheme.error,
-      AdminNotificationType.info => colorScheme.outline,
+      AdminNotificationType.eventPending => AppColors.brand,
+      AdminNotificationType.clubPending => AppColors.brand,
+      AdminNotificationType.contentModeration => AppColors.danger,
+      AdminNotificationType.info => AppColors.white.withValues(alpha: 0.6),
     };
 
     return Icon(iconData, color: color, size: 24);
