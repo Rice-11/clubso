@@ -2,7 +2,7 @@
 ///
 /// Custom column-based sidebar that replicates the Material 3 NavigationRail
 /// appearance while supporting a visual divider between the primary group
-/// (Dashboard → Club Health) and the secondary group
+/// (Dashboard → Live Feed) and the secondary group
 /// (Reporting → Provision).
 ///
 /// Event Queue and Club Health icons carry live notification badges
@@ -68,6 +68,12 @@ const _kPrimaryGroup = [
     icon: Icons.favorite_outlined,
     selectedIcon: Icons.favorite,
     label: 'Club Health',
+  ),
+  _NavDestData(
+    dest: DashboardDestination.liveFeed,
+    icon: Icons.feed_outlined,
+    selectedIcon: Icons.feed,
+    label: 'Live Feed',
   ),
 ];
 
