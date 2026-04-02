@@ -16,7 +16,6 @@ enum DashboardDestination {
   reporting('Reporting', 'Report Generation'),
   auditLogs('Audit Logs', 'System Audit Logs'),
   analytics('Analytics', 'Analytics & Reporting'),
-  liveFeed('Live Feed', 'Live Campus Feed'),
   userManagement('User Management', 'Access Control'),
   provisionAdmin('Provision Admin', 'Admin Provisioning');
 
