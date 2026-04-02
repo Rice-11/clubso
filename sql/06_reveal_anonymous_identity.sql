@@ -10,11 +10,12 @@
 -- can investigate content or initiate a disciplinary process.
 --
 -- Lookup order:
---   1. Checks the 'event' table.
---   2. Falls back to the 'posts' table.
+--   1. Checks the 'event' table           (column: created_by_id)
+--   2. Falls back to the 'posts' table    (column: posts_by_id)
 --   3. Resolves profile details (full_name, email).
 --   4. Attempts to resolve the student matric number from the
---      'student' table via profile_id FK (best-effort / nullable).
+--      'student' table via profile_id FK  (column: student_id_number)
+--      (best-effort / nullable).
 --
 -- SECURITY DEFINER: bypasses RLS so the function can read profile
 -- and student data regardless of row-level policies.
@@ -69,8 +70,9 @@ BEGIN
   END IF;
 
   -- ── 2. Fallback to 'posts' table ──────────────────────────────────────────
+  -- NOTE: the author column in 'posts' is 'posts_by_id', NOT 'created_by_id'.
   IF v_creator_id IS NULL THEN
-    SELECT created_by_id
+    SELECT posts_by_id
       INTO v_creator_id
       FROM public.posts
      WHERE id = p_entity_id
@@ -94,7 +96,8 @@ BEGIN
    WHERE id = v_creator_id;
 
   -- ── 4. Resolve student matric number (best-effort) ────────────────────────
-  SELECT student_id
+  -- NOTE: the matric column in 'student' is 'student_id_number', NOT 'student_id'.
+  SELECT student_id_number
     INTO v_student_id
     FROM public.student
    WHERE profile_id = v_creator_id
@@ -118,11 +121,11 @@ BEGIN
       ' "' || p_entity_id::TEXT || '". Identity resolved to: ' ||
       COALESCE(v_full_name, 'Unknown') || ' (' || COALESCE(v_email, 'Unknown') || ').',
     jsonb_build_object(
-      'entity_id',         p_entity_id,
-      'source_table',      COALESCE(v_source_table, 'unknown'),
-      'creator_id',        v_creator_id,
-      'revealed_name',     COALESCE(v_full_name,  'Unknown'),
-      'revealed_email',    COALESCE(v_email,      'Unknown'),
+      'entity_id',           p_entity_id,
+      'source_table',        COALESCE(v_source_table, 'unknown'),
+      'creator_id',          v_creator_id,
+      'revealed_name',       COALESCE(v_full_name,  'Unknown'),
+      'revealed_email',      COALESCE(v_email,      'Unknown'),
       'revealed_student_id', COALESCE(v_student_id, 'N/A')
     ),
     NOW()

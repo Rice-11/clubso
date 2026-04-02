@@ -178,10 +178,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Caption
+            // Caption with 255-char limit
             TextField(
               controller: _captionController,
               maxLines: 6,
+              maxLength: 255,
               textInputAction: TextInputAction.newline,
               decoration: InputDecoration(
                 hintText: _postType == PostType.poll
@@ -191,6 +192,19 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
+              buildCounter: (context,
+                  {required currentLength,
+                  required isFocused,
+                  maxLength}) {
+                return Text(
+                  '$currentLength/$maxLength',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: currentLength >= 230
+                        ? AppColors.warning
+                        : AppColors.greyDark,
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
 

@@ -82,6 +82,17 @@ class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> with Si
     _searchController.addListener(() {
       setState(() => _searchQuery = _searchController.text.trim());
     });
+    _tabController.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    // Reset filters when switching tabs
+    setState(() {
+      _searchQuery = '';
+      _searchController.clear();
+      _statusFilter = StatusFilter.all;
+      _sortOption = SortOption.dateAsc;
+    });
   }
 
   @override
@@ -168,6 +179,7 @@ class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> with Si
 
     final filtered = _getFilteredAndSortedEvents(tabFiltered);
     final colorScheme = Theme.of(context).colorScheme;
+
 
     // Summary counts (all entries, not just this tab)
     final approvedCount = entries.where((e) => e.event.status == 'approved' || e.event.status == 'published').length;

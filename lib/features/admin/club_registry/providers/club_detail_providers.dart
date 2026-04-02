@@ -79,10 +79,10 @@ final clubMembersProvider = FutureProvider.autoDispose
     .family<List<ClubMemberSummary>, String>((ref, clubId) async {
   try {
     final response = await SupabaseService.from(Tables.clubMemberships)
-        .select('profile!member_id(id, full_name, role, avatar_url)')
+        .select('role, profile:profile!profile_id(id, full_name, avatar_url)')
         .eq('club_id', clubId)
         .eq('status', 'active')
-        .order('created_at', ascending: true);
+        .order('joined_at', ascending: true);
 
     return (response as List)
         .map((e) {
@@ -125,9 +125,9 @@ final clubDocumentsProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, String>((ref, clubId) async {
   try {
     final response = await SupabaseService.from(Tables.clubDocuments)
-        .select('id, name, document_type, uploaded_at, file_url')
+        .select('id, file_name, document_type, created_at, file_url')
         .eq('club_id', clubId)
-        .order('uploaded_at', ascending: false);
+        .order('created_at', ascending: false);
 
     return (response as List)
         .map((e) => e as Map<String, dynamic>)

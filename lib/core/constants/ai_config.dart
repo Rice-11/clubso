@@ -21,6 +21,6 @@ abstract final class AiConfig {
   /// Business rule AI6: max messages per session.
   static const int maxMessagesPerSession = 50;
 
-  /// Timeout for each API call.
-  static const Duration requestTimeout = Duration(seconds: 15);
+  /// Timeout for each API call (spec: < 3 seconds).
+  static const Duration requestTimeout = Duration(seconds: 3);
 }

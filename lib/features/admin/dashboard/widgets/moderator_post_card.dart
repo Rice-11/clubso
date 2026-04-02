@@ -1,8 +1,13 @@
 /// Moderator Post Card — Admin Live Feed Widget.
 ///
 /// Presentational card showing a post's content alongside an elevated
-/// "Admin Controls" action strip for Trace Identity and Take Down operations.
-/// The amber footer visually separates admin-only actions from post content.
+/// "Admin Controls" action strip for:
+///   - Unpin (pinned posts only)
+///   - Delete / retire (university announcements only — soft delete)
+///   - Trace Identity (God Mode)
+///   - Take Down
+///
+/// Dark theme to match the admin website aesthetic.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,17 +16,20 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/mobile/social/models/post_model.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-const _kCardBorder   = Color(0xFFE2E8F0);  // slate-200
-const _kBodyText     = Color(0xFF0F172A);  // slate-900
-const _kSubText      = Color(0xFF64748B);  // slate-500
-const _kMeta         = Color(0xFF94A3B8);  // slate-400
-const _kAdminBg      = Color(0xFFFFFBEB);  // amber-50
-const _kAdminBorder  = Color(0xFFFCD34D);  // amber-300
-const _kAdminLabel   = Color(0xFFB45309);  // amber-700
-const _kTraceBtn     = Color(0xFF3730A3);  // indigo-800
-const _kLikeColor    = Color(0xFFE11D48);  // rose-600   — like heart
-const _kCommentColor = Color(0xFF2563EB);  // blue-600   — comment bubble
-const _kEngageBorder = Color(0xFFE2E8F0);  // slate-200  — engagement divider
+const _kCardBg      = Color(0xFF1C2128);  // github-dark-bg
+const _kCardBorder  = Color(0xFF30363D);  // github-dark-border
+const _kBodyText    = Color(0xFFE6EDF3);  // github-dark-fg
+const _kSubText     = Color(0xFF8B949E);  // github-dark-fg-muted
+const _kMeta        = Color(0xFF6E7681);  // github-dark-fg-subtle
+const _kAdminBg     = Color(0xFF21262D);  // github-dark-canvas-subtle
+const _kAdminBorder = Color(0xFF30363D);  // github-dark-border
+const _kAdminLabel  = Color(0xFFD97706);  // amber-600
+const _kTraceBtn    = Color(0xFF3730A3);  // indigo-800
+const _kLikeColor   = Color(0xFFE11D48);  // rose-600
+const _kCommentColor = Color(0xFF3B82F6); // blue-500
+const _kEngageBorder = Color(0xFF30363D); // github-dark-border
+const _kUnpinColor  = Color(0xFFF59E0B);  // amber-500
+const _kDeleteColor = Color(0xFFDA3633);  // github-dark-danger
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// A social-style post card with an admin action strip at the bottom.
@@ -33,27 +41,41 @@ class ModeratorPostCard extends StatelessWidget {
     required this.post,
     required this.onTrace,
     required this.onTakeDown,
+    this.onUnpin,
+    this.onDelete,
     this.isTracing = false,
     this.isTakingDown = false,
+    this.isUnpinning = false,
+    this.isDeleting = false,
   });
 
   final PostModel post;
   final VoidCallback onTrace;
   final VoidCallback onTakeDown;
+
+  /// Called when admin unpins the post. Only provided when [post.isPinned].
+  final VoidCallback? onUnpin;
+
+  /// Called when admin soft-deletes an announcement. Only provided for
+  /// university announcements ([post.isUniversityAnnouncement]).
+  final VoidCallback? onDelete;
+
   final bool isTracing;
   final bool isTakingDown;
+  final bool isUnpinning;
+  final bool isDeleting;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: _kCardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _kCardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: 0.25),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -70,8 +92,12 @@ class ModeratorPostCard extends StatelessWidget {
             post: post,
             onTrace: onTrace,
             onTakeDown: onTakeDown,
+            onUnpin: onUnpin,
+            onDelete: onDelete,
             isTracing: isTracing,
             isTakingDown: isTakingDown,
+            isUnpinning: isUnpinning,
+            isDeleting: isDeleting,
           ),
         ],
       ),
@@ -223,22 +249,32 @@ class _AdminActionsStrip extends StatelessWidget {
     required this.onTakeDown,
     required this.isTracing,
     required this.isTakingDown,
+    required this.isUnpinning,
+    required this.isDeleting,
+    this.onUnpin,
+    this.onDelete,
   });
 
   final PostModel post;
   final VoidCallback onTrace;
   final VoidCallback onTakeDown;
+  final VoidCallback? onUnpin;
+  final VoidCallback? onDelete;
   final bool isTracing;
   final bool isTakingDown;
+  final bool isUnpinning;
+  final bool isDeleting;
 
   @override
   Widget build(BuildContext context) {
-    final disabled = isTracing || isTakingDown;
+    final anyBusy = isTracing || isTakingDown || isUnpinning || isDeleting;
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _kAdminBg,
-        border: Border(top: BorderSide(color: _kAdminBorder, width: 1.5)),
+        border: Border(
+          top: BorderSide(color: _kAdminBorder, width: 1),
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Row(
@@ -247,8 +283,12 @@ class _AdminActionsStrip extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
-              color: _kAdminLabel.withValues(alpha: 0.12),
+              color: _kAdminLabel.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: _kAdminLabel.withValues(alpha: 0.25),
+                width: 0.8,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -273,11 +313,85 @@ class _AdminActionsStrip extends StatelessWidget {
           ),
           const Spacer(),
 
+          // ── Unpin (only for pinned posts) ───────────────────────────────
+          if (post.isPinned && onUnpin != null) ...[
+            SizedBox(
+              height: 32,
+              child: OutlinedButton.icon(
+                onPressed: anyBusy ? null : onUnpin,
+                icon: isUnpinning
+                    ? SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _kUnpinColor,
+                        ),
+                      )
+                    : const Icon(Icons.push_pin_outlined, size: 14),
+                label: Text(isUnpinning ? 'Unpinning...' : 'Unpin'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _kUnpinColor,
+                  side: BorderSide(
+                    color: _kUnpinColor.withValues(alpha: 0.55),
+                  ),
+                  disabledForegroundColor: _kUnpinColor.withValues(alpha: 0.35),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+
+          // ── Delete / Retire (university announcements only) ─────────────
+          if (post.isUniversityAnnouncement && onDelete != null) ...[
+            SizedBox(
+              height: 32,
+              child: OutlinedButton.icon(
+                onPressed: anyBusy ? null : onDelete,
+                icon: isDeleting
+                    ? SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _kDeleteColor,
+                        ),
+                      )
+                    : const Icon(Icons.delete_outline_rounded, size: 14),
+                label: Text(isDeleting ? 'Retiring...' : 'Retire'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _kDeleteColor,
+                  side: BorderSide(
+                    color: _kDeleteColor.withValues(alpha: 0.55),
+                  ),
+                  disabledForegroundColor: _kDeleteColor.withValues(alpha: 0.35),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+
           // ── Trace Identity ──────────────────────────────────────────────
           SizedBox(
             height: 32,
             child: FilledButton.icon(
-              onPressed: disabled ? null : onTrace,
+              onPressed: anyBusy ? null : onTrace,
               icon: isTracing
                   ? const SizedBox(
                       width: 12,
@@ -288,12 +402,12 @@ class _AdminActionsStrip extends StatelessWidget {
                       ),
                     )
                   : const Icon(Icons.manage_search_rounded, size: 15),
-              label: Text(isTracing ? 'Tracing...' : 'Trace Identity'),
+              label: Text(isTracing ? 'Tracing...' : 'Trace'),
               style: FilledButton.styleFrom(
                 backgroundColor: _kTraceBtn,
                 disabledBackgroundColor: _kTraceBtn.withValues(alpha: 0.4),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 textStyle: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -310,7 +424,7 @@ class _AdminActionsStrip extends StatelessWidget {
           SizedBox(
             height: 32,
             child: OutlinedButton.icon(
-              onPressed: disabled ? null : onTakeDown,
+              onPressed: anyBusy ? null : onTakeDown,
               icon: isTakingDown
                   ? SizedBox(
                       width: 12,
@@ -324,9 +438,11 @@ class _AdminActionsStrip extends StatelessWidget {
               label: Text(isTakingDown ? 'Removing...' : 'Take Down'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
-                side: BorderSide(color: AppColors.danger.withValues(alpha: 0.65)),
+                side: BorderSide(
+                  color: AppColors.danger.withValues(alpha: 0.65),
+                ),
                 disabledForegroundColor: AppColors.danger.withValues(alpha: 0.4),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 textStyle: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -354,7 +470,7 @@ class _ClubAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     return CircleAvatar(
       radius: 20,
-      backgroundColor: const Color(0xFFE2E8F0),
+      backgroundColor: const Color(0xFF30363D),
       backgroundImage: logoUrl != null ? NetworkImage(logoUrl!) : null,
       child: logoUrl == null
           ? Text(
@@ -362,7 +478,7 @@ class _ClubAvatar extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF64748B),
+                color: _kSubText,
               ),
             )
           : null,
@@ -386,8 +502,9 @@ class _PostTypeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: _color.withValues(alpha: 0.1),
+        color: _color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: _color.withValues(alpha: 0.3), width: 0.8),
       ),
       child: Text(
         type.displayLabel.toUpperCase(),
@@ -410,8 +527,12 @@ class _SystemChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.info.withValues(alpha: 0.1),
+        color: AppColors.info.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: AppColors.info.withValues(alpha: 0.3),
+          width: 0.8,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -441,20 +562,24 @@ class _PinnedChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.award.withValues(alpha: 0.12),
+        color: _kUnpinColor.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: _kUnpinColor.withValues(alpha: 0.3),
+          width: 0.8,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.push_pin_rounded, size: 9, color: AppColors.award),
+          Icon(Icons.push_pin_rounded, size: 9, color: _kUnpinColor),
           const SizedBox(width: 3),
           Text(
             'PINNED',
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w700,
-              color: AppColors.award,
+              color: _kUnpinColor,
               letterSpacing: 0.5,
             ),
           ),
@@ -476,8 +601,9 @@ class _StatusChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
+          color: color.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: color.withValues(alpha: 0.3), width: 0.8),
         ),
         child: Text(
           label,
@@ -495,9 +621,6 @@ class _StatusChip extends StatelessWidget {
 
 // ── Engagement bar ────────────────────────────────────────────────────────────
 
-/// Thin metrics strip showing like and comment counts between post body
-/// and the admin action strip. Gives moderators engagement context before
-/// making a take-down decision.
 class _EngagementBar extends StatelessWidget {
   const _EngagementBar({required this.post});
   final PostModel post;
@@ -570,12 +693,20 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
   showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: const Color(0xFF1C2128),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFF30363D)),
+      ),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       title: const Text(
         'Post Author',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: _kBodyText,
+        ),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -586,7 +717,7 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
               // Avatar
               CircleAvatar(
                 radius: 26,
-                backgroundColor: const Color(0xFFE2E8F0),
+                backgroundColor: const Color(0xFF30363D),
                 backgroundImage: post.posterAvatarUrl != null
                     ? NetworkImage(post.posterAvatarUrl!)
                     : null,
@@ -596,7 +727,7 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF64748B),
+                          color: _kSubText,
                         ),
                       )
                     : null,
@@ -633,15 +764,15 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFBEB), // amber-50
+              color: const Color(0xFF21262D),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFFCD34D)), // amber-300
+              border: Border.all(color: _kAdminLabel.withValues(alpha: 0.35)),
             ),
             child: const Text(
               'For anonymous posts, use Trace Identity below to reveal the verified author from the audit trail.',
               style: TextStyle(
                 fontSize: 11,
-                color: Color(0xFFB45309), // amber-700
+                color: _kAdminLabel,
                 height: 1.4,
               ),
             ),
@@ -652,6 +783,7 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
+          style: TextButton.styleFrom(foregroundColor: _kSubText),
           child: const Text('Close'),
         ),
       ],
