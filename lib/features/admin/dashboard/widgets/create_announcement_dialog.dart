@@ -11,12 +11,12 @@ import '../../../../core/theme/app_colors.dart';
 import '../providers/admin_session_provider.dart';
 import '../services/admin_content_service.dart';
 
-// ── Design tokens ─────────────────────────────────────────────────────────────
-const _kAccent = Color(0xFF4F46E5);       // indigo-600
-const _kAccentBg = Color(0xFFEEF2FF);    // indigo-50
-const _kOfficialFg = Color(0xFF3730A3);  // indigo-800
-const _kDivider = Color(0xFFE2E8F0);     // slate-200
-const _kSubtext = Color(0xFF64748B);     // slate-500
+// ── Design tokens (dark sage theme) ───────────────────────────────────────────
+const _kAccent = Color(0xFF8AB8A0);       // brand sage green
+const _kAccentBg = Color(0xFF1B2B29);    // dark sage background
+const _kOfficialFg = Color(0xFFF8F9FA);  // white text
+const _kDivider = Color(0xFF2D3F3C);     // dark sage border
+const _kSubtext = Color(0xFFC8CCCE);     // light grey
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Dialog for composing and publishing an official university announcement.
@@ -146,23 +146,23 @@ class _CreateAnnouncementDialogState
             // ── Official badge strip ────────────────────────────────────────
             Container(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               color: _kAccentBg,
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.verified_rounded,
-                    size: 14,
-                    color: _kOfficialFg,
+                    size: 16,
+                    color: AppColors.brand,
                   ),
-                  SizedBox(width: 6),
-                  Text(
+                  const SizedBox(width: 8),
+                  const Text(
                     'OFFICIAL — University Administration',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: _kOfficialFg,
-                      letterSpacing: 0.5,
+                      letterSpacing: 0.3,
                     ),
                   ),
                 ],
@@ -326,6 +326,9 @@ class _CreateAnnouncementDialogState
                   TextButton(
                     onPressed:
                         _isPublishing ? null : () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: _kSubtext,
+                    ),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 8),

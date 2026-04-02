@@ -349,12 +349,15 @@ class _TemplateCardState extends State<_TemplateCard> {
             children: [
               // Icon
               Container(
-                width: 48,
-                height: 48,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
-                  color: _getTemplateColor(widget.template)
-                      .withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  color: AppColors.brand.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.brand.withValues(alpha: 0.2),
+                    width: 1,
+                  ),
                 ),
                 child: Center(
                   child: Text(
@@ -429,10 +432,6 @@ class _TemplateCardState extends State<_TemplateCard> {
   }
 
   Color _getTemplateColor(ReportTemplate template) {
-    return switch (template) {
-      ReportTemplate.executiveSummary => const Color(0xFF3B82F6), // blue
-      ReportTemplate.clubHealth => const Color(0xFFEF4444), // red
-      ReportTemplate.eventAnalytics => const Color(0xFF10B981), // green
-    };
+    return AppColors.brand; // Consistent sage green across all buttons
   }
 }
