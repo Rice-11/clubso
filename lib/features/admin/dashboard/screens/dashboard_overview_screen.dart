@@ -14,7 +14,6 @@ import '../../../../core/controllers/navigation_controller.dart';
 import '../../../../core/models/audit_log_model.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../admin/analytics/providers/club_health_providers.dart';
-import '../../../admin/reporting/services/report_generator_service.dart';
 import '../providers/dashboard_providers.dart';
 import '../widgets/club_governance_modal.dart';
 
@@ -92,9 +91,11 @@ class DashboardOverviewScreen extends ConsumerWidget {
           ),
         ),
         FilledButton.icon(
-          onPressed: () => _showReportDialog(context, ref),
+          onPressed: () => ref
+              .read(dashboardNavigationProvider.notifier)
+              .navigateTo(DashboardDestination.reporting),
           icon: const Icon(Icons.summarize_rounded, size: 18),
-          label: const Text('Generate Summary'),
+          label: const Text('Go to Reporting'),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.brand,
             foregroundColor: AppColors.white,
@@ -848,13 +849,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
     return DateFormat('MMM d').format(dt);
   }
 
-  void _showReportDialog(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder: (ctx) =>
-          _ReportSelectionDialog(parentRef: ref, parentContext: context),
-    );
-  }
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -1085,260 +1079,3 @@ class _SkeletonBarState extends State<_SkeletonBar>
   }
 }
 
-// ══════════════════════════════════════════════════════════════════
-// Report Selection Dialog
-// ══════════════════════════════════════════════════════════════════
-
-class _ReportSelectionDialog extends ConsumerWidget {
-  final WidgetRef parentRef;
-  final BuildContext parentContext;
-
-  const _ReportSelectionDialog({
-    required this.parentRef,
-    required this.parentContext,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.brand.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.summarize_rounded,
-                      color: AppColors.brand,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Generate Report',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          'Select a report type to generate',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.55,
-                                ),
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Executive Summary (enabled)
-              _ReportOptionTile(
-                icon: Icons.assessment_rounded,
-                title: 'Executive Summary',
-                subtitle:
-                    'KPI overview, engagement trends, and club health rankings',
-                enabled: true,
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  try {
-                    await ReportGeneratorService.generateExecutiveSummary(
-                      parentContext,
-                      parentRef,
-                    );
-                  } catch (e) {
-                    if (parentContext.mounted) {
-                      ScaffoldMessenger.of(parentContext).showSnackBar(
-                        SnackBar(
-                          content: Text('❌ Error generating report: $e'),
-                          backgroundColor: Theme.of(
-                            parentContext,
-                          ).colorScheme.error,
-                        ),
-                      );
-                    }
-                  }
-                },
-              ),
-              const SizedBox(height: 10),
-
-              // Club Health Report (enabled)
-              _ReportOptionTile(
-                icon: Icons.monitor_heart_rounded,
-                title: 'Club Health Report',
-                subtitle: 'Detailed health scores and risk analysis',
-                enabled: true,
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  try {
-                    await ReportGeneratorService.generateClubHealthReport(
-                      parentContext,
-                      parentRef,
-                    );
-                  } catch (e) {
-                    if (parentContext.mounted) {
-                      ScaffoldMessenger.of(parentContext).showSnackBar(
-                        SnackBar(
-                          content: Text('❌ Error generating report: $e'),
-                          backgroundColor: Theme.of(
-                            parentContext,
-                          ).colorScheme.error,
-                        ),
-                      );
-                    }
-                  }
-                },
-              ),
-              const SizedBox(height: 10),
-
-              // Event Analytics (enabled)
-              _ReportOptionTile(
-                icon: Icons.event_available_rounded,
-                title: 'Event Analytics',
-                subtitle: 'Event performance and attendance breakdown',
-                enabled: true,
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  try {
-                    await ReportGeneratorService.generateEventAnalytics(
-                      parentContext,
-                      parentRef,
-                    );
-                  } catch (e) {
-                    if (parentContext.mounted) {
-                      ScaffoldMessenger.of(parentContext).showSnackBar(
-                        SnackBar(
-                          content: Text('❌ Error generating report: $e'),
-                          backgroundColor: Theme.of(
-                            parentContext,
-                          ).colorScheme.error,
-                        ),
-                      );
-                    }
-                  }
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Cancel button
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ReportOptionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  const _ReportOptionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.enabled,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final opacity = enabled ? 1.0 : 0.45;
-
-    return Opacity(
-      opacity: opacity,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: colorScheme.outline.withValues(alpha: 0.15),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 24,
-                  color: enabled
-                      ? AppColors.brand
-                      : colorScheme.onSurface.withValues(alpha: 0.3),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurface.withValues(alpha: 0.55),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  enabled ? Icons.arrow_forward_ios : Icons.lock_outline,
-                  size: 16,
-                  color: enabled
-                      ? colorScheme.onSurface.withValues(alpha: 0.4)
-                      : colorScheme.onSurface.withValues(alpha: 0.2),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
