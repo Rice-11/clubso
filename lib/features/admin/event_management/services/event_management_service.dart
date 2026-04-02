@@ -109,6 +109,36 @@ class EventManagementService {
   }
 
   // ============================================================
+  // Delay — admin marks event as delayed
+  // ============================================================
+
+  /// Delays an event with an optional admin-supplied reason.
+  ///
+  /// Sets `status = 'delayed'`. The [reason] is stored in the audit log
+  /// metadata for traceability.
+  Future<void> delayEvent(
+    String eventId,
+    String reason, {
+    String? eventTitle,
+  }) async {
+    await SupabaseService.from(Tables.event)
+        .update({'status': 'delayed'})
+        .eq('id', eventId);
+
+    // FR 1.3 — Audit Trail.
+    AuditService.instance.logAction(
+      action: 'EVENT_DELAY',
+      entity: 'event',
+      description: 'Delayed "${eventTitle ?? eventId}". Reason: ${reason.isNotEmpty ? reason : "No reason provided"}',
+      metadata: {
+        'event_id': eventId,
+        'new_status': 'delayed',
+        'delay_reason': reason,
+      },
+    );
+  }
+
+  // ============================================================
   // Reject — manual admin decision
   // ============================================================
 

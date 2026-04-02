@@ -2,8 +2,8 @@
 ///
 /// Custom column-based sidebar that replicates the Material 3 NavigationRail
 /// appearance while supporting a visual divider between the primary group
-/// (Dashboard → Club Health, indices 0-4) and the secondary group
-/// (Audit Logs → Provision, indices 5-9).
+/// (Dashboard → Live Feed) and the secondary group
+/// (Reporting → Provision).
 ///
 /// Event Queue and Club Health icons carry live notification badges
 /// sourced from their respective Riverpod providers.
@@ -52,6 +52,12 @@ const _kPrimaryGroup = [
     label: 'Event Queue',
   ),
   _NavDestData(
+    dest: DashboardDestination.activeEvents,
+    icon: Icons.event_available_outlined,
+    selectedIcon: Icons.event_available,
+    label: 'Active Events',
+  ),
+  _NavDestData(
     dest: DashboardDestination.safetyCenter,
     icon: Icons.shield_outlined,
     selectedIcon: Icons.shield,
@@ -64,10 +70,10 @@ const _kPrimaryGroup = [
     label: 'Club Health',
   ),
   _NavDestData(
-    dest: DashboardDestination.communications,
-    icon: Icons.campaign_outlined,
-    selectedIcon: Icons.campaign,
-    label: 'Communications',
+    dest: DashboardDestination.liveFeed,
+    icon: Icons.feed_outlined,
+    selectedIcon: Icons.feed,
+    label: 'Live Feed',
   ),
 ];
 
@@ -89,12 +95,6 @@ const _kSecondaryGroup = [
     icon: Icons.analytics_outlined,
     selectedIcon: Icons.analytics,
     label: 'Analytics',
-  ),
-  _NavDestData(
-    dest: DashboardDestination.liveFeed,
-    icon: Icons.feed_outlined,
-    selectedIcon: Icons.feed,
-    label: 'Live Feed',
   ),
   _NavDestData(
     dest: DashboardDestination.userManagement,
