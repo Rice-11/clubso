@@ -141,11 +141,27 @@ class _ClubHealthList extends StatefulWidget {
 
 class _ClubHealthListState extends State<_ClubHealthList> {
   _HealthFilter _activeFilter = _HealthFilter.all;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
 
-  List<AtRiskClubData> get _filtered => widget.clubs
-      .where((c) => _activeFilter.matches(c.healthResult.status))
-      .toList()
-    ..sort((a, b) => a.healthResult.score.compareTo(b.healthResult.score));
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<AtRiskClubData> get _filtered {
+    var result = widget.clubs
+        .where((c) => _activeFilter.matches(c.healthResult.status));
+    if (_searchQuery.isNotEmpty) {
+      final q = _searchQuery.toLowerCase();
+      result = result.where(
+        (c) => c.club.name.toLowerCase().contains(q),
+      );
+    }
+    return result.toList()
+      ..sort((a, b) => a.healthResult.score.compareTo(b.healthResult.score));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,6 +189,40 @@ class _ClubHealthListState extends State<_ClubHealthList> {
             children: [
               _buildSummaryRow(context, ghostCount, atRiskCount),
               const SizedBox(height: 12),
+
+              // ── Search field ────────────────────────────
+              TextField(
+                controller: _searchController,
+                onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Search clubs...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -234,15 +284,31 @@ class _ClubHealthListState extends State<_ClubHealthList> {
           ).colorScheme.outline.withValues(alpha: 0.08),
         ),
 
-        // ── Scrollable card list ────────────────────────
+        // ── Responsive grid: 3-col desktop / 2-col tablet / 1-col mobile ─
         Expanded(
           child: filtered.isEmpty
               ? _buildFilterEmpty(context)
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  itemCount: filtered.length,
-                  itemBuilder: (ctx, i) =>
-                      _ClubHealthCard(club: filtered[i]),
+              : LayoutBuilder(
+                  builder: (ctx, constraints) {
+                    final cols = constraints.maxWidth >= 1100
+                        ? 3
+                        : constraints.maxWidth >= 700
+                            ? 2
+                            : 1;
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                      gridDelegate:
+                          SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent: 130,
+                      ),
+                      itemCount: filtered.length,
+                      itemBuilder: (ctx, i) =>
+                          _ClubHealthCard(club: filtered[i]),
+                    );
+                  },
                 ),
         ),
       ],
@@ -384,7 +450,7 @@ class _ClubHealthCard extends StatelessWidget {
     final postsWeighted = (hr.postsScore * 0.2).round(); // /20
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias, // InkWell ripple respects border radius
       shape: RoundedRectangleBorder(
@@ -551,14 +617,14 @@ class _ScoreRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 60,
-      height: 60,
+      width: 72,
+      height: 72,
       child: Stack(
         alignment: Alignment.center,
         children: [
           CircularProgressIndicator(
             value: (score / 100).clamp(0.0, 1.0),
-            strokeWidth: 5.5,
+            strokeWidth: 6.0,
             strokeCap: StrokeCap.round,
             backgroundColor: color.withValues(alpha: 0.12),
             valueColor: AlwaysStoppedAnimation<Color>(color),
@@ -566,7 +632,7 @@ class _ScoreRing extends StatelessWidget {
           Text(
             '$displayScore',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
               color: color,
             ),

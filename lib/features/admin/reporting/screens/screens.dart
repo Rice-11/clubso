@@ -1,1 +1,1 @@
-// reporting screens barrel file
+export 'reporting_screen.dart';

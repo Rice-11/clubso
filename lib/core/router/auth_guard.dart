@@ -49,8 +49,13 @@ class AuthGuard {
   /// Check authentication status and determine navigation route.
   ///
   /// Returns:
-  /// - Authorized with route '/dashboard' if user is super_admin
+  /// - Authorized with route '/dashboard' if user is super_admin or club_admin
   /// - Unauthorized with error message for any other role or null profile
+  ///
+  /// Both super_admin and club_admin reach the same dashboard shell.
+  /// Feature-level gates (e.g. Provision Admin) enforce the super_admin
+  /// distinction internally — the route guard only cares that the user
+  /// is an admin of some kind.
   ///
   /// This method does NOT sign out users - that's the UI layer's responsibility.
   static AuthGuardResult checkAuthAndNavigate(ProfileModel? profile) {
@@ -59,8 +64,8 @@ class AuthGuard {
       return AuthGuardResult.unauthorized('Not authenticated');
     }
 
-    // Case 2: Super admin role - grant access
-    if (profile.role == 'super_admin') {
+    // Case 2: Any admin role - grant access
+    if (profile.role == 'super_admin' || profile.role == 'club_admin') {
       return AuthGuardResult.authorized('/dashboard');
     }
 

@@ -82,6 +82,33 @@ class EventManagementService {
   }
 
   // ============================================================
+  // Cancel — admin cancels an already-approved event
+  // ============================================================
+
+  /// Cancels an approved event.
+  ///
+  /// Sets `status = 'cancelled'` and writes to the audit trail so
+  /// every cancellation is traceable to the admin who triggered it.
+  Future<void> cancelEvent(
+    String eventId, {
+    String? eventTitle,
+  }) async {
+    await SupabaseService.from(Tables.event)
+        .update({'status': 'cancelled'})
+        .eq('id', eventId);
+
+    AuditService.instance.logAction(
+      action: 'EVENT_CANCELLATION',
+      entity: 'event',
+      description: 'Cancelled "${eventTitle ?? eventId}".',
+      metadata: {
+        'event_id': eventId,
+        'new_status': 'cancelled',
+      },
+    );
+  }
+
+  // ============================================================
   // Reject — manual admin decision
   // ============================================================
 

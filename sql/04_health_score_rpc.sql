@@ -140,4 +140,4 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.calculate_all_club_health(UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.calculate_all_club_health(UUID) TO authenticated;

@@ -38,7 +38,7 @@ AS $$
   );
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_dashboard_kpis(UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_dashboard_kpis(UUID) TO authenticated;
 
 -- ─────────────────────────────────────────────────────────────
 -- RPC 2: get_monthly_engagement
@@ -68,7 +68,7 @@ AS $$
   ) t;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_monthly_engagement(int, UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_monthly_engagement(int, UUID) TO authenticated;
 
 -- ─────────────────────────────────────────────────────────────
 -- RPC 3: get_analytics_summary
@@ -171,4 +171,4 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_analytics_summary(UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_analytics_summary(UUID) TO authenticated;

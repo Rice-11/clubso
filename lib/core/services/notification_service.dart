@@ -80,25 +80,32 @@ class NotificationDispatcher {
   /// Dispatch a high-priority conflict alert to the admin dashboard.
   ///
   /// Called by the event queue when [ConflictEngine] flags an event.
+  /// Scoped to a specific university.
   Future<void> dispatchConflictAlert({
     required String eventTitle,
     required String conflictMessage,
+    required String univerityId,
+    String? adminId,
   }) async {
     await _insertNotification(
       type: NotificationType.conflictAlert,
       priority: NotificationPriority.high,
       title: '⚠️ Venue Conflict: $eventTitle',
       body: conflictMessage,
+      univerityId: univerityId,
+      adminId: adminId,
     );
   }
 
   /// Dispatch a health warning when a club's score drops below 40.
   ///
   /// Called by the analytics provider when [HealthScoreEngine] returns
-  /// an At-Risk status.
+  /// an At-Risk status. Scoped to a specific university.
   Future<void> dispatchHealthWarning({
     required String clubName,
     required int score,
+    required String univerityId,
+    String? adminId,
   }) async {
     await _insertNotification(
       type: NotificationType.healthWarning,
@@ -107,6 +114,8 @@ class NotificationDispatcher {
       body:
           '$clubName has a health score of $score. '
           'Review recommended to prevent club inactivity.',
+      univerityId: univerityId,
+      adminId: adminId,
     );
 
     // Also log to activity_logs for audit trail
@@ -205,11 +214,18 @@ class NotificationDispatcher {
   // ============================================================
 
   /// Insert a notification record into Supabase.
+  ///
+  /// If [univerityId] is provided, the notification is scoped to that university.
+  /// If [adminId] is provided, the notification is sent only to that admin.
+  /// If [adminId] is null but [univerityId] is set, the notification is broadcast
+  /// to all admins in that university.
   Future<void> _insertNotification({
     required NotificationType type,
     required NotificationPriority priority,
     required String title,
     required String body,
+    String? univerityId,
+    String? adminId,
   }) async {
     try {
       await SupabaseService.from(Tables.notification).insert({
@@ -218,6 +234,8 @@ class NotificationDispatcher {
         'body': body,
         'priority': priority.name,
         'is_read': false,
+        'university_id': univerityId,
+        'admin_id': adminId,
         'created_at': DateTime.now().toIso8601String(),
       });
 

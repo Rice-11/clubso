@@ -19,6 +19,9 @@ const _kAdminBg      = Color(0xFFFFFBEB);  // amber-50
 const _kAdminBorder  = Color(0xFFFCD34D);  // amber-300
 const _kAdminLabel   = Color(0xFFB45309);  // amber-700
 const _kTraceBtn     = Color(0xFF3730A3);  // indigo-800
+const _kLikeColor    = Color(0xFFE11D48);  // rose-600   — like heart
+const _kCommentColor = Color(0xFF2563EB);  // blue-600   — comment bubble
+const _kEngageBorder = Color(0xFFE2E8F0);  // slate-200  — engagement divider
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// A social-style post card with an admin action strip at the bottom.
@@ -62,6 +65,7 @@ class ModeratorPostCard extends StatelessWidget {
         children: [
           _CardHeader(post: post),
           _CardContent(post: post),
+          _EngagementBar(post: post),
           _AdminActionsStrip(
             post: post,
             onTrace: onTrace,
@@ -173,15 +177,35 @@ class _CardContent extends StatelessWidget {
           ),
           if (post.posterName != null) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.person_outline_rounded, size: 13, color: _kMeta),
-                const SizedBox(width: 4),
-                Text(
-                  'by ${post.posterName}',
-                  style: const TextStyle(fontSize: 12, color: _kSubText),
-                ),
-              ],
+            GestureDetector(
+              onTap: () => _showAuthorDialog(context, post),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.person_outline_rounded,
+                    size: 13,
+                    color: _kMeta,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'by ${post.posterName}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: _kSubText,
+                      decoration: TextDecoration.underline,
+                      decorationColor: _kMeta,
+                      decorationStyle: TextDecorationStyle.dotted,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.open_in_new_rounded,
+                    size: 10,
+                    color: _kMeta,
+                  ),
+                ],
+              ),
             ),
           ],
         ],
@@ -467,6 +491,172 @@ class _StatusChip extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Engagement bar ────────────────────────────────────────────────────────────
+
+/// Thin metrics strip showing like and comment counts between post body
+/// and the admin action strip. Gives moderators engagement context before
+/// making a take-down decision.
+class _EngagementBar extends StatelessWidget {
+  const _EngagementBar({required this.post});
+  final PostModel post;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: _kEngageBorder),
+        ),
+      ),
+      child: Row(
+        children: [
+          _EngageStat(
+            icon: Icons.favorite_rounded,
+            count: post.likeCount,
+            color: _kLikeColor,
+          ),
+          const SizedBox(width: 18),
+          _EngageStat(
+            icon: Icons.chat_bubble_rounded,
+            count: post.commentCount,
+            color: _kCommentColor,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EngageStat extends StatelessWidget {
+  const _EngageStat({
+    required this.icon,
+    required this.count,
+    required this.color,
+  });
+
+  final IconData icon;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: color.withValues(alpha: 0.75)),
+        const SizedBox(width: 5),
+        Text(
+          count.toString(),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: _kSubText,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Author dialog ─────────────────────────────────────────────────────────────
+
+void _showAuthorDialog(BuildContext context, PostModel post) {
+  final name = post.posterName ?? 'Unknown';
+  final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      title: const Text(
+        'Post Author',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Avatar
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: const Color(0xFFE2E8F0),
+                backgroundImage: post.posterAvatarUrl != null
+                    ? NetworkImage(post.posterAvatarUrl!)
+                    : null,
+                child: post.posterAvatarUrl == null
+                    ? Text(
+                        initial,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF64748B),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              // Details
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _kBodyText,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Posted via: ${post.clubName ?? 'University Administration'}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: _kSubText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBEB), // amber-50
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFFCD34D)), // amber-300
+            ),
+            child: const Text(
+              'For anonymous posts, use Trace Identity below to reveal the verified author from the audit trail.',
+              style: TextStyle(
+                fontSize: 11,
+                color: Color(0xFFB45309), // amber-700
+                height: 1.4,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
 }
 
 // ── Time helper ───────────────────────────────────────────────────────────────

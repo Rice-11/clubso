@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/supabase_constants.dart';
+import 'audit_service.dart';
 import 'supabase_service.dart';
 
 /// System status record from `system_settings`.
@@ -181,6 +182,13 @@ class GovernanceService {
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('id', id);
+
+    AuditService.instance.logAction(
+      action: 'SYSTEM_SHUTDOWN',
+      entity: 'system',
+      description: 'Emergency lockdown activated',
+      metadata: {'reason': reason, 'emergency_type': emergencyType},
+    );
   }
 
   /// Deactivate emergency lockdown.
@@ -202,6 +210,12 @@ class GovernanceService {
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('id', id);
+
+    AuditService.instance.logAction(
+      action: 'SYSTEM_RESTORE',
+      entity: 'system',
+      description: 'Emergency lockdown deactivated',
+    );
   }
 
   /// Dispose resources.

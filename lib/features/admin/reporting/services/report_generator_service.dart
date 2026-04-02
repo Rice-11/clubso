@@ -12,6 +12,7 @@ library;
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
@@ -319,83 +320,87 @@ abstract final class ReportGeneratorService {
     required Map<String, int> monthlyEngagement,
     required String adminName,
   }) async {
-    // Offload heavy PDF assembly to a background isolate so the
-    // UI thread stays free (loading spinner keeps animating).
-    return Isolate.run(() async {
+    // On mobile, offload to background isolate to prevent frame drops.
+    // On web, run synchronously (isolates not supported in Flutter Web).
+    Future<Uint8List> buildPdf() async {
       final doc = pw.Document(
         title: 'Executive Summary',
         author: 'University Management System',
       );
 
-    doc.addPage(
-      pw.Page(
-        pageFormat: format,
-        margin: const pw.EdgeInsets.all(40),
-        build: (ctx) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            _header('Executive Summary'),
-            pw.SizedBox(height: 24),
-            pw.Text('Executive Summary', style: _h1),
-            pw.SizedBox(height: 12),
-            pw.Text(
-              'This report provides a snapshot of the current state of the '
-              'university club management platform. Key metrics are pulled '
-              'in real-time from the dashboard command center.',
-              style: _body,
-            ),
-            pw.SizedBox(height: 24),
-
-            // KPIs
-            pw.Text('Dashboard KPIs', style: _h2),
-            pw.SizedBox(height: 12),
-            pw.Row(
-              children: [
-                _kpiBox('Total Clubs', '$totalClubs'),
-                _kpiBox('Pending Events', '$pendingEvents'),
-                _kpiBox('Total Students', '$totalStudents'),
-              ],
-            ),
-            pw.SizedBox(height: 24),
-
-            // Engagement table
-            pw.Text('Monthly Engagement', style: _h2),
-            pw.SizedBox(height: 4),
-            pw.Text(
-              'Student registrations over the last 5 months',
-              style: _body,
-            ),
-            pw.SizedBox(height: 12),
-            _dataTable(
-              headers: ['Month', 'Registrations'],
-              data: monthlyEngagement.entries
-                  .map((e) => [e.key, '${e.value}'])
-                  .toList(),
-            ),
-            pw.SizedBox(height: 24),
-
-            // Analysis
-            pw.Text('Analysis', style: _h2),
-            pw.SizedBox(height: 8),
-            pw.Text(
-              _buildNarrative(
-                totalClubs: totalClubs,
-                pendingEvents: pendingEvents,
-                totalStudents: totalStudents,
-                monthlyEngagement: monthlyEngagement,
+      doc.addPage(
+        pw.Page(
+          pageFormat: format,
+          margin: const pw.EdgeInsets.all(40),
+          build: (ctx) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              _header('Executive Summary'),
+              pw.SizedBox(height: 24),
+              pw.Text('Executive Summary', style: _h1),
+              pw.SizedBox(height: 12),
+              pw.Text(
+                'This report provides a snapshot of the current state of the '
+                'university club management platform. Key metrics are pulled '
+                'in real-time from the dashboard command center.',
+                style: _body,
               ),
-              style: _body,
-            ),
+              pw.SizedBox(height: 24),
 
-            pw.Spacer(),
-            _auditFooter(adminName),
-          ],
+              // KPIs
+              pw.Text('Dashboard KPIs', style: _h2),
+              pw.SizedBox(height: 12),
+              pw.Row(
+                children: [
+                  _kpiBox('Total Clubs', '$totalClubs'),
+                  _kpiBox('Pending Events', '$pendingEvents'),
+                  _kpiBox('Total Students', '$totalStudents'),
+                ],
+              ),
+              pw.SizedBox(height: 24),
+
+              // Engagement table
+              pw.Text('Monthly Engagement', style: _h2),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                'Student registrations over the last 5 months',
+                style: _body,
+              ),
+              pw.SizedBox(height: 12),
+              _dataTable(
+                headers: ['Month', 'Registrations'],
+                data: monthlyEngagement.entries
+                    .map((e) => [e.key, '${e.value}'])
+                    .toList(),
+              ),
+              pw.SizedBox(height: 24),
+
+              // Analysis
+              pw.Text('Analysis', style: _h2),
+              pw.SizedBox(height: 8),
+              pw.Text(
+                _buildNarrative(
+                  totalClubs: totalClubs,
+                  pendingEvents: pendingEvents,
+                  totalStudents: totalStudents,
+                  monthlyEngagement: monthlyEngagement,
+                ),
+                style: _body,
+              ),
+
+              pw.Spacer(),
+              _auditFooter(adminName),
+            ],
+          ),
         ),
-      ),
-    );
+      );
 
       return doc.save();
-    }); // end Isolate.run
+    }
+
+    return kIsWeb
+        ? buildPdf() // Web: run synchronously
+        : Isolate.run(buildPdf); // Mobile: background isolate
   }
 
   static String _buildNarrative({
@@ -445,105 +450,110 @@ abstract final class ReportGeneratorService {
     required String adminName,
     required List<ClubModel> ghostClubs,
   }) async {
-    // Offload to background isolate — prevents frame drops during PDF build.
-    return Isolate.run(() async {
+    // On mobile, offload to background isolate to prevent frame drops.
+    // On web, run synchronously (isolates not supported in Flutter Web).
+    Future<Uint8List> buildPdf() async {
       final doc = pw.Document(
         title: 'Club Health Report',
         author: 'University Management System',
       );
 
-    // Categorize clubs using spec-compliant tier enum
-    final healthyCount = results
-        .where((r) => r.status == HealthStatus.healthy)
-        .length;
-    final atRiskCount = results
-        .where((r) => r.status == HealthStatus.atRisk)
-        .length;
-    final ghostCount = results
-        .where((r) => r.status == HealthStatus.ghost)
-        .length;
-    final total = results.length;
-    final avgScore = total > 0
-        ? (results.fold<double>(0, (s, r) => s + r.score) / total).round()
-        : 0;
+      // Categorize clubs using spec-compliant tier enum
+      final healthyCount = results
+          .where((r) => r.status == HealthStatus.healthy)
+          .length;
+      final atRiskCount = results
+          .where((r) => r.status == HealthStatus.atRisk)
+          .length;
+      final ghostCount = results
+          .where((r) => r.status == HealthStatus.ghost)
+          .length;
+      final total = results.length;
+      final avgScore = total > 0
+          ? (results.fold<double>(0, (s, r) => s + r.score) / total).round()
+          : 0;
 
-    // Limit to top 10 to fit on one page
-    final top10 = results.take(10).toList();
+      // Limit to top 10 to fit on one page
+      final top10 = results.take(10).toList();
 
-    doc.addPage(
-      pw.Page(
-        pageFormat: format,
-        margin: const pw.EdgeInsets.all(40),
-        build: (ctx) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            _header('Club Health Report'),
-            pw.SizedBox(height: 24),
-            pw.Text('Campus Ecosystem Health', style: _h1),
-            pw.SizedBox(height: 12),
-            pw.Text(
-              'Composite health scores assess club vitality through '
-              'three pillars: Events (40%), Active Members (40%), and '
-              'Posts (20%). Scores range from 0 to 100.',
-              style: _body,
-            ),
-            pw.SizedBox(height: 20),
-
-            // KPIs
-            pw.Text('Dashboard KPIs', style: _h2),
-            pw.SizedBox(height: 12),
-            pw.Row(
-              children: [
-                _kpiBox('Total Clubs', '$total'),
-                _kpiBox('Avg Score', '$avgScore'),
-                _kpiBox('Ghost Clubs', '$ghostCount'),
-              ],
-            ),
-            pw.SizedBox(height: 20),
-
-            // Distribution summary
-            pw.Text('Ecosystem Distribution', style: _h2),
-            pw.SizedBox(height: 4),
-            pw.Text(
-              'Healthy: $healthyCount  |  At Risk: $atRiskCount  |  '
-              'Ghost: $ghostCount',
-              style: _body,
-            ),
-            pw.SizedBox(height: 20),
-
-            // Rankings — limited to top 10
-            pw.Text('Health Rankings (Top ${top10.length})', style: _h2),
-            pw.SizedBox(height: 8),
-            _dataTable(
-              headers: ['#', 'Club', 'Score', 'Status'],
-              data: top10.asMap().entries.map((entry) {
-                final i = entry.key + 1;
-                final r = entry.value;
-                return ['$i', r.clubName, '${r.displayScore}', r.status.label];
-              }).toList(),
-            ),
-
-            if (ghostClubs.isNotEmpty) ...[
+      doc.addPage(
+        pw.Page(
+          pageFormat: format,
+          margin: const pw.EdgeInsets.all(40),
+          build: (ctx) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              _header('Club Health Report'),
+              pw.SizedBox(height: 24),
+              pw.Text('Campus Ecosystem Health', style: _h1),
+              pw.SizedBox(height: 12),
+              pw.Text(
+                'Composite health scores assess club vitality through '
+                'three pillars: Events (40%), Active Members (40%), and '
+                'Posts (20%). Scores range from 0 to 100.',
+                style: _body,
+              ),
               pw.SizedBox(height: 20),
-              pw.Text('Clubs Under Observation', style: _h2),
+
+              // KPIs
+              pw.Text('Dashboard KPIs', style: _h2),
+              pw.SizedBox(height: 12),
+              pw.Row(
+                children: [
+                  _kpiBox('Total Clubs', '$total'),
+                  _kpiBox('Avg Score', '$avgScore'),
+                  _kpiBox('Ghost Clubs', '$ghostCount'),
+                ],
+              ),
+              pw.SizedBox(height: 20),
+
+              // Distribution summary
+              pw.Text('Ecosystem Distribution', style: _h2),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                'Healthy: $healthyCount  |  At Risk: $atRiskCount  |  '
+                'Ghost: $ghostCount',
+                style: _body,
+              ),
+              pw.SizedBox(height: 20),
+
+              // Rankings — limited to top 10
+              pw.Text('Health Rankings (Top ${top10.length})', style: _h2),
               pw.SizedBox(height: 8),
               _dataTable(
-                headers: ['Club Name', 'Category', 'Faculty'],
-                data: ghostClubs.map((c) {
-                  return [c.name, c.category, c.facultyId ?? '—'];
+                headers: ['#', 'Club', 'Score', 'Status'],
+                data: top10.asMap().entries.map((entry) {
+                  final i = entry.key + 1;
+                  final r = entry.value;
+                  return ['$i', r.clubName, '${r.displayScore}', r.status.label];
                 }).toList(),
               ),
-            ],
 
-            pw.Spacer(),
-            _auditFooter(adminName),
-          ],
+              if (ghostClubs.isNotEmpty) ...[
+                pw.SizedBox(height: 20),
+                pw.Text('Clubs Under Observation', style: _h2),
+                pw.SizedBox(height: 8),
+                _dataTable(
+                  headers: ['Club Name', 'Category', 'Faculty'],
+                  data: ghostClubs.map((c) {
+                    return [c.name, c.category, c.facultyId ?? '—'];
+                  }).toList(),
+                ),
+              ],
+
+              pw.Spacer(),
+              _auditFooter(adminName),
+            ],
+          ),
         ),
-      ),
-    );
+      );
 
       return doc.save();
-    }); // end Isolate.run
+    }
+
+    return kIsWeb
+        ? buildPdf() // Web: run synchronously
+        : Isolate.run(buildPdf); // Mobile: background isolate
   }
 
   // ════════════════════════════════════════════════════════════
@@ -555,23 +565,24 @@ abstract final class ReportGeneratorService {
     required AnalyticsData data,
     required String adminName,
   }) async {
-    // Offload to background isolate — prevents frame drops during PDF build.
-    return Isolate.run(() async {
+    // On mobile, offload to background isolate to prevent frame drops.
+    // On web, run synchronously (isolates not supported in Flutter Web).
+    Future<Uint8List> buildPdf() async {
       final doc = pw.Document(
         title: 'Event Analytics Report',
         author: 'University Management System',
       );
 
-    final attendanceRate = data.totalRegistrations > 0
-        ? ((data.totalAttendances / data.totalRegistrations) * 100).round()
-        : 0;
+      final attendanceRate = data.totalRegistrations > 0
+          ? ((data.totalAttendances / data.totalRegistrations) * 100).round()
+          : 0;
 
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: format,
-        margin: const pw.EdgeInsets.all(40),
-        footer: (ctx) => _auditFooter(adminName),
-        build: (ctx) => [
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: format,
+          margin: const pw.EdgeInsets.all(40),
+          footer: (ctx) => _auditFooter(adminName),
+          build: (ctx) => [
           _header('Event Analytics'),
           pw.SizedBox(height: 24),
           pw.Text('Event Analytics', style: _h1),
@@ -686,10 +697,14 @@ abstract final class ReportGeneratorService {
           pw.SizedBox(height: 16),
         ],
       ),
-    );
+      );
 
       return doc.save();
-    }); // end Isolate.run
+    }
+
+    return kIsWeb
+        ? buildPdf() // Web: run synchronously
+        : Isolate.run(buildPdf); // Mobile: background isolate
   }
 
   static String _buildEventNarrative(AnalyticsData data) {

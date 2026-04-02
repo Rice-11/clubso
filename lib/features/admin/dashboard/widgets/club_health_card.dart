@@ -260,48 +260,96 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Row(
-              children: [
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.visibility_off_rounded,
-                    label: 'Mark Ghost',
-                    description: 'Monitor for 30 days',
-                    color: AppColors.warning,
-                    isLoading: _submittingAction == 'ghost',
-                    disabled: _submittingAction != null,
-                    onTap: () => _handleAction('ghost'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.block_rounded,
-                    label: 'Deactivate',
-                    description: 'Suspend venue access',
-                    color: AppColors.danger,
-                    isLoading: _submittingAction == 'inactive',
-                    disabled: _submittingAction != null,
-                    onTap: () => _handleAction('inactive'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.settings_backup_restore_rounded,
-                    label: 'Restore',
-                    description: 'Reset to active',
-                    color: AppColors.success,
-                    isLoading: _submittingAction == 'active',
-                    disabled: _submittingAction != null,
-                    onTap: () => _handleAction('active'),
-                  ),
-                ),
-              ],
+              children: _buildContextualActions(hr.status),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// Returns contextual action buttons based on the club's current status.
+  /// Only relevant actions are shown — e.g. a ghost club cannot be
+  /// marked ghost again, a healthy club does not need a Restore button.
+  List<Widget> _buildContextualActions(HealthStatus status) {
+    final actions = <({
+      IconData icon,
+      String label,
+      String description,
+      Color color,
+      String actionKey,
+    })>[];
+
+    switch (status) {
+      case HealthStatus.healthy:
+        // Healthy clubs can be flagged or suspended.
+        actions.add((
+          icon: Icons.visibility_off_rounded,
+          label: 'Mark Ghost',
+          description: 'Flag for monitoring',
+          color: AppColors.warning,
+          actionKey: 'ghost',
+        ));
+        actions.add((
+          icon: Icons.block_rounded,
+          label: 'Deactivate',
+          description: 'Suspend club',
+          color: AppColors.danger,
+          actionKey: 'inactive',
+        ));
+      case HealthStatus.atRisk:
+        // At-risk clubs can be flagged or recovered.
+        actions.add((
+          icon: Icons.visibility_off_rounded,
+          label: 'Mark Ghost',
+          description: 'Escalate to ghost',
+          color: AppColors.warning,
+          actionKey: 'ghost',
+        ));
+        actions.add((
+          icon: Icons.settings_backup_restore_rounded,
+          label: 'Restore',
+          description: 'Reset to active',
+          color: AppColors.success,
+          actionKey: 'active',
+        ));
+      case HealthStatus.ghost:
+        // Ghost clubs can be escalated to inactive or recovered.
+        actions.add((
+          icon: Icons.block_rounded,
+          label: 'Deactivate',
+          description: 'Suspend club',
+          color: AppColors.danger,
+          actionKey: 'inactive',
+        ));
+        actions.add((
+          icon: Icons.settings_backup_restore_rounded,
+          label: 'Restore',
+          description: 'Reset to active',
+          color: AppColors.success,
+          actionKey: 'active',
+        ));
+    }
+
+    final widgets = <Widget>[];
+    for (var i = 0; i < actions.length; i++) {
+      final a = actions[i];
+      if (i > 0) widgets.add(const SizedBox(width: 8));
+      widgets.add(
+        Expanded(
+          child: _ActionButton(
+            icon: a.icon,
+            label: a.label,
+            description: a.description,
+            color: a.color,
+            isLoading: _submittingAction == a.actionKey,
+            disabled: _submittingAction != null,
+            onTap: () => _handleAction(a.actionKey),
+          ),
+        ),
+      );
+    }
+    return widgets;
   }
 
   static Color _colorForStatus(HealthStatus status) => switch (status) {

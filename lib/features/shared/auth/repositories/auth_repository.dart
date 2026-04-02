@@ -5,6 +5,7 @@ library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart' as app_errors;
 import '../../../../core/services/services.dart';
 
@@ -210,7 +211,7 @@ class AuthRepository {
     if (userId == null) return false;
     try {
       final result = await SupabaseService.client
-          .from('profile')
+          .from(Tables.profile)
           .select('is_admin')
           .eq('user_id', userId)
           .maybeSingle();

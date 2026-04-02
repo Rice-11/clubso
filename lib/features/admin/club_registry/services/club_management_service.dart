@@ -30,8 +30,7 @@ class ClubManagementService {
     required String actionLabel,
   }) async {
     // 1. Update in Supabase
-    await SupabaseService.client
-        .from('club')
+    await SupabaseService.from(Tables.club)
         .update({'status': newStatus})
         .eq('id', clubId);
 
@@ -68,6 +67,16 @@ class ClubManagementService {
       clubName: clubName,
       newStatus: 'inactive',
       actionLabel: 'deactivated',
+    );
+  }
+
+  /// Permanently dissolves a club (irreversible governance action).
+  Future<void> dissolveClub(String clubId, String clubName) async {
+    await _updateStatus(
+      clubId: clubId,
+      clubName: clubName,
+      newStatus: 'dissolved',
+      actionLabel: 'dissolved',
     );
   }
 

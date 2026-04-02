@@ -4,6 +4,7 @@
 /// Implements OWASP best practices for error messaging.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -109,11 +110,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         // Set gate BEFORE sign-out — auth stream fires on sign-out and the
         // router must already know we are in the 2FA flow before it reacts.
         ref.read(pendingTwoFactorEmailProvider.notifier).set(email);
-        // For the dev bypass account the password session must remain active
-        // because verifyOtp() will return immediately without creating a new
-        // Supabase session. All other accounts have their password session
-        // revoked here so that only OTP-verified sessions reach the dashboard.
-        if (email != 'admin@tarumt.edu') await _authService.signOut();
+        // All accounts have their password session revoked here so that only
+        // OTP-verified sessions reach the dashboard.
+        // Exception (debug only): the dev bypass account keeps its session
+        // because verifyOtp() returns immediately without creating a new one.
+        // kDebugMode is a compile-time constant — this branch is dead code
+        // in release builds and will be removed by the compiler.
+        final isDevBypass = kDebugMode && email == 'admin@tarumt.edu';
+        if (!isDevBypass) await _authService.signOut();
         ref.read(navBlockedProvider.notifier).set(false);
         // Router handles the redirect to /admin/verify-otp.
       } else {

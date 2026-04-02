@@ -1,1 +1,1 @@
-// communication screens barrel file
+export 'communications_screen.dart';

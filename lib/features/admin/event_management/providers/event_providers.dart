@@ -181,6 +181,25 @@ final rejectEventProvider =
       },
     );
 
+/// Cancels an approved event and immediately invalidates [approvedEventsProvider]
+/// so it disappears from the Approved Events tab without a manual refresh.
+///
+/// Usage:
+/// ```dart
+/// await ref.read(cancelEventProvider)(eventId, eventTitle: title);
+/// ```
+final cancelEventProvider =
+    Provider<Future<void> Function(String, {String? eventTitle})>((ref) {
+      return (String eventId, {String? eventTitle}) async {
+        await EventManagementService.instance.cancelEvent(
+          eventId,
+          eventTitle: eventTitle,
+        );
+        ref.invalidate(approvedEventsProvider);
+        ref.invalidate(pendingEventsWithConflictsProvider);
+      };
+    });
+
 /// Updates an event's status in Supabase and invalidates cached providers.
 ///
 /// Kept for backward compatibility with [EventQueueScreen].

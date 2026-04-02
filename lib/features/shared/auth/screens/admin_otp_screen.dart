@@ -127,7 +127,7 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
                       maxLength: 6,
-                      enabled: !state.isLoading,
+                      enabled: !state.isLoading && !state.isLockedOut,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.bold,

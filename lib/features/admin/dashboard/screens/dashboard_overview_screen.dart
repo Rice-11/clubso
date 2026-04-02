@@ -26,32 +26,89 @@ class DashboardOverviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── KPI Impact Cards ─────────────────────────────
-          _buildKpiRow(context, ref),
-          const SizedBox(height: 28),
-
-          // ── Monthly Engagement Chart ────────────────────
-          _buildEngagementSection(context, ref),
-          const SizedBox(height: 24),
-
-          // ── At-Risk Clubs + Recent Activity Row ─────────
-          Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _buildAtRiskClubs(context, ref)),
-              const SizedBox(width: 20),
-              Expanded(child: _buildRecentAuditActivity(context, ref)),
+              // ── Page header: title + report CTA ──────────
+              _buildPageHeader(context, ref),
+              const SizedBox(height: 24),
+
+              // ── KPI Impact Cards ──────────────────────────
+              _buildKpiRow(context, ref),
+              const SizedBox(height: 28),
+
+              // ── Monthly Engagement Chart ──────────────────
+              _buildEngagementSection(context, ref),
+              const SizedBox(height: 24),
+
+              // ── At-Risk Clubs + Recent Activity Row ───────
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _buildAtRiskClubs(context, ref)),
+                  const SizedBox(width: 20),
+                  Expanded(child: _buildRecentAuditActivity(context, ref)),
+                ],
+              ),
+              const SizedBox(height: 24),
             ],
           ),
-          const SizedBox(height: 28),
-
-          // ── Generate Summary Button ─────────────────────
-          _buildReportButton(context, ref),
-        ],
+        ),
       ),
+    );
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // Page Header
+  // ════════════════════════════════════════════════════════════
+
+  Widget _buildPageHeader(BuildContext context, WidgetRef ref) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Dashboard',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'University co-curricular activity overview',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.55),
+                ),
+              ),
+            ],
+          ),
+        ),
+        FilledButton.icon(
+          onPressed: () => _showReportDialog(context, ref),
+          icon: const Icon(Icons.summarize_rounded, size: 18),
+          label: const Text('Generate Summary'),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.brand,
+            foregroundColor: AppColors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -169,7 +226,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
           asyncChart.when(
             loading: () => _buildChartSkeleton(context),
             error: (err, _) => SizedBox(
-              height: 220,
+              height: 320,
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -198,7 +255,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
   Widget _buildBarChart(BuildContext context, List<MonthlyEngagement> data) {
     if (data.every((m) => m.count == 0)) {
       return SizedBox(
-        height: 220,
+        height: 320,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -224,7 +281,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
     final interval = (ceiling / 4).clamp(1.0, double.infinity);
 
     return SizedBox(
-      height: 220,
+      height: 320,
       child: BarChart(
         BarChartData(
           maxY: ceiling,
@@ -292,13 +349,20 @@ class DashboardOverviewScreen extends ConsumerWidget {
           barGroups: data.asMap().entries.map((entry) {
             final idx = entry.key;
             final item = entry.value;
+            // Most-recent bar gets full brand colour; prior bars are muted
+            // so the eye is drawn to "now" without reading the x-axis labels.
+            final isCurrentMonth = idx == data.length - 1;
+            final barColor = isCurrentMonth
+                ? AppColors.brand
+                : AppColors.brand.withValues(alpha: 0.38);
+
             return BarChartGroupData(
               x: idx,
               barRods: [
                 BarChartRodData(
                   toY: item.count.toDouble(),
                   width: 32,
-                  color: AppColors.brand,
+                  color: barColor,
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(8),
                     topRight: Radius.circular(8),
@@ -333,13 +397,13 @@ class DashboardOverviewScreen extends ConsumerWidget {
 
   Widget _buildChartSkeleton(BuildContext context) {
     return SizedBox(
-      height: 220,
+      height: 320,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: List.generate(
           5,
-          (i) => _SkeletonBar(height: [120.0, 80.0, 160.0, 100.0, 140.0][i]),
+          (i) => _SkeletonBar(height: [180.0, 120.0, 240.0, 150.0, 210.0][i]),
         ),
       ),
     );
@@ -459,26 +523,53 @@ class DashboardOverviewScreen extends ConsumerWidget {
               return Column(
                 children: atRisk
                     .take(5)
-                    .map(
-                      (data) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
+                    .map((data) {
+                      final statusColor = data.healthResult.status.name == 'ghost'
+                          ? AppColors.danger
+                          : AppColors.warning;
+                      final daysInactive = data.lastEventDate != null
+                          ? DateTime.now()
+                              .difference(data.lastEventDate!)
+                              .inDays
+                          : null;
+                      final daysLabel = daysInactive != null
+                          ? '$daysInactive days inactive'
+                          : 'No events on record';
+
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
                         child: InkWell(
                           onTap: () {
                             showModalBottomSheet(
                               context: context,
                               isScrollControlled: true,
                               backgroundColor: Colors.transparent,
-                              builder: (ctx) => ClubGovernanceModal(data: data),
+                              builder: (ctx) =>
+                                  ClubGovernanceModal(data: data),
                             );
                           },
                           borderRadius: BorderRadius.circular(8),
+                          hoverColor: statusColor.withValues(alpha: 0.05),
+                          mouseCursor: SystemMouseCursors.click,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 6,
-                              horizontal: 4,
+                              vertical: 7,
+                              horizontal: 6,
                             ),
                             child: Row(
                               children: [
+                                // Status pulse dot
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: statusColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+
+                                // Club name + inactive days
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -490,45 +581,79 @@ class DashboardOverviewScreen extends ConsumerWidget {
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                         ),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Last Event: ${data.lastEventDate != null ? DateFormat('dd MMM yyyy').format(data.lastEventDate!) : 'Unknown'}',
+                                        daysLabel,
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: AppColors.greyDark,
+                                          color: daysInactive != null &&
+                                                  daysInactive > 60
+                                              ? AppColors.danger
+                                              : AppColors.greyDark,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.danger.withValues(
-                                      alpha: 0.12,
+
+                                // Score badge + progress bar
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                        borderRadius:
+                                            BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '${data.healthResult.displayScore}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: statusColor,
+                                        ),
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    'Score: ${data.healthResult.displayScore}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.danger,
+                                    const SizedBox(height: 4),
+                                    SizedBox(
+                                      width: 56,
+                                      child: ClipRRect(
+                                        borderRadius:
+                                            BorderRadius.circular(3),
+                                        child: LinearProgressIndicator(
+                                          value: (data.healthResult.score /
+                                                  100)
+                                              .clamp(0.0, 1.0),
+                                          minHeight: 4,
+                                          backgroundColor:
+                                              statusColor.withValues(
+                                                  alpha: 0.12),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            statusColor.withValues(
+                                                alpha: 0.7),
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      ),
-                    )
+                      );
+                    })
                     .toList(),
               );
             },
@@ -721,27 +846,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
     if (diff.inHours < 24) return '${diff.inHours}h ago';
     if (diff.inDays < 7) return '${diff.inDays}d ago';
     return DateFormat('MMM d').format(dt);
-  }
-
-  // ════════════════════════════════════════════════════════════
-  // Generate Summary Button
-  // ════════════════════════════════════════════════════════════
-
-  Widget _buildReportButton(BuildContext context, WidgetRef ref) {
-    return Center(
-      child: FilledButton.icon(
-        onPressed: () => _showReportDialog(context, ref),
-        icon: const Icon(Icons.summarize_rounded, size: 20),
-        label: const Text('Generate Summary'),
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brand,
-          foregroundColor: AppColors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-      ),
-    );
   }
 
   void _showReportDialog(BuildContext context, WidgetRef ref) {

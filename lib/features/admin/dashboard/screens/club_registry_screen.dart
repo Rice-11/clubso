@@ -14,6 +14,7 @@ import 'package:intl/intl.dart';
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/services/audit_service.dart';
 import 'package:clubso/core/theme/app_colors.dart';
+import 'package:clubso/features/admin/club_registry/screens/club_detail_modal.dart';
 import 'package:clubso/features/admin/club_registry/services/club_management_service.dart';
 import 'package:clubso/features/mobile/club/providers/club_registry_providers.dart';
 
@@ -182,7 +183,7 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                           )
                         : null,
                     filled: true,
-                    fillColor: const Color(0xFFF2F3F5),
+                    fillColor: AppColors.surfaceDark,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 11,
@@ -406,11 +407,40 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
           ),
         ),
         DataCell(
-          isSuperAdmin
-              ? OutlinedButton.icon(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // View button (all admins)
+              OutlinedButton.icon(
+                onPressed: () => _showClubDetail(context, club),
+                icon: const Icon(Icons.info_outlined, size: 15),
+                label: const Text(
+                  'View',
+                  style: TextStyle(fontSize: 12),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  side: BorderSide(
+                    color: theme.colorScheme.outlineVariant,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              // Edit + deactivate/dissolve (super admin only)
+              if (isSuperAdmin) ...[
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
                   onPressed: () => _showEditDialog(context, club),
                   icon: const Icon(Icons.edit_rounded, size: 15),
-                  label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                  label: const Text(
+                    'Edit',
+                    style: TextStyle(fontSize: 12),
+                  ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -423,11 +453,174 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                )
-              : const SizedBox.shrink(),
+                ),
+                    // Deactivate — only when the club is still operable
+                    if (club.status != ClubStatus.inactive.value &&
+                        club.status != ClubStatus.dissolved.value) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: 'Deactivate',
+                        child: SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                _confirmDeactivate(context, club),
+                            style: OutlinedButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              foregroundColor: AppColors.warning,
+                              side: BorderSide(
+                                color: AppColors.warning
+                                    .withValues(alpha: 0.45),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.pause_circle_outline_rounded,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    // Dissolve — available for any non-dissolved club
+                    if (club.status != ClubStatus.dissolved.value) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: 'Dissolve',
+                        child: SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                _confirmDissolve(context, club),
+                            style: OutlinedButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              foregroundColor: AppColors.danger,
+                              side: BorderSide(
+                                color: AppColors.danger
+                                    .withValues(alpha: 0.45),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.block_rounded,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+              ],
+            ],
+          ),
         ),
       ],
     );
+  }
+
+  /// Shows a confirmation dialog and deactivates the club on confirmation.
+  Future<void> _confirmDeactivate(BuildContext context, ClubModel club) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _StatusChangeDialog(
+        clubName: club.name,
+        action: 'Deactivate',
+        description:
+            'The club will be temporarily suspended from venue bookings '
+            'and new applications. You can restore it at any time via Edit.',
+        confirmColor: AppColors.warning,
+        confirmIcon: Icons.pause_circle_outline_rounded,
+        isDangerous: false,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref
+          .read(clubManagementServiceProvider)
+          .deactivateClub(club.id, club.name);
+      ref.invalidate(adminClubListProvider);
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('"${club.name}" has been deactivated.'),
+            backgroundColor: AppColors.warning,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Shows a confirmation dialog and dissolves the club on confirmation.
+  Future<void> _confirmDissolve(BuildContext context, ClubModel club) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _StatusChangeDialog(
+        clubName: club.name,
+        action: 'Dissolve',
+        description:
+            'This permanently marks the club as dissolved. Active memberships '
+            'will be frozen and the club will no longer appear in student searches.',
+        confirmColor: AppColors.danger,
+        confirmIcon: Icons.block_rounded,
+        isDangerous: true,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref
+          .read(clubManagementServiceProvider)
+          .dissolveClub(club.id, club.name);
+      ref.invalidate(adminClubListProvider);
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('"${club.name}" has been dissolved.'),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    }
   }
 
   /// Show the Register Club modal dialog.
@@ -443,6 +636,14 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
     showDialog(
       context: context,
       builder: (ctx) => _EditClubDialog(club: club, parentRef: ref),
+    );
+  }
+
+  /// Show the Club Detail modal with members, events, documents.
+  void _showClubDetail(BuildContext context, ClubModel club) {
+    showDialog(
+      context: context,
+      builder: (ctx) => ClubDetailModal(clubId: club.id),
     );
   }
 }
@@ -967,6 +1168,133 @@ class _EditClubDialogState extends State<_EditClubDialog> {
         _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
     }
+  }
+}
+
+// ============================================================
+// Status Change Confirmation Dialog (FR 2.1)
+// ============================================================
+
+/// Generic confirmation dialog for destructive club status changes.
+///
+/// Used for both Deactivate (reversible) and Dissolve (irreversible).
+/// When [isDangerous] is true, an additional red warning banner is shown.
+class _StatusChangeDialog extends StatelessWidget {
+  const _StatusChangeDialog({
+    required this.clubName,
+    required this.action,
+    required this.description,
+    required this.confirmColor,
+    required this.confirmIcon,
+    required this.isDangerous,
+  });
+
+  final String clubName;
+  final String action;
+  final String description;
+  final Color confirmColor;
+  final IconData confirmIcon;
+  final bool isDangerous;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Row(
+        children: [
+          Icon(confirmIcon, color: confirmColor, size: 26),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '$action "$clubName"?',
+              style: const TextStyle(fontSize: 17),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(description, style: const TextStyle(fontSize: 14)),
+
+            if (isDangerous) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.danger.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: AppColors.danger,
+                      size: 16,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'This action cannot be undone.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 13,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'This action is logged in the audit trail.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: confirmColor,
+            foregroundColor: AppColors.white,
+          ),
+          icon: Icon(confirmIcon, size: 16),
+          label: Text(action),
+        ),
+      ],
+    );
   }
 }
 

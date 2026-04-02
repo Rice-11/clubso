@@ -12,6 +12,8 @@ enum DashboardDestination {
   eventQueue('Event Queue', 'Event Approvals'),
   safetyCenter('Safety Center', 'Safety Center'),
   clubHealth('Club Health', 'Club Health Monitor'),
+  communications('Communications', 'Communications'),
+  reporting('Reporting', 'Report Generation'),
   auditLogs('Audit Logs', 'System Audit Logs'),
   analytics('Analytics', 'Analytics & Reporting'),
   liveFeed('Live Feed', 'Live Campus Feed'),

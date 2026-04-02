@@ -19,10 +19,10 @@
 -- SECURITY DEFINER: bypasses RLS so the function can read profile
 -- and student data regardless of row-level policies.
 --
--- AUDIT TRAIL: This function intentionally does NOT write to
--- audit_logs — that is handled by the Flutter IdentityRevealService
--- BEFORE the result is returned to the caller. Separating concerns
--- ensures the audit record exists even if parsing fails.
+-- AUDIT TRAIL: This function writes to audit_logs atomically
+-- before returning. The reveal and its audit record are committed
+-- in the same transaction — there is no code path where an identity
+-- is de-anonymised without a permanent trace.
 -- ═══════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.reveal_anonymous_identity(
@@ -33,12 +33,29 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 DECLARE
-  v_creator_id   UUID;
-  v_full_name    TEXT;
-  v_email        TEXT;
-  v_student_id   TEXT;
-  v_source_table TEXT;
+  v_caller_role      TEXT;
+  v_admin_profile_id UUID;
+  v_creator_id       UUID;
+  v_full_name        TEXT;
+  v_email            TEXT;
+  v_student_id       TEXT;
+  v_source_table     TEXT;
 BEGIN
+
+  -- ── 0. Enforce Super Admin caller ─────────────────────────────────────────
+  -- SECURITY DEFINER bypasses RLS, so we enforce the role constraint manually.
+  -- Any authenticated non-super_admin calling this function is rejected.
+  SELECT role, id
+    INTO v_caller_role, v_admin_profile_id
+    FROM public.profile
+   WHERE user_id = auth.uid()
+   LIMIT 1;
+
+  IF v_caller_role IS DISTINCT FROM 'super_admin' THEN
+    RAISE EXCEPTION
+      'reveal_anonymous_identity: caller must have role super_admin (got %)',
+      COALESCE(v_caller_role, 'unauthenticated');
+  END IF;
 
   -- ── 1. Resolve creator from 'event' table ─────────────────────────────────
   SELECT created_by_id
@@ -77,15 +94,41 @@ BEGIN
    WHERE id = v_creator_id;
 
   -- ── 4. Resolve student matric number (best-effort) ────────────────────────
-  -- Assumes student.profile_id is the FK to profile.id.
-  -- Adjust column name if your schema uses a different FK column.
   SELECT student_id
     INTO v_student_id
     FROM public.student
    WHERE profile_id = v_creator_id
    LIMIT 1;
 
-  -- ── 5. Return structured result ───────────────────────────────────────────
+  -- ── 5. Write atomic audit log ─────────────────────────────────────────────
+  -- Committed in the same transaction as the RETURN below.
+  -- admin_id is NULL only if the profile lookup above failed unexpectedly.
+  INSERT INTO public.audit_logs (
+    admin_id,
+    action_type,
+    target_entity,
+    description,
+    metadata,
+    created_at
+  ) VALUES (
+    v_admin_profile_id,
+    'IDENTITY_REVEAL',
+    COALESCE(v_source_table, 'unknown'),
+    'Admin de-anonymized author of ' || COALESCE(v_source_table, 'unknown') ||
+      ' "' || p_entity_id::TEXT || '". Identity resolved to: ' ||
+      COALESCE(v_full_name, 'Unknown') || ' (' || COALESCE(v_email, 'Unknown') || ').',
+    jsonb_build_object(
+      'entity_id',         p_entity_id,
+      'source_table',      COALESCE(v_source_table, 'unknown'),
+      'creator_id',        v_creator_id,
+      'revealed_name',     COALESCE(v_full_name,  'Unknown'),
+      'revealed_email',    COALESCE(v_email,      'Unknown'),
+      'revealed_student_id', COALESCE(v_student_id, 'N/A')
+    ),
+    NOW()
+  );
+
+  -- ── 6. Return structured result ───────────────────────────────────────────
   RETURN jsonb_build_object(
     'entity_id',    p_entity_id,
     'source_table', COALESCE(v_source_table, 'unknown'),

@@ -187,6 +187,13 @@ class _UserRoleManagementScreenState
       error: (_, _) => false,
     );
 
+    // Club-role assignment is available to all admin roles, not just Super Admin.
+    final isAdmin = profileAsync.when(
+      data: (p) => p?.isAdmin ?? false,
+      loading: () => false,
+      error: (_, _) => false,
+    );
+
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -222,6 +229,7 @@ class _UserRoleManagementScreenState
                   theme,
                   displayed,
                   isSuperAdmin,
+                  isAdmin,
                   currentUserId,
                 );
               },
@@ -386,6 +394,7 @@ class _UserRoleManagementScreenState
     ThemeData theme,
     List<UserDirectoryEntry> users,
     bool isSuperAdmin,
+    bool isAdmin,
     String? currentUserId,
   ) {
     return Card(
@@ -421,6 +430,7 @@ class _UserRoleManagementScreenState
                 itemBuilder: (_, i) => _UserDirectoryRow(
                   entry: users[i],
                   isSuperAdmin: isSuperAdmin,
+                  isAdmin: isAdmin,
                   isSelf: users[i].userId == currentUserId,
                   onRoleSelected: (newRole) =>
                       _confirmAndChangeRole(users[i], newRole),
@@ -443,6 +453,8 @@ class _UserRoleManagementScreenState
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
         children: [
+          // Avatar column spacer — aligns with the 44px avatar in each row
+          const SizedBox(width: 44 + 12),
           Expanded(
             flex: 4,
             child: _sortableHeader(
@@ -461,6 +473,7 @@ class _UserRoleManagementScreenState
               'Joined', SortColumn.joinedAt, sortState, theme,
             ),
           ),
+          // Actions header — hidden at rest, matches hover-reveal column width
           const SizedBox(
             width: 192,
             child: Text(
@@ -593,21 +606,19 @@ class _UserRoleManagementScreenState
 }
 
 // ════════════════════════════════════════════════════════════════
-// User Directory Row (virtualized)
+// User Directory Row (virtualized, hover-aware)
 // ════════════════════════════════════════════════════════════════
 
 /// Single row in the user directory list.
 ///
-/// Extracted as a standalone [StatelessWidget] so Flutter can short-circuit
-/// equality checks and avoid unnecessary rebuilds. The [const] constructor
-/// also enables widget caching in the element tree.
-///
-/// [_dateFormat] is a [static final] to ensure the [DateFormat] object is
-/// allocated exactly once per app lifetime rather than once per row render.
-class _UserDirectoryRow extends StatelessWidget {
+/// Uses [MouseRegion] to reveal action buttons on hover — a web-native
+/// affordance that reduces visual clutter in the resting state.
+/// [_dateFormat] is [static final] — allocated once, not per-row.
+class _UserDirectoryRow extends StatefulWidget {
   const _UserDirectoryRow({
     required this.entry,
     required this.isSuperAdmin,
+    required this.isAdmin,
     required this.isSelf,
     required this.onRoleSelected,
     required this.onAssignClubRole,
@@ -615,132 +626,212 @@ class _UserDirectoryRow extends StatelessWidget {
 
   final UserDirectoryEntry entry;
   final bool isSuperAdmin;
+  final bool isAdmin;
   final bool isSelf;
   final ValueChanged<String> onRoleSelected;
   final VoidCallback onAssignClubRole;
 
-  // Allocated once — formatters are not cheap to construct.
   static final _dateFormat = DateFormat('dd MMM yyyy');
+
+  @override
+  State<_UserDirectoryRow> createState() => _UserDirectoryRowState();
+}
+
+class _UserDirectoryRowState extends State<_UserDirectoryRow> {
+  bool _hovered = false;
+
+  /// Deterministic background colour for the initials avatar derived from
+  /// the user's name hash — consistent across sessions.
+  Color _avatarColor(ThemeData theme) {
+    final palette = [
+      AppColors.brand,
+      AppColors.info,
+      AppColors.warning,
+      AppColors.success,
+      AppColors.danger,
+      AppColors.award,
+    ];
+    final hash = widget.entry.displayName.codeUnits.fold(0, (a, b) => a + b);
+    return palette[hash % palette.length];
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final canEdit = isSuperAdmin && !isSelf;
+    final canChangeRole = widget.isSuperAdmin && !widget.isSelf;
+    final canAssignClubRole = widget.isAdmin && !widget.isSelf;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+    final initials = widget.entry.displayName.isNotEmpty
+        ? widget.entry.displayName
+            .trim()
+            .split(' ')
+            .take(2)
+            .map((w) => w.isNotEmpty ? w[0].toUpperCase() : '')
+            .join()
+        : '?';
+
+    final avatarBg = _avatarColor(theme);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        color: _hovered
+            ? theme.colorScheme.onSurface.withValues(alpha: 0.04)
+            : Colors.transparent,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: theme.colorScheme.outlineVariant
+                    .withValues(alpha: 0.25),
+              ),
+            ),
           ),
-        ),
-      ),
-      child: SizedBox(
-        height: 64,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            children: [
-              // ── User ──────────────────────────────────────
-              Expanded(
-                flex: 4,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.displayName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+          child: SizedBox(
+            height: 64,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  // ── Initials avatar ─────────────────────────
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: avatarBg.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      entry.email,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.55),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── Current Role ────────────────────────────────
-              Expanded(
-                flex: 3,
-                child: _RoleBadge(role: entry.role),
-              ),
-
-              // ── Joined ──────────────────────────────────────
-              SizedBox(
-                width: 120,
-                child: Text(
-                  entry.createdAt != null
-                      ? _dateFormat.format(entry.createdAt!.toLocal())
-                      : '—',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-              ),
-
-              // ── Actions ─────────────────────────────────────
-              SizedBox(
-                width: 192,
-                child: isSelf
-                    ? Tooltip(
-                        message: 'You cannot change your own role',
-                        child: Chip(
-                          label: const Text(
-                            'You',
-                            style: TextStyle(fontSize: 11),
-                          ),
-                          backgroundColor:
-                              theme.colorScheme.surfaceContainerHighest,
-                          side: BorderSide.none,
-                          padding: EdgeInsets.zero,
+                    child: Center(
+                      child: Text(
+                        initials,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: avatarBg,
                         ),
-                      )
-                    : canEdit
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _ChangeRoleButton(
-                                entry: entry,
-                                onRoleSelected: onRoleSelected,
-                              ),
-                              const SizedBox(width: 6),
-                              Tooltip(
-                                message: 'Assign club role',
-                                child: OutlinedButton(
-                                  onPressed: onAssignClubRole,
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.all(7),
-                                    minimumSize: const Size(34, 34),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    side: BorderSide(
-                                      color: theme.colorScheme.outlineVariant,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.group_add_rounded,
-                                    size: 15,
-                                  ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+
+                  // ── User name + email ──────────────────────
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.entry.displayName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.entry.email,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.55),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // ── Current Role ───────────────────────────
+                  Expanded(
+                    flex: 3,
+                    child: _RoleBadge(role: widget.entry.role),
+                  ),
+
+                  // ── Joined ─────────────────────────────────
+                  SizedBox(
+                    width: 120,
+                    child: Text(
+                      widget.entry.createdAt != null
+                          ? _UserDirectoryRow._dateFormat
+                              .format(widget.entry.createdAt!.toLocal())
+                          : '—',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+
+                  // ── Actions (revealed on hover) ────────────
+                  AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: _hovered ? 1.0 : 0.0,
+                    child: SizedBox(
+                      width: 192,
+                      child: widget.isSelf
+                          ? Tooltip(
+                              message: 'You cannot change your own role',
+                              child: Chip(
+                                label: const Text(
+                                  'You',
+                                  style: TextStyle(fontSize: 11),
                                 ),
+                                backgroundColor: theme
+                                    .colorScheme.surfaceContainerHighest,
+                                side: BorderSide.none,
+                                padding: EdgeInsets.zero,
                               ),
-                            ],
-                          )
-                        : const SizedBox.shrink(),
+                            )
+                          : (canChangeRole || canAssignClubRole)
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (canChangeRole) ...[
+                                      _ChangeRoleButton(
+                                        entry: widget.entry,
+                                        onRoleSelected:
+                                            widget.onRoleSelected,
+                                      ),
+                                      if (canAssignClubRole)
+                                        const SizedBox(width: 6),
+                                    ],
+                                    if (canAssignClubRole)
+                                      Tooltip(
+                                        message: 'Assign club role',
+                                        child: OutlinedButton(
+                                          onPressed: widget.onAssignClubRole,
+                                          style: OutlinedButton.styleFrom(
+                                            padding: const EdgeInsets.all(7),
+                                            minimumSize:
+                                                const Size(34, 34),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            side: BorderSide(
+                                              color: theme
+                                                  .colorScheme.outlineVariant,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.group_add_rounded,
+                                            size: 15,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1098,11 +1189,12 @@ class _AssignClubRoleDialog extends ConsumerStatefulWidget {
 class _AssignClubRoleDialogState
     extends ConsumerState<_AssignClubRoleDialog> {
   ClubModel? _selectedClub;
-  String _selectedRole = 'committee';
+  String _selectedRole = 'member';
   bool _isSubmitting = false;
   String? _errorMessage;
 
   static const _clubRoles = [
+    ('member', 'Member'),
     ('committee', 'Committee'),
     ('treasurer', 'Treasurer'),
     ('secretary', 'Secretary'),

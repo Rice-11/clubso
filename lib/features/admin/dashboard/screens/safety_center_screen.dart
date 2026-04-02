@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/controllers/governance_providers.dart';
-import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/governance_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../mobile/event/models/venue_model.dart';
@@ -65,13 +64,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       final service = ref.read(governanceServiceProvider);
       await service.activateEmergency(reason);
 
-      AuditService.instance.logAction(
-        action: 'SYSTEM_SHUTDOWN',
-        entity: 'system',
-        description: 'Emergency lockdown activated',
-        metadata: {'reason': reason},
-      );
-
       if (!mounted) return;
       _reasonController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -109,12 +101,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     try {
       final service = ref.read(governanceServiceProvider);
       await service.deactivateEmergency();
-
-      AuditService.instance.logAction(
-        action: 'SYSTEM_RESTORE',
-        entity: 'system',
-        description: 'Emergency lockdown deactivated',
-      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -274,9 +260,12 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           // ── Header ──────────────────────────────────
           Text(
             'Safety Center',
@@ -311,7 +300,9 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
           _buildGranularLockdownSection(context),
 
           const SizedBox(height: 24),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -438,40 +429,70 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                 borderRadius: BorderRadius.all(Radius.circular(14)),
               ),
               filled: true,
-              fillColor: AppColors.white,
+              fillColor: AppColors.surfaceDark,
             ),
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: _isProcessing ? null : _activateEmergency,
-              icon: _isProcessing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.white,
+          // Gate: button only enables when reason has ≥ 10 characters.
+          // This creates deliberate friction for an irreversible action.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _reasonController,
+            builder: (context, value, _) {
+              final ready = value.text.trim().length >= 10;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!ready && value.text.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        '${10 - value.text.trim().length} more character(s) required to unlock',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.warning,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    )
-                  : const Icon(Icons.emergency, size: 22),
-              label: Text(
-                _isProcessing ? 'PROCESSING...' : 'ACTIVATE EMERGENCY LOCKDOWN',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: AppColors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton.icon(
+                      onPressed:
+                          (_isProcessing || !ready) ? null : _activateEmergency,
+                      icon: _isProcessing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.white,
+                              ),
+                            )
+                          : const Icon(Icons.emergency, size: 22),
+                      label: Text(
+                        _isProcessing
+                            ? 'PROCESSING...'
+                            : 'ACTIVATE EMERGENCY LOCKDOWN',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.danger,
+                        foregroundColor: AppColors.white,
+                        disabledBackgroundColor:
+                            AppColors.danger.withValues(alpha: 0.35),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -652,12 +673,13 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             final isSelectedLocked =
                 selectedVenue != null && !selectedVenue.isAvailable;
 
-            return Column(
+            return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Control card
-                Container(
-                  width: double.infinity,
+                // ── Left column: venue control ─────────────
+                Expanded(
+                  flex: 3,
+                  child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: AppColors.warning.withValues(alpha: 0.04),
@@ -675,7 +697,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                         initialValue: _selectedVenueId,
                         isExpanded: true,
                         decoration: InputDecoration(
-                          labelText: 'Select venue',
+                          labelText: 'Select Venue',
                           prefixIcon: const Icon(
                             Icons.location_on_outlined,
                             size: 20,
@@ -684,7 +706,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                             borderRadius: BorderRadius.all(Radius.circular(14)),
                           ),
                           filled: true,
-                          fillColor: AppColors.white,
+                          fillColor: AppColors.surfaceDark,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 20,
                             vertical: 15,
@@ -780,7 +802,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                               ),
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.warning,
-                                foregroundColor: AppColors.white,
+                                foregroundColor: AppColors.black,
                                 disabledBackgroundColor:
                                     AppColors.warning.withValues(alpha: 0.3),
                                 padding: const EdgeInsets.symmetric(
@@ -834,12 +856,15 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
                     ],
                   ),
                 ),
+                ), // closes Expanded(flex: 3)
 
-                // Active lockdowns list
-                if (locked.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  _buildActiveLockdownsList(context, locked),
-                ],
+                const SizedBox(width: 20),
+
+                // ── Right column: currently locked venues ──
+                Expanded(
+                  flex: 2,
+                  child: _buildLockedVenuesPanel(context, locked),
+                ),
               ],
             );
           },
@@ -896,6 +921,67 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLockedVenuesPanel(
+    BuildContext context,
+    List<VenueModel> locked,
+  ) {
+    if (locked.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Theme.of(context)
+                .colorScheme
+                .outlineVariant
+                .withValues(alpha: 0.3),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.lock_open_rounded,
+              size: 36,
+              color: AppColors.success.withValues(alpha: 0.6),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'No venues locked',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.success,
+                  ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'All facilities are currently available.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.5),
+                  ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.warning.withValues(alpha: 0.25),
+        ),
+      ),
+      child: _buildActiveLockdownsList(context, locked),
     );
   }
 

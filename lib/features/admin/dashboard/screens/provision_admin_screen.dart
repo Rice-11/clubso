@@ -18,36 +18,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
-import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../mobile/club/providers/club_registry_providers.dart';
-
-// ════════════════════════════════════════════════════════════════
-// University list provider (scoped to this screen)
-// ════════════════════════════════════════════════════════════════
-
-/// Lightweight entry for the university dropdown.
-class _UniversityEntry {
-  const _UniversityEntry({required this.id, required this.name});
-  final String id;
-  final String name;
-}
-
-/// Fetches all universities for the dropdown.
-final _universitiesProvider = FutureProvider<List<_UniversityEntry>>((ref) async {
-  final response = await SupabaseService.from(Tables.universities)
-      .select('id, name')
-      .order('name');
-  return (response as List)
-      .map(
-        (row) => _UniversityEntry(
-          id: row['id'] as String,
-          name: row['name'] as String,
-        ),
-      )
-      .toList();
-});
+import '../providers/universities_provider.dart';
 
 // ════════════════════════════════════════════════════════════════
 // Screen
@@ -285,7 +259,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
   // ── Form ─────────────────────────────────────────────────────
 
   Widget _buildForm(ThemeData theme) {
-    final universitiesAsync = ref.watch(_universitiesProvider);
+    final universitiesAsync = ref.watch(allUniversitiesProvider);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(32),
@@ -487,7 +461,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                                       ),
                                       error: (e, st) => _UniversityErrorTile(
                                         onRetry: () => ref.invalidate(
-                                          _universitiesProvider,
+                                          allUniversitiesProvider,
                                         ),
                                       ),
                                       data: (unis) =>

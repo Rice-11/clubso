@@ -128,7 +128,7 @@ BEGIN
 END;
 $$;
 
--- Grant execute to the authenticated and anon roles so the Flutter client
--- (using the anon/service key) can call it via PostgREST.
+-- Grant execute to authenticated only — this function writes audit logs and
+-- mutates event status; anonymous callers must never reach it.
 GRANT EXECUTE ON FUNCTION public.approve_event_and_resolve_conflicts(UUID)
-  TO authenticated, anon;
+  TO authenticated;
