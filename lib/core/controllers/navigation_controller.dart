@@ -13,9 +13,8 @@ enum DashboardDestination {
   activeEvents('Active Events', 'Active Events'),
   safetyCenter('Safety Center', 'Safety Center'),
   clubHealth('Club Health', 'Club Health Monitor'),
-  reporting('Reporting', 'Report Generation'),
   auditLogs('Audit Logs', 'System Audit Logs'),
-  analytics('Analytics', 'Analytics & Reporting'),
+  analytics('Analytics', 'Analytics & Reports'),
   liveFeed('Live Feed', 'Live Campus Feed'),
   userManagement('User Management', 'Access Control'),
   provisionAdmin('Provision Admin', 'Admin Provisioning');

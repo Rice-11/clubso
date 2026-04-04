@@ -93,9 +93,9 @@ class DashboardOverviewScreen extends ConsumerWidget {
         FilledButton.icon(
           onPressed: () => ref
               .read(dashboardNavigationProvider.notifier)
-              .navigateTo(DashboardDestination.reporting),
-          icon: const Icon(Icons.summarize_rounded, size: 18),
-          label: const Text('Go to Reporting'),
+              .navigateTo(DashboardDestination.analytics),
+          icon: const Icon(Icons.analytics_rounded, size: 18),
+          label: const Text('View Analytics & Reports'),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.brand,
             foregroundColor: AppColors.white,

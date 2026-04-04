@@ -134,7 +134,7 @@ abstract final class ReportGeneratorService {
   static final _lightGrey = PdfColor.fromHex('#F0F0F0');
   static final _cardBg = PdfColor.fromHex('#F8F9FA');
   static final _cardBorder = PdfColor.fromHex('#E8EAED');
-  static final _brand = PdfColor.fromHex('#8AB8A0');
+  static final _brand = PdfColor.fromHex('#3C7853');
   // ignore: unused_field
   static final _warning = PdfColor.fromHex('#E67E22');
   // ignore: unused_field
