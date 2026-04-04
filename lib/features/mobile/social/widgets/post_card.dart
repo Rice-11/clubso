@@ -42,8 +42,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   bool _liked = false;
   bool _initiallyLiked = false;
 
-  String get _profileId =>
-      ref.read(profileProvider).profile?.profileId ?? '';
+  String get _profileId => ref.read(profileProvider).profile?.profileId ?? '';
 
   String get _prefsKey => 'liked_posts_$_profileId';
 
@@ -51,6 +50,25 @@ class _PostCardState extends ConsumerState<PostCard> {
   void initState() {
     super.initState();
     _loadLikeState();
+  }
+
+  bool _imagesPrecached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_imagesPrecached) {
+      if (widget.post.imageUrl != null) {
+        precacheImage(
+          CachedNetworkImageProvider(widget.post.imageUrl!),
+          context,
+        );
+      }
+      for (final url in widget.post.galleryUrls) {
+        precacheImage(CachedNetworkImageProvider(url), context);
+      }
+      _imagesPrecached = true;
+    }
   }
 
   Future<void> _loadLikeState() async {
@@ -148,9 +166,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                     GestureDetector(
                       onTap: post.clubId != null
                           ? () => context.pushNamed(
-                                RouteNames.clubDetail,
-                                pathParameters: {'id': post.clubId!},
-                              )
+                              RouteNames.clubDetail,
+                              pathParameters: {'id': post.clubId!},
+                            )
                           : null,
                       child: Stack(
                         children: [
@@ -234,23 +252,6 @@ class _PostCardState extends ConsumerState<PostCard> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (!isAnnouncement &&
-                            post.posterName != null &&
-                            post.posterName!.isNotEmpty) ...[
-                          const SizedBox(height: 1),
-                          GestureDetector(
-                            onTap: () => context.pushNamed(
-                              RouteNames.publicProfile,
-                              pathParameters: {'id': post.postedById},
-                            ),
-                            child: Text(
-                              'by ${post.posterName}',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: AppColors.greyDark,
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -310,10 +311,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                     onTap: _toggleLike,
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: anim,
-                        child: child,
-                      ),
+                      transitionBuilder: (child, anim) =>
+                          ScaleTransition(scale: anim, child: child),
                       child: Icon(
                         _liked ? Icons.favorite : Icons.favorite_border,
                         key: ValueKey(_liked),
@@ -368,9 +367,7 @@ class _PostCardState extends ConsumerState<PostCard> {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: AppColors.info, width: 3.5),
-        ),
+        border: Border(left: BorderSide(color: AppColors.info, width: 3.5)),
         color: AppColors.info.withValues(alpha: 0.03),
       ),
       child: cardContent,
@@ -546,9 +543,7 @@ class _PostMenuButtonState extends State<_PostMenuButton> {
                         : Icons.push_pin_outlined,
                     color: AppColors.brand,
                   ),
-                  title: Text(
-                    widget.post.isPinned ? 'Unpin post' : 'Pin post',
-                  ),
+                  title: Text(widget.post.isPinned ? 'Unpin post' : 'Pin post'),
                   onTap: () {
                     Navigator.pop(outerContext);
                     _handlePin();

@@ -62,6 +62,30 @@ abstract final class AppConstants {
   /// Check-in buffer time after event (minutes).
   static const int checkInBufferAfter = 30;
 
+  /// Fixed room-booking window start hour (24h format).
+  /// Physical venue bookings always begin at 10:00.
+  static const int roomBookingStartHour = 10;
+
+  /// Fixed room-booking window end hour (24h format).
+  /// Physical venue bookings always end at 18:00.
+  static const int roomBookingEndHour = 18;
+
+  /// Minimum lead time required when scheduling a new event (days).
+  /// Leaders must schedule events at least 14 days in advance.
+  static const int minEventLeadDays = 14;
+
+  /// Maximum scheduling horizon for new events (days).
+  /// Events cannot be scheduled more than one year ahead.
+  static const int maxEventAdvanceDays = 365;
+
+  /// Publish warning threshold (days before event start).
+  /// Publishing inside this window shows an explicit warning.
+  static const int publishWarnBeforeDays = 14;
+
+  /// Publish hard block threshold (days before event start).
+  /// Publishing is blocked inside this window; leader must reschedule.
+  static const int publishBlockBeforeDays = 5;
+
   // ============================================================
   // API & Network
   // ============================================================
@@ -93,4 +117,7 @@ abstract final class AppConstants {
 
   /// Supabase Storage bucket for moment photos.
   static const String momentsBucket = 'moments';
+
+  /// Supabase Storage bucket for post images.
+  static const String postImagesBucket = 'post-images';
 }

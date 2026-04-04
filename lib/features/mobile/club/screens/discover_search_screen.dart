@@ -123,6 +123,7 @@ class _DiscoverSearchScreenState extends ConsumerState<DiscoverSearchScreen> {
                 ),
                 Expanded(
                   child: ListView.separated(
+                    cacheExtent: 3000.0,
                     itemCount: results.length,
                     separatorBuilder: (_, _) =>
                         const Divider(height: 1, indent: 72),

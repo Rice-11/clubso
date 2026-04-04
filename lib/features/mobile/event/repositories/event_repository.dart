@@ -12,6 +12,8 @@ import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
+import '../../social/models/post_model.dart';
+import '../../social/repositories/social_repository.dart';
 import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../models/venue_model.dart';
@@ -50,10 +52,7 @@ class EventRepository {
       if (eventType != null) query = query.eq('event_type', eventType.value);
       if (upcomingOnly) {
         // Filter by end_time (not start_time) so ongoing events remain visible.
-        query = query.gte(
-          'end_time',
-          DateTime.now().toUtc().toIso8601String(),
-        );
+        query = query.gte('end_time', DateTime.now().toUtc().toIso8601String());
       }
 
       final data = await query.order('start_time');
@@ -84,7 +83,6 @@ class EventRepository {
 
   /// Returns events created by clubs where [profileId] is a leader.
   Future<List<EventModel>> getClubEvents(String clubId) async {
-
     try {
       final data = await _client
           .from(Tables.event)
@@ -155,10 +153,7 @@ class EventRepository {
 
     for (final event in events) {
       try {
-        await cancelEvent(
-          eventId: event['id'] as String,
-          reason: reason,
-        );
+        await cancelEvent(eventId: event['id'] as String, reason: reason);
       } catch (e) {
         debugPrint('[EventRepository] massCancelTodayEvents: $e');
       }
@@ -579,6 +574,64 @@ class EventRepository {
   // Create / Edit event
   // ─────────────────────────────────────────
 
+  Duration _timeUntil(DateTime target) =>
+      target.toUtc().difference(DateTime.now().toUtc());
+
+  void _validateEventScheduleWindow(DateTime startTime) {
+    final untilStart = _timeUntil(startTime);
+    final minLead = Duration(days: AppConstants.minEventLeadDays);
+    final maxLead = Duration(days: AppConstants.maxEventAdvanceDays);
+
+    if (untilStart < minLead) {
+      throw ValidationException(
+        'Events must be scheduled at least ${AppConstants.minEventLeadDays} days in advance.',
+      );
+    }
+    if (untilStart > maxLead) {
+      throw ValidationException(
+        'Events can only be scheduled up to ${AppConstants.maxEventAdvanceDays} days ahead.',
+      );
+    }
+  }
+
+  @visibleForTesting
+  void validateEventScheduleWindowForTest(DateTime startTime) {
+    _validateEventScheduleWindow(startTime);
+  }
+
+  /// Returns whether publishing should be warned/blocked based on lead time.
+  ({
+    bool shouldWarn,
+    bool shouldBlock,
+    int daysUntilStart,
+  }) evaluatePublishTiming(DateTime startTime) {
+    final untilStart = _timeUntil(startTime);
+    final daysUntilStart = untilStart.inDays;
+    final shouldWarn = daysUntilStart < AppConstants.publishWarnBeforeDays;
+    final shouldBlock = daysUntilStart < AppConstants.publishBlockBeforeDays;
+    return (
+      shouldWarn: shouldWarn,
+      shouldBlock: shouldBlock,
+      daysUntilStart: daysUntilStart,
+    );
+  }
+
+  Future<List<String>> _getRegistrantProfileIds(String eventId) async {
+    try {
+      final regs = await _client
+          .from(Tables.eventRegistrations)
+          .select('profile_id')
+          .eq('event_id', eventId)
+          .inFilter('status', ['registered', 'waitlisted']);
+      return (regs as List)
+          .map((r) => r['profile_id'] as String?)
+          .whereType<String>()
+          .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   // ─────────────────────────────────────────
   // Venues
   // ─────────────────────────────────────────
@@ -606,27 +659,185 @@ class EventRepository {
     required DateTime startTime,
     required DateTime endTime,
   }) async {
+    const activeStatuses = ['pending_approval', 'approved', 'published', 'delayed'];
     const bufferMins = 15;
     final bufStart = startTime.toUtc().subtract(
       const Duration(minutes: bufferMins),
     );
     final bufEnd = endTime.toUtc().add(const Duration(minutes: bufferMins));
     try {
-      final data = await _client
+      final titles = <String>{};
+
+      // Primary match: canonical venue_id.
+      final byId = await _client
           .from(Tables.event)
           .select('title')
           .eq('venue_id', venueId)
-          .inFilter('status', [
-            'pending_approval',
-            'approved',
-            'published',
-            'delayed',
-          ])
+          .inFilter('status', activeStatuses)
+          .eq('is_online', false)
           .lt('start_time', bufEnd.toIso8601String())
           .gt('end_time', bufStart.toIso8601String());
-      return (data as List).map((e) => e['title'] as String).toList();
+      titles.addAll((byId as List).map((e) => e['title'] as String));
+
+      // Fallback match: legacy rows that only store venue_name (venue_id is null).
+      final venueRow = await _client
+          .from(Tables.venues)
+          .select('name, building, room')
+          .eq('id', venueId)
+          .maybeSingle();
+      final nameCandidates = _buildVenueNameCandidates(venueRow);
+      if (nameCandidates.isNotEmpty) {
+        for (final candidate in nameCandidates) {
+          final pattern = '%$candidate%';
+          final byName = await _client
+              .from(Tables.event)
+              .select('title')
+              .isFilter('venue_id', null)
+              .ilike('venue_name', pattern)
+              .inFilter('status', activeStatuses)
+              .eq('is_online', false)
+              .lt('start_time', bufEnd.toIso8601String())
+              .gt('end_time', bufStart.toIso8601String());
+          titles.addAll((byName as List).map((e) => e['title'] as String));
+        }
+      }
+
+      return titles.toList();
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Returns the fixed room-booking window in UTC for [date] (local day).
+  ///
+  /// CLUBSO physical venue bookings are checked within 10:00–18:00.
+  ({DateTime windowStartUtc, DateTime windowEndUtc}) buildRoomWindowUtcRange(
+    DateTime date,
+  ) {
+    final localStart = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      AppConstants.roomBookingStartHour,
+    );
+    final localEnd = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      AppConstants.roomBookingEndHour,
+    );
+    return (windowStartUtc: localStart.toUtc(), windowEndUtc: localEnd.toUtc());
+  }
+
+  /// Returns all occupied venue events for a university on [date], constrained
+  /// to the fixed room-booking window (10:00–18:00).
+  Future<List<EventModel>> getOccupiedVenueEvents({
+    required String universityId,
+    required DateTime date,
+  }) async {
+    final window = buildRoomWindowUtcRange(date);
+    const activeStatuses = ['pending_approval', 'approved', 'published', 'delayed'];
+    try {
+      final data = await _client
+          .from(Tables.event)
+          .select('''
+            *,
+            club:club(id, name, logo_url)
+            ''')
+          .eq('university_id', universityId)
+          .inFilter('status', activeStatuses)
+          .eq('is_online', false)
+          .lt('start_time', window.windowEndUtc.toIso8601String())
+          .gt('end_time', window.windowStartUtc.toIso8601String())
+          .order('start_time');
+
+      final events = (data as List).map((e) => EventModel.fromJson(e)).toList();
+      final occupiedEvents = events.where(_isPhysicalVenueAssigned).toList();
+      if (occupiedEvents.isEmpty) return const [];
+
+      // Resolve venue labels for legacy rows where venue_id exists but
+      // venue_name was never populated.
+      final venueIds = occupiedEvents.map((e) => e.venueId).whereType<String>();
+      final uniqueVenueIds = venueIds.toSet().toList();
+      final resolvedNamesById = <String, String>{};
+      if (uniqueVenueIds.isNotEmpty) {
+        final venueRows = await _client
+            .from(Tables.venues)
+            .select('id, name, building')
+            .inFilter('id', uniqueVenueIds);
+        for (final row in (venueRows as List)) {
+          final id = row['id'] as String?;
+          final name = (row['name'] as String?)?.trim();
+          final building = (row['building'] as String?)?.trim();
+          if (id == null || name == null || name.isEmpty) continue;
+          resolvedNamesById[id] =
+              (building != null && building.isNotEmpty)
+              ? '$name · $building'
+              : name;
+        }
+      }
+
+      return occupiedEvents.map((event) {
+        final hasVenueName = (event.venueName?.trim().isNotEmpty ?? false);
+        if (hasVenueName || event.venueId == null) return event;
+        final resolved = resolvedNamesById[event.venueId!];
+        if (resolved == null || resolved.isEmpty) return event;
+        return event.copyWith(venueName: resolved);
+      }).toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  bool _isPhysicalVenueAssigned(EventModel event) {
+    final hasVenueId = event.venueId?.trim().isNotEmpty ?? false;
+    final hasVenueName = event.venueName?.trim().isNotEmpty ?? false;
+    return !event.isOnline && (hasVenueId || hasVenueName);
+  }
+
+  Set<String> _buildVenueNameCandidates(Map<String, dynamic>? venueRow) {
+    if (venueRow == null) return const {};
+
+    final baseName = (venueRow['name'] as String?)?.trim();
+    if (baseName == null || baseName.isEmpty) return const {};
+    final building = (venueRow['building'] as String?)?.trim();
+    final room = (venueRow['room'] as String?)?.trim();
+
+    final candidates = <String>{baseName};
+
+    if (room != null && room.isNotEmpty) {
+      if (!baseName.toLowerCase().contains(room.toLowerCase())) {
+        candidates.add('$baseName $room');
+      }
+    }
+
+    if (building != null && building.isNotEmpty) {
+      candidates.add('$baseName, $building');
+      candidates.add('$baseName $building');
+    }
+
+    return candidates;
+  }
+
+  /// Enforces physical room booking rules:
+  /// - Time window must be exactly 10:00–18:00.
+  /// - Multi-day bookings are allowed, but each booking window is fixed to
+  ///   10:00 start and 18:00 end.
+  void validatePhysicalVenueBookingWindow({
+    required DateTime startTime,
+    required DateTime endTime,
+  }) {
+    final startsAtFixedWindow =
+        startTime.hour == AppConstants.roomBookingStartHour &&
+        startTime.minute == 0;
+    final endsAtFixedWindow =
+        endTime.hour == AppConstants.roomBookingEndHour && endTime.minute == 0;
+
+    if (!startsAtFixedWindow || !endsAtFixedWindow) {
+      throw ValidationException(
+        'Room bookings must use ${AppConstants.roomBookingStartHour.toString().padLeft(2, '0')}:00'
+        '–${AppConstants.roomBookingEndHour.toString().padLeft(2, '0')}:00.',
+      );
     }
   }
 
@@ -634,7 +845,7 @@ class EventRepository {
   // Create / Edit event
   // ─────────────────────────────────────────
 
-  /// Creates a new event in draft status.
+  /// Creates a new event and immediately submits it for admin approval.
   Future<EventModel> createEvent({
     required String clubId,
     required String createdById,
@@ -654,6 +865,13 @@ class EventRepository {
     String? categoryName,
     String? agenda,
   }) async {
+    _validateEventScheduleWindow(startTime);
+    if (!isOnline && venueId != null) {
+      validatePhysicalVenueBookingWindow(
+        startTime: startTime,
+        endTime: endTime,
+      );
+    }
     try {
       final data = await _client
           .from(Tables.event)
@@ -663,7 +881,7 @@ class EventRepository {
             'university_id': universityId,
             'title': title,
             'description': description,
-            'status': EventStatus.draft.value,
+            'status': EventStatus.pendingApproval.value,
             'event_type': eventType.value,
             'start_time': startTime.toUtc().toIso8601String(),
             'end_time': endTime.toUtc().toIso8601String(),
@@ -674,8 +892,9 @@ class EventRepository {
             'capacity': capacity,
             'requires_check_in': requiresCheckIn,
             if (registrationDeadline != null)
-              'registration_deadline':
-                  registrationDeadline.toUtc().toIso8601String(),
+              'registration_deadline': registrationDeadline
+                  .toUtc()
+                  .toIso8601String(),
             if (categoryName != null && categoryName.isNotEmpty)
               'category_name': categoryName,
             if (agenda != null && agenda.isNotEmpty) 'agenda': agenda,
@@ -694,7 +913,10 @@ class EventRepository {
     try {
       await _client
           .from(Tables.event)
-          .update({'status': EventStatus.pendingApproval.value})
+          .update({
+            'status': EventStatus.pendingApproval.value,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
           .eq('id', eventId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
@@ -704,12 +926,41 @@ class EventRepository {
   /// Publishes an approved event (sets status to published).
   Future<void> publishEvent(String eventId) async {
     try {
+      final row = await _client
+          .from(Tables.event)
+          .select('start_time, status')
+          .eq('id', eventId)
+          .single();
+      final status = EventStatus.fromString(row['status'] as String? ?? '');
+      if (status != EventStatus.approved) {
+        throw const ValidationException(
+          'Only approved events can be published.',
+        );
+      }
+
+      final startTime = DateTime.parse(row['start_time'] as String);
+      if (_timeUntil(startTime).isNegative) {
+        throw const ValidationException(
+          'This event has already started. Update the schedule and resubmit for approval.',
+        );
+      }
+
+      final timing = evaluatePublishTiming(startTime);
+      if (timing.shouldBlock) {
+        throw ValidationException(
+          'Publishing is blocked when an event is less than ${AppConstants.publishBlockBeforeDays} days away. '
+          'Please change the date and resubmit for approval.',
+        );
+      }
+
       await _client
           .from(Tables.event)
           .update({'status': EventStatus.published.value})
           .eq('id', eventId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    } on AppException {
+      rethrow;
     }
   }
 
@@ -720,13 +971,36 @@ class EventRepository {
     String? description,
     DateTime? startTime,
     DateTime? endTime,
+    EventType? eventType,
     String? venueId,
+    bool clearVenueId = false,
     String? venueName,
+    bool clearVenueName = false,
     bool? isOnline,
     String? onlineLink,
+    bool clearOnlineLink = false,
     int? capacity,
     String? imageUrl,
+    bool? requiresCheckIn,
+    DateTime? registrationDeadline,
+    bool clearRegistrationDeadline = false,
+    String? categoryName,
+    bool clearCategoryName = false,
+    String? agenda,
+    bool clearAgenda = false,
   }) async {
+    if (startTime != null) {
+      _validateEventScheduleWindow(startTime);
+    }
+    final hasCompleteWindow = startTime != null && endTime != null;
+    final willBePhysicalBooking =
+        (isOnline == false) && (venueId != null || !clearVenueId);
+    if (hasCompleteWindow && willBePhysicalBooking) {
+      validatePhysicalVenueBookingWindow(
+        startTime: startTime,
+        endTime: endTime,
+      );
+    }
     try {
       final updates = <String, dynamic>{
         if (title != null) 'title': title,
@@ -734,12 +1008,35 @@ class EventRepository {
         if (startTime != null)
           'start_time': startTime.toUtc().toIso8601String(),
         if (endTime != null) 'end_time': endTime.toUtc().toIso8601String(),
-        if (venueId != null) 'venue_id': venueId,
-        if (venueName != null) 'venue_name': venueName,
+        if (eventType != null) 'event_type': eventType.value,
+        if (clearVenueId)
+          'venue_id': null
+        else if (venueId != null)
+          'venue_id': venueId,
+        if (clearVenueName)
+          'venue_name': null
+        else if (venueName != null)
+          'venue_name': venueName,
         if (isOnline != null) 'is_online': isOnline,
-        if (onlineLink != null) 'online_link': onlineLink,
+        if (clearOnlineLink)
+          'online_link': null
+        else if (onlineLink != null)
+          'online_link': onlineLink,
         if (capacity != null) 'capacity': capacity,
         if (imageUrl != null) 'image_url': imageUrl,
+        if (requiresCheckIn != null) 'requires_check_in': requiresCheckIn,
+        if (clearRegistrationDeadline)
+          'registration_deadline': null
+        else if (registrationDeadline != null)
+          'registration_deadline': registrationDeadline.toUtc().toIso8601String(),
+        if (clearCategoryName)
+          'category_name': null
+        else if (categoryName != null)
+          'category_name': categoryName,
+        if (clearAgenda)
+          'agenda': null
+        else if (agenda != null)
+          'agenda': agenda,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
 
@@ -760,7 +1057,22 @@ class EventRepository {
   // Event lifecycle (leader)
   // ─────────────────────────────────────────
 
-  /// Declares a delay for an event.
+  void _validateRescheduledStart(DateTime startTime) {
+    final untilStart = _timeUntil(startTime);
+    if (untilStart.isNegative) {
+      throw const ValidationException(
+        'The new event time must be in the future.',
+      );
+    }
+    final maxLead = Duration(days: AppConstants.maxEventAdvanceDays);
+    if (untilStart > maxLead) {
+      throw ValidationException(
+        'Events can only be scheduled up to ${AppConstants.maxEventAdvanceDays} days ahead.',
+      );
+    }
+  }
+
+  /// Declares a delay for an event by shifting the schedule forward.
   ///
   /// Sets status back to [EventStatus.pendingApproval] so the admin must
   /// re-approve the updated schedule before it goes live again. The delay
@@ -772,17 +1084,77 @@ class EventRepository {
     required int delayMinutes,
     required String reason,
   }) async {
+    if (delayMinutes <= 0) {
+      throw const ValidationException(
+        'Delay must be at least 1 minute.',
+      );
+    }
     try {
+      final row = await _client
+          .from(Tables.event)
+          .select('club_id, university_id, created_by_id, title, start_time')
+          .eq('id', eventId)
+          .single();
+
+      final title = row['title'] as String? ?? 'Event';
+      final clubId = row['club_id'] as String?;
+      final universityId = row['university_id'] as String? ?? '';
+      final createdById = row['created_by_id'] as String? ?? '';
+      final currentStart = DateTime.parse(row['start_time'] as String);
+      final newStart = currentStart.toUtc().add(Duration(minutes: delayMinutes));
+      _validateRescheduledStart(newStart);
+
       await _client
           .from(Tables.event)
           .update({
             'status': EventStatus.pendingApproval.value,
             'delay_minutes': delayMinutes,
             'delay_reason': reason,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', eventId);
+
+      final registrantProfileIds = await _getRegistrantProfileIds(eventId);
+      final fromLabel = currentStart.toLocal().toString().substring(0, 16);
+      final toLabel = newStart.toLocal().toString().substring(0, 16);
+      for (final profileId in registrantProfileIds) {
+        try {
+          await NotificationRepository.instance.sendNotification(
+            recipientProfileId: profileId,
+            type: NotificationType.eventDelayed,
+            title: 'Event Schedule Updated',
+            body:
+                '"$title" was moved from $fromLabel to $toLabel.${reason.isEmpty ? '' : ' Reason: $reason'}',
+            referenceId: eventId,
+            referenceType: 'event',
+          );
+        } catch (e) {
+          debugPrint('[EventRepository] Delay notification failed: $e');
+        }
+      }
+
+      if (clubId != null &&
+          clubId.isNotEmpty &&
+          createdById.isNotEmpty &&
+          universityId.isNotEmpty) {
+        try {
+          final reasonSuffix = reason.isEmpty ? '' : '\nReason: $reason';
+          await SocialRepository.instance.createPost(
+            clubId: clubId,
+            postedById: createdById,
+            universityId: universityId,
+            postType: PostType.update,
+            caption:
+                'Schedule update: "$title" has been delayed to $toLabel.$reasonSuffix',
+          );
+        } catch (e) {
+          debugPrint('[EventRepository] Delay update post failed: $e');
+        }
+      }
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
+    } on AppException {
+      rethrow;
     }
   }
 
@@ -821,10 +1193,13 @@ class EventRepository {
 
     // Persist the cancellation.
     try {
-      await _client.from(Tables.event).update({
-        'status': EventStatus.cancelled.value,
-        'cancel_reason': reason,
-      }).eq('id', eventId);
+      await _client
+          .from(Tables.event)
+          .update({
+            'status': EventStatus.cancelled.value,
+            'cancel_reason': reason,
+          })
+          .eq('id', eventId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -856,12 +1231,19 @@ class EventRepository {
     required File file,
   }) async {
     try {
-      final ext = file.path.split('.').last;
+      final ext = file.path.split('.').last.toLowerCase();
       final path = '$eventId/banner.$ext';
 
       await SupabaseService.storage
           .from(AppConstants.eventImagesBucket)
-          .upload(path, file, fileOptions: const FileOptions(upsert: true));
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: _imageMimeType(ext),
+            ),
+          );
 
       final url = SupabaseService.storage
           .from(AppConstants.eventImagesBucket)
@@ -978,8 +1360,7 @@ class EventRepository {
       await _client
           .from(Tables.eventRegistrations)
           .update({
-            'dispute_resolved_at':
-                DateTime.now().toUtc().toIso8601String(),
+            'dispute_resolved_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', registrationId);
     } on PostgrestException catch (e) {
@@ -1045,13 +1426,20 @@ class EventRepository {
     required File file,
   }) async {
     try {
-      final ext = file.path.split('.').last;
+      final ext = file.path.split('.').last.toLowerCase();
       final path =
           '$momentBucketId/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
       await SupabaseService.storage
           .from(AppConstants.momentsBucket)
-          .upload(path, file);
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: _imageMimeType(ext),
+            ),
+          );
 
       final url = SupabaseService.storage
           .from(AppConstants.momentsBucket)
@@ -1119,3 +1507,13 @@ class EventRepository {
     }
   }
 }
+
+String _imageMimeType(String ext) => switch (ext) {
+  'jpg' || 'jpeg' => 'image/jpeg',
+  'png' => 'image/png',
+  'webp' => 'image/webp',
+  'heic' => 'image/heic',
+  'heif' => 'image/heif',
+  'gif' => 'image/gif',
+  _ => 'image/jpeg',
+};

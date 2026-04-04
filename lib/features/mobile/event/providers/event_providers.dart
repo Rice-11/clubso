@@ -265,6 +265,38 @@ final venuesProvider = FutureProvider.family<List<VenueModel>, String>((
 });
 
 // ─────────────────────────────────────────
+// Venue timetable (occupied rooms)
+// ─────────────────────────────────────────
+
+final occupiedVenueEventsProvider =
+    FutureProvider.family<
+      List<EventModel>,
+      ({String universityId, DateTime date})
+    >((ref, args) {
+      return EventRepository.instance.getOccupiedVenueEvents(
+        universityId: args.universityId,
+        date: args.date,
+      );
+    });
+
+final venueTimetableDateProvider =
+    NotifierProvider<VenueTimetableDateNotifier, DateTime>(
+      VenueTimetableDateNotifier.new,
+    );
+
+class VenueTimetableDateNotifier extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  void setDate(DateTime date) {
+    state = DateTime(date.year, date.month, date.day);
+  }
+}
+
+// ─────────────────────────────────────────
 // Create / Edit event
 // ─────────────────────────────────────────
 
@@ -273,22 +305,29 @@ class CreateEventState {
     this.isLoading = false,
     this.errorMessage,
     this.createdEvent,
+    this.publishTiming,
   });
 
   final bool isLoading;
   final String? errorMessage;
   final EventModel? createdEvent;
+  final ({bool shouldWarn, bool shouldBlock, int daysUntilStart})? publishTiming;
 
   CreateEventState copyWith({
     bool? isLoading,
     String? errorMessage,
     bool clearError = false,
     EventModel? createdEvent,
+    ({bool shouldWarn, bool shouldBlock, int daysUntilStart})? publishTiming,
+    bool clearPublishTiming = false,
   }) {
     return CreateEventState(
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       createdEvent: createdEvent ?? this.createdEvent,
+      publishTiming: clearPublishTiming
+          ? null
+          : (publishTiming ?? this.publishTiming),
     );
   }
 }
@@ -366,6 +405,72 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
     }
   }
 
+  Future<EventModel?> update({
+    required String eventId,
+    required String clubId,
+    required String title,
+    required String description,
+    required DateTime startTime,
+    required DateTime endTime,
+    required EventType eventType,
+    String? venueId,
+    String? venueName,
+    required bool isOnline,
+    int? capacity,
+    required bool requiresCheckIn,
+    DateTime? registrationDeadline,
+    String? categoryName,
+    String? agenda,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final modResult = await Moderator.moderateText('$title\n$description');
+      if (!modResult.isApproved) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Your event couldn\'t be submitted. Please review the title or description and try again.',
+        );
+        return null;
+      }
+
+      final event = await _repo.updateEvent(
+        eventId: eventId,
+        title: title,
+        description: description,
+        startTime: startTime,
+        endTime: endTime,
+        eventType: eventType,
+        venueId: venueId,
+        clearVenueId: venueId == null,
+        venueName: venueName,
+        clearVenueName: venueName == null || venueName.trim().isEmpty,
+        isOnline: isOnline,
+        clearOnlineLink: true,
+        capacity: capacity,
+        requiresCheckIn: requiresCheckIn,
+        registrationDeadline: registrationDeadline,
+        clearRegistrationDeadline: registrationDeadline == null,
+        categoryName: categoryName,
+        clearCategoryName: categoryName == null || categoryName.trim().isEmpty,
+        agenda: agenda,
+        clearAgenda: agenda == null || agenda.trim().isEmpty,
+      );
+
+      await _repo.submitForApproval(event.id);
+      state = state.copyWith(isLoading: false, createdEvent: event);
+      ref.invalidate(eventDetailProvider(eventId));
+      ref.invalidate(clubEventsProvider(clubId));
+      return event;
+    } on AppException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return null;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return null;
+    }
+  }
+
   Future<bool> submitForApproval(String eventId) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -380,10 +485,25 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
   }
 
   Future<bool> publishEvent(String eventId) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearPublishTiming: true,
+    );
     try {
+      final event = await _repo.getEvent(eventId);
+      final timing = _repo.evaluatePublishTiming(event.startTime);
+      if (timing.shouldBlock) {
+        state = state.copyWith(
+          isLoading: false,
+          publishTiming: timing,
+          errorMessage:
+              'Publishing is blocked when an event is less than 5 days away. Change the date and resubmit for approval.',
+        );
+        return false;
+      }
       await _repo.publishEvent(eventId);
-      state = state.copyWith(isLoading: false);
+      state = state.copyWith(isLoading: false, publishTiming: timing);
       ref.invalidate(eventDetailProvider(eventId));
       return true;
     } on AppException catch (e) {

@@ -565,9 +565,21 @@ class ClubRepository {
       final path =
           '$clubId/$documentType/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
+      final docMime = switch (ext.toLowerCase()) {
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' =>
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        _ => 'application/octet-stream',
+      };
+
       await SupabaseService.storage
           .from(AppConstants.documentsBucket)
-          .upload(path, file);
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(upsert: true, contentType: docMime),
+          );
 
       // Store the storage path (not a public URL) — the bucket is private.
       // A signed URL is generated on-demand when the file is opened.
@@ -767,9 +779,22 @@ class ClubRepository {
       final path =
           '$clubId/$type/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
+      final contentType = switch (ext) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        _ => 'image/jpeg',
+      };
+
       await SupabaseService.storage
           .from(AppConstants.clubImagesBucket)
-          .upload(path, file, fileOptions: const FileOptions(upsert: true));
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(upsert: true, contentType: contentType),
+          );
 
       return SupabaseService.storage
           .from(AppConstants.clubImagesBucket)

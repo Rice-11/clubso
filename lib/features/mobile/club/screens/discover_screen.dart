@@ -1,5 +1,6 @@
 library;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import '../models/club_membership_model.dart';
 import '../providers/club_providers.dart';
 import '../../event/models/event_model.dart';
 import '../../event/providers/providers.dart';
+import '../../event/widgets/widgets.dart';
 import '../../profile/providers/profile_provider.dart';
 
 enum _DiscoverEventFilter { all, thisWeek, volunteer, workshops, sports }
@@ -68,7 +70,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
   List<EventModel> _filteredEvents(List<EventModel> events) {
     final now = DateTime.now();
-    var sorted = [...events]..sort((a, b) => a.startTime.compareTo(b.startTime));
+    var sorted = [...events]
+      ..sort((a, b) => a.startTime.compareTo(b.startTime));
 
     sorted = switch (_selectedFilter) {
       _DiscoverEventFilter.all => sorted,
@@ -78,7 +81,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             start.isBefore(now.add(const Duration(days: 7)));
       }).toList(),
       _DiscoverEventFilter.volunteer =>
-        sorted.where((event) => event.eventType == EventType.volunteer).toList(),
+        sorted
+            .where((event) => event.eventType == EventType.volunteer)
+            .toList(),
       _DiscoverEventFilter.workshops =>
         sorted.where((event) => _matchesKeyword(event, 'workshop')).toList(),
       _DiscoverEventFilter.sports =>
@@ -137,19 +142,24 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         : const AsyncValue<List<ClubMembershipModel>>.data([]);
 
     final filteredEvents = _filteredEvents(eventState.events);
-    final suggestedEvents = filteredEvents.take(4).toList();
     final exploreClubs = _filteredClubs(clubState.clubs).take(6).toList();
     final myClubEvents = activeMembershipsAsync.when(
       data: (memberships) => _fromMyClubsEvents(filteredEvents, memberships),
       loading: () => <EventModel>[],
       error: (error, stackTrace) => <EventModel>[],
     );
+    final myClubEventIds = myClubEvents.map((e) => e.id).toSet();
+    final suggestedEvents = filteredEvents
+        .where((e) => !myClubEventIds.contains(e.id))
+        .take(4)
+        .toList();
 
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async => _load(),
         color: AppColors.brand,
         child: CustomScrollView(
+          cacheExtent: 3000.0,
           slivers: [
             SliverAppBar(
               title: const Text('Discover'),
@@ -240,9 +250,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-                child: _SectionHeader(
-                  title: 'Suggested Events',
-                ),
+                child: _SectionHeader(title: 'Suggested Events'),
               ),
             ),
 
@@ -275,7 +283,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   final isLast = index == suggestedEvents.length - 1;
                   return Padding(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, isLast ? 0 : 10),
-                    child: _EventDiscoverCard(event: event),
+                    child: EventDiscoverCard(event: event),
                   );
                 }, childCount: suggestedEvents.length),
               ),
@@ -284,9 +292,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
-                child: _SectionHeader(
-                  title: 'From Your Clubs',
-                ),
+                child: _SectionHeader(title: 'From Your Clubs'),
               ),
             ),
 
@@ -319,7 +325,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   final isLast = index == myClubEvents.length - 1;
                   return Padding(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, isLast ? 0 : 10),
-                    child: _EventDiscoverCard(event: event),
+                    child: EventDiscoverCard(event: event),
                   );
                 }, childCount: myClubEvents.length),
               ),
@@ -328,9 +334,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
-                child: _SectionHeader(
-                  title: 'Explore Clubs',
-                ),
+                child: _SectionHeader(title: 'Explore Clubs'),
               ),
             ),
 
@@ -445,10 +449,12 @@ class _FilterPill extends StatelessWidget {
         tween: Tween(end: selected ? 1.0 : 0.0),
         duration: const Duration(milliseconds: 220),
         builder: (context, t, _) {
-          final borderColor =
-              Color.lerp(AppColors.grey, AppColors.brand, t)!;
-          final textColor =
-              Color.lerp(AppColors.black, AppColors.brandDark, t)!;
+          final borderColor = Color.lerp(AppColors.grey, AppColors.brand, t)!;
+          final textColor = Color.lerp(
+            AppColors.black,
+            AppColors.brandDark,
+            t,
+          )!;
           final weight = 400.0 + 200.0 * t;
 
           return Container(
@@ -633,7 +639,7 @@ class _ClubCompactCard extends StatelessWidget {
               radius: 20,
               backgroundColor: AppColors.brandLight,
               backgroundImage: club.logoUrl != null
-                  ? NetworkImage(club.logoUrl!)
+                  ? CachedNetworkImageProvider(club.logoUrl!)
                   : null,
               child: club.logoUrl == null
                   ? Text(

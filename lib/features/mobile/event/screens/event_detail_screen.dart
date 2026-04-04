@@ -2,6 +2,7 @@ library;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/dev_tools_provider.dart';
+import '../../../../core/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -424,14 +425,28 @@ class EventDetailScreen extends ConsumerWidget {
     required bool isCreator,
     required bool isLeader,
   }) {
-    // 1. Draft — creator can submit for approval
-    if (event.status == EventStatus.draft && isCreator) {
-      return _SubmitForApprovalButton(event: event);
-    }
-
-    // 2. Approved — creator can publish to make it visible to students
+    // 1. Approved — creator can publish to make it visible to students
     if (event.status == EventStatus.approved && isCreator) {
       return _PublishEventButton(event: event);
+    }
+
+    // 1b. Draft or rejected — creator can update and submit quickly.
+    if (event.status == EventStatus.draft && isCreator) {
+      return OutlinedButton.icon(
+        onPressed: () => context.pushNamed(
+          RouteNames.createEvent,
+          queryParameters: {'clubId': event.clubId ?? ''},
+          extra: event,
+        ),
+        icon: const Icon(Icons.edit_note_outlined),
+        label: const Text('Edit & Submit'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.brand,
+          side: const BorderSide(color: AppColors.brand),
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(52),
+        ),
+      );
     }
 
     // 3. Leader + regular event + QR check-in within window → scan button
@@ -545,7 +560,7 @@ class EventDetailScreen extends ConsumerWidget {
           Expanded(
             child: OutlinedButton.icon(
               icon: const Icon(Icons.copy),
-              label: const Text('Re-run'),
+              label: const Text('Duplicate'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.brand,
                 side: const BorderSide(color: AppColors.brand),
@@ -650,6 +665,25 @@ class EventDetailScreen extends ConsumerWidget {
             SizedBox(width: 8),
             Text('Open Event Moments'),
           ],
+        ),
+      );
+    }
+
+    // 7c. Rejected — creator can update and resubmit.
+    if (isCreator && event.status == EventStatus.rejected) {
+      return OutlinedButton.icon(
+        onPressed: () => context.pushNamed(
+          RouteNames.createEvent,
+          queryParameters: {'clubId': event.clubId ?? ''},
+          extra: event,
+        ),
+        icon: const Icon(Icons.edit_note_outlined),
+        label: const Text('Edit & Resubmit'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.brand,
+          side: const BorderSide(color: AppColors.brand),
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(52),
         ),
       );
     }
@@ -820,41 +854,6 @@ class _CompleteEventButton extends ConsumerWidget {
   }
 }
 
-class _SubmitForApprovalButton extends ConsumerWidget {
-  const _SubmitForApprovalButton({required this.event});
-
-  final EventModel event;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(createEventProvider);
-    return AppFilledButton(
-      onPressed: state.isLoading
-          ? null
-          : () async {
-              await ref
-                  .read(createEventProvider.notifier)
-                  .submitForApproval(event.id);
-              if (context.mounted) {
-                AppToast.showSuccess(
-                  context,
-                  'Event submitted for admin approval',
-                );
-              }
-            },
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.send_outlined),
-          SizedBox(width: 8),
-          Text('Submit for Approval'),
-        ],
-      ),
-    );
-  }
-}
-
 class _PublishEventButton extends ConsumerWidget {
   const _PublishEventButton({required this.event});
 
@@ -873,6 +872,13 @@ class _PublishEventButton extends ConsumerWidget {
                   .publishEvent(event.id);
               if (context.mounted) {
                 if (ok) {
+                  final timing = ref.read(createEventProvider).publishTiming;
+                  if (timing != null && timing.shouldWarn && !timing.shouldBlock) {
+                    AppToast.showInfo(
+                      context,
+                      'Warning: this event starts in less than ${AppConstants.publishWarnBeforeDays} days.',
+                    );
+                  }
                   AppToast.showSuccess(
                     context,
                     'Event published! Students can now see and register.',

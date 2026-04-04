@@ -136,6 +136,9 @@ abstract final class RouteNames {
   /// My registered events.
   static const String myEvents = 'my-events';
 
+  /// Club leader view of occupied venue timetable.
+  static const String venueTimetable = 'venue-timetable';
+
   /// Moment bucket (shared photo album).
   static const String momentBucket = 'moment-bucket';
 
@@ -274,6 +277,7 @@ abstract final class RoutePaths {
   static const String eventCancel = '/event/:id/cancel';
   static const String presenceMarking = '/event/:id/presence';
   static const String myEvents = '/my-events';
+  static const String venueTimetable = '/event/venue-timetable';
   static const String momentBucket = '/event/:id/moments';
 
   // Mobile - Social

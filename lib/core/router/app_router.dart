@@ -63,6 +63,7 @@ import 'package:clubso/features/mobile/event/screens/event_cancel_screen.dart';
 import 'package:clubso/features/mobile/event/screens/presence_marking_screen.dart';
 import 'package:clubso/features/mobile/event/screens/my_events_screen.dart';
 import 'package:clubso/features/mobile/event/screens/club_events_screen.dart';
+import 'package:clubso/features/mobile/event/screens/venue_timetable_screen.dart';
 
 // Mobile - Profile
 import 'package:clubso/features/mobile/profile/screens/profile_screen.dart';
@@ -220,13 +221,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           return isAdminOtpPath ? null : RoutePaths.adminVerifyOtp;
         }
 
-        final isLoggedIn = SupabaseService.isInitialized &&
+        final isLoggedIn =
+            SupabaseService.isInitialized &&
             SupabaseService.currentUser != null;
         final isLoginPath =
             path == RoutePaths.login || path == RoutePaths.adminLogin;
 
         // Unauthenticated → admin login page (adminVerifyOtp handled above)
-        if (!isLoggedIn && !isLoginPath && !isAdminOtpPath && !isMaintenancePath) {
+        if (!isLoggedIn &&
+            !isLoginPath &&
+            !isAdminOtpPath &&
+            !isMaintenancePath) {
           return RoutePaths.adminLogin;
         }
         // Authenticated on non-admin route → dashboard
@@ -707,6 +712,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: RoutePaths.venueTimetable,
+        name: RouteNames.venueTimetable,
+        builder: (context, state) => const VenueTimetableScreen(),
+      ),
+      GoRoute(
         path: RoutePaths.eventDetail,
         name: RouteNames.eventDetail,
         builder: (context, state) {
@@ -938,12 +948,13 @@ CustomTransitionPage<void> _slideFromLeftPage({
     reverseTransitionDuration: const Duration(milliseconds: 250),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(-1.0, 0.0),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-        ),
+        position:
+            Tween<Offset>(
+              begin: const Offset(-1.0, 0.0),
+              end: Offset.zero,
+            ).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            ),
         child: child,
       );
     },

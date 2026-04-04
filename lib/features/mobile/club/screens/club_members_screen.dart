@@ -181,6 +181,7 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                         onRefresh: () async =>
                             ref.invalidate(clubMembersProvider(widget.clubId)),
                         child: ListView.builder(
+                          cacheExtent: 3000.0,
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           itemCount: filtered.length,
                           itemBuilder: (_, i) {
@@ -188,9 +189,9 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                             return ListTile(
                               onTap: m.profileId.isNotEmpty
                                   ? () => context.pushNamed(
-                                        RouteNames.publicProfile,
-                                        pathParameters: {'id': m.profileId},
-                                      )
+                                      RouteNames.publicProfile,
+                                      pathParameters: {'id': m.profileId},
+                                    )
                                   : null,
                               leading: CircleAvatar(
                                 radius: 20,

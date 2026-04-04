@@ -1,0 +1,86 @@
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:clubso/core/constants/app_constants.dart';
+import 'package:clubso/core/errors/errors.dart';
+import 'package:clubso/features/mobile/event/repositories/event_repository.dart';
+
+void main() {
+  final repository = EventRepository.instance;
+
+  DateTime date(int day, int hour, [int minute = 0]) =>
+      DateTime(2026, 4, day, hour, minute);
+
+  group('EventRepository room booking window', () {
+    test('accepts same-day fixed window 10:00-18:00', () {
+      expect(
+        () => repository.validatePhysicalVenueBookingWindow(
+          startTime: date(10, 10),
+          endTime: date(10, 18),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('rejects non-fixed start time', () {
+      expect(
+        () => repository.validatePhysicalVenueBookingWindow(
+          startTime: date(10, 11),
+          endTime: date(10, 18),
+        ),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => e.message,
+            'message',
+            contains('10:00–18:00'),
+          ),
+        ),
+      );
+    });
+
+    test('rejects non-fixed end time', () {
+      expect(
+        () => repository.validatePhysicalVenueBookingWindow(
+          startTime: date(10, 10),
+          endTime: date(10, 17, 30),
+        ),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => e.message,
+            'message',
+            contains('10:00–18:00'),
+          ),
+        ),
+      );
+    });
+
+    test('accepts multi-day booking with fixed daily window', () {
+      expect(
+        () => repository.validatePhysicalVenueBookingWindow(
+          startTime: date(10, 10),
+          endTime: date(11, 18),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('enforces minimum lead and maximum horizon for schedule window', () {
+      final minLeadTime = DateTime.now().add(
+        Duration(days: AppConstants.minEventLeadDays - 1),
+      );
+      expect(
+        () => repository.validateEventScheduleWindowForTest(minLeadTime),
+        throwsA(isA<ValidationException>()),
+      );
+
+      final maxHorizon = DateTime.now().add(
+        Duration(days: AppConstants.maxEventAdvanceDays + 1),
+      );
+      expect(
+        () => repository.validateEventScheduleWindowForTest(maxHorizon),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+  });
+}
