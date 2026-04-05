@@ -10,6 +10,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
+import '../../badges/services/services.dart';
 import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
 import '../../social/models/post_model.dart';
@@ -104,6 +105,13 @@ class EventRepository {
           .from(Tables.event)
           .update({'status': EventStatus.completed.value})
           .eq('id', eventId);
+      try {
+        await BadgeAutomationService.instance.onEventCompleted(
+          eventId: eventId,
+        );
+      } on AppException catch (e) {
+        debugPrint('[EventRepository] completeEvent badge automation: $e');
+      }
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -481,6 +489,13 @@ class EventRepository {
             'checked_in_at': now.toIso8601String(),
           })
           .eq('id', registrationId);
+      try {
+        await BadgeAutomationService.instance.onAttendanceMarked(
+          registrationId: registrationId,
+        );
+      } on AppException catch (e) {
+        debugPrint('[EventRepository] checkIn badge automation: $e');
+      }
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -511,6 +526,13 @@ class EventRepository {
             'checked_in_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', registrationId);
+      try {
+        await BadgeAutomationService.instance.onAttendanceMarked(
+          registrationId: registrationId,
+        );
+      } on AppException catch (e) {
+        debugPrint('[EventRepository] markPresence badge automation: $e');
+      }
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -600,11 +622,8 @@ class EventRepository {
   }
 
   /// Returns whether publishing should be warned/blocked based on lead time.
-  ({
-    bool shouldWarn,
-    bool shouldBlock,
-    int daysUntilStart,
-  }) evaluatePublishTiming(DateTime startTime) {
+  ({bool shouldWarn, bool shouldBlock, int daysUntilStart})
+  evaluatePublishTiming(DateTime startTime) {
     final untilStart = _timeUntil(startTime);
     final daysUntilStart = untilStart.inDays;
     final shouldWarn = daysUntilStart < AppConstants.publishWarnBeforeDays;
@@ -614,22 +633,6 @@ class EventRepository {
       shouldBlock: shouldBlock,
       daysUntilStart: daysUntilStart,
     );
-  }
-
-  Future<List<String>> _getRegistrantProfileIds(String eventId) async {
-    try {
-      final regs = await _client
-          .from(Tables.eventRegistrations)
-          .select('profile_id')
-          .eq('event_id', eventId)
-          .inFilter('status', ['registered', 'waitlisted']);
-      return (regs as List)
-          .map((r) => r['profile_id'] as String?)
-          .whereType<String>()
-          .toList();
-    } on PostgrestException catch (e) {
-      throw NetworkException.serverError(e.message);
-    }
   }
 
   // ─────────────────────────────────────────
@@ -658,9 +661,19 @@ class EventRepository {
     required String venueId,
     required DateTime startTime,
     required DateTime endTime,
+    String? excludeEventId,
   }) async {
-    const activeStatuses = ['pending_approval', 'approved', 'published', 'delayed'];
+    const activeStatuses = [
+      'pending_approval',
+      'approved',
+      'published',
+      'delayed',
+    ];
     const bufferMins = 15;
+    final normalizedExcludeEventId =
+        (excludeEventId != null && excludeEventId.trim().isNotEmpty)
+        ? excludeEventId.trim()
+        : null;
     final bufStart = startTime.toUtc().subtract(
       const Duration(minutes: bufferMins),
     );
@@ -669,7 +682,7 @@ class EventRepository {
       final titles = <String>{};
 
       // Primary match: canonical venue_id.
-      final byId = await _client
+      var byIdQuery = _client
           .from(Tables.event)
           .select('title')
           .eq('venue_id', venueId)
@@ -677,6 +690,10 @@ class EventRepository {
           .eq('is_online', false)
           .lt('start_time', bufEnd.toIso8601String())
           .gt('end_time', bufStart.toIso8601String());
+      if (normalizedExcludeEventId != null) {
+        byIdQuery = byIdQuery.neq('id', normalizedExcludeEventId);
+      }
+      final byId = await byIdQuery;
       titles.addAll((byId as List).map((e) => e['title'] as String));
 
       // Fallback match: legacy rows that only store venue_name (venue_id is null).
@@ -689,7 +706,7 @@ class EventRepository {
       if (nameCandidates.isNotEmpty) {
         for (final candidate in nameCandidates) {
           final pattern = '%$candidate%';
-          final byName = await _client
+          var byNameQuery = _client
               .from(Tables.event)
               .select('title')
               .isFilter('venue_id', null)
@@ -698,11 +715,16 @@ class EventRepository {
               .eq('is_online', false)
               .lt('start_time', bufEnd.toIso8601String())
               .gt('end_time', bufStart.toIso8601String());
+          if (normalizedExcludeEventId != null) {
+            byNameQuery = byNameQuery.neq('id', normalizedExcludeEventId);
+          }
+          final byName = await byNameQuery;
           titles.addAll((byName as List).map((e) => e['title'] as String));
         }
       }
 
-      return titles.toList();
+      final sortedTitles = titles.toList()..sort();
+      return sortedTitles;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -736,7 +758,12 @@ class EventRepository {
     required DateTime date,
   }) async {
     final window = buildRoomWindowUtcRange(date);
-    const activeStatuses = ['pending_approval', 'approved', 'published', 'delayed'];
+    const activeStatuses = [
+      'pending_approval',
+      'approved',
+      'published',
+      'delayed',
+    ];
     try {
       final data = await _client
           .from(Tables.event)
@@ -770,8 +797,7 @@ class EventRepository {
           final name = (row['name'] as String?)?.trim();
           final building = (row['building'] as String?)?.trim();
           if (id == null || name == null || name.isEmpty) continue;
-          resolvedNamesById[id] =
-              (building != null && building.isNotEmpty)
+          resolvedNamesById[id] = (building != null && building.isNotEmpty)
               ? '$name · $building'
               : name;
         }
@@ -1028,7 +1054,9 @@ class EventRepository {
         if (clearRegistrationDeadline)
           'registration_deadline': null
         else if (registrationDeadline != null)
-          'registration_deadline': registrationDeadline.toUtc().toIso8601String(),
+          'registration_deadline': registrationDeadline
+              .toUtc()
+              .toIso8601String(),
         if (clearCategoryName)
           'category_name': null
         else if (categoryName != null)
@@ -1072,27 +1100,62 @@ class EventRepository {
     }
   }
 
+  void _validateDelayedVenueConflict({
+    required bool isOnline,
+    required String? venueId,
+    required List<String> conflictTitles,
+  }) {
+    final hasPhysicalVenue = !isOnline && (venueId?.trim().isNotEmpty ?? false);
+    if (!hasPhysicalVenue || conflictTitles.isEmpty) return;
+
+    final shownTitles = conflictTitles.take(3).map((title) => '• $title').join('\n');
+    final remainingCount = conflictTitles.length > 3
+        ? conflictTitles.length - 3
+        : 0;
+    final remainingSuffix = remainingCount > 0
+        ? '\n• +$remainingCount more event${remainingCount == 1 ? '' : 's'}'
+        : '';
+
+    throw ValidationException(
+      'Delay not saved. This venue is already booked at the delayed time:\n'
+      '$shownTitles$remainingSuffix\n'
+      'Try a different delay duration, or change the event venue.',
+    );
+  }
+
+  /// Test hook for delay-time venue conflict validation.
+  void validateDelayedVenueConflictForTest({
+    required bool isOnline,
+    String? venueId,
+    required List<String> conflictTitles,
+  }) {
+    _validateDelayedVenueConflict(
+      isOnline: isOnline,
+      venueId: venueId,
+      conflictTitles: conflictTitles,
+    );
+  }
+
   /// Declares a delay for an event by shifting the schedule forward.
   ///
-  /// Sets status back to [EventStatus.pendingApproval] so the admin must
-  /// re-approve the updated schedule before it goes live again. The delay
-  /// data (minutes + reason) is stored immediately so the admin queue can
-  /// show context. Once the admin approves, status returns to [EventStatus.approved]
-  /// and the event displays with a "Delayed" badge in the club's Event Management screen.
+  /// Immediately updates [start_time] and [end_time] by [delayMinutes] and
+  /// sets status to [EventStatus.delayed]. No admin re-approval is needed.
+  /// [delay_minutes] and [delay_reason] are kept on the row for badge display
+  /// and audit purposes.
   Future<void> delayEvent({
     required String eventId,
     required int delayMinutes,
     required String reason,
   }) async {
     if (delayMinutes <= 0) {
-      throw const ValidationException(
-        'Delay must be at least 1 minute.',
-      );
+      throw const ValidationException('Delay must be at least 1 minute.');
     }
     try {
       final row = await _client
           .from(Tables.event)
-          .select('club_id, university_id, created_by_id, title, start_time')
+          .select(
+            'club_id, university_id, created_by_id, title, start_time, end_time, venue_id, is_online',
+          )
           .eq('id', eventId)
           .single();
 
@@ -1100,37 +1163,53 @@ class EventRepository {
       final clubId = row['club_id'] as String?;
       final universityId = row['university_id'] as String? ?? '';
       final createdById = row['created_by_id'] as String? ?? '';
+      final venueId = row['venue_id'] as String?;
+      final isOnline = row['is_online'] as bool? ?? false;
       final currentStart = DateTime.parse(row['start_time'] as String);
-      final newStart = currentStart.toUtc().add(Duration(minutes: delayMinutes));
+      final currentEnd = DateTime.parse(row['end_time'] as String);
+      final newStart = currentStart.toUtc().add(
+        Duration(minutes: delayMinutes),
+      );
+      final newEnd = currentEnd.toUtc().add(Duration(minutes: delayMinutes));
       _validateRescheduledStart(newStart);
+      final conflictTitles = (venueId?.trim().isNotEmpty ?? false)
+          ? await getVenueConflictTitles(
+              venueId: venueId!,
+              startTime: newStart,
+              endTime: newEnd,
+              excludeEventId: eventId,
+            )
+          : const <String>[];
+      _validateDelayedVenueConflict(
+        isOnline: isOnline,
+        venueId: venueId,
+        conflictTitles: conflictTitles,
+      );
 
       await _client
           .from(Tables.event)
           .update({
-            'status': EventStatus.pendingApproval.value,
+            'status': EventStatus.delayed.value,
+            'start_time': newStart.toIso8601String(),
+            'end_time': newEnd.toIso8601String(),
             'delay_minutes': delayMinutes,
             'delay_reason': reason,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', eventId);
 
-      final registrantProfileIds = await _getRegistrantProfileIds(eventId);
       final fromLabel = currentStart.toLocal().toString().substring(0, 16);
       final toLabel = newStart.toLocal().toString().substring(0, 16);
-      for (final profileId in registrantProfileIds) {
-        try {
-          await NotificationRepository.instance.sendNotification(
-            recipientProfileId: profileId,
-            type: NotificationType.eventDelayed,
-            title: 'Event Schedule Updated',
-            body:
-                '"$title" was moved from $fromLabel to $toLabel.${reason.isEmpty ? '' : ' Reason: $reason'}',
-            referenceId: eventId,
-            referenceType: 'event',
-          );
-        } catch (e) {
-          debugPrint('[EventRepository] Delay notification failed: $e');
-        }
+      try {
+        await NotificationRepository.instance.sendEventNotification(
+          eventId: eventId,
+          type: NotificationType.eventDelayed,
+          title: 'Event Schedule Updated',
+          body:
+              '"$title" was moved from $fromLabel to $toLabel.${reason.isEmpty ? '' : ' Reason: $reason'}',
+        );
+      } catch (e) {
+        debugPrint('[EventRepository] Delay notification failed: $e');
       }
 
       if (clubId != null &&
@@ -1146,6 +1225,7 @@ class EventRepository {
             postType: PostType.update,
             caption:
                 'Schedule update: "$title" has been delayed to $toLabel.$reasonSuffix',
+            eventId: eventId,
           );
         } catch (e) {
           debugPrint('[EventRepository] Delay update post failed: $e');
@@ -1166,16 +1246,22 @@ class EventRepository {
     required String eventId,
     required String reason,
   }) async {
-    // Fetch event title and all active registrant profile IDs in one pass.
+    // Fetch event details and all active registrant profile IDs in one pass.
     late final String eventTitle;
+    late final String? clubId;
+    late final String universityId;
+    late final String createdById;
     late final List<String> registrantProfileIds;
     try {
       final eventRow = await _client
           .from(Tables.event)
-          .select('title')
+          .select('title, club_id, university_id, created_by_id')
           .eq('id', eventId)
           .single();
       eventTitle = eventRow['title'] as String? ?? 'Event';
+      clubId = eventRow['club_id'] as String?;
+      universityId = eventRow['university_id'] as String? ?? '';
+      createdById = eventRow['created_by_id'] as String? ?? '';
 
       final regs = await _client
           .from(Tables.eventRegistrations)
@@ -1205,18 +1291,36 @@ class EventRepository {
     }
 
     // Notify every active registrant (best-effort — failure is non-fatal).
-    for (final profileId in registrantProfileIds) {
+    if (registrantProfileIds.isNotEmpty) {
       try {
-        await NotificationRepository.instance.sendNotification(
-          recipientProfileId: profileId,
+        await NotificationRepository.instance.sendEventNotification(
+          eventId: eventId,
           type: NotificationType.eventCancelled,
           title: 'Event Cancelled',
           body: '"$eventTitle" has been cancelled. Reason: $reason',
-          referenceId: eventId,
-          referenceType: 'event',
         );
       } catch (e) {
         debugPrint('[EventRepository] Cancel notification failed: $e');
+      }
+    }
+
+    // Post a feed update so followers see the cancellation (best-effort).
+    if (clubId != null &&
+        clubId.isNotEmpty &&
+        createdById.isNotEmpty &&
+        universityId.isNotEmpty) {
+      try {
+        final reasonSuffix = reason.isEmpty ? '' : '\nReason: $reason';
+        await SocialRepository.instance.createPost(
+          clubId: clubId,
+          postedById: createdById,
+          universityId: universityId,
+          postType: PostType.update,
+          caption: '"$eventTitle" has been cancelled.$reasonSuffix',
+          eventId: eventId,
+        );
+      } catch (e) {
+        debugPrint('[EventRepository] Cancel update post failed: $e');
       }
     }
   }

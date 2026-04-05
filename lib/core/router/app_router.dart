@@ -18,6 +18,7 @@ import 'route_names.dart';
 import 'login_transition_provider.dart';
 import 'package:clubso/core/services/governance_service.dart';
 import 'package:clubso/core/services/supabase_service.dart';
+import 'package:clubso/core/constants/supabase_constants.dart';
 // Deferred import for the entire admin dashboard module.
 // This creates a separate JS chunk that is only downloaded when a user
 // actually reaches the /admin route — i.e. after successful login.
@@ -82,6 +83,10 @@ import 'package:clubso/features/mobile/badges/screens/my_badges_screen.dart';
 import 'package:clubso/features/mobile/notification/screens/notification_center_screen.dart';
 import 'package:clubso/features/mobile/notification/providers/notification_providers.dart';
 import 'package:clubso/features/mobile/notification/repositories/notification_repository.dart';
+import 'package:clubso/features/mobile/notification/models/notification_model.dart'
+    as mobile_notification;
+import 'package:clubso/core/widgets/app_toast.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Mobile - AI Assistant
 import 'package:clubso/features/mobile/ai_assistant/screens/ai_assistant_screen.dart';
@@ -797,17 +802,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.createPost,
         name: RouteNames.createPost,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final params = state.uri.queryParameters;
           final clubId = params['clubId'] ?? '';
           final profile = ref.read(profileProvider).profile;
           final profileId = profile?.profileId ?? '';
           final universityId = profile?.universityId ?? '';
-          return CreatePostScreen(
+          final child = CreatePostScreen(
             clubId: clubId,
             profileId: profileId,
             universityId: universityId,
           );
+          if (state.extra == kSwipeFromLeft) {
+            return _slideFromLeftPage(key: state.pageKey, child: child);
+          }
+          return MaterialPage(key: state.pageKey, child: child);
         },
       ),
       // ============================================================
@@ -979,6 +988,8 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
   bool _isBackgroundDark = false;
   Timer? _debounceTimer;
   int _lastIndex = 0;
+  RealtimeChannel? _notificationRecipientChannel;
+  DateTime _lastNotificationToastAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -992,6 +1003,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
         NotificationRepository.instance.checkAndSendEventReminders(
           profile.profileId,
         );
+        _startNotificationRealtime(profile.profileId);
       }
       // Initial brightness sample once content has rendered.
       _sampleBrightness();
@@ -1011,8 +1023,71 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
 
   @override
   void dispose() {
+    _notificationRecipientChannel?.unsubscribe();
+    _notificationRecipientChannel = null;
     _debounceTimer?.cancel();
     super.dispose();
+  }
+
+  void _startNotificationRealtime(String profileId) {
+    _notificationRecipientChannel?.unsubscribe();
+    _notificationRecipientChannel = SupabaseService.client
+        .channel('mobile_notification_recipient_$profileId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: Tables.notificationRecipient,
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'profile_id',
+            value: profileId,
+          ),
+          callback: (_) => _onNotificationInserted(profileId),
+        )
+        .subscribe();
+  }
+
+  Future<void> _onNotificationInserted(String profileId) async {
+    // Refresh notification center/badge state whenever DB inserts a recipient.
+    await ref.read(notificationsProvider.notifier).load(profileId);
+
+    // Avoid toast spam when multiple rows are inserted quickly.
+    final now = DateTime.now();
+    if (now.difference(_lastNotificationToastAt).inMilliseconds < 1200) return;
+    _lastNotificationToastAt = now;
+
+    if (!mounted) return;
+    try {
+      final notifications = await NotificationRepository.instance
+          .getNotifications(profileId);
+      if (notifications.isEmpty || !mounted) return;
+      final latest = notifications.first;
+      final icon = _typePrefix(latest.type);
+      AppToast.showInfo(context, '$icon ${latest.title}');
+    } catch (_) {
+      if (mounted) {
+        AppToast.showInfo(context, 'You have a new notification');
+      }
+    }
+  }
+
+  String _typePrefix(mobile_notification.NotificationType type) {
+    return switch (type) {
+      mobile_notification.NotificationType.eventReminder => 'Reminder',
+      mobile_notification.NotificationType.eventCancelled => 'Cancelled',
+      mobile_notification.NotificationType.eventDelayed => 'Delayed',
+      mobile_notification.NotificationType.applicationApproved => 'Approved',
+      mobile_notification.NotificationType.applicationRejected => 'Update',
+      mobile_notification.NotificationType.waitlistPromotion => 'Waitlist',
+      mobile_notification.NotificationType.badgeEarned => 'Badge',
+      mobile_notification.NotificationType.announcementPosted => 'Announcement',
+      mobile_notification.NotificationType.emergencyAlert => 'Emergency',
+      mobile_notification.NotificationType.checkInConfirmed => 'Check-in',
+      mobile_notification.NotificationType.memberSuspended => 'Membership',
+      mobile_notification.NotificationType.memberBanned => 'Membership',
+      mobile_notification.NotificationType.leadershipTransferRequested =>
+        'Leadership',
+    };
   }
 
   void _onScrollEnd() {
@@ -1071,6 +1146,10 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
         NotificationRepository.instance.checkAndSendEventReminders(
           next.profile!.profileId,
         );
+        _startNotificationRealtime(next.profile!.profileId);
+      } else if (next.profile == null && prev?.profile != null) {
+        _notificationRecipientChannel?.unsubscribe();
+        _notificationRecipientChannel = null;
       }
     });
 

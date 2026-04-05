@@ -14,7 +14,14 @@ class NotificationRepository {
   NotificationRepository._();
   static final NotificationRepository instance = NotificationRepository._();
 
+  static const int _maxContentLength = 255;
+
   SupabaseClient get _client => SupabaseService.client;
+
+  String _normalizeContent(String body) {
+    if (body.length <= _maxContentLength) return body;
+    return '${body.substring(0, _maxContentLength - 3)}...';
+  }
 
   // ─────────────────────────────────────────
   // Read
@@ -115,7 +122,7 @@ class NotificationRepository {
           .insert({
             'type': type.value,
             'title': title,
-            'content': body,
+            'content': _normalizeContent(body),
             'reference_id': referenceId,
             'reference_type': referenceType,
           })
@@ -127,6 +134,29 @@ class NotificationRepository {
         'notification_id': notifData['id'],
         'profile_id': recipientProfileId,
         'is_read': false,
+      });
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  /// Sends one event-scoped notification.
+  ///
+  /// Recipient fan-out is handled by a DB trigger that inserts rows into
+  /// `notification_recipient` for all attendees of [eventId].
+  Future<void> sendEventNotification({
+    required String eventId,
+    required NotificationType type,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      await _client.from(Tables.notification).insert({
+        'type': type.value,
+        'title': title,
+        'content': _normalizeContent(body),
+        'reference_id': eventId,
+        'reference_type': 'event',
       });
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);

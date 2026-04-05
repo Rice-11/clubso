@@ -47,7 +47,8 @@ class SocialRepository {
             *,
             club:club!inner(id, name, logo_url, university_id),
             author:profile!posts_by_id(id, full_name, avatar_url),
-            post_comments(count)
+            post_comments(count),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .eq('club.university_id', universityId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value)
@@ -98,7 +99,8 @@ class SocialRepository {
             *,
             club:club(id, name, logo_url),
             author:profile!posts_by_id(id, full_name, avatar_url),
-            post_comments(count)
+            post_comments(count),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .eq('club_id', clubId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value);
@@ -141,7 +143,8 @@ class SocialRepository {
             *,
             club:club(id, name, logo_url),
             author:profile!posts_by_id(id, full_name, avatar_url),
-            post_comments(count)
+            post_comments(count),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .eq('id', postId)
           .single();
@@ -173,6 +176,7 @@ class SocialRepository {
     String? imageUrl,
     String? contentJson,
     bool isPinned = false,
+    String? eventId,
   }) async {
     try {
       final data = await _client
@@ -187,11 +191,13 @@ class SocialRepository {
             'content': contentJson,
             'moderation_status': ModerationStatus.clean.value,
             'is_pinned': isPinned,
+            if (eventId != null) 'event_id': eventId,
           })
           .select('''
             *,
             club:club(id, name, logo_url),
-            author:profile!posts_by_id(id, full_name, avatar_url)
+            author:profile!posts_by_id(id, full_name, avatar_url),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .single();
 

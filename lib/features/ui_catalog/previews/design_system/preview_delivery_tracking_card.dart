@@ -55,45 +55,66 @@ class _DeliveryTrackingCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AppColors.grey),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: SizedBox(
-                height: 190,
-                width: double.infinity,
-                child: Image.asset(
-                  'assets/ui_catalog/burrito_delivery_card.png',
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, -1),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                    bottomLeft: Radius.circular(8),
+                    bottomRight: Radius.circular(8),
+                  ),
+                  child: SizedBox(
+                    height: 92,
+                    width: double.infinity,
+                    child: Image.asset(
+                      'assets/ui_catalog/burrito_delivery_card.png',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0, -1),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 66,
-                  height: 66,
+              Positioned(
+                left: 20,
+                bottom: -34,
+                child: Container(
+                  width: 82,
+                  height: 82,
                   decoration: BoxDecoration(
-                    color: AppColors.black,
-                    borderRadius: BorderRadius.circular(18),
+                    color: const Color(0xFF381E0C),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: AppColors.white, width: 4),
                   ),
-                  child: const Icon(
-                    Icons.local_fire_department_outlined,
-                    color: AppColors.white,
-                    size: 34,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset(
+                      'assets/icon/app_icon.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.local_fire_department_outlined,
+                        color: AppColors.white,
+                        size: 38,
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 14),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(120, 0, 24, 0),
+            child: Row(
+              children: [
                 Expanded(
                   child: Text(
                     'Burrito Bowl',
@@ -114,7 +135,7 @@ class _DeliveryTrackingCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+            padding: const EdgeInsets.fromLTRB(26, 20, 24, 30),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

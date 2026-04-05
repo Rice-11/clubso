@@ -82,5 +82,44 @@ void main() {
         throwsA(isA<ValidationException>()),
       );
     });
+
+    test('delay conflict validation blocks physical venue conflicts', () {
+      expect(
+        () => repository.validateDelayedVenueConflictForTest(
+          isOnline: false,
+          venueId: 'venue-1',
+          conflictTitles: const ['Hackathon Finals'],
+        ),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => e.message,
+            'message',
+            contains('Delay not saved. This venue is already booked'),
+          ),
+        ),
+      );
+    });
+
+    test('delay conflict validation allows online events', () {
+      expect(
+        () => repository.validateDelayedVenueConflictForTest(
+          isOnline: true,
+          venueId: 'venue-1',
+          conflictTitles: const ['Hackathon Finals'],
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('delay conflict validation allows no venue conflicts', () {
+      expect(
+        () => repository.validateDelayedVenueConflictForTest(
+          isOnline: false,
+          venueId: 'venue-1',
+          conflictTitles: const [],
+        ),
+        returnsNormally,
+      );
+    });
   });
 }

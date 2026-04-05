@@ -375,7 +375,9 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
         length: 2,
         child: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverAppBar(
+            SliverOverlapAbsorber(
+              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+              sliver: SliverAppBar(
               backgroundColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
@@ -426,7 +428,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                         animation: tabCtrl,
                         builder: (_, _) => AppSegmentedControl<int>(
                           segments: const {0: 'Details', 1: 'Posts'},
-                          selectedValue: tabCtrl.index,
+                          selectedValue: (tabCtrl.animation?.value ?? tabCtrl.index.toDouble()).round(),
                           onChanged: (i) => tabCtrl.animateTo(i),
                         ),
                       );
@@ -435,14 +437,24 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                 ),
               ),
             ),
+            ),  // SliverOverlapAbsorber
           ],
           body: TabBarView(
             children: [
               // ── Tab 0: Details ────────────────────────────────────────
-              ListView(
-                cacheExtent: 3000.0,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                children: [
+              Builder(
+                builder: (BuildContext context) => CustomScrollView(
+                  cacheExtent: 3000.0,
+                  slivers: [
+                    SliverOverlapInjector(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                        context,
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
                   // ── Club Details card (stats) ──────────────────────────
                   _SectionCard(
                     title: 'Club Details',
@@ -646,15 +658,22 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                     _PendingApplicationBanner(
                       status: widget.pendingApp!.effectiveStatus,
                     ),
-                ],
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
               ),
 
               // ── Tab 1: Posts ──────────────────────────────────────────
-              _ClubPostsTab(
-                clubId: widget.clubId,
-                isMember: isMember,
-                isManager: isManager,
-                profileId: widget.profileId,
+              Builder(
+                builder: (BuildContext context) => _ClubPostsTab(
+                  outerContext: context,
+                  clubId: widget.clubId,
+                  isMember: isMember,
+                  isManager: isManager,
+                  profileId: widget.profileId,
+                ),
               ),
             ],
           ),
@@ -1034,6 +1053,7 @@ class _HeroSection extends StatelessWidget {
             ],
           ),
         ),
+
       ],
     );
   }
@@ -1496,12 +1516,14 @@ class _SuspensionBanner extends ConsumerWidget {
 
 class _ClubPostsTab extends ConsumerWidget {
   const _ClubPostsTab({
+    required this.outerContext,
     required this.clubId,
     required this.isMember,
     required this.isManager,
     this.profileId,
   });
 
+  final BuildContext outerContext;
   final String clubId;
   final bool isMember;
   final bool isManager;
@@ -1512,13 +1534,33 @@ class _ClubPostsTab extends ConsumerWidget {
     final postsAsync = ref.watch(clubFeedProvider((clubId, isMember)));
     final theme = Theme.of(context);
 
+    final handle = NestedScrollView.sliverOverlapAbsorberHandleFor(outerContext);
+
     return postsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Text(
-          'Failed to load posts',
-          style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
-        ),
+      loading: () => CustomScrollView(
+        slivers: [
+          SliverOverlapInjector(handle: handle),
+          const SliverFillRemaining(
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.brand),
+            ),
+          ),
+        ],
+      ),
+      error: (e, _) => CustomScrollView(
+        slivers: [
+          SliverOverlapInjector(handle: handle),
+          SliverFillRemaining(
+            child: Center(
+              child: Text(
+                'Failed to load posts',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       data: (posts) => RefreshIndicator(
         color: AppColors.brand,
@@ -1527,6 +1569,7 @@ class _ClubPostsTab extends ConsumerWidget {
         child: CustomScrollView(
           cacheExtent: 3000.0,
           slivers: [
+            SliverOverlapInjector(handle: handle),
             if (isManager)
               SliverToBoxAdapter(
                 child: Padding(

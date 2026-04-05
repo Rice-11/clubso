@@ -336,6 +336,7 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
     List<File>? galleryFiles,
     String? contentJson,
     bool isPinned = false,
+    PostAspectRatio? aspectRatio,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -393,6 +394,18 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
         imageUrl = await _repo.uploadPostImage(postId: tempId, file: imageFile);
       }
       // ── End moderation ──────────────────────────────────────────
+
+      // Inject aspect_ratio into the content JSON blob when set.
+      // Polls never carry an aspect ratio.
+      if (aspectRatio != null && postType != PostType.poll) {
+        if (contentJson != null) {
+          final map = jsonDecode(contentJson) as Map<String, dynamic>;
+          map['aspect_ratio'] = aspectRatio.value;
+          contentJson = jsonEncode(map);
+        } else {
+          contentJson = jsonEncode({'aspect_ratio': aspectRatio.value});
+        }
+      }
 
       final post = await _repo.createPost(
         clubId: clubId,

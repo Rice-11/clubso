@@ -82,10 +82,32 @@ Respond ONLY with one of these two JSON objects:
       }
 
       final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+      // Safety block at prompt level → treat as flagged.
+      final blockReason = (body['promptFeedback']
+          as Map<String, dynamic>?)?['blockReason'] as String?;
+      if (blockReason != null) {
+        debugPrint('[Moderation] Text BLOCKED by Gemini safety: $blockReason');
+        return ModerationResult.flagged(
+          'Content was blocked by safety filters.',
+          confidenceScore: 0.0,
+        );
+      }
+
       final candidates = body['candidates'] as List?;
       if (candidates == null || candidates.isEmpty) {
-        debugPrint('[Moderation] Gemini: no candidates in response');
+        debugPrint('[Moderation] Gemini: no candidates (fail-open)');
         return ModerationResult.approved(confidenceScore: 0.5);
+      }
+
+      // Candidate stopped for safety → flagged.
+      final finishReason = candidates.first['finishReason'] as String?;
+      if (finishReason == 'SAFETY') {
+        debugPrint('[Moderation] Text FLAGGED by Gemini (finishReason: SAFETY)');
+        return ModerationResult.flagged(
+          'Content was blocked by safety filters.',
+          confidenceScore: 0.0,
+        );
       }
 
       final content = candidates.first['content'] as Map<String, dynamic>?;

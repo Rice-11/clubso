@@ -31,9 +31,22 @@ class MyApplicationsScreen extends ConsumerStatefulWidget {
 
 class _MyApplicationsScreenState extends ConsumerState<MyApplicationsScreen> {
   _Segment _segment = _Segment.active;
+  late final PageController _pageController;
 
-  List<ClubApplicationModel> _filtered(List<ClubApplicationModel> apps) =>
-      switch (_segment) {
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _Segment.values.indexOf(_segment));
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  List<ClubApplicationModel> _filtered(List<ClubApplicationModel> apps, _Segment seg) =>
+      switch (seg) {
         _Segment.active => apps
             .where((a) =>
                 a.effectiveStatus == ApplicationStatus.pending ||
@@ -47,7 +60,7 @@ class _MyApplicationsScreenState extends ConsumerState<MyApplicationsScreen> {
             .toList(),
       };
 
-  (String label, IconData icon) get _empty => switch (_segment) {
+  (String label, IconData icon) _emptyFor(_Segment seg) => switch (seg) {
         _Segment.active => ('No active applications', Icons.inbox_outlined),
         _Segment.accepted => (
             'No accepted applications',
@@ -100,7 +113,14 @@ class _MyApplicationsScreenState extends ConsumerState<MyApplicationsScreen> {
                 _Segment.rejected: 'Rejected',
               },
               selectedValue: _segment,
-              onChanged: (v) => setState(() => _segment = v),
+              onChanged: (v) {
+                setState(() => _segment = v);
+                _pageController.animateToPage(
+                  _Segment.values.indexOf(v),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                );
+              },
             ),
           ),
           Expanded(
@@ -114,21 +134,26 @@ class _MyApplicationsScreenState extends ConsumerState<MyApplicationsScreen> {
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
-              data: (apps) {
-                final filtered = _filtered(apps);
-                if (filtered.isEmpty) {
-                  final (label, icon) = _empty;
-                  return _EmptyState(label: label, icon: icon);
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, i) => _ApplicationCard(
-                    app: filtered[i],
-                    profileId: profile.profileId,
-                  ),
-                );
-              },
+              data: (apps) => PageView(
+                controller: _pageController,
+                onPageChanged: (index) =>
+                    setState(() => _segment = _Segment.values[index]),
+                children: _Segment.values.map((seg) {
+                  final filtered = _filtered(apps, seg);
+                  if (filtered.isEmpty) {
+                    final (label, icon) = _emptyFor(seg);
+                    return _EmptyState(label: label, icon: icon);
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) => _ApplicationCard(
+                      app: filtered[i],
+                      profileId: profile.profileId,
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
           ),
         ],
@@ -156,9 +181,22 @@ class _ApplicationHistoryScreen extends ConsumerStatefulWidget {
 class _ApplicationHistoryScreenState
     extends ConsumerState<_ApplicationHistoryScreen> {
   _HistSegment _segment = _HistSegment.accepted;
+  late final PageController _pageController;
 
-  List<ClubApplicationModel> _filtered(List<ClubApplicationModel> apps) =>
-      switch (_segment) {
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _HistSegment.values.indexOf(_segment));
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  List<ClubApplicationModel> _filtered(List<ClubApplicationModel> apps, _HistSegment seg) =>
+      switch (seg) {
         _HistSegment.accepted => apps
             .where((a) => a.effectiveStatus == ApplicationStatus.accepted)
             .toList(),
@@ -169,7 +207,7 @@ class _ApplicationHistoryScreenState
             .toList(),
       };
 
-  (String label, IconData icon) get _empty => switch (_segment) {
+  (String label, IconData icon) _emptyFor(_HistSegment seg) => switch (seg) {
         _HistSegment.accepted => (
             'No accepted applications',
             Icons.check_circle_outline_rounded
@@ -194,7 +232,14 @@ class _ApplicationHistoryScreenState
                 _HistSegment.cancelled: 'Cancelled',
               },
               selectedValue: _segment,
-              onChanged: (v) => setState(() => _segment = v),
+              onChanged: (v) {
+                setState(() => _segment = v);
+                _pageController.animateToPage(
+                  _HistSegment.values.indexOf(v),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                );
+              },
             ),
           ),
           Expanded(
@@ -208,23 +253,27 @@ class _ApplicationHistoryScreenState
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
-              data: (apps) {
-                final filtered = _filtered(apps);
-                if (filtered.isEmpty) {
-                  final (label, icon) = _empty;
-                  return _EmptyState(label: label, icon: icon);
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, i) => _ApplicationCard(
-                    app: filtered[i],
-                    profileId: widget.profileId,
-                    // Cancelled tab shows re-apply; accepted tab is read-only
-                    allowReapply: _segment == _HistSegment.cancelled,
-                  ),
-                );
-              },
+              data: (apps) => PageView(
+                controller: _pageController,
+                onPageChanged: (index) =>
+                    setState(() => _segment = _HistSegment.values[index]),
+                children: _HistSegment.values.map((seg) {
+                  final filtered = _filtered(apps, seg);
+                  if (filtered.isEmpty) {
+                    final (label, icon) = _emptyFor(seg);
+                    return _EmptyState(label: label, icon: icon);
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) => _ApplicationCard(
+                      app: filtered[i],
+                      profileId: widget.profileId,
+                      allowReapply: seg == _HistSegment.cancelled,
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
           ),
         ],

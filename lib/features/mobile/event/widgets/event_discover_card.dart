@@ -14,8 +14,8 @@ const _kImageHeight = 190.0;
 const _kLogoSize = 52.0;
 const _kImagePadding = 8.0; // white bezel around the photo
 
-/// How many px of the logo sit INSIDE the image area (40 % in, 60 % out).
-const _kLogoOverlapAbove = _kLogoSize * 0.4; // ≈ 20.8 px
+/// How many px of the logo sit INSIDE the image area.
+const _kLogoOverlapAbove = _kLogoSize * 0.25; // 25% in, 75% out
 
 /// Event discovery card.
 ///
@@ -107,7 +107,7 @@ class _CardWithImage extends StatelessWidget {
 
             // ── Info section (sits on the same white card background) ───
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,

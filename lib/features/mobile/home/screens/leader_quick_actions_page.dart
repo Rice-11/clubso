@@ -132,10 +132,11 @@ class LeaderQuickActionsPage extends StatefulWidget {
 class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     with SingleTickerProviderStateMixin {
   static const _itemExtent = 72.0;
-  static const _initialIndex = 2;
+  static const _initialIndex = 3;
 
   static const _actions = [
     _QuickAction(label: 'Create Events', route: 'createEvent'),
+    _QuickAction(label: 'Create Post', route: 'createPost'),
     _QuickAction(label: 'Manage Events', route: 'clubEvents'),
     _QuickAction(label: 'View Members', route: 'clubMembers'),
     _QuickAction(label: 'View Applications', route: 'leaderApplications'),
@@ -246,6 +247,12 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
       case 'createEvent':
         context.pushNamed(
           RouteNames.createEvent,
+          queryParameters: {'clubId': clubId},
+          extra: extra,
+        );
+      case 'createPost':
+        context.pushNamed(
+          RouteNames.createPost,
           queryParameters: {'clubId': clubId},
           extra: extra,
         );

@@ -2,6 +2,50 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+// ── Aspect ratio ──────────────────────────────────────────────────────────────
+
+enum PostAspectRatio {
+  square,   // 1:1
+  standard, // 4:3
+  wide,     // 16:10
+  poster;   // A4 / poster  (210:297 ≈ 1:√2)
+
+  static PostAspectRatio? fromString(String? value) => switch (value) {
+    '1:1'   => square,
+    '4:3'   => standard,
+    '16:10' => wide,
+    'A4'    => poster,
+    // legacy key — treat old 9:16 posts as poster
+    '9:16'  => poster,
+    _       => null,
+  };
+
+  String get value => switch (this) {
+    square   => '1:1',
+    standard => '4:3',
+    wide     => '16:10',
+    poster   => 'A4',
+  };
+
+  /// Display label shown in ratio chips.
+  String get label => switch (this) {
+    square   => '1:1',
+    standard => '4:3',
+    wide     => '16:10',
+    poster   => 'A4',
+  };
+
+  /// Numeric ratio (width ÷ height) used by the AspectRatio widget.
+  double get ratio => switch (this) {
+    square   => 1.0,
+    standard => 4.0 / 3.0,
+    wide     => 16.0 / 10.0,
+    poster   => 210.0 / 297.0,   // A4 portrait ≈ 0.707
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 enum PostType {
   announcement,
   update,
@@ -144,6 +188,13 @@ class PostModel {
     this.clubLogoUrl,
     this.posterName,
     this.posterAvatarUrl,
+    // Linked event (for update posts)
+    this.eventId,
+    this.linkedEventTitle,
+    this.linkedEventStartTime,
+    this.linkedEventDelayMinutes,
+    // Display
+    this.aspectRatio,
   });
 
   final String id;
@@ -175,6 +226,25 @@ class PostModel {
   final String? posterName;
   final String? posterAvatarUrl;
 
+  /// Linked event (populated for update posts created by delay/cancel flows).
+  final String? eventId;
+  final String? linkedEventTitle;
+  final DateTime? linkedEventStartTime;
+  final int? linkedEventDelayMinutes;
+
+  /// Optional display aspect ratio stored in the content JSON blob.
+  /// Null means the original height-200 default is used (backwards-compatible).
+  final PostAspectRatio? aspectRatio;
+
+  /// Effective start time after applying any delay.
+  DateTime? get linkedEventEffectiveStartTime {
+    if (linkedEventStartTime == null) return null;
+    final delay = linkedEventDelayMinutes ?? 0;
+    return delay > 0
+        ? linkedEventStartTime!.add(Duration(minutes: delay))
+        : linkedEventStartTime;
+  }
+
   bool get isVisible => moderationStatus.isVisible;
 
   /// True for admin-posted university-wide announcements (no club scope).
@@ -189,10 +259,11 @@ class PostModel {
       json['post_type'] as String? ?? 'update',
     );
 
-    // Parse structured content for gallery/poll types
+    // Parse structured content for gallery/poll types and display metadata.
     final rawContent = json['content'] as String?;
     List<String> galleryUrls = const [];
     List<PollOption> pollOptions = const [];
+    PostAspectRatio? aspectRatio;
     if (rawContent != null && rawContent.isNotEmpty) {
       try {
         final parsed = jsonDecode(rawContent);
@@ -205,6 +276,10 @@ class PostModel {
                 .map((e) => PollOption.fromJson(e as Map<String, dynamic>))
                 .toList();
           }
+          // Aspect ratio is stored for all image-bearing post types.
+          aspectRatio = PostAspectRatio.fromString(
+            parsed['aspect_ratio'] as String?,
+          );
         }
       } catch (_) {
         // content is plain text, not JSON — ignore
@@ -252,6 +327,14 @@ class PostModel {
       posterAvatarUrl:
           json['poster_avatar_url'] as String? ??
           author?['avatar_url'] as String?,
+      eventId: json['event_id'] as String?,
+      linkedEventTitle: (json['event'] as Map<String, dynamic>?)?['title'] as String?,
+      linkedEventStartTime: (() {
+        final raw = (json['event'] as Map<String, dynamic>?)?['start_time'];
+        return raw != null ? DateTime.parse(raw as String) : null;
+      })(),
+      linkedEventDelayMinutes: (json['event'] as Map<String, dynamic>?)?['delay_minutes'] as int?,
+      aspectRatio: aspectRatio,
     );
   }
 
@@ -270,6 +353,7 @@ class PostModel {
     'comment_count': commentCount,
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt?.toIso8601String(),
+    'event_id': eventId,
   };
 
   PostModel copyWith({
@@ -293,6 +377,11 @@ class PostModel {
     String? clubLogoUrl,
     String? posterName,
     String? posterAvatarUrl,
+    String? eventId,
+    String? linkedEventTitle,
+    DateTime? linkedEventStartTime,
+    int? linkedEventDelayMinutes,
+    PostAspectRatio? aspectRatio,
   }) {
     return PostModel(
       id: id ?? this.id,
@@ -315,6 +404,11 @@ class PostModel {
       clubLogoUrl: clubLogoUrl ?? this.clubLogoUrl,
       posterName: posterName ?? this.posterName,
       posterAvatarUrl: posterAvatarUrl ?? this.posterAvatarUrl,
+      eventId: eventId ?? this.eventId,
+      linkedEventTitle: linkedEventTitle ?? this.linkedEventTitle,
+      linkedEventStartTime: linkedEventStartTime ?? this.linkedEventStartTime,
+      linkedEventDelayMinutes: linkedEventDelayMinutes ?? this.linkedEventDelayMinutes,
+      aspectRatio: aspectRatio ?? this.aspectRatio,
     );
   }
 

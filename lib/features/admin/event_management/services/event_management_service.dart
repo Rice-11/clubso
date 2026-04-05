@@ -52,10 +52,9 @@ class EventManagementService {
   }
 
   Future<Map<String, dynamic>?> _getEventCore(String eventId) async {
-    return await SupabaseService.from(Tables.event)
-        .select('id, title, club_id')
-        .eq('id', eventId)
-        .maybeSingle();
+    return await SupabaseService.from(
+      Tables.event,
+    ).select('id, title, club_id').eq('id', eventId).maybeSingle();
   }
 
   Future<void> _notifyLeaders({
@@ -84,6 +83,24 @@ class EventManagementService {
     }
   }
 
+  Future<void> _notifyEventAttendees({
+    required String eventId,
+    required String title,
+    required String body,
+    required mobile_notification.NotificationType type,
+  }) async {
+    try {
+      await NotificationRepository.instance.sendEventNotification(
+        eventId: eventId,
+        type: type,
+        title: title,
+        body: body,
+      );
+    } catch (_) {
+      // Keep admin workflow non-blocking.
+    }
+  }
+
   // ============================================================
   // Approve — via RPC (atomic + auto-deny)
   // ============================================================
@@ -99,15 +116,14 @@ class EventManagementService {
   ///
   /// After the RPC returns, this method logs the admin's manual decision
   /// (including how many events were auto-rejected) to the audit trail.
-  Future<void> approveEvent(
-    String eventId, {
-    String? eventTitle,
-  }) async {
+  Future<void> approveEvent(String eventId, {String? eventTitle}) async {
     // Call the RPC — one round-trip, one transaction.
-    final result = await SupabaseService.client.rpc(
-      'approve_event_and_resolve_conflicts',
-      params: {'p_event_id': eventId},
-    ) as Map<String, dynamic>?;
+    final result =
+        await SupabaseService.client.rpc(
+              'approve_event_and_resolve_conflicts',
+              params: {'p_event_id': eventId},
+            )
+            as Map<String, dynamic>?;
 
     final autoRejectedCount = (result?['auto_rejected_count'] as int?) ?? 0;
     final autoRejectedIds =
@@ -123,7 +139,7 @@ class EventManagementService {
       entity: 'event',
       description: autoRejectedCount > 0
           ? 'Approved "${eventTitle ?? eventId}". '
-              'Auto-denied $autoRejectedCount conflicting event(s).'
+                'Auto-denied $autoRejectedCount conflicting event(s).'
           : 'Approved "${eventTitle ?? eventId}".',
       metadata: {
         'event_id': eventId,
@@ -150,22 +166,26 @@ class EventManagementService {
   ///
   /// Sets `status = 'cancelled'` and writes to the audit trail so
   /// every cancellation is traceable to the admin who triggered it.
-  Future<void> cancelEvent(
-    String eventId, {
-    String? eventTitle,
-  }) async {
-    await SupabaseService.from(Tables.event)
-        .update({'status': 'cancelled'})
-        .eq('id', eventId);
+  Future<void> cancelEvent(String eventId, {String? eventTitle}) async {
+    final event = await _getEventCore(eventId);
+    final resolvedTitle = eventTitle ?? (event?['title'] as String?) ?? eventId;
+
+    await SupabaseService.from(
+      Tables.event,
+    ).update({'status': 'cancelled'}).eq('id', eventId);
 
     AuditService.instance.logAction(
       action: 'EVENT_CANCELLATION',
       entity: 'event',
-      description: 'Cancelled "${eventTitle ?? eventId}".',
-      metadata: {
-        'event_id': eventId,
-        'new_status': 'cancelled',
-      },
+      description: 'Cancelled "$resolvedTitle".',
+      metadata: {'event_id': eventId, 'new_status': 'cancelled'},
+    );
+
+    await _notifyEventAttendees(
+      eventId: eventId,
+      type: mobile_notification.NotificationType.eventCancelled,
+      title: 'Event Cancelled',
+      body: '"$resolvedTitle" has been cancelled by management.',
     );
   }
 
@@ -182,20 +202,33 @@ class EventManagementService {
     String reason, {
     String? eventTitle,
   }) async {
-    await SupabaseService.from(Tables.event)
-        .update({'status': 'delayed'})
-        .eq('id', eventId);
+    final event = await _getEventCore(eventId);
+    final resolvedTitle = eventTitle ?? (event?['title'] as String?) ?? eventId;
+
+    await SupabaseService.from(
+      Tables.event,
+    ).update({'status': 'delayed'}).eq('id', eventId);
 
     // FR 1.3 — Audit Trail.
     AuditService.instance.logAction(
       action: 'EVENT_DELAY',
       entity: 'event',
-      description: 'Delayed "${eventTitle ?? eventId}". Reason: ${reason.isNotEmpty ? reason : "No reason provided"}',
+      description:
+          'Delayed "$resolvedTitle". Reason: ${reason.isNotEmpty ? reason : "No reason provided"}',
       metadata: {
         'event_id': eventId,
         'new_status': 'delayed',
         'delay_reason': reason,
       },
+    );
+
+    await _notifyEventAttendees(
+      eventId: eventId,
+      type: mobile_notification.NotificationType.eventDelayed,
+      title: 'Event Delayed',
+      body: reason.isEmpty
+          ? '"$resolvedTitle" has been delayed by management.'
+          : '"$resolvedTitle" has been delayed by management. Reason: $reason',
     );
   }
 
@@ -212,9 +245,9 @@ class EventManagementService {
     String reason, {
     String? eventTitle,
   }) async {
-    await SupabaseService.from(Tables.event)
-        .update({'status': 'rejected'})
-        .eq('id', eventId);
+    await SupabaseService.from(
+      Tables.event,
+    ).update({'status': 'rejected'}).eq('id', eventId);
 
     // FR 1.3 — Audit Trail.
     AuditService.instance.logAction(

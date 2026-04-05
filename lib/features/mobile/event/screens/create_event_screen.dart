@@ -108,6 +108,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       _isOnline = t.isOnline;
       _requiresCheckIn = t.requiresCheckIn;
       _selectedCategory = t.categoryName;
+      _startTime = t.startTime;
+      _endTime = t.endTime;
       if (!t.isOnline && t.venueName != null && t.venueId == null) {
         _useCustomVenue = true;
         _customVenueController.text = t.venueName!;
