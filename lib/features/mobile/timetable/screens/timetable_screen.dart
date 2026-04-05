@@ -128,6 +128,32 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     return repo.isNotEmpty;
   }
 
+  void _prevDay() {
+    final state = ref.read(timetableProvider);
+    final firstWk = state.firstWeekStart;
+    setState(() {
+      if (_selectedDayIndex > 0) {
+        _selectedDayIndex--;
+      } else if (!state.hasData || firstWk == null || _weekStart.isAfter(firstWk)) {
+        _weekStart = _weekStart.subtract(const Duration(days: 7));
+        _selectedDayIndex = 6;
+      }
+    });
+  }
+
+  void _nextDay() {
+    final state = ref.read(timetableProvider);
+    final lastWk = state.lastWeekStart;
+    setState(() {
+      if (_selectedDayIndex < 6) {
+        _selectedDayIndex++;
+      } else if (!state.hasData || lastWk == null || _weekStart.isBefore(lastWk)) {
+        _weekStart = _weekStart.add(const Duration(days: 7));
+        _selectedDayIndex = 0;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(timetableProvider);
@@ -198,6 +224,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                     _selectedDayIndex = 0;
                   }),
                   onDaySelected: (i) => setState(() => _selectedDayIndex = i),
+                  onPrevDay: _prevDay,
+                  onNextDay: _nextDay,
                 ),
     );
   }
@@ -221,6 +249,8 @@ class _TimetableBody extends ConsumerWidget {
     required this.onPrevWeek,
     required this.onNextWeek,
     required this.onDaySelected,
+    required this.onPrevDay,
+    required this.onNextDay,
   });
 
   final TimetableState state;
@@ -237,6 +267,8 @@ class _TimetableBody extends ConsumerWidget {
   final VoidCallback onPrevWeek;
   final VoidCallback onNextWeek;
   final void Function(int) onDaySelected;
+  final VoidCallback onPrevDay;
+  final VoidCallback onNextDay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -406,32 +438,43 @@ class _TimetableBody extends ConsumerWidget {
 
         // ── Class list ───────────────────────────────────────────────
         Expanded(
-          child: classes.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.free_breakfast_outlined,
-                        size: 40,
-                        color: AppColors.greyDark,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'No classes',
-                        style: theme.textTheme.bodyMedium?.copyWith(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragEnd: (details) {
+              if (details.primaryVelocity == null) return;
+              if (details.primaryVelocity! < -200) {
+                onNextDay();
+              } else if (details.primaryVelocity! > 200) {
+                onPrevDay();
+              }
+            },
+            child: classes.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.free_breakfast_outlined,
+                          size: 40,
                           color: AppColors.greyDark,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          'No classes',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                    itemCount: classes.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 16),
+                    itemBuilder: (context, i) => _ClassCard(entry: classes[i]),
                   ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                  itemCount: classes.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 16),
-                  itemBuilder: (context, i) => _ClassCard(entry: classes[i]),
-                ),
+          ),
         ),
       ],
     );

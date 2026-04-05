@@ -122,8 +122,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       }
     }
 
-    final leaderClub =
-        activeMemberships.where((m) => m.role.canManageClub).firstOrNull;
+    final leaderClub = activeMemberships
+        .where((m) => m.role.canManageClub)
+        .firstOrNull;
 
     // Leaders get a Quick Actions page inserted at index 0, so Main Feed
     // shifts to index 1. This offset is used throughout.
@@ -180,6 +181,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           )
         : PageView(
             controller: _pageController!,
+            allowImplicitScrolling: true,
             // During the post-swipe spring settling window (~300 ms) use
             // NeverScrollableScrollPhysics so the PageView's internal Scrollable
             // does not register a HorizontalDragGestureRecognizer. This prevents
@@ -250,10 +252,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              scrimColor,
-              scrimColor.withValues(alpha: 0),
-            ],
+            colors: [scrimColor, scrimColor.withValues(alpha: 0)],
           ),
         ),
       ),
@@ -293,10 +292,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       behavior: HitTestBehavior.opaque,
       onTap: hasMultiple
           ? () => _showFeedPicker(
-                labels,
-                hasQuickActionsPage: hasQuickActionsPage,
-                leaderOffset: leaderOffset,
-              )
+              labels,
+              hasQuickActionsPage: hasQuickActionsPage,
+              leaderOffset: leaderOffset,
+            )
           : null,
       child: _AnimatedFeedLabel(
         label: labels[safeIndex],
@@ -331,11 +330,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           const SizedBox(height: 4),
           ...labels.asMap().entries.map(
             (e) => ListTile(
-              leading: Icon(_pickerIcon(
-                index: e.key,
-                hasQuickActionsPage: hasQuickActionsPage,
-                leaderOffset: leaderOffset,
-              )),
+              leading: Icon(
+                _pickerIcon(
+                  index: e.key,
+                  hasQuickActionsPage: hasQuickActionsPage,
+                  leaderOffset: leaderOffset,
+                ),
+              ),
               title: Text(e.value),
               selected: e.key == _currentPageIndex,
               selectedColor: AppColors.brand,
@@ -360,7 +361,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     required bool hasQuickActionsPage,
     required int leaderOffset,
   }) {
-    if (hasQuickActionsPage && index == 0) return Icons.manage_accounts_outlined;
+    if (hasQuickActionsPage && index == 0)
+      return Icons.manage_accounts_outlined;
     if (index == leaderOffset) return Icons.dynamic_feed_outlined;
     return Icons.groups_outlined;
   }
@@ -373,10 +375,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 // never overlap. No arrow shown; tap still opens the feed picker.
 
 class _AnimatedFeedLabel extends StatefulWidget {
-  const _AnimatedFeedLabel({
-    required this.label,
-    required this.goingForward,
-  });
+  const _AnimatedFeedLabel({required this.label, required this.goingForward});
 
   final String label;
   final bool goingForward;
@@ -423,10 +422,9 @@ class _AnimatedFeedLabelState extends State<_AnimatedFeedLabel>
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context)
-        .textTheme
-        .titleMedium
-        ?.copyWith(fontWeight: FontWeight.w600);
+    final style = Theme.of(
+      context,
+    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
 
     return AnimatedBuilder(
       animation: _ctrl,
@@ -590,9 +588,7 @@ class _AllFeedBody extends ConsumerWidget {
                           const SizedBox(height: 16),
                           Text(
                             'No posts yet',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
+                            style: Theme.of(context).textTheme.bodyLarge
                                 ?.copyWith(color: AppColors.greyDark),
                           ),
                         ],
@@ -604,6 +600,7 @@ class _AllFeedBody extends ConsumerWidget {
             )
           : ListView.builder(
               controller: scrollController,
+              cacheExtent: 3000.0,
               padding: EdgeInsets.only(top: topPad, bottom: 120),
               itemCount: state.posts.length + (state.isLoadingMore ? 1 : 0),
               itemBuilder: (context, index) {
@@ -738,10 +735,9 @@ class _ClubFeedTab extends ConsumerWidget {
               child: Center(
                 child: Text(
                   'Failed to load posts',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyLarge
-                      ?.copyWith(color: AppColors.greyDark),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
                 ),
               ),
             ),
@@ -771,9 +767,7 @@ class _ClubFeedTab extends ConsumerWidget {
                             const SizedBox(height: 16),
                             Text(
                               'No posts yet',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge
+                              style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(color: AppColors.greyDark),
                             ),
                           ],
@@ -784,6 +778,7 @@ class _ClubFeedTab extends ConsumerWidget {
                 ],
               )
             : ListView.builder(
+                cacheExtent: 3000.0,
                 padding: EdgeInsets.only(top: topPad, bottom: 120),
                 itemCount: posts.length,
                 itemBuilder: (context, index) => PostCard(

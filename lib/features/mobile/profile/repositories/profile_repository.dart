@@ -202,7 +202,14 @@ class ProfileRepository {
 
       await SupabaseService.storage
           .from(AppConstants.avatarsBucket)
-          .upload(path, file);
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: _imageMimeType(ext),
+            ),
+          );
 
       final url = SupabaseService.storage
           .from(AppConstants.avatarsBucket)
@@ -319,3 +326,13 @@ class ProfileRepository {
     }
   }
 }
+
+String _imageMimeType(String ext) => switch (ext) {
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'heic' => 'image/heic',
+      'heif' => 'image/heif',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };

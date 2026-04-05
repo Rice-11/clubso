@@ -7,6 +7,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
 import 'moderation_result.dart';
@@ -21,8 +22,9 @@ class ImageModeratorPlatform {
 
   static const String modelAssetPath =
       'assets/ml_models/content_moderator.tflite';
-  static const int inputWidth = 224;
-  static const int inputHeight = 224;
+  static const int inputSize = 224;
+
+  /// Probability threshold above which an image is considered unsafe.
   static const double unsafeThreshold = 0.6;
 
   // ──────────────────────────────────────────────────────────────
@@ -52,7 +54,7 @@ class ImageModeratorPlatform {
       return true;
     } catch (e) {
       debugPrint('⚠️ TFLite model not available: $e');
-      debugPrint('   Image moderation will return cautionary results.');
+      debugPrint('   Image moderation will fail-open (approve all content).');
       _isReady = false;
       return false;
     }
@@ -70,28 +72,36 @@ class ImageModeratorPlatform {
   // Inference
   // ──────────────────────────────────────────────────────────────
 
+  /// Scans [imageFile] for inappropriate content.
+  ///
+  /// **Fail-open design**: if the model is unavailable, or any error occurs
+  /// during inference, this returns [ModerationResult.approved] — content is
+  /// never blocked due to a missing model or infrastructure failure.
+  /// Only an explicit unsafe score ≥ [unsafeThreshold] causes a rejection.
   static Future<ModerationResult> scan(File imageFile) async {
+    // Model not loaded — fail open so content is never blocked by infra issues.
     if (!_isReady || _interpreter == null) {
-      return ModerationResult.flagged(
-        'Image moderation model not available. Content held for manual review.',
-        confidenceScore: 0.0,
-      );
+      debugPrint('ℹ️ Image moderation skipped (model unavailable) — approved.');
+      return ModerationResult.approved(confidenceScore: 1.0);
     }
 
     if (!await imageFile.exists()) {
-      return ModerationResult.flagged(
-        'Image file not found.',
-        confidenceScore: 0.0,
-      );
+      debugPrint('ℹ️ Image file not found — approved (fail-open).');
+      return ModerationResult.approved(confidenceScore: 1.0);
     }
 
     try {
       final imageBytes = await imageFile.readAsBytes();
       final input = _preprocess(imageBytes);
 
-      // Binary classification output: [safe, unsafe]
-      final output = List.filled(1 * 2, 0.0).reshape([1, 2]);
+      if (input == null) {
+        // Decode failed — fail open.
+        debugPrint('ℹ️ Image decode failed — approved (fail-open).');
+        return ModerationResult.approved(confidenceScore: 1.0);
+      }
 
+      // Binary classification output: [safe_prob, unsafe_prob]
+      final output = List.filled(1 * 2, 0.0).reshape([1, 2]);
       _interpreter!.run(input, output);
 
       final safeScore = (output[0] as List<double>)[0];
@@ -106,11 +116,9 @@ class ImageModeratorPlatform {
 
       return ModerationResult.approved(confidenceScore: safeScore);
     } catch (e) {
-      debugPrint('❌ Image moderation inference error: $e');
-      return ModerationResult.flagged(
-        'Image moderation failed. Content held for manual review.',
-        confidenceScore: 0.0,
-      );
+      // Any inference error → fail open.
+      debugPrint('⚠️ Image moderation inference error: $e — approved (fail-open).');
+      return ModerationResult.approved(confidenceScore: 1.0);
     }
   }
 
@@ -118,24 +126,42 @@ class ImageModeratorPlatform {
   // Pre-processing
   // ──────────────────────────────────────────────────────────────
 
-  static List<List<List<List<double>>>> _preprocess(Uint8List imageBytes) {
-    final input = List.generate(
+  /// Decodes [imageBytes] (JPEG/PNG/etc.) and resizes to [inputSize]×[inputSize],
+  /// returning a normalised [0,1] float tensor shaped [1, H, W, 3].
+  ///
+  /// Returns null if the image cannot be decoded (caller should fail-open).
+  static List<List<List<List<double>>>>? _preprocess(Uint8List imageBytes) {
+    // Decode the compressed image (JPEG/PNG/etc.) to raw pixel data.
+    final decoded = img.decodeImage(imageBytes);
+    if (decoded == null) return null;
+
+    // Resize to the model's expected input dimensions.
+    final resized = img.copyResize(
+      decoded,
+      width: inputSize,
+      height: inputSize,
+      interpolation: img.Interpolation.linear,
+    );
+
+    // Build [1, H, W, 3] float tensor normalised to [0, 1].
+    final tensor = List.generate(
       1,
       (_) => List.generate(
-        inputHeight,
-        (_) => List.generate(inputWidth, (_) => List.filled(3, 0.0)),
+        inputSize,
+        (row) => List.generate(
+          inputSize,
+          (col) {
+            final pixel = resized.getPixel(col, row);
+            return [
+              pixel.r.toDouble() / 255.0,
+              pixel.g.toDouble() / 255.0,
+              pixel.b.toDouble() / 255.0,
+            ];
+          },
+        ),
       ),
     );
 
-    final pixelCount = inputWidth * inputHeight;
-    for (var i = 0; i < pixelCount && (i * 3 + 2) < imageBytes.length; i++) {
-      final row = i ~/ inputWidth;
-      final col = i % inputWidth;
-      input[0][row][col][0] = imageBytes[i * 3] / 255.0;
-      input[0][row][col][1] = imageBytes[i * 3 + 1] / 255.0;
-      input[0][row][col][2] = imageBytes[i * 3 + 2] / 255.0;
-    }
-
-    return input;
+    return tensor;
   }
 }

@@ -1232,13 +1232,13 @@ packages:
     source: hosted
     version: "1.0.0"
   storage_client:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
       name: storage_client
-      sha256: "4ab4b433ddda1b05a6852f451a74a770028c6ad60ea349c0f0082c6f19be69ad"
+      sha256: "085a08fd67f234d575113957c04a0e8d0a3050129762f939ce831ee2c0df8257"
       url: "https://pub.dev"
     source: hosted
-    version: "2.5.0"
+    version: "2.5.1"
   stream_channel:
     dependency: transitive
     description:

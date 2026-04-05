@@ -113,6 +113,11 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
             tooltip: _pastEventsMode ? 'Back to Active' : 'Past Events',
             onPressed: () => setState(() => _pastEventsMode = !_pastEventsMode),
           ),
+          IconButton(
+            icon: const Icon(Icons.table_chart_outlined, size: 20),
+            tooltip: 'Venue Timetable',
+            onPressed: () => context.pushNamed(RouteNames.venueTimetable),
+          ),
         ],
       ),
       // ── "Create Event" only for committee and above ──────────────────────
@@ -355,13 +360,23 @@ class _EventList extends StatelessWidget {
     final underReview =
         filtered.where((e) => e.status == EventStatus.pendingApproval).toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final needsChanges = filtered
+        .where((e) => e.status == EventStatus.rejected)
+        .toList()
+      ..sort(
+        (a, b) =>
+            (b.updatedAt ?? b.createdAt).compareTo(a.updatedAt ?? a.createdAt),
+      );
     final drafts = filtered.where((e) => e.status == EventStatus.draft).toList()
       ..sort(
         (a, b) =>
             (b.updatedAt ?? b.createdAt).compareTo(a.updatedAt ?? a.createdAt),
       );
 
-    if (accepted.isEmpty && underReview.isEmpty && drafts.isEmpty) {
+    if (accepted.isEmpty &&
+        underReview.isEmpty &&
+        needsChanges.isEmpty &&
+        drafts.isEmpty) {
       return _EmptyState(
         icon: Icons.event_note_outlined,
         title: searchQuery.isNotEmpty || typeFilter != null
@@ -369,8 +384,8 @@ class _EventList extends StatelessWidget {
             : 'No events yet',
         subtitle: searchQuery.isEmpty && typeFilter == null
             ? canCreate
-                ? 'Tap "+ Create Event" to schedule your first event.'
-                : 'No events have been organised yet.'
+                  ? 'Tap "+ Create Event" to schedule your first event.'
+                  : 'No events have been organised yet.'
             : null,
       );
     }
@@ -391,6 +406,7 @@ class _EventList extends StatelessWidget {
 
     addSection('Accepted', AppColors.success, accepted);
     addSection('Under Review', AppColors.warning, underReview);
+    addSection('Needs Changes', AppColors.danger, needsChanges);
     addSection('Drafts', AppColors.greyDark, drafts);
 
     return ListView(

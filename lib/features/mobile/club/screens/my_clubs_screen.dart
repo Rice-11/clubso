@@ -123,13 +123,6 @@ class _MembershipCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isLeader = membership.role.isLeadership;
-    final isExco = membership.role.isExco;
-    final accentColor = isLeader
-        ? AppColors.award
-        : isExco
-        ? AppColors.brand
-        : AppColors.greyDark;
 
     return GestureDetector(
       onTap: () => context.pushNamed(
@@ -143,21 +136,10 @@ class _MembershipCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.grey),
         ),
-        child: Row(
-          children: [
-            // Colored left accent bar
-            Container(
-              width: 4,
-              height: 80,
-              decoration: BoxDecoration(
-                color: accentColor,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
             // Club logo
             CircleAvatar(
               radius: 26,
@@ -181,47 +163,42 @@ class _MembershipCard extends StatelessWidget {
             const SizedBox(width: 14),
             // Text info
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      membership.clubName ?? 'Club',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    membership.clubName ?? 'Club',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      membership.clubCategory ?? '',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.greyDark,
-                      ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    membership.clubCategory ?? '',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.greyDark,
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        _RoleBadge(role: membership.role),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Since ${DateFormat('MMM yyyy').format(membership.joinedAt)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.greyDark,
-                            fontSize: 10,
-                          ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      _RoleBadge(role: membership.role),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Since ${DateFormat('MMM yyyy').format(membership.joinedAt)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.greyDark,
+                          fontSize: 10,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(right: 12),
-              child: Icon(Icons.chevron_right, color: AppColors.grey),
-            ),
+            const Icon(Icons.chevron_right, color: AppColors.grey),
           ],
+          ),
         ),
       ),
     );
@@ -233,23 +210,32 @@ class _RoleBadge extends StatelessWidget {
 
   final MembershipRole role;
 
+  Color get _color {
+    if (role.isLeadership) return AppColors.award;
+    if (role == MembershipRole.secretary || role == MembershipRole.treasurer) {
+      return AppColors.brand;
+    }
+    if (role == MembershipRole.committee) return AppColors.info;
+    return AppColors.greyDark;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isLeader = role.isLeadership;
+    final color = _color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: (isLeader ? AppColors.brand : AppColors.grey).withValues(
-          alpha: 0.15,
-        ),
-        borderRadius: BorderRadius.circular(6),
+        color: color.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: color, width: 1),
       ),
       child: Text(
         role.displayName,
         style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: isLeader ? AppColors.brandDark : AppColors.greyDark,
+          fontFamily: 'PretendardVariable',
+          fontVariations: const [FontVariation('wght', 600)],
+          fontSize: 11,
+          color: color,
         ),
       ),
     );

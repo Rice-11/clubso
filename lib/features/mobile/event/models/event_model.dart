@@ -51,7 +51,7 @@ enum EventStatus {
       this == published || this == delayed || this == completed;
 
   bool get isUpcoming => this == published || this == approved;
-  bool get isEditable => this == draft;
+  bool get isEditable => this == draft || this == rejected;
   bool get canSubmitForApproval => this == draft;
   bool get canPublish => this == approved;
 

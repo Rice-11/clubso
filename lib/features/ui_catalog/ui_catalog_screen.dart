@@ -31,6 +31,7 @@ import 'previews/design_system/preview_cards.dart';
 import 'previews/design_system/preview_list_tiles.dart';
 import 'previews/design_system/preview_bottom_cta.dart';
 import 'previews/design_system/preview_overlays.dart';
+import 'previews/design_system/preview_delivery_tracking_card.dart';
 
 // ── Design System — Experiments ───────────────────────────────────────────────
 import 'previews/experiments/preview_design_components.dart';
@@ -344,6 +345,12 @@ class _ComponentsTab extends StatelessWidget {
               group: 'Feedback',
               icon: Icons.picture_in_picture_alt_rounded,
               builder: () => const PreviewOverlays(),
+            ),
+            _ComponentCard(
+              label: 'Delivery Card',
+              group: 'Layout',
+              icon: Icons.delivery_dining_outlined,
+              builder: () => const PreviewDeliveryTrackingCard(),
             ),
           ],
         ),

@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/constants/ai_config.dart';
 import '../../badges/models/badge_model.dart';
 import '../../badges/repositories/badge_repository.dart';
+import '../../club/models/club_membership_model.dart';
 import '../../club/models/club_model.dart';
 import '../../club/providers/club_providers.dart';
 import '../../club/repositories/club_repository.dart';
@@ -174,7 +175,13 @@ class ChatNotifier extends Notifier<ChatState> {
   /// Fails silently.
   Future<void> _loadMyRegistrations() async {
     final profileId = ref.read(profileProvider).profile?.profileId;
-    if (profileId == null || profileId.isEmpty) return;
+    if (profileId == null || profileId.isEmpty) {
+      _cachedMyRegistrations = [];
+      return;
+    }
+
+    _cachedMyRegistrations = [];
+
     try {
       _cachedMyRegistrations =
           await EventRepository.instance.getMyRegistrations(profileId);
@@ -437,7 +444,7 @@ class ChatNotifier extends Notifier<ChatState> {
             final club = e.clubName ?? 'University';
             return '${e.title} → [EVENT:${e.id}:${e.title}] — $date at $time, by $club';
           }).join('\n')
-        : '(no upcoming events in the next 14 days at $university)';
+        : 'NONE. Do NOT recommend any events. There are currently no upcoming events in the next 14 days at $university.';
 
     // ── Attended events context ──────────────────────────────────────────
     // Already signed up: don't suggest these events again.
@@ -490,6 +497,7 @@ class ChatNotifier extends Notifier<ChatState> {
     final badgeLine = badgeCategoryCounts.isNotEmpty
         ? '\nEarned badges (activity signal, never mention by name): ${badgeCategoryCounts.entries.map((e) => '${e.key} ×${e.value}').join(', ')}'
         : '';
+
 
     return '''You are a chill student at $university who knows everything about clubs and events there. Text like a real person — not a bot, not customer support, not a salesman.
 

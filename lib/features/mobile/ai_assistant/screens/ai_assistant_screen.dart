@@ -297,6 +297,14 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         ),
       );
     }
+
+    final createEventRegex = RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]');
+    for (final m in createEventRegex.allMatches(content)) {
+      final clubId = m.group(1)!;
+      final jsonString = m.group(2)!;
+      cards.add(CreateEventCard(clubId: clubId, eventJson: jsonString));
+    }
+
     return cards;
   }
 }
@@ -398,6 +406,7 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
           RegExp(r'\[EVENT:[^:\]]+:([^\]]+)\]'),
           (m) => m.group(1)!,
         )
+        .replaceAll(RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true), '')
         .trim();
   }
 

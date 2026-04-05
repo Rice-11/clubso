@@ -69,6 +69,7 @@ class ProfileScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
+        cacheExtent: 3000.0,
         padding: EdgeInsets.zero,
         children: [
           // ── Profile Header ────────────────────────────────────────────
@@ -313,9 +314,7 @@ class _MenuItem extends StatelessWidget {
               color: iconColor ?? theme.colorScheme.onSurface,
             ),
             const SizedBox(width: 18),
-            Expanded(
-              child: Text(label, style: theme.textTheme.bodyLarge),
-            ),
+            Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
             Icon(
               Icons.arrow_forward_ios,
               size: 14,

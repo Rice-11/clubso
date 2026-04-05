@@ -42,8 +42,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   bool _liked = false;
   bool _initiallyLiked = false;
 
-  String get _profileId =>
-      ref.read(profileProvider).profile?.profileId ?? '';
+  String get _profileId => ref.read(profileProvider).profile?.profileId ?? '';
 
   String get _prefsKey => 'liked_posts_$_profileId';
 
@@ -53,9 +52,31 @@ class _PostCardState extends ConsumerState<PostCard> {
     _loadLikeState();
   }
 
+  bool _imagesPrecached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_imagesPrecached) {
+      if (widget.post.imageUrl != null) {
+        precacheImage(
+          CachedNetworkImageProvider(widget.post.imageUrl!),
+          context,
+        );
+      }
+      for (final url in widget.post.galleryUrls) {
+        precacheImage(CachedNetworkImageProvider(url), context);
+      }
+      _imagesPrecached = true;
+    }
+  }
+
   Future<void> _loadLikeState() async {
+    // Capture ref-dependent values before the async gap — ref is unsafe
+    // to access after the widget may have been unmounted.
+    final prefsKey = _prefsKey;
     final prefs = await SharedPreferences.getInstance();
-    final liked = prefs.getStringList(_prefsKey) ?? [];
+    final liked = prefs.getStringList(prefsKey) ?? [];
     if (mounted) {
       setState(() {
         _liked = liked.contains(widget.post.id);
@@ -68,8 +89,9 @@ class _PostCardState extends ConsumerState<PostCard> {
     final newLiked = !_liked;
     setState(() => _liked = newLiked);
 
+    final prefsKey = _prefsKey; // capture before async gap
     final prefs = await SharedPreferences.getInstance();
-    final list = prefs.getStringList(_prefsKey) ?? [];
+    final list = prefs.getStringList(prefsKey) ?? [];
     if (newLiked) {
       if (!list.contains(widget.post.id)) list.add(widget.post.id);
       SocialRepository.instance.likePost(widget.post.id);
@@ -77,7 +99,7 @@ class _PostCardState extends ConsumerState<PostCard> {
       list.remove(widget.post.id);
       SocialRepository.instance.unlikePost(widget.post.id);
     }
-    await prefs.setStringList(_prefsKey, list);
+    await prefs.setStringList(prefsKey, list);
   }
 
   /// Delta from the DB count based on local toggle state.
@@ -148,9 +170,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                     GestureDetector(
                       onTap: post.clubId != null
                           ? () => context.pushNamed(
-                                RouteNames.clubDetail,
-                                pathParameters: {'id': post.clubId!},
-                              )
+                              RouteNames.clubDetail,
+                              pathParameters: {'id': post.clubId!},
+                            )
                           : null,
                       child: Stack(
                         children: [
@@ -234,23 +256,6 @@ class _PostCardState extends ConsumerState<PostCard> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (!isAnnouncement &&
-                            post.posterName != null &&
-                            post.posterName!.isNotEmpty) ...[
-                          const SizedBox(height: 1),
-                          GestureDetector(
-                            onTap: () => context.pushNamed(
-                              RouteNames.publicProfile,
-                              pathParameters: {'id': post.postedById},
-                            ),
-                            child: Text(
-                              'by ${post.posterName}',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: AppColors.greyDark,
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -270,17 +275,29 @@ class _PostCardState extends ConsumerState<PostCard> {
               // ── Media (shown before caption per design) ──────────
               if (widget.post.postType == PostType.gallery &&
                   widget.post.galleryUrls.isNotEmpty) ...[
-                _GalleryCarousel(urls: widget.post.galleryUrls),
+                _GalleryCarousel(
+                  urls: widget.post.galleryUrls,
+                  aspectRatio: widget.post.aspectRatio,
+                ),
                 const SizedBox(height: 10),
               ] else if (widget.post.imageUrl != null) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: CachedNetworkImage(
-                    imageUrl: widget.post.imageUrl!,
-                    height: 200,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
+                  child: widget.post.aspectRatio != null
+                      ? AspectRatio(
+                          aspectRatio: widget.post.aspectRatio!.ratio,
+                          child: CachedNetworkImage(
+                            imageUrl: widget.post.imageUrl!,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: widget.post.imageUrl!,
+                          height: 200,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -292,6 +309,13 @@ class _PostCardState extends ConsumerState<PostCard> {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
+
+              // ── Linked event tile (update posts) ─────────────────
+              if (widget.post.postType == PostType.update &&
+                  widget.post.eventId != null) ...[
+                const SizedBox(height: 10),
+                _LinkedEventTile(post: widget.post),
+              ],
 
               // ── Poll options ─────────────────────────────────────
               if (widget.post.postType == PostType.poll &&
@@ -310,10 +334,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                     onTap: _toggleLike,
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: anim,
-                        child: child,
-                      ),
+                      transitionBuilder: (child, anim) =>
+                          ScaleTransition(scale: anim, child: child),
                       child: Icon(
                         _liked ? Icons.favorite : Icons.favorite_border,
                         key: ValueKey(_liked),
@@ -368,9 +390,7 @@ class _PostCardState extends ConsumerState<PostCard> {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: AppColors.info, width: 3.5),
-        ),
+        border: Border(left: BorderSide(color: AppColors.info, width: 3.5)),
         color: AppColors.info.withValues(alpha: 0.03),
       ),
       child: cardContent,
@@ -388,9 +408,13 @@ class _PostCardState extends ConsumerState<PostCard> {
 // ─── Gallery carousel with dot indicator ──────────────────────────────────────
 
 class _GalleryCarousel extends StatefulWidget {
-  const _GalleryCarousel({required this.urls});
+  const _GalleryCarousel({required this.urls, this.aspectRatio});
 
   final List<String> urls;
+
+  /// When set, the carousel height is driven by this ratio instead of the
+  /// fixed 200 px default. Null preserves backwards-compatible behaviour.
+  final PostAspectRatio? aspectRatio;
 
   @override
   State<_GalleryCarousel> createState() => _GalleryCarouselState();
@@ -414,23 +438,27 @@ class _GalleryCarouselState extends State<_GalleryCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    final pageView = PageView.builder(
+      controller: _controller,
+      itemCount: widget.urls.length,
+      onPageChanged: (i) => setState(() => _page = i),
+      itemBuilder: (_, i) => CachedNetworkImage(
+        imageUrl: widget.urls[i],
+        fit: BoxFit.cover,
+        width: double.infinity,
+      ),
+    );
+
     return Column(
       children: [
-        SizedBox(
-          height: 200,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: PageView.builder(
-              controller: _controller,
-              itemCount: widget.urls.length,
-              onPageChanged: (i) => setState(() => _page = i),
-              itemBuilder: (_, i) => CachedNetworkImage(
-                imageUrl: widget.urls[i],
-                fit: BoxFit.cover,
-                width: double.infinity,
-              ),
-            ),
-          ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: widget.aspectRatio != null
+              ? AspectRatio(
+                  aspectRatio: widget.aspectRatio!.ratio,
+                  child: pageView,
+                )
+              : SizedBox(height: 200, child: pageView),
         ),
         if (widget.urls.length > 1) ...[
           const SizedBox(height: 8),
@@ -452,6 +480,90 @@ class _GalleryCarouselState extends State<_GalleryCarousel> {
           ),
         ],
       ],
+    );
+  }
+}
+
+// ─── Linked event tile ────────────────────────────────────────────────────────
+
+class _LinkedEventTile extends StatelessWidget {
+  const _LinkedEventTile({required this.post});
+
+  final PostModel post;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final title = post.linkedEventTitle ?? 'View Event';
+    final effectiveStart = post.linkedEventEffectiveStartTime;
+    final dateLabel = effectiveStart != null
+        ? effectiveStart.toLocal().toString().substring(0, 16)
+        : null;
+
+    return GestureDetector(
+      onTap: () => context.pushNamed(
+        RouteNames.eventDetail,
+        pathParameters: {'id': post.eventId!},
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.brand.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppColors.brand.withValues(alpha: 0.25),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.brand.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.event_rounded,
+                size: 20,
+                color: AppColors.brandDark,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.brandDark,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (dateLabel != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      dateLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppColors.brandDark,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -546,9 +658,7 @@ class _PostMenuButtonState extends State<_PostMenuButton> {
                         : Icons.push_pin_outlined,
                     color: AppColors.brand,
                   ),
-                  title: Text(
-                    widget.post.isPinned ? 'Unpin post' : 'Pin post',
-                  ),
+                  title: Text(widget.post.isPinned ? 'Unpin post' : 'Pin post'),
                   onTap: () {
                     Navigator.pop(outerContext);
                     _handlePin();

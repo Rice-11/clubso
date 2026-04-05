@@ -42,19 +42,36 @@ class _NotificationCenterScreenState
             pathParameters: {'id': notif.referenceId!},
           );
         }
+        break;
       case NotificationType.applicationApproved:
-        if (notif.referenceId != null) {
+        if (notif.referenceType == 'event' && notif.referenceId != null) {
+          context.pushNamed(
+            RouteNames.eventDetail,
+            pathParameters: {'id': notif.referenceId!},
+          );
+        } else if (notif.referenceId != null) {
           context.pushNamed(
             RouteNames.clubDetail,
             pathParameters: {'id': notif.referenceId!},
           );
         }
+        break;
       case NotificationType.applicationRejected:
-        context.pushNamed(RouteNames.myApplications);
+        if (notif.referenceType == 'event' && notif.referenceId != null) {
+          context.pushNamed(
+            RouteNames.eventDetail,
+            pathParameters: {'id': notif.referenceId!},
+          );
+        } else {
+          context.pushNamed(RouteNames.myApplications);
+        }
+        break;
       case NotificationType.badgeEarned:
         context.pushNamed(RouteNames.myBadges);
+        break;
       case NotificationType.announcementPosted:
         context.goNamed(RouteNames.feed);
+        break;
       case NotificationType.checkInConfirmed:
         if (notif.referenceId != null) {
           context.pushNamed(
@@ -62,6 +79,7 @@ class _NotificationCenterScreenState
             pathParameters: {'id': notif.referenceId!},
           );
         }
+        break;
       case NotificationType.memberSuspended:
       case NotificationType.memberBanned:
       case NotificationType.leadershipTransferRequested:
@@ -71,6 +89,7 @@ class _NotificationCenterScreenState
             pathParameters: {'id': notif.referenceId!},
           );
         }
+        break;
       case NotificationType.emergencyAlert:
         break; // Handled at router level
     }

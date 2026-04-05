@@ -28,9 +28,22 @@ class MyEventsScreen extends ConsumerStatefulWidget {
 
 class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
   _Segment _segment = _Segment.upcoming;
+  late final PageController _pageController;
 
-  List<EventRegistrationModel> _filtered(List<EventRegistrationModel> regs) =>
-      switch (_segment) {
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _Segment.values.indexOf(_segment));
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  List<EventRegistrationModel> _filtered(List<EventRegistrationModel> regs, _Segment seg) =>
+      switch (seg) {
         _Segment.upcoming => regs.where((r) {
             if (r.status != RegistrationStatus.registered) return false;
             if (r.eventStatus == EventStatus.cancelled) return false;
@@ -48,7 +61,7 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
           }).toList(),
       };
 
-  (String label, IconData icon) get _empty => switch (_segment) {
+  (String label, IconData icon) _emptyFor(_Segment seg) => switch (seg) {
         _Segment.upcoming => ('No upcoming events', Icons.event_available),
         _Segment.ongoing => ('No events happening right now', Icons.play_circle_outline),
         _Segment.waitlisted => ('Not on any waitlists', Icons.hourglass_top_outlined),
@@ -98,7 +111,14 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
                 _Segment.waitlisted: 'Waitlisted',
               },
               selectedValue: _segment,
-              onChanged: (v) => setState(() => _segment = v),
+              onChanged: (v) {
+                setState(() => _segment = v);
+                _pageController.animateToPage(
+                  _Segment.values.indexOf(v),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                );
+              },
             ),
           ),
           Expanded(
@@ -112,19 +132,24 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
-              data: (regs) {
-                final filtered = _filtered(regs);
-                if (filtered.isEmpty) {
-                  final (label, icon) = _empty;
-                  return _EmptyState(label: label, icon: icon);
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, i) =>
-                      _RegistrationCard(registration: filtered[i]),
-                );
-              },
+              data: (regs) => PageView(
+                controller: _pageController,
+                onPageChanged: (index) =>
+                    setState(() => _segment = _Segment.values[index]),
+                children: _Segment.values.map((seg) {
+                  final filtered = _filtered(regs, seg);
+                  if (filtered.isEmpty) {
+                    final (label, icon) = _emptyFor(seg);
+                    return _EmptyState(label: label, icon: icon);
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) =>
+                        _RegistrationCard(registration: filtered[i]),
+                  );
+                }).toList(),
+              ),
             ),
           ),
         ],
@@ -151,9 +176,22 @@ class _EventHistoryScreen extends ConsumerStatefulWidget {
 
 class _EventHistoryScreenState extends ConsumerState<_EventHistoryScreen> {
   _HistSegment _segment = _HistSegment.past;
+  late final PageController _pageController;
 
-  List<EventRegistrationModel> _filtered(List<EventRegistrationModel> regs) =>
-      switch (_segment) {
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _HistSegment.values.indexOf(_segment));
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  List<EventRegistrationModel> _filtered(List<EventRegistrationModel> regs, _HistSegment seg) =>
+      switch (seg) {
         _HistSegment.past => regs.where((r) {
             if (r.status != RegistrationStatus.attended &&
                 r.status != RegistrationStatus.missing) {
@@ -171,7 +209,7 @@ class _EventHistoryScreenState extends ConsumerState<_EventHistoryScreen> {
           }).toList(),
       };
 
-  (String label, IconData icon) get _empty => switch (_segment) {
+  (String label, IconData icon) _emptyFor(_HistSegment seg) => switch (seg) {
         _HistSegment.past => ('No past events yet', Icons.history_rounded),
         _HistSegment.cancelled => ('No cancelled events', Icons.event_busy),
       };
@@ -193,7 +231,14 @@ class _EventHistoryScreenState extends ConsumerState<_EventHistoryScreen> {
                 _HistSegment.cancelled: 'Cancelled',
               },
               selectedValue: _segment,
-              onChanged: (v) => setState(() => _segment = v),
+              onChanged: (v) {
+                setState(() => _segment = v);
+                _pageController.animateToPage(
+                  _HistSegment.values.indexOf(v),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                );
+              },
             ),
           ),
           Expanded(
@@ -207,19 +252,24 @@ class _EventHistoryScreenState extends ConsumerState<_EventHistoryScreen> {
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
-              data: (regs) {
-                final filtered = _filtered(regs);
-                if (filtered.isEmpty) {
-                  final (label, icon) = _empty;
-                  return _EmptyState(label: label, icon: icon);
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, i) =>
-                      _RegistrationCard(registration: filtered[i]),
-                );
-              },
+              data: (regs) => PageView(
+                controller: _pageController,
+                onPageChanged: (index) =>
+                    setState(() => _segment = _HistSegment.values[index]),
+                children: _HistSegment.values.map((seg) {
+                  final filtered = _filtered(regs, seg);
+                  if (filtered.isEmpty) {
+                    final (label, icon) = _emptyFor(seg);
+                    return _EmptyState(label: label, icon: icon);
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) =>
+                        _RegistrationCard(registration: filtered[i]),
+                  );
+                }).toList(),
+              ),
             ),
           ),
         ],

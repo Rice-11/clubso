@@ -23,6 +23,7 @@ library;
 
 import 'dart:io';
 
+import 'gemini_image_moderator.dart';
 import 'gemini_moderator.dart';
 import 'image_moderator.dart';
 import 'moderation_result.dart';
@@ -102,9 +103,13 @@ class Moderator {
   /// }
   /// ```
   static Future<ModerationResult> scanImage(File imageFile) async {
-    // Ensure model is loaded (no-op if already loaded)
+    // Try on-device TFLite first (free, no network).
     await ImageModerator.initialize();
-    return ImageModerator.scan(imageFile);
+    if (ImageModerator.isReady) {
+      return ImageModerator.scan(imageFile);
+    }
+    // TFLite model unavailable — fall back to Gemini Vision.
+    return GeminiImageModerator.scan(imageFile);
   }
 
   // ──────────────────────────────────────────────────────────────

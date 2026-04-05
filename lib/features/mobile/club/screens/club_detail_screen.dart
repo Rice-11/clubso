@@ -1,6 +1,9 @@
 library;
 
 import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/dev_tools_provider.dart';
@@ -166,31 +169,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
   bool _uploadingBanner = false;
   bool _uploadingLogo = false;
 
-  // ── App bar opacity (0 = transparent+white, 1 = solid+dark) ─────────────────
-  final _scrollCtrl = ScrollController();
-  double _barOpacity = 0.0;
-  double _collapseRange = 1.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollCtrl.addListener(_updateBarOpacity);
-  }
-
-  @override
-  void dispose() {
-    _scrollCtrl
-      ..removeListener(_updateBarOpacity)
-      ..dispose();
-    super.dispose();
-  }
-
-  void _updateBarOpacity() {
-    if (!_scrollCtrl.hasClients) return;
-    final t = (_scrollCtrl.offset / _collapseRange).clamp(0.0, 1.0);
-    if ((t - _barOpacity).abs() > 0.015) setState(() => _barOpacity = t);
-  }
-
   // ── Image upload ────────────────────────────────────────────────────────────
 
   Future<void> _pickAndUpload({required bool isBanner}) async {
@@ -223,13 +201,19 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       );
       widget.onRefresh();
       if (mounted) {
-        AppToast.showSuccess(context, isBanner ? 'Banner updated' : 'Logo updated');
+        AppToast.showSuccess(
+          context,
+          isBanner ? 'Banner updated' : 'Logo updated',
+        );
       }
     } catch (e) {
       if (mounted) AppToast.showError(context, 'Upload failed: $e');
     } finally {
       if (mounted) {
-        setState(() { _uploadingBanner = false; _uploadingLogo = false; });
+        setState(() {
+          _uploadingBanner = false;
+          _uploadingLogo = false;
+        });
       }
     }
   }
@@ -279,16 +263,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 
     // expandedHeight must subtract the status bar height so that the
     // FlexibleSpaceBar background always fills exactly _kDesignHeight total.
-    final expandedHeight =
-        _kDesignHeight - MediaQuery.paddingOf(context).top;
-
-    // Keep collapse range in sync with screen metrics so the scroll listener
-    // can lerp the app bar correctly (range = collapsible portion of the header).
-    _collapseRange =
-        (expandedHeight - kToolbarHeight - 56).clamp(1.0, double.infinity);
-
-    final barBg = Color.lerp(Colors.transparent, _kPageBg, _barOpacity)!;
-    final barFg = Color.lerp(Colors.white, AppColors.black, _barOpacity)!;
+    final expandedHeight = _kDesignHeight - MediaQuery.paddingOf(context).top;
 
     // Events data
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));
@@ -399,43 +374,36 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       body: DefaultTabController(
         length: 2,
         child: NestedScrollView(
-          controller: _scrollCtrl,
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverAppBar(
-              backgroundColor: barBg,
-              foregroundColor: barFg,
+            SliverOverlapAbsorber(
+              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+              sliver: SliverAppBar(
+              backgroundColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
               expandedHeight: expandedHeight,
               pinned: true,
-              centerTitle: true,
-              forceElevated: innerBoxIsScrolled,
               automaticallyImplyLeading: false,
-              leading: GestureDetector(
-                onTap: () => context.pop(),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(
-                        alpha: (1.0 - _barOpacity) * 0.28,
-                      ),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: barFg,
-                      size: 18,
-                    ),
-                  ),
-                ),
-              ),
-              title: Text(
-                club.name,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: barFg,
-                ),
+              leadingWidth: 0,
+              titleSpacing: 0,
+              title: _GlassAppBarPill(
+                name: club.name,
+                onBack: () => context.pop(),
+                action: ref.watch(devToolsEnabledProvider)
+                    ? IconButton(
+                        icon: const Icon(
+                          Icons.build_outlined,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        tooltip: 'DEV: Set role',
+                        onPressed: () => _showDevSheet(
+                          context,
+                          widget.clubId,
+                          widget.profileId,
+                        ),
+                      )
+                    : null,
               ),
               flexibleSpace: FlexibleSpaceBar(
                 collapseMode: CollapseMode.none,
@@ -448,30 +416,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   onEditLogo: () => _pickAndUpload(isBanner: false),
                 ),
               ),
-              actions: [
-                if (ref.watch(devToolsEnabledProvider))
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(
-                          alpha: (1.0 - _barOpacity) * 0.28,
-                        ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: IconButton(
-                        icon: Icon(Icons.build_outlined, color: barFg),
-                        tooltip: 'DEV: Set role',
-                        onPressed: () => _showDevSheet(
-                          context,
-                          widget.clubId,
-                          widget.profileId,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
               bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(62),
                 child: Container(
@@ -484,7 +428,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                         animation: tabCtrl,
                         builder: (_, _) => AppSegmentedControl<int>(
                           segments: const {0: 'Details', 1: 'Posts'},
-                          selectedValue: tabCtrl.index,
+                          selectedValue: (tabCtrl.animation?.value ?? tabCtrl.index.toDouble()).round(),
                           onChanged: (i) => tabCtrl.animateTo(i),
                         ),
                       );
@@ -493,13 +437,24 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                 ),
               ),
             ),
+            ),  // SliverOverlapAbsorber
           ],
           body: TabBarView(
             children: [
               // ── Tab 0: Details ────────────────────────────────────────
-              ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                children: [
+              Builder(
+                builder: (BuildContext context) => CustomScrollView(
+                  cacheExtent: 3000.0,
+                  slivers: [
+                    SliverOverlapInjector(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                        context,
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
                   // ── Club Details card (stats) ──────────────────────────
                   _SectionCard(
                     title: 'Club Details',
@@ -514,7 +469,11 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                               icon: Icons.people_outline,
                             ),
                           ),
-                          Container(width: 1, height: 40, color: AppColors.grey),
+                          Container(
+                            width: 1,
+                            height: 40,
+                            color: AppColors.grey,
+                          ),
                           Expanded(
                             child: _StatItem(
                               label: 'Events',
@@ -522,7 +481,11 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                               icon: Icons.event_outlined,
                             ),
                           ),
-                          Container(width: 1, height: 40, color: AppColors.grey),
+                          Container(
+                            width: 1,
+                            height: 40,
+                            color: AppColors.grey,
+                          ),
                           Expanded(
                             child: _StatItem(
                               label: 'Since',
@@ -538,10 +501,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 
                   // ── Suspension banner ────────────────────────────────
                   if (club.status == ClubStatus.suspended)
-                    _SuspensionBanner(
-                      club: club,
-                      profileId: widget.profileId,
-                    ),
+                    _SuspensionBanner(club: club, profileId: widget.profileId),
                   if (club.status == ClubStatus.suspended)
                     const SizedBox(height: 12),
 
@@ -698,15 +658,22 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                     _PendingApplicationBanner(
                       status: widget.pendingApp!.effectiveStatus,
                     ),
-                ],
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
               ),
 
               // ── Tab 1: Posts ──────────────────────────────────────────
-              _ClubPostsTab(
-                clubId: widget.clubId,
-                isMember: isMember,
-                isManager: isManager,
-                profileId: widget.profileId,
+              Builder(
+                builder: (BuildContext context) => _ClubPostsTab(
+                  outerContext: context,
+                  clubId: widget.clubId,
+                  isMember: isMember,
+                  isManager: isManager,
+                  profileId: widget.profileId,
+                ),
               ),
             ],
           ),
@@ -779,6 +746,86 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Glass AppBar pill — frosted-glass toolbar that floats over the banner
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _GlassAppBarPill extends StatelessWidget {
+  const _GlassAppBarPill({
+    required this.name,
+    required this.onBack,
+    this.action,
+  });
+
+  final String name;
+  final VoidCallback onBack;
+
+  /// Optional action widget shown on the trailing side (48×50 hit area).
+  /// Pass `null` for an empty spacer that keeps the title truly centred.
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(50),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            height: 50,
+            decoration: BoxDecoration(
+              color: const Color(0xFF32292F).withValues(alpha: 0.40),
+              borderRadius: BorderRadius.circular(50),
+            ),
+            child: Row(
+              children: [
+                // Back button
+                GestureDetector(
+                  onTap: onBack,
+                  behavior: HitTestBehavior.opaque,
+                  child: const SizedBox(
+                    width: 48,
+                    height: 50,
+                    child: Icon(
+                      Icons.arrow_back_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                ),
+                // Club name — always centred
+                Expanded(
+                  child: Text(
+                    name,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                // Trailing action (or spacer to keep title centred)
+                SizedBox(
+                  width: 48,
+                  height: 50,
+                  child: action != null
+                      ? Center(child: action)
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Hero section — banner + overlapping avatar + name/category
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -814,20 +861,28 @@ class _HeroSection extends StatelessWidget {
           left: 0,
           right: 0,
           height: _kBannerHeight,
-          child: club.bannerUrl != null
-              ? CachedNetworkImage(
-                  imageUrl: club.bannerUrl!,
-                  fit: BoxFit.cover,
-                )
-              : Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF5E8E73), AppColors.brandDark],
+          child: GestureDetector(
+            onLongPress: isManager && !uploadingBanner
+                ? () {
+                    HapticFeedback.mediumImpact();
+                    onEditBanner();
+                  }
+                : null,
+            child: club.bannerUrl != null
+                ? CachedNetworkImage(
+                    imageUrl: club.bannerUrl!,
+                    fit: BoxFit.cover,
+                  )
+                : Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF5E8E73), AppColors.brandDark],
+                      ),
                     ),
                   ),
-                ),
+          ),
         ),
 
         // ── Dark scrim at top of banner for AppBar text legibility ─────
@@ -886,10 +941,7 @@ class _HeroSection extends StatelessWidget {
                           SizedBox(width: 4),
                           Text(
                             'Edit',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white,
-                            ),
+                            style: TextStyle(fontSize: 11, color: Colors.white),
                           ),
                         ],
                       ),
@@ -1001,6 +1053,7 @@ class _HeroSection extends StatelessWidget {
             ],
           ),
         ),
+
       ],
     );
   }
@@ -1045,10 +1098,7 @@ class _SectionCard extends StatelessWidget {
                   color: titleColor ?? AppColors.black,
                 ),
               ),
-              if (trailing != null) ...[
-                const Spacer(),
-                trailing!,
-              ],
+              if (trailing != null) ...[const Spacer(), trailing!],
             ],
           ),
           child,
@@ -1203,9 +1253,9 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
           const SizedBox(height: 16),
           Text(
             'Edit Description',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -1337,14 +1387,11 @@ class _SuspensionBanner extends ConsumerWidget {
     // Check if the user already has a pending appeal
     final hasPendingAppeal = profileId != null
         ? ref
-            .watch(
-              pendingAppealProvider((
-                clubId: club.id,
-                profileId: profileId!,
-              )),
-            )
-            .asData
-            ?.value
+              .watch(
+                pendingAppealProvider((clubId: club.id, profileId: profileId!)),
+              )
+              .asData
+              ?.value
         : null;
     final alreadyAppealed = hasPendingAppeal != null;
 
@@ -1371,20 +1418,14 @@ class _SuspensionBanner extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.danger.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.danger.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: AppColors.danger.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.block,
-                color: AppColors.danger,
-                size: 20,
-              ),
+              const Icon(Icons.block, color: AppColors.danger, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Club Suspended',
@@ -1450,8 +1491,7 @@ class _SuspensionBanner extends ConsumerWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () =>
-                      SuspensionAppealSheet.show(context, club.id),
+                  onPressed: () => SuspensionAppealSheet.show(context, club.id),
                   icon: const Icon(Icons.gavel, size: 16),
                   label: const Text('Submit an Appeal'),
                   style: OutlinedButton.styleFrom(
@@ -1476,12 +1516,14 @@ class _SuspensionBanner extends ConsumerWidget {
 
 class _ClubPostsTab extends ConsumerWidget {
   const _ClubPostsTab({
+    required this.outerContext,
     required this.clubId,
     required this.isMember,
     required this.isManager,
     this.profileId,
   });
 
+  final BuildContext outerContext;
   final String clubId;
   final bool isMember;
   final bool isManager;
@@ -1492,20 +1534,42 @@ class _ClubPostsTab extends ConsumerWidget {
     final postsAsync = ref.watch(clubFeedProvider((clubId, isMember)));
     final theme = Theme.of(context);
 
+    final handle = NestedScrollView.sliverOverlapAbsorberHandleFor(outerContext);
+
     return postsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Text(
-          'Failed to load posts',
-          style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
-        ),
+      loading: () => CustomScrollView(
+        slivers: [
+          SliverOverlapInjector(handle: handle),
+          const SliverFillRemaining(
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.brand),
+            ),
+          ),
+        ],
+      ),
+      error: (e, _) => CustomScrollView(
+        slivers: [
+          SliverOverlapInjector(handle: handle),
+          SliverFillRemaining(
+            child: Center(
+              child: Text(
+                'Failed to load posts',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       data: (posts) => RefreshIndicator(
         color: AppColors.brand,
         onRefresh: () =>
             ref.refresh(clubFeedProvider((clubId, isMember)).future),
         child: CustomScrollView(
+          cacheExtent: 3000.0,
           slivers: [
+            SliverOverlapInjector(handle: handle),
             if (isManager)
               SliverToBoxAdapter(
                 child: Padding(
@@ -1564,7 +1628,9 @@ class _ClubPostsTab extends ConsumerWidget {
                               postId: posts[index].id,
                               pin: pin,
                             );
-                            ref.invalidate(clubFeedProvider((clubId, isMember)));
+                            ref.invalidate(
+                              clubFeedProvider((clubId, isMember)),
+                            );
                           }
                         : null,
                   ),
@@ -1726,10 +1792,9 @@ class _MemberSuspensionBanner extends ConsumerWidget {
 
     // Check if user already has a pending appeal
     final appealAsync = profileId != null
-        ? ref.watch(pendingAppealProvider((
-            clubId: clubId,
-            profileId: profileId!,
-          )))
+        ? ref.watch(
+            pendingAppealProvider((clubId: clubId, profileId: profileId!)),
+          )
         : null;
     final hasAppeal = appealAsync?.asData?.value != null;
 
@@ -1778,7 +1843,11 @@ class _MemberSuspensionBanner extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, size: 16, color: AppColors.info),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: AppColors.info,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1804,9 +1873,7 @@ class _MemberSuspensionBanner extends ConsumerWidget {
                       top: Radius.circular(20),
                     ),
                   ),
-                  builder: (_) => SuspensionAppealSheet(
-                    clubId: clubId,
-                  ),
+                  builder: (_) => SuspensionAppealSheet(clubId: clubId),
                 ),
                 icon: const Icon(Icons.gavel_outlined),
                 label: const Text('Submit Appeal'),

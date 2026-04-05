@@ -47,7 +47,8 @@ class SocialRepository {
             *,
             club:club!inner(id, name, logo_url, university_id),
             author:profile!posts_by_id(id, full_name, avatar_url),
-            post_comments(count)
+            post_comments(count),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .eq('club.university_id', universityId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value)
@@ -98,7 +99,8 @@ class SocialRepository {
             *,
             club:club(id, name, logo_url),
             author:profile!posts_by_id(id, full_name, avatar_url),
-            post_comments(count)
+            post_comments(count),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .eq('club_id', clubId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value);
@@ -141,7 +143,8 @@ class SocialRepository {
             *,
             club:club(id, name, logo_url),
             author:profile!posts_by_id(id, full_name, avatar_url),
-            post_comments(count)
+            post_comments(count),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .eq('id', postId)
           .single();
@@ -173,6 +176,7 @@ class SocialRepository {
     String? imageUrl,
     String? contentJson,
     bool isPinned = false,
+    String? eventId,
   }) async {
     try {
       final data = await _client
@@ -187,11 +191,13 @@ class SocialRepository {
             'content': contentJson,
             'moderation_status': ModerationStatus.clean.value,
             'is_pinned': isPinned,
+            if (eventId != null) 'event_id': eventId,
           })
           .select('''
             *,
             club:club(id, name, logo_url),
-            author:profile!posts_by_id(id, full_name, avatar_url)
+            author:profile!posts_by_id(id, full_name, avatar_url),
+            event:event(id, title, start_time, delay_minutes)
             ''')
           .single();
 
@@ -207,14 +213,23 @@ class SocialRepository {
     required File file,
   }) async {
     try {
-      final ext = file.path.split('.').last;
+      final ext = file.path.split('.').last.toLowerCase();
       final path = '$postId/image.$ext';
 
       await SupabaseService.storage
           .from(AppConstants.postImagesBucket)
-          .upload(path, file, fileOptions: const FileOptions(upsert: true));
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: _imageMimeType(ext),
+            ),
+          );
 
-      return SupabaseService.storage.from(AppConstants.postImagesBucket).getPublicUrl(path);
+      return SupabaseService.storage
+          .from(AppConstants.postImagesBucket)
+          .getPublicUrl(path);
     } on StorageException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -454,3 +469,13 @@ class SocialRepository {
     }
   }
 }
+
+String _imageMimeType(String ext) => switch (ext) {
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'heic' => 'image/heic',
+      'heif' => 'image/heif',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };

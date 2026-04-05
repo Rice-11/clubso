@@ -2,15 +2,14 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/providers.dart';
 
-class EventCancelScreen extends ConsumerStatefulWidget {
-  const EventCancelScreen({
+class EventCancelSheet extends ConsumerStatefulWidget {
+  const EventCancelSheet({
     super.key,
     required this.eventId,
     this.clubId = '',
@@ -19,11 +18,25 @@ class EventCancelScreen extends ConsumerStatefulWidget {
   final String eventId;
   final String clubId;
 
+  static void show(
+    BuildContext context, {
+    required String eventId,
+    required String clubId,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EventCancelSheet(eventId: eventId, clubId: clubId),
+    );
+  }
+
   @override
-  ConsumerState<EventCancelScreen> createState() => _EventCancelScreenState();
+  ConsumerState<EventCancelSheet> createState() => _EventCancelSheetState();
 }
 
-class _EventCancelScreenState extends ConsumerState<EventCancelScreen> {
+class _EventCancelSheetState extends ConsumerState<EventCancelSheet> {
   final _reasonController = TextEditingController();
 
   @override
@@ -52,7 +65,7 @@ class _EventCancelScreenState extends ConsumerState<EventCancelScreen> {
         context,
         'Event cancelled. All registrants have been notified.',
       );
-      context.pop();
+      Navigator.of(context).pop();
     }
   }
 
@@ -68,13 +81,44 @@ class _EventCancelScreenState extends ConsumerState<EventCancelScreen> {
       }
     });
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cancel Event')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Drag handle ───────────────────────────────────────────────
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.grey,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // ── Title ─────────────────────────────────────────────────────
+            Text(
+              'Cancel Event',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Reason field ──────────────────────────────────────────────
             Text(
               'Cancellation Reason',
               style: theme.textTheme.titleSmall?.copyWith(
@@ -95,6 +139,8 @@ class _EventCancelScreenState extends ConsumerState<EventCancelScreen> {
               ),
             ),
             const SizedBox(height: 12),
+
+            // ── Warning banner ────────────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -122,7 +168,9 @@ class _EventCancelScreenState extends ConsumerState<EventCancelScreen> {
                 ],
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 24),
+
+            // ── Submit ────────────────────────────────────────────────────
             AppFilledButton(
               onPressed: state.isLoading ? null : _submit,
               backgroundColor: AppColors.danger,

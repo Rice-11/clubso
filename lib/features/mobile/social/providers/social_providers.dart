@@ -76,7 +76,7 @@ class FeedNotifier extends Notifier<FeedState> {
   /// Loads the first page of the feed for [universityId].
   ///
   /// Fetches club posts and university announcements in parallel, then merges
-  /// them — sticky/pinned items first, rest sorted newest-first.
+  /// them newest-first.
   Future<void> load(
     String universityId, {
     List<String> memberClubIds = const [],
@@ -102,13 +102,10 @@ class FeedNotifier extends Notifier<FeedState> {
         announcements = await _repo.getUniversityAnnouncements();
       } catch (_) {}
 
-      // Merge: sticky/pinned items float to the top, rest by created_at desc.
+      // Main feed must remain purely chronological: pinned/sticky badges may
+      // appear on cards but must not lift posts above newer content.
       final merged = [...announcements, ...clubPosts];
-      merged.sort((a, b) {
-        if (a.isPinned && !b.isPinned) return -1;
-        if (!a.isPinned && b.isPinned) return 1;
-        return b.createdAt.compareTo(a.createdAt);
-      });
+      merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       state = state.copyWith(
         isLoading: false,
@@ -336,6 +333,7 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
     List<File>? galleryFiles,
     String? contentJson,
     bool isPinned = false,
+    PostAspectRatio? aspectRatio,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -393,6 +391,18 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
         imageUrl = await _repo.uploadPostImage(postId: tempId, file: imageFile);
       }
       // ── End moderation ──────────────────────────────────────────
+
+      // Inject aspect_ratio into the content JSON blob when set.
+      // Polls never carry an aspect ratio.
+      if (aspectRatio != null && postType != PostType.poll) {
+        if (contentJson != null) {
+          final map = jsonDecode(contentJson) as Map<String, dynamic>;
+          map['aspect_ratio'] = aspectRatio.value;
+          contentJson = jsonEncode(map);
+        } else {
+          contentJson = jsonEncode({'aspect_ratio': aspectRatio.value});
+        }
+      }
 
       final post = await _repo.createPost(
         clubId: clubId,

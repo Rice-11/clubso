@@ -124,17 +124,14 @@ abstract final class RouteNames {
   /// Event registrations list (leader).
   static const String eventRegistrations = 'event-registrations';
 
-  /// Event delay screen.
-  static const String eventDelay = 'event-delay';
-
-  /// Event cancel screen.
-  static const String eventCancel = 'event-cancel';
-
   /// Presence marking screen (volunteer events).
   static const String presenceMarking = 'presence-marking';
 
   /// My registered events.
   static const String myEvents = 'my-events';
+
+  /// Club leader view of occupied venue timetable.
+  static const String venueTimetable = 'venue-timetable';
 
   /// Moment bucket (shared photo album).
   static const String momentBucket = 'moment-bucket';
@@ -260,6 +257,7 @@ abstract final class RoutePaths {
   static const String myClubs = '/my-clubs';
   static const String myApplications = '/my-applications';
   static const String leaderApplications = '/club/:id/applications';
+  static const String leaderAssistant = '/club/:id/assistant';
   static const String leadershipTransfer = '/club/:id/transfer';
   static const String commentModeration = '/club/:id/moderation';
   static const String clubEvents = '/club/:id/events';
@@ -270,10 +268,9 @@ abstract final class RoutePaths {
   static const String eventCheckIn = '/event/:id/check-in';
   static const String createEvent = '/event/create';
   static const String eventRegistrations = '/event/:id/registrations';
-  static const String eventDelay = '/event/:id/delay';
-  static const String eventCancel = '/event/:id/cancel';
   static const String presenceMarking = '/event/:id/presence';
   static const String myEvents = '/my-events';
+  static const String venueTimetable = '/event/venue-timetable';
   static const String momentBucket = '/event/:id/moments';
 
   // Mobile - Social
@@ -314,4 +311,6 @@ abstract final class RoutePaths {
 
   /// Admin OTP verification (2FA after password auth).
   static const String adminVerifyOtp = '/admin/verify-otp';
+}
+adminVerifyOtp = '/admin/verify-otp';
 }

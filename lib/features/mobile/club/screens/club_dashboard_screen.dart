@@ -100,6 +100,15 @@ class ClubDashboardScreen extends ConsumerWidget {
                   pathParameters: {'id': clubId},
                 ),
               ),
+              _DashboardTile(
+                icon: Icons.smart_toy_outlined,
+                title: 'Event Planning Assistant',
+                subtitle: 'Let AI help you organize your next event',
+                onTap: () => context.pushNamed(
+                  RouteNames.leaderAssistant,
+                  pathParameters: {'id': clubId},
+                ),
+              ),
               const SizedBox(height: 16),
               if (club.status == ClubStatus.active) ...[
                 Text(

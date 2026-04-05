@@ -8,6 +8,27 @@ import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../models/badge_model.dart';
 
+/// Details about a badge award operation.
+class BadgeAwardResult {
+  const BadgeAwardResult({
+    required this.profileId,
+    required this.badgeId,
+    required this.badgeName,
+    required this.isStackable,
+    required this.previousCount,
+    required this.newCount,
+  });
+
+  final String profileId;
+  final String badgeId;
+  final String badgeName;
+  final bool isStackable;
+  final int previousCount;
+  final int newCount;
+
+  bool get isFirstEarn => previousCount == 0 && newCount > 0;
+}
+
 /// Repository for badge definitions and earned badges.
 class BadgeRepository {
   BadgeRepository._();
@@ -100,6 +121,75 @@ class BadgeRepository {
   // Award
   // ─────────────────────────────────────────
 
+  Future<BadgeAwardResult?> _awardBadgeInternal({
+    required String profileId,
+    required String badgeId,
+    required bool incrementStackable,
+  }) async {
+    final studentId = await _getStudentId(profileId);
+    if (studentId == null) return null;
+
+    try {
+      final badgeData = await _client
+          .from(Tables.badges)
+          .select('id, name, is_stackable')
+          .eq('id', badgeId)
+          .maybeSingle();
+      if (badgeData == null) return null;
+
+      final badgeName = badgeData['name'] as String? ?? 'Badge';
+      final isStackable = badgeData['is_stackable'] as bool? ?? false;
+
+      final existing = await _client
+          .from(Tables.earnedBadges)
+          .select('id, count')
+          .eq('student_id', studentId)
+          .eq('badge_id', badgeId)
+          .maybeSingle();
+
+      if (existing != null) {
+        if (!isStackable || !incrementStackable) return null;
+
+        final currentCount = existing['count'] as int? ?? 1;
+        final nextCount = currentCount + 1;
+        await _client
+            .from(Tables.earnedBadges)
+            .update({'count': nextCount})
+            .eq('id', existing['id'] as String);
+
+        return BadgeAwardResult(
+          profileId: profileId,
+          badgeId: badgeId,
+          badgeName: badgeName,
+          isStackable: isStackable,
+          previousCount: currentCount,
+          newCount: nextCount,
+        );
+      }
+
+      await _client.from(Tables.earnedBadges).insert({
+        'student_id': studentId,
+        'profile_id': profileId,
+        'badge_id': badgeId,
+        'earned_at': DateTime.now().toUtc().toIso8601String(),
+        'count': 1,
+        'is_visible': true,
+        'is_showcased': false,
+      });
+
+      return BadgeAwardResult(
+        profileId: profileId,
+        badgeId: badgeId,
+        badgeName: badgeName,
+        isStackable: isStackable,
+        previousCount: 0,
+        newCount: 1,
+      );
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   /// Awards [badgeId] to [profileId].
   ///
   /// - Non-stackable badges: silently no-ops if already earned.
@@ -111,51 +201,27 @@ class BadgeRepository {
     String? awardedForId,
     String? awardedForType,
   }) async {
-    final studentId = await _getStudentId(profileId);
-    if (studentId == null) return;
+    await _awardBadgeInternal(
+      profileId: profileId,
+      badgeId: badgeId,
+      incrementStackable: true,
+    );
+  }
 
-    try {
-      // Fetch the badge definition to determine stackability.
-      final badgeData = await _client
-          .from(Tables.badges)
-          .select('is_stackable')
-          .eq('id', badgeId)
-          .maybeSingle();
-      if (badgeData == null) return;
-      final isStackable = badgeData['is_stackable'] as bool? ?? false;
-
-      // Look up an existing earned row for this student+badge.
-      final existing = await _client
-          .from(Tables.earnedBadges)
-          .select('id, count')
-          .eq('student_id', studentId)
-          .eq('badge_id', badgeId)
-          .maybeSingle();
-
-      if (existing != null) {
-        // Non-stackable: already earned — nothing to do.
-        if (!isStackable) return;
-
-        // Stackable: increment the count on the existing row.
-        final currentCount = existing['count'] as int? ?? 1;
-        await _client
-            .from(Tables.earnedBadges)
-            .update({'count': currentCount + 1})
-            .eq('id', existing['id'] as String);
-      } else {
-        // First time earning this badge — insert fresh row.
-        await _client.from(Tables.earnedBadges).insert({
-          'student_id': studentId,
-          'badge_id': badgeId,
-          'earned_at': DateTime.now().toUtc().toIso8601String(),
-          'count': 1,
-          'is_visible': true,
-          'is_showcased': false,
-        });
-      }
-    } on PostgrestException catch (e) {
-      throw NetworkException.serverError(e.message);
-    }
+  /// Awards [badgeId] and returns outcome details when a new earn/increment
+  /// happens.
+  ///
+  /// Returns null when no change occurred (e.g. non-stackable already earned).
+  Future<BadgeAwardResult?> awardBadgeWithResult({
+    required String profileId,
+    required String badgeId,
+    bool incrementStackable = true,
+  }) async {
+    return _awardBadgeInternal(
+      profileId: profileId,
+      badgeId: badgeId,
+      incrementStackable: incrementStackable,
+    );
   }
 
   /// Returns a badge by its [name] (used internally for badge lookup by key).
@@ -172,5 +238,32 @@ class BadgeRepository {
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
+  }
+
+  /// Awards a badge by [badgeName] and returns award details when changed.
+  Future<BadgeAwardResult?> awardBadgeByNameWithResult({
+    required String profileId,
+    required String badgeName,
+    bool incrementStackable = true,
+  }) async {
+    final badge = await getBadgeByName(badgeName);
+    if (badge == null) return null;
+    return awardBadgeWithResult(
+      profileId: profileId,
+      badgeId: badge.id,
+      incrementStackable: incrementStackable,
+    );
+  }
+
+  /// Ensures a badge exists in earned badges (no stackable increments).
+  Future<BadgeAwardResult?> ensureBadgeByName({
+    required String profileId,
+    required String badgeName,
+  }) async {
+    return awardBadgeByNameWithResult(
+      profileId: profileId,
+      badgeName: badgeName,
+      incrementStackable: false,
+    );
   }
 }

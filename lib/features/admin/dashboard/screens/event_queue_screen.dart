@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/services/audit_service.dart';
 import '../../../admin/event_management/providers/event_providers.dart';
+import '../../../admin/event_management/services/event_management_service.dart';
 import '../widgets/event_card.dart';
 
 /// Event approval queue screen.
@@ -33,14 +34,23 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
     setState(() => _processingIds.add(eventId));
 
     try {
-      final updateStatus = ref.read(updateEventStatusProvider);
-      await updateStatus(eventId, newStatus);
+      if (newStatus == 'approved') {
+        await EventManagementService.instance.approveEvent(eventId);
+      } else {
+        await EventManagementService.instance.rejectEvent(
+          eventId,
+          'Rejected by admin from Event Queue.',
+        );
+      }
+      ref.invalidate(pendingEventsProvider);
+      ref.invalidate(approvedEventsProvider);
+      ref.invalidate(pendingEventsWithConflictsProvider);
 
       // FR 1.3 — Audit Trail (fire-and-forget)
       AuditService.instance.logAction(
         action: newStatus == 'approved'
             ? 'EVENT_APPROVAL'
-            : 'EVENT_CANCELLATION',
+            : 'EVENT_REJECTION',
         entity: 'event',
         description: 'Event $newStatus',
         metadata: {'event_id': eventId, 'new_status': newStatus},
@@ -52,7 +62,7 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
             content: Text(
               newStatus == 'approved'
                   ? 'Event approved successfully'
-                  : 'Event cancelled',
+                  : 'Event rejected',
             ),
             backgroundColor: newStatus == 'approved'
                 ? AppColors.success
@@ -263,7 +273,7 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
                         onApprove: () =>
                             _handleAction(item.event.id, 'approved'),
                         onReject: () =>
-                            _handleAction(item.event.id, 'cancelled'),
+                            _handleAction(item.event.id, 'rejected'),
                       );
                     },
                   ),

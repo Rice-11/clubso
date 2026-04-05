@@ -3,12 +3,14 @@ library;
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
+import '../../badges/services/services.dart';
 import '../models/club_appeal_model.dart';
 import '../models/club_application_model.dart';
 import '../models/club_membership_model.dart';
@@ -200,6 +202,14 @@ class ClubRepository {
           .from(Tables.clubMemberships)
           .update({'role': newRole.value})
           .eq('id', membershipId);
+      try {
+        await BadgeAutomationService.instance.onMemberRoleUpdated(
+          membershipId: membershipId,
+          newRole: newRole.value,
+        );
+      } on AppException catch (e) {
+        debugPrint('[ClubRepository] updateMemberRole badge automation: $e');
+      }
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -228,13 +238,16 @@ class ClubRepository {
     required String actionBy,
   }) async {
     try {
-      await _client.from(Tables.clubMemberships).update({
-        'status': 'suspended',
-        'suspension_reason': reason,
-        'suspended_until': until.toUtc().toIso8601String(),
-        'action_by': actionBy,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', membershipId);
+      await _client
+          .from(Tables.clubMemberships)
+          .update({
+            'status': 'suspended',
+            'suspension_reason': reason,
+            'suspended_until': until.toUtc().toIso8601String(),
+            'action_by': actionBy,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', membershipId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -247,12 +260,15 @@ class ClubRepository {
     required String actionBy,
   }) async {
     try {
-      await _client.from(Tables.clubMemberships).update({
-        'status': 'banned',
-        'ban_reason': reason,
-        'action_by': actionBy,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', membershipId);
+      await _client
+          .from(Tables.clubMemberships)
+          .update({
+            'status': 'banned',
+            'ban_reason': reason,
+            'action_by': actionBy,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', membershipId);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -479,14 +495,24 @@ class ClubRepository {
 
       if (existing != null) {
         // Reactivate the existing row instead of inserting a duplicate
-        await _client.from(Tables.clubMemberships).update({
-          'status': 'active',
-          'role': 'member',
-          'suspension_reason': null,
-          'suspended_until': null,
-          'ban_reason': null,
-          'action_by': null,
-        }).eq('id', existing['id'] as String);
+        await _client
+            .from(Tables.clubMemberships)
+            .update({
+              'status': 'active',
+              'role': 'member',
+              'suspension_reason': null,
+              'suspended_until': null,
+              'ban_reason': null,
+              'action_by': null,
+            })
+            .eq('id', existing['id'] as String);
+        try {
+          await BadgeAutomationService.instance.onMembershipActivated(
+            profileId: profileId,
+          );
+        } on AppException catch (e) {
+          debugPrint('[ClubRepository] acceptApplication badge automation: $e');
+        }
       } else {
         // Look up student.id (required FK on club_memberships)
         final studentData = await _client
@@ -503,6 +529,13 @@ class ClubRepository {
           'role': 'member',
           'status': 'active',
         });
+        try {
+          await BadgeAutomationService.instance.onMembershipActivated(
+            profileId: profileId,
+          );
+        } on AppException catch (e) {
+          debugPrint('[ClubRepository] acceptApplication badge automation: $e');
+        }
       }
 
       // Update application status
@@ -566,9 +599,21 @@ class ClubRepository {
       final path =
           '$clubId/$documentType/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
+      final docMime = switch (ext.toLowerCase()) {
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' =>
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        _ => 'application/octet-stream',
+      };
+
       await SupabaseService.storage
           .from(AppConstants.documentsBucket)
-          .upload(path, file);
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(upsert: true, contentType: docMime),
+          );
 
       // Store the storage path (not a public URL) — the bucket is private.
       // A signed URL is generated on-demand when the file is opened.
@@ -768,9 +813,22 @@ class ClubRepository {
       final path =
           '$clubId/$type/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
+      final contentType = switch (ext) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        _ => 'image/jpeg',
+      };
+
       await SupabaseService.storage
           .from(AppConstants.clubImagesBucket)
-          .upload(path, file, fileOptions: const FileOptions(upsert: true));
+          .upload(
+            path,
+            file,
+            fileOptions: FileOptions(upsert: true, contentType: contentType),
+          );
 
       return SupabaseService.storage
           .from(AppConstants.clubImagesBucket)
@@ -788,9 +846,9 @@ class ClubRepository {
     String? bannerUrl,
   }) async {
     final updates = <String, dynamic>{
-      'description':? description,
-      'logo_url':? logoUrl,
-      'banner_url':? bannerUrl,
+      'description': ?description,
+      'logo_url': ?logoUrl,
+      'banner_url': ?bannerUrl,
     };
     if (updates.isEmpty) return;
     try {

@@ -73,6 +73,10 @@ dev_dependencies:
 dependency_overrides:
   sqflite: 2.3.3+1
   sqflite_common: 2.5.4+1
+  # storage_client 2.5.0 always rewrites to the dedicated storage hostname
+  # (<ref>.storage.supabase.co), which returns "Invalid Storage request" on
+  # projects where that host is not enabled. 2.5.1 makes this opt-in.
+  storage_client: 2.5.1
 
 flutter:
   uses-material-design: true
@@ -80,6 +84,7 @@ flutter:
   assets:
     - assets/ml_models/
     - assets/mascot_waving.png
+    - assets/ui_catalog/
   
   fonts:
     - family: Pretendard

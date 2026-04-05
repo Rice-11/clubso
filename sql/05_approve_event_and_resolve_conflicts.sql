@@ -15,6 +15,11 @@
 --      approved event. Overlap condition:
 --          start_A < end_B  AND  end_A > start_B
 --
+--      NOTE: CLUBSO physical room bookings use a fixed daily slot
+--      (10:00–18:00), but multi-day events remain valid. The overlap
+--      predicate below correctly handles both single-day and multi-day
+--      intervals.
+--
 --   3. Rejects those conflicting events (status → 'rejected')
 --      with a system-generated reason.
 --
