@@ -26,13 +26,13 @@ abstract final class AppColors {
 
   /// Primary brand color - sage/mint green.
   /// Use sparingly. Present but not attention-seeking.
-  static const Color brand = Color(0xFF8AB8A0);
+  static const Color brand = Color(0xFF3C7853);
 
   /// Darker green for hover states, active indicators, links.
-  static const Color brandDark = Color(0xFF6B9B7E);
+  static const Color brandDark = Color(0xFF2B5E3F);
 
   /// Light brand tint for subtle backgrounds.
-  static const Color brandLight = Color(0xFFD4E8DC);
+  static const Color brandLight = Color(0xFFB5DECA);
 
   // ============================================================
   // Base Colors (NOT #FFFFFF or #000000)

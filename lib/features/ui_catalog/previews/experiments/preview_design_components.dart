@@ -111,15 +111,16 @@ class _Label extends StatelessWidget {
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. Colour Palette
+// 2. Colour Palette
 // ═══════════════════════════════════════════════════════════════════════════
 
 class _ShowcaseColours extends StatelessWidget {
   const _ShowcaseColours();
 
   static const _swatches = <({String label, Color color, bool darkText})>[
-    (label: 'brand\n#8AB8A0', color: AppColors.brand, darkText: true),
-    (label: 'brandDark\n#6B9B7E', color: AppColors.brandDark, darkText: false),
-    (label: 'brandLight\n#D4E8DC', color: AppColors.brandLight, darkText: true),
+    (label: 'brand\n#3C7853', color: AppColors.brand, darkText: true),
+    (label: 'brandDark\n#2B5E3F', color: AppColors.brandDark, darkText: false),
+    (label: 'brandLight\n#B5DECA', color: AppColors.brandLight, darkText: true),
     (label: 'white\n#F8F9FA', color: AppColors.white, darkText: true),
     (label: 'black\n#2D3436', color: AppColors.black, darkText: false),
     (label: 'grey\n#E8EAED', color: AppColors.grey, darkText: true),

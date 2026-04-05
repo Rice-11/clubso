@@ -269,7 +269,7 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
               ),
             ),
             onPressed: () {
-              if (formKey.currentState!.validate()) {
+              if (formKey.currentState?.validate() ?? false) {
                 Navigator.pop(ctx, controller.text.trim());
               }
             },

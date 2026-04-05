@@ -93,4 +93,7 @@ abstract final class AppConstants {
 
   /// Supabase Storage bucket for moment photos.
   static const String momentsBucket = 'moments';
+
+  /// Supabase Storage bucket for post images.
+  static const String postImagesBucket = 'post-images';
 }

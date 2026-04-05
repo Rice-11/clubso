@@ -154,9 +154,13 @@ class AdminContentService {
     try {
       final created = await SupabaseService.from(Tables.club)
           .insert(clubPayload)
-          .select('id')
-          .single();
-      return created['id'] as String;
+          .select('id');
+      if (created.isEmpty) {
+        throw Exception(
+          'Club insert succeeded but no row returned (permission issue?)',
+        );
+      }
+      return created.first['id'] as String;
     } catch (e) {
       debugPrint('[AdminContentService] club insert FAILED');
       debugPrint('[AdminContentService] payload: $clubPayload');

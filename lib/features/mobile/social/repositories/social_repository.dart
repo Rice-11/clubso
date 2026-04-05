@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
@@ -210,10 +211,10 @@ class SocialRepository {
       final path = '$postId/image.$ext';
 
       await SupabaseService.storage
-          .from('post-images')
+          .from(AppConstants.postImagesBucket)
           .upload(path, file, fileOptions: const FileOptions(upsert: true));
 
-      return SupabaseService.storage.from('post-images').getPublicUrl(path);
+      return SupabaseService.storage.from(AppConstants.postImagesBucket).getPublicUrl(path);
     } on StorageException catch (e) {
       throw NetworkException.serverError(e.message);
     }

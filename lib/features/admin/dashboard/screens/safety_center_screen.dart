@@ -7,6 +7,7 @@
 /// LiveCampusFeedScreen as a per-post action. See ModeratorPostCard.
 library;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -666,9 +667,8 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             final locked = venues.where((v) => !v.isAvailable).toList();
             final selectedVenue = _selectedVenueId == null
                 ? null
-                : venues.cast<VenueModel?>().firstWhere(
-                    (v) => v?.id == _selectedVenueId,
-                    orElse: () => null,
+                : venues.firstWhereOrNull(
+                    (v) => v.id == _selectedVenueId,
                   );
             final isSelectedLocked =
                 selectedVenue != null && !selectedVenue.isAvailable;

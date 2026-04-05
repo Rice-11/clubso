@@ -71,6 +71,9 @@ abstract final class Tables {
   /// Club category lookup table.
   static const String clubCategories = 'club_categories';
 
+  /// Club appeals/disputes (for check-in disputes and other appeals).
+  static const String clubAppeals = 'club_appeals';
+
   // ============================================================
   // Event Domain (5 tables)
   // ============================================================

@@ -11,6 +11,7 @@ library;
 
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -1453,9 +1454,9 @@ class _AssignClubRoleDialogState
       );
 
       if (mounted) {
-        final roleLabel = _clubRoles
-            .firstWhere((r) => r.$1 == _selectedRole)
-            .$2;
+        final roleMatch =
+            _clubRoles.firstWhereOrNull((r) => r.$1 == _selectedRole);
+        final roleLabel = roleMatch?.$2 ?? _selectedRole;
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
         messenger.showSnackBar(

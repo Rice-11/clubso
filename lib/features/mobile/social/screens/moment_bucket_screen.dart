@@ -71,12 +71,11 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
   Future<void> _loadBucket() async {
     setState(() => _isLoading = true);
     try {
-      final raw =
+      final bucket =
           await EventRepository.instance.getMomentBucket(widget.eventId);
       if (mounted) {
         setState(
-          () => _bucket =
-              raw != null ? MomentBucketModel.fromJson(raw) : null,
+          () => _bucket = bucket,
         );
       }
     } catch (e) {

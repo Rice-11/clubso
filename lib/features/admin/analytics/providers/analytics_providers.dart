@@ -127,6 +127,13 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
     ),
   ]);
 
+  // Verify both RPC responses are present
+  if (results.length < 2) {
+    throw Exception(
+      'Analytics RPC failed: incomplete responses (got ${results.length}, expected 2)',
+    );
+  }
+
   final rpcData      = results[0] as Map<String, dynamic>;
   final healthRaw    = results[1] as List<dynamic>;
 
@@ -185,7 +192,8 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
     }
   }
 
-  final totalAttendances = totalRegistrations;
+  final totalAttendances =
+      (rpcData['total_attendances'] as num?)?.toInt() ?? 0;
   final avgSuccess = totalRegistrations > 0
       ? (totalAttendances / totalRegistrations) * 100
       : 0.0;

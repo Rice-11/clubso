@@ -4,7 +4,7 @@ import '../../../../core/theme/theme.dart';
 
 // Mock photo grid items (coloured containers as stand-ins)
 const _kPhotoColors = [
-  Color(0xFF8AB8A0),
+  Color(0xFF3C7853),
   Color(0xFF5B9279),
   Color(0xFFB8D4C8),
   Color(0xFF7DA899),
