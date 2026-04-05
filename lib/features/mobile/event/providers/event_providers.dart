@@ -518,19 +518,30 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
 // ─────────────────────────────────────────
 
 class EventActionState {
-  const EventActionState({this.isLoading = false, this.errorMessage});
+  const EventActionState({
+    this.isLoading = false,
+    this.errorMessage,
+    this.hasVenueConflict = false,
+    this.venueConflictTitles = const [],
+  });
 
   final bool isLoading;
   final String? errorMessage;
+  final bool hasVenueConflict;
+  final List<String> venueConflictTitles;
 
   EventActionState copyWith({
     bool? isLoading,
     String? errorMessage,
     bool clearError = false,
+    bool? hasVenueConflict,
+    List<String>? venueConflictTitles,
   }) {
     return EventActionState(
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      hasVenueConflict: hasVenueConflict ?? this.hasVenueConflict,
+      venueConflictTitles: venueConflictTitles ?? this.venueConflictTitles,
     );
   }
 }
@@ -546,13 +557,24 @@ class EventActionNotifier extends Notifier<EventActionState> {
   @override
   EventActionState build() => const EventActionState();
 
+  void clearConflict() => state = state.copyWith(
+        hasVenueConflict: false,
+        venueConflictTitles: [],
+      );
+
   Future<bool> delay({
     required String eventId,
     required String clubId,
     required int delayMinutes,
     String? reason,
+    String? newVenueId,
   }) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      hasVenueConflict: false,
+      venueConflictTitles: [],
+    );
     try {
       if (reason != null && reason.trim().isNotEmpty) {
         final modResult = await Moderator.moderateText(reason);
@@ -569,13 +591,28 @@ class EventActionNotifier extends Notifier<EventActionState> {
         eventId: eventId,
         delayMinutes: delayMinutes,
         reason: reason ?? '',
+        newVenueId: newVenueId,
       );
       state = state.copyWith(isLoading: false);
       ref.invalidate(eventDetailProvider(eventId));
       ref.invalidate(clubEventsProvider(clubId));
       return true;
     } on AppException catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      // Venue conflict gets its own inline UI — don't surface as a toast.
+      if (e.message.contains('already booked at the delayed time')) {
+        final titles = e.message
+            .split('\n')
+            .where((l) => l.startsWith('• ') && !l.startsWith('• +'))
+            .map((l) => l.substring(2).trim())
+            .toList();
+        state = state.copyWith(
+          isLoading: false,
+          hasVenueConflict: true,
+          venueConflictTitles: titles,
+        );
+      } else {
+        state = state.copyWith(isLoading: false, errorMessage: e.message);
+      }
       return false;
     }
   }

@@ -41,6 +41,7 @@ import 'package:clubso/features/mobile/social/screens/moment_bucket_screen.dart'
 import 'package:clubso/features/mobile/social/screens/comment_moderation_screen.dart';
 
 // Mobile - Club
+import 'package:clubso/features/mobile/ai_assistant/screens/leader_assistant_screen.dart';
 import 'package:clubso/features/mobile/club/screens/discover_screen.dart';
 import 'package:clubso/features/mobile/club/screens/discover_search_screen.dart';
 import 'package:clubso/features/mobile/club/screens/club_detail_screen.dart';
@@ -59,8 +60,6 @@ import 'package:clubso/features/mobile/event/screens/event_detail_screen.dart';
 import 'package:clubso/features/mobile/event/screens/create_event_screen.dart';
 import 'package:clubso/features/mobile/event/screens/check_in_scanner_screen.dart';
 import 'package:clubso/features/mobile/event/screens/event_registrations_screen.dart';
-import 'package:clubso/features/mobile/event/screens/event_delay_screen.dart';
-import 'package:clubso/features/mobile/event/screens/event_cancel_screen.dart';
 import 'package:clubso/features/mobile/event/screens/presence_marking_screen.dart';
 import 'package:clubso/features/mobile/event/screens/my_events_screen.dart';
 import 'package:clubso/features/mobile/event/screens/club_events_screen.dart';
@@ -746,24 +745,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
-            path: 'delay',
-            name: RouteNames.eventDelay,
-            builder: (context, state) {
-              final eventId = state.pathParameters['id']!;
-              final clubId = state.extra as String? ?? '';
-              return EventDelayScreen(eventId: eventId, clubId: clubId);
-            },
-          ),
-          GoRoute(
-            path: 'cancel',
-            name: RouteNames.eventCancel,
-            builder: (context, state) {
-              final eventId = state.pathParameters['id']!;
-              final clubId = state.extra as String? ?? '';
-              return EventCancelScreen(eventId: eventId, clubId: clubId);
-            },
-          ),
-          GoRoute(
             path: 'presence',
             name: RouteNames.presenceMarking,
             builder: (context, state) {
@@ -1330,6 +1311,23 @@ class _ErrorScreen extends StatelessWidget {
             Text('Page not found', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 8),
             if (error != null)
+              Text(
+                error.toString(),
+                style: theme.textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () => context.go(RoutePaths.home),
+              child: const Text('Go Home'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+f (error != null)
               Text(
                 error.toString(),
                 style: theme.textTheme.bodySmall,

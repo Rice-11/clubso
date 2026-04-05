@@ -117,7 +117,6 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
                   ],
                 ),
               ),
-              const Divider(height: 1),
 
               // ── Comments list ────────────────────────────────────
               Expanded(
@@ -267,7 +266,7 @@ class _CommentTile extends ConsumerWidget {
               pathParameters: {'id': comment.authorId},
             ),
             child: CircleAvatar(
-              radius: 16,
+              radius: 18,
               backgroundColor: AppColors.brandLight,
               backgroundImage: comment.authorAvatarUrl != null
                   ? CachedNetworkImageProvider(comment.authorAvatarUrl!)
@@ -278,7 +277,7 @@ class _CommentTile extends ConsumerWidget {
                           ? comment.authorName![0].toUpperCase()
                           : '?',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                         color: AppColors.brandDark,
                       ),
@@ -302,7 +301,7 @@ class _CommentTile extends ConsumerWidget {
                       ),
                       child: Text(
                         comment.authorName ?? 'Anonymous',
-                        style: theme.textTheme.labelMedium?.copyWith(
+                        style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -310,14 +309,14 @@ class _CommentTile extends ConsumerWidget {
                     const SizedBox(width: 6),
                     Text(
                       DateFormat('d MMM').format(comment.createdAt.toLocal()),
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      style: theme.textTheme.labelMedium?.copyWith(
                         color: AppColors.greyDark,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(comment.content, style: theme.textTheme.bodySmall),
+                Text(comment.content, style: theme.textTheme.bodyMedium),
               ],
             ),
           ),

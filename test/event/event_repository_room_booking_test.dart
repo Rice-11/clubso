@@ -121,5 +121,22 @@ void main() {
         returnsNormally,
       );
     });
+
+    test('delay conflict validation blocks legacy venue-name conflicts', () {
+      expect(
+        () => repository.validateDelayedVenueConflictForTest(
+          isOnline: false,
+          venueName: 'Badminton Court 1',
+          conflictTitles: const ['Delay Conflict Seed 2 - +1 Day Blocker'],
+        ),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => e.message,
+            'message',
+            contains('Delay not saved. This venue is already booked'),
+          ),
+        ),
+      );
+    });
   });
 }

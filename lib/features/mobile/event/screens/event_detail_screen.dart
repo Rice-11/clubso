@@ -10,6 +10,8 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import 'event_cancel_screen.dart';
+import 'event_delay_screen.dart';
 import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../edge/schedule_engine/schedule_engine.dart';
@@ -237,68 +239,24 @@ class EventDetailScreen extends ConsumerWidget {
                       const SizedBox(height: 6),
                       _RegistrationDeadlineRow(event: event),
                     ],
-                    if (event.delayMinutes != null) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.warning.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: AppColors.warning.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.schedule,
-                              color: AppColors.warning,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Delayed by ${event.delayMinutes} min'
-                                '${event.delayReason != null ? ' — ${event.delayReason}' : ''}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.warning,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    // Status banner — green / yellow / red depending on state.
+                    if (event.status == EventStatus.published ||
+                        event.status == EventStatus.delayed ||
+                        event.status == EventStatus.cancelled) ...[
+                      const SizedBox(height: 12),
+                      _EventStatusBanner(event: event),
                     ],
                     const SizedBox(height: 16),
 
-                    // Registration stats
-                    Row(
-                      children: [
-                        _StatBox(
-                          label: 'Registered',
-                          value: '${event.registeredCount}/${event.capacity}',
-                        ),
-                        const SizedBox(width: 12),
-                        _StatBox(
-                          label: 'Available',
-                          value: event.isFull
-                              ? 'Full'
-                              : '${event.availableSpots}',
-                          valueColor: event.isFull
-                              ? AppColors.danger
-                              : AppColors.success,
-                        ),
-                        if (event.hasWaitlist) ...[
-                          const SizedBox(width: 12),
-                          _StatBox(
-                            label: 'Waitlist',
-                            value: '${event.waitlistSize}',
-                            valueColor: AppColors.warning,
-                          ),
-                        ],
-                      ],
+                    // Available seats section
+                    Text(
+                      'Available Seats',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
+                    const SizedBox(height: 8),
+                    _SeatsCard(event: event),
                     if (event.hasWaitlist) ...[
                       const SizedBox(height: 8),
                       _WaitlistTile(
@@ -584,10 +542,11 @@ class EventDetailScreen extends ConsumerWidget {
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => context.pushNamed(
-                RouteNames.eventDelay,
-                pathParameters: {'id': eventId},
-                extra: event.clubId ?? '',
+              onPressed: () => EventDelaySheet.show(
+                context,
+                eventId: eventId,
+                clubId: event.clubId ?? '',
+                universityId: event.universityId,
               ),
               icon: const Icon(Icons.schedule),
               label: const Text('Delay'),
@@ -602,10 +561,10 @@ class EventDetailScreen extends ConsumerWidget {
           const SizedBox(width: 8),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => context.pushNamed(
-                RouteNames.eventCancel,
-                pathParameters: {'id': eventId},
-                extra: event.clubId ?? '',
+              onPressed: () => EventCancelSheet.show(
+                context,
+                eventId: eventId,
+                clubId: event.clubId ?? '',
               ),
               icon: const Icon(Icons.cancel_outlined),
               label: const Text('Cancel'),
@@ -730,6 +689,8 @@ class EventDetailScreen extends ConsumerWidget {
               child: const Text('Cancel Registration'),
             )
           : AppFilledButton(
+              backgroundColor:
+                  event.isFull ? AppColors.warning : AppColors.brand,
               onPressed: () async {
                 // 1. QR check-in requires an official university student ID.
                 if (profile.studentId.isEmpty) {
@@ -1596,6 +1557,186 @@ class _ScheduleConflictSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Event status banner
+// ─────────────────────────────────────────
+
+class _EventStatusBanner extends StatelessWidget {
+  const _EventStatusBanner({required this.event});
+
+  final EventModel event;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color;
+    final String label;
+    final Widget? trailing;
+
+    switch (event.status) {
+      case EventStatus.delayed:
+        color = AppColors.warning;
+        label = 'Delayed';
+        final mins = event.delayMinutes ?? 0;
+        final durationText = mins >= 60
+            ? '${(mins / 60).floor()} ${(mins / 60).floor() == 1 ? 'Hour' : 'Hours'}'
+            : '$mins Min';
+        trailing = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule, color: color, size: 15),
+            const SizedBox(width: 4),
+            Text(
+              durationText,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        );
+      case EventStatus.cancelled:
+        color = AppColors.danger;
+        label = 'Cancelled';
+        trailing = null;
+      case EventStatus.published:
+      default:
+        color = AppColors.success;
+        label = event.isOngoing ? 'Ongoing' : 'On Schedule';
+        trailing = null;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+          if (trailing != null) ...[
+            const Spacer(),
+            trailing,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Seats card
+// ─────────────────────────────────────────
+
+class _SeatsCard extends StatelessWidget {
+  const _SeatsCard({required this.event});
+
+  final EventModel event;
+
+  @override
+  Widget build(BuildContext context) {
+    final seatsLeft = event.availableSpots;
+    final waitlisted = event.waitlistSize;
+    final seatsColor = seatsLeft == 0 ? AppColors.danger : AppColors.success;
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.grey),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Seats Left',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      event.isFull ? '0' : '$seatsLeft',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: seatsColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: AppColors.grey,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Waitlisted',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$waitlisted',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: waitlisted > 0
+                            ? AppColors.warning
+                            : AppColors.greyDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

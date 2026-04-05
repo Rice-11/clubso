@@ -76,7 +76,7 @@ class FeedNotifier extends Notifier<FeedState> {
   /// Loads the first page of the feed for [universityId].
   ///
   /// Fetches club posts and university announcements in parallel, then merges
-  /// them — sticky/pinned items first, rest sorted newest-first.
+  /// them newest-first.
   Future<void> load(
     String universityId, {
     List<String> memberClubIds = const [],
@@ -102,13 +102,10 @@ class FeedNotifier extends Notifier<FeedState> {
         announcements = await _repo.getUniversityAnnouncements();
       } catch (_) {}
 
-      // Merge: sticky/pinned items float to the top, rest by created_at desc.
+      // Main feed must remain purely chronological: pinned/sticky badges may
+      // appear on cards but must not lift posts above newer content.
       final merged = [...announcements, ...clubPosts];
-      merged.sort((a, b) {
-        if (a.isPinned && !b.isPinned) return -1;
-        if (!a.isPinned && b.isPinned) return 1;
-        return b.createdAt.compareTo(a.createdAt);
-      });
+      merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       state = state.copyWith(
         isLoading: false,
