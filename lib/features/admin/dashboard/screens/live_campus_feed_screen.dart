@@ -15,17 +15,17 @@ import 'package:clubso/features/admin/dashboard/providers/live_feed_provider.dar
 import 'package:clubso/features/admin/dashboard/services/identity_reveal_service.dart';
 import 'package:clubso/features/admin/dashboard/widgets/moderator_post_card.dart';
 import 'package:clubso/features/admin/moderation/presentation/widgets/post_details_dialog.dart';
-import 'package:clubso/features/mobile/social/models/post_model.dart';
-import 'package:clubso/features/mobile/social/repositories/social_repository.dart';
+import 'package:clubso/features/mobile/social/models/models.dart';
+import 'package:clubso/features/mobile/social/repositories/repositories.dart';
 import 'package:clubso/core/constants/supabase_constants.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 
 // ── Design tokens ──────────────────────────────────────────────────────────────
-const _kPageBg   = Color(0xFF0D1117);   // github-dark
-const _kHeaderBg = Color(0xFF161B22);   // github-dark-canvas-subtle
-const _kHeaderBorder = Color(0xFF30363D);
-const _kBodyText = Color(0xFFE6EDF3);
-const _kSubText  = Color(0xFF8B949E);
+const _kPageBg   = AppColors.backgroundDark;
+const _kHeaderBg = AppColors.backgroundDark;
+const _kHeaderBorder = AppColors.dividerDark;
+const _kBodyText = AppColors.textPrimaryDark;
+const _kSubText  = AppColors.textSecondaryDark;
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// System-wide post moderation screen.
@@ -465,20 +465,20 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.inbox_rounded, size: 48, color: Color(0xFF30363D)),
+          Icon(Icons.inbox_rounded, size: 48, color: AppColors.dividerDark),
           SizedBox(height: 16),
           Text(
             'No active posts',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF6E7681),
+              color: AppColors.textSecondaryDark,
             ),
           ),
           SizedBox(height: 6),
           Text(
             'The platform has no content to moderate right now.',
-            style: TextStyle(fontSize: 12, color: Color(0xFF484F58)),
+            style: TextStyle(fontSize: 12, color: AppColors.greyDark),
           ),
         ],
       ),
@@ -771,9 +771,9 @@ class _IdentityRevealDialog extends StatelessWidget {
       child: Container(
         width: 480,
         decoration: BoxDecoration(
-          color: const Color(0xFF0D1117),
+          color: AppColors.backgroundDark,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF30363D), width: 1.5),
+          border: Border.all(color: AppColors.dividerDark, width: 1.5),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.6),
@@ -789,7 +789,7 @@ class _IdentityRevealDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
               decoration: const BoxDecoration(
-                color: Color(0xFF161B22),
+                color: AppColors.surfaceDark,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
                 border: Border(
                   bottom: BorderSide(color: Color(0xFFDA3633), width: 2),

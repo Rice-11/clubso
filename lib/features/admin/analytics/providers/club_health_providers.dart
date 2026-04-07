@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/models/club_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../edge/health_score/health_score_result.dart';
@@ -61,7 +62,7 @@ final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
 
   // Fetch the latest event for each club
   final eventsResponse = await SupabaseService.client
-      .from('event')
+      .from(Tables.event)
       .select('club_id, start_time')
       .inFilter('club_id', clubIds)
       .order('start_time', ascending: false);

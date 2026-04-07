@@ -13,6 +13,7 @@ import '../../../../core/services/supabase_service.dart';
 import '../../badges/services/services.dart';
 import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
+import '../../social/models/moment_bucket_model.dart';
 import '../../social/models/post_model.dart';
 import '../../social/repositories/social_repository.dart';
 import '../models/event_model.dart';
@@ -1571,7 +1572,7 @@ class EventRepository {
     // 1. Resolve the bucket for this event.
     final bucketRow = await getMomentBucket(eventId);
     if (bucketRow == null) return 0;
-    final bucketId = bucketRow['id'] as String;
+    final bucketId = bucketRow.id;
 
     // 2. Fetch the photos we are about to delete (need URLs for storage cleanup).
     final List<dynamic> photos;
@@ -1667,9 +1668,9 @@ class EventRepository {
   // ─────────────────────────────────────────
 
   /// Returns the moment bucket for [eventId], or null if not created.
-  Future<Map<String, dynamic>?> getMomentBucket(String eventId) async {
+  Future<MomentBucketModel?> getMomentBucket(String eventId) async {
     try {
-      return await _client
+      final data = await _client
           .from(Tables.momentBucket)
           .select('''
             *,
@@ -1680,6 +1681,7 @@ class EventRepository {
             ''')
           .eq('event_id', eventId)
           .maybeSingle();
+      return data != null ? MomentBucketModel.fromJson(data as Map<String, dynamic>) : null;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

@@ -63,7 +63,7 @@ abstract final class ReportGenerator {
       lineSpacing: 4,
     );
     final dangerColor = PdfColor.fromHex('#E74C3C');
-    final brandColor = PdfColor.fromHex('#8AB8A0');
+    final brandColor = PdfColor.fromHex('#3C7853');
 
     // ── Page 1: Summary ──────────────────────────────
     doc.addPage(

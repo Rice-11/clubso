@@ -26,19 +26,19 @@ class PreviewColours extends StatelessWidget {
             _SwatchData(
               color: AppColors.brand,
               label: 'brand',
-              hex: '#8AB8A0',
+              hex: '#3C7853',
               lightText: false,
             ),
             _SwatchData(
               color: AppColors.brandDark,
               label: 'brandDark',
-              hex: '#6B9B7E',
+              hex: '#2B5E3F',
               lightText: true,
             ),
             _SwatchData(
               color: AppColors.brandLight,
               label: 'brandLight',
-              hex: '#D4E8DC',
+              hex: '#B5DECA',
               lightText: false,
             ),
           ]),

@@ -18,6 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+
+import '../../../../core/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/models/club_model.dart';
@@ -117,7 +119,7 @@ abstract final class ReportGeneratorService {
   // ────────────────────────────────────────────────────────────
 
   static String _resolveAdminName() {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = SupabaseService.currentUser;
     return user?.userMetadata?['full_name'] as String? ??
         user?.email ??
         'Administrator';
@@ -134,7 +136,7 @@ abstract final class ReportGeneratorService {
   static final _lightGrey = PdfColor.fromHex('#F0F0F0');
   static final _cardBg = PdfColor.fromHex('#F8F9FA');
   static final _cardBorder = PdfColor.fromHex('#E8EAED');
-  static final _brand = PdfColor.fromHex('#8AB8A0');
+  static final _brand = PdfColor.fromHex('#3C7853');
   // ignore: unused_field
   static final _warning = PdfColor.fromHex('#E67E22');
   // ignore: unused_field
@@ -410,9 +412,9 @@ abstract final class ReportGeneratorService {
     required Map<String, int> monthlyEngagement,
   }) {
     final totalRegs = monthlyEngagement.values.fold<int>(0, (a, b) => a + b);
-    final avgPerMonth = monthlyEngagement.isNotEmpty
-        ? totalRegs ~/ monthlyEngagement.length
-        : 0;
+    final avgPerMonth = monthlyEngagement.isEmpty || monthlyEngagement.length == 0
+        ? 0
+        : totalRegs ~/ monthlyEngagement.length;
 
     final buf = StringBuffer()
       ..writeln(

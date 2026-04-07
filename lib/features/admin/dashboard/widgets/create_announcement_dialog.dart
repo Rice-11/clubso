@@ -12,7 +12,7 @@ import '../providers/admin_session_provider.dart';
 import '../services/admin_content_service.dart';
 
 // ── Design tokens (dark sage theme) ───────────────────────────────────────────
-const _kAccent = Color(0xFF8AB8A0);       // brand sage green
+const _kAccent = Color(0xFF3C7853);       // brand sage green
 const _kAccentBg = Color(0xFF1B2B29);    // dark sage background
 const _kOfficialFg = Color(0xFFF8F9FA);  // white text
 const _kDivider = Color(0xFF2D3F3C);     // dark sage border
@@ -47,7 +47,7 @@ class _CreateAnnouncementDialogState
   }
 
   Future<void> _publish() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _isPublishing = true);
 
     try {

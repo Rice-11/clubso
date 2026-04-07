@@ -26,7 +26,6 @@ import 'audit_logs_screen.dart';
 import 'package:clubso/features/admin/analytics/screens/analytics_screen.dart';
 import 'package:clubso/features/admin/event_management/screens/event_approval_screen.dart';
 import 'package:clubso/features/admin/event_management/screens/active_events_screen.dart';
-import 'package:clubso/features/admin/reporting/screens/screens.dart';
 import '../widgets/create_announcement_dialog.dart';
 import 'live_campus_feed_screen.dart';
 import 'user_role_management_screen.dart';
@@ -221,8 +220,6 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
         return const SafetyCenterScreen();
       case DashboardDestination.clubHealth:
         return const ClubHealthScreen();
-      case DashboardDestination.reporting:
-        return const ReportingScreen();
       case DashboardDestination.auditLogs:
         return const AuditLogsScreen();
       case DashboardDestination.analytics:

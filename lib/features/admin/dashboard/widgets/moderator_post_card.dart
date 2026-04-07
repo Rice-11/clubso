@@ -13,21 +13,21 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:clubso/core/theme/app_colors.dart';
-import 'package:clubso/features/mobile/social/models/post_model.dart';
+import 'package:clubso/features/mobile/social/models/models.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-const _kCardBg      = Color(0xFF1C2128);  // github-dark-bg
-const _kCardBorder  = Color(0xFF30363D);  // github-dark-border
-const _kBodyText    = Color(0xFFE6EDF3);  // github-dark-fg
-const _kSubText     = Color(0xFF8B949E);  // github-dark-fg-muted
-const _kMeta        = Color(0xFF6E7681);  // github-dark-fg-subtle
-const _kAdminBg     = Color(0xFF21262D);  // github-dark-canvas-subtle
-const _kAdminBorder = Color(0xFF30363D);  // github-dark-border
+const _kCardBg      = AppColors.surfaceDark; // greyish surface
+const _kCardBorder  = AppColors.dividerDark; // consistent border
+const _kBodyText    = AppColors.textPrimaryDark;
+const _kSubText     = AppColors.textSecondaryDark;
+const _kMeta        = AppColors.greyDark;
+const _kAdminBg     = AppColors.backgroundDark; // deeper inset background for actions
+const _kAdminBorder = AppColors.dividerDark;
 const _kAdminLabel  = Color(0xFFD97706);  // amber-600
-const _kTraceBtn    = Color(0xFF3730A3);  // indigo-800
+const _kTraceBtn    = AppColors.info;     // info blue
 const _kLikeColor   = Color(0xFFE11D48);  // rose-600
-const _kCommentColor = Color(0xFF3B82F6); // blue-500
-const _kEngageBorder = Color(0xFF30363D); // github-dark-border
+const _kCommentColor = AppColors.info; // info blue
+const _kEngageBorder = AppColors.dividerDark;
 const _kUnpinColor  = Color(0xFFF59E0B);  // amber-500
 const _kDeleteColor = Color(0xFFDA3633);  // github-dark-danger
 // ─────────────────────────────────────────────────────────────────────────────
@@ -470,7 +470,7 @@ class _ClubAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     return CircleAvatar(
       radius: 20,
-      backgroundColor: const Color(0xFF30363D),
+      backgroundColor: AppColors.backgroundDark,
       backgroundImage: logoUrl != null ? NetworkImage(logoUrl!) : null,
       child: logoUrl == null
           ? Text(
@@ -491,7 +491,7 @@ class _PostTypeChip extends StatelessWidget {
   final PostType type;
 
   Color get _color => switch (type) {
-    PostType.announcement => const Color(0xFF3B82F6),
+    PostType.announcement => AppColors.info,
     PostType.update       => const Color(0xFF22C55E),
     PostType.gallery      => const Color(0xFFA855F7),
     PostType.poll         => const Color(0xFFF97316),
@@ -693,10 +693,10 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
   showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: const Color(0xFF1C2128),
+      backgroundColor: AppColors.surfaceDark,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFF30363D)),
+        side: const BorderSide(color: AppColors.dividerDark),
       ),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -717,7 +717,7 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
               // Avatar
               CircleAvatar(
                 radius: 26,
-                backgroundColor: const Color(0xFF30363D),
+                backgroundColor: AppColors.backgroundDark,
                 backgroundImage: post.posterAvatarUrl != null
                     ? NetworkImage(post.posterAvatarUrl!)
                     : null,
@@ -764,7 +764,7 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF21262D),
+              color: AppColors.backgroundDark,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _kAdminLabel.withValues(alpha: 0.35)),
             ),

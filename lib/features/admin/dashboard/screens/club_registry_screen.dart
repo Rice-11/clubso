@@ -16,7 +16,7 @@ import 'package:clubso/core/services/audit_service.dart';
 import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/admin/club_registry/screens/club_detail_modal.dart';
 import 'package:clubso/features/admin/club_registry/services/club_management_service.dart';
-import 'package:clubso/features/mobile/club/providers/club_registry_providers.dart';
+import 'package:clubso/features/mobile/club/providers/providers.dart';
 
 /// Sort options for the Club Registry table.
 enum _SortOption {
@@ -879,7 +879,7 @@ class _RegisterClubDialogState extends State<_RegisterClubDialog> {
     // Clear previous error
     setState(() => _errorMessage = null);
 
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isSubmitting = true);
 
@@ -1133,7 +1133,7 @@ class _EditClubDialogState extends State<_EditClubDialog> {
 
   Future<void> _handleSubmit() async {
     setState(() => _errorMessage = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isSubmitting = true);
 

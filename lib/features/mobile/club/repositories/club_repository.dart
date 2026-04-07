@@ -11,6 +11,7 @@ import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../badges/services/services.dart';
+import '../models/club_appeal_model.dart';
 import '../models/club_application_model.dart';
 import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
@@ -888,7 +889,7 @@ class ClubRepository {
     required String reason,
   }) async {
     try {
-      await _client.from('club_appeals').insert({
+      await _client.from(Tables.clubAppeals).insert({
         'club_id': clubId,
         'submitted_by': profileId,
         'reason': reason,
@@ -906,18 +907,19 @@ class ClubRepository {
   }
 
   /// Returns the user's pending appeal for [clubId], or null.
-  Future<Map<String, dynamic>?> getPendingAppeal({
+  Future<ClubAppealModel?> getPendingAppeal({
     required String clubId,
     required String profileId,
   }) async {
     try {
-      return await _client
-          .from('club_appeals')
+      final data = await _client
+          .from(Tables.clubAppeals)
           .select()
           .eq('club_id', clubId)
           .eq('submitted_by', profileId)
           .eq('status', 'pending')
           .maybeSingle();
+      return data != null ? ClubAppealModel.fromJson(data as Map<String, dynamic>) : null;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

@@ -37,13 +37,15 @@ final activeEventsProvider = FutureProvider.autoDispose<List<ActiveEventEntry>>(
 
   try {
     // Fetch events with registration count using aggregate join
+    // Limited to first 500 to prevent memory exhaustion with large event counts
     final response = await SupabaseService.from(Tables.event)
         .select(
           '*, club!club_id(name, university_id), event_registrations(count)',
         )
         .neq('status', 'completed') // Exclude completed events
         .eq('club.university_id', session.universityId)
-        .order('start_time', ascending: true);
+        .order('start_time', ascending: true)
+        .limit(500);
 
     return (response as List).map((e) {
       final event = EventModel.fromJson(e as Map<String, dynamic>);
@@ -66,29 +68,26 @@ final activeEventsProvider = FutureProvider.autoDispose<List<ActiveEventEntry>>(
 
 /// Mutation provider to cancel an event.
 ///
-/// Updates status to 'cancelled' and invalidates the main provider
-/// (plus approvedEventsProvider to keep Event Queue in sync).
-final cancelActiveEventProvider = FutureProvider.autoDispose
-    .family<void, String>((ref, eventId) async {
-  try {
-    await EventManagementService.instance.cancelEvent(eventId);
-    ref.invalidate(activeEventsProvider);
-    // Note: approvedEventsProvider is in event_providers.dart, but we can't import it here
-    // due to circular dependency. The invalidation happens implicitly on the next refresh.
-  } catch (e) {
-    throw Exception('Failed to cancel event: $e');
-  }
-});
+/// Returns a function that cancels the event and invalidates the main provider.
+/// This pattern avoids FutureProvider.autoDispose disposal issues during async operations.
+final cancelActiveEventProvider =
+    Provider<Future<void> Function(String)>((ref) {
+      return (String eventId) async {
+        await EventManagementService.instance.cancelEvent(eventId);
+        ref.invalidate(activeEventsProvider);
+        // Note: approvedEventsProvider is in event_providers.dart, but we can't import it here
+        // due to circular dependency. The invalidation happens implicitly on the next refresh.
+      };
+    });
 
 /// Mutation provider to delay an event.
 ///
-/// Updates status to 'delayed' and invalidates the main provider.
-final delayActiveEventProvider = FutureProvider.autoDispose
-    .family<void, ({String eventId, String reason})>((ref, args) async {
-  try {
-    await EventManagementService.instance.delayEvent(args.eventId, args.reason);
-    ref.invalidate(activeEventsProvider);
-  } catch (e) {
-    throw Exception('Failed to delay event: $e');
-  }
-});
+/// Returns a function that delays the event with a reason and invalidates the main provider.
+/// This pattern avoids FutureProvider.autoDispose disposal issues during async operations.
+final delayActiveEventProvider =
+    Provider<Future<void> Function(String, String)>((ref) {
+      return (String eventId, String reason) async {
+        await EventManagementService.instance.delayEvent(eventId, reason);
+        ref.invalidate(activeEventsProvider);
+      };
+    });

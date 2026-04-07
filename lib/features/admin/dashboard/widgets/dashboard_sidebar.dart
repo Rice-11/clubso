@@ -79,12 +79,6 @@ const _kPrimaryGroup = [
 
 const _kSecondaryGroup = [
   _NavDestData(
-    dest: DashboardDestination.reporting,
-    icon: Icons.assessment_outlined,
-    selectedIcon: Icons.assessment,
-    label: 'Reporting',
-  ),
-  _NavDestData(
     dest: DashboardDestination.auditLogs,
     icon: Icons.history_outlined,
     selectedIcon: Icons.history,

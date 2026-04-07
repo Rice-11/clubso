@@ -230,9 +230,7 @@ final momentBucketProvider = FutureProvider.family<MomentBucketModel?, String>((
   ref,
   eventId,
 ) async {
-  final raw = await EventRepository.instance.getMomentBucket(eventId);
-  if (raw == null) return null;
-  return MomentBucketModel.fromJson(raw);
+  return await EventRepository.instance.getMomentBucket(eventId);
 });
 
 // ─────────────────────────────────────────

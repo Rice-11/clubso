@@ -577,7 +577,7 @@ class _ActiveEventCard extends ConsumerWidget {
     if (confirmed != true) return;
 
     try {
-      await ref.read(cancelActiveEventProvider(entry.event.id).future);
+      await ref.read(cancelActiveEventProvider)(entry.event.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('✓ Event cancelled'), backgroundColor: AppColors.success),
@@ -631,7 +631,7 @@ class _ActiveEventCard extends ConsumerWidget {
     if (confirmed != true) return;
 
     try {
-      await ref.read(delayActiveEventProvider((eventId: entry.event.id, reason: reasonController.text)).future);
+      await ref.read(delayActiveEventProvider)(entry.event.id, reasonController.text);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('✓ Event delayed'), backgroundColor: AppColors.success),

@@ -1,7 +1,8 @@
-/// Analytics Dashboard Screen.
+/// Analytics & Reports Hub.
 ///
-/// Assembles chart widgets and KPI tiles into a full dashboard.
-/// Includes "Generate Executive Report" button for PDF export.
+/// Consolidated screen combining analytics dashboard with PDF export functionality.
+/// Three report templates (Executive, Club Health, Event Analytics) available via
+/// sticky export toolbar.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,9 +12,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../edge/health_score/health_score_result.dart';
+import '../../reporting/providers/reporting_providers.dart';
+import '../../reporting/services/report_generator_service.dart';
 import '../providers/analytics_providers.dart';
 import '../providers/club_health_providers.dart';
-import '../services/report_generator.dart';
 import '../widgets/engagement_bar_chart.dart';
 import '../widgets/impact_tiles.dart';
 import '../widgets/participation_pie_chart.dart';
@@ -66,7 +68,7 @@ class AnalyticsScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Analytics & Reporting',
+                      'Analytics & Reports',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
@@ -89,25 +91,13 @@ class AnalyticsScreen extends ConsumerWidget {
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Refresh data',
               ),
-              const SizedBox(width: 8),
-
-              // Generate Report
-              FilledButton.icon(
-                onPressed: () => _generateReport(context, data),
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
-                label: const Text('Generate Executive Report'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 14,
-                  ),
-                  shape: const StadiumBorder(),
-                ),
-              ),
             ],
           ),
+
+          const SizedBox(height: 20),
+
+          // ── Export Toolbar ────────────────────────────
+          _ExportToolbar(ref: ref),
 
           const SizedBox(height: 24),
 
@@ -215,8 +205,172 @@ class AnalyticsScreen extends ConsumerWidget {
     );
   }
 
-  void _generateReport(BuildContext context, AnalyticsData data) {
-    ReportGenerator.generateAndPreview(context, data);
+}
+
+// ── Export Toolbar ────────────────────────────────────────────────────────────
+
+/// Sticky toolbar for exporting three report templates.
+///
+/// Replaces the old standalone Reporting screen. All three templates are
+/// accessible directly from the Analytics dashboard for better UX.
+class _ExportToolbar extends ConsumerWidget {
+  const _ExportToolbar({required this.ref});
+
+  final WidgetRef ref;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.grey.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Export PDFs',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: Theme.of(context).colorScheme.onSurface.withValues(
+                alpha: 0.7,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final template in ReportTemplate.values)
+                _ExportButton(
+                  template: template,
+                  ref: ref,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Individual export button for a report template.
+class _ExportButton extends ConsumerStatefulWidget {
+  const _ExportButton({
+    required this.template,
+    required this.ref,
+  });
+
+  final ReportTemplate template;
+  final WidgetRef ref;
+
+  @override
+  ConsumerState<_ExportButton> createState() => _ExportButtonState();
+}
+
+class _ExportButtonState extends ConsumerState<_ExportButton> {
+  bool _isLoading = false;
+
+  void _handleExport(BuildContext context, WidgetRef ref) async {
+    if (_isLoading) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      switch (widget.template) {
+        case ReportTemplate.executiveSummary:
+          await ReportGeneratorService.generateExecutiveSummary(context, ref);
+        case ReportTemplate.clubHealth:
+          await ReportGeneratorService.generateClubHealthReport(context, ref);
+        case ReportTemplate.eventAnalytics:
+          await ReportGeneratorService.generateEventAnalytics(context, ref);
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: AppColors.white,
+                ),
+                const SizedBox(width: 12),
+                Text('${widget.template.displayName} generated.'),
+              ],
+            ),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to generate report: $e'),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: _isLoading ? null : () => _handleExport(context, ref),
+      icon: _isLoading
+          ? SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation(
+                  Theme.of(context).colorScheme.onPrimary,
+                ),
+              ),
+            )
+          : Text(
+              widget.template.icon,
+              style: const TextStyle(fontSize: 18),
+            ),
+      label: Text(widget.template.displayName),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.brand,
+        foregroundColor: AppColors.white,
+        disabledBackgroundColor: AppColors.brand.withValues(alpha: 0.4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }
 

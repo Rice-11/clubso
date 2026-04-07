@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/errors.dart';
 import '../../../../edge/tflite_moderator/moderator.dart';
+import '../models/club_appeal_model.dart';
 import '../models/club_application_model.dart';
 import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
@@ -433,7 +434,7 @@ class ClubApplyNotifier extends Notifier<ClubApplyState> {
 /// Check if user already has a pending appeal for a club.
 final pendingAppealProvider =
     FutureProvider.family<
-      Map<String, dynamic>?,
+      ClubAppealModel?,
       ({String clubId, String profileId})
     >(
       (ref, args) => ClubRepository.instance.getPendingAppeal(
