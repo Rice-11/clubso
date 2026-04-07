@@ -5,10 +5,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
-import '../../../../core/widgets/app_filled_button.dart';
 import '../providers/providers.dart';
 import '../widgets/widgets.dart';
 
@@ -57,32 +55,64 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   Future<void> _send() async {
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
-
     _inputController.clear();
     await ref.read(chatProvider.notifier).sendMessage(text);
     _scrollToBottom();
   }
 
   Future<void> _clearSession() async {
+    final theme = Theme.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('clear this chat?'),
-        content: const Text(
-          'all messages will be gone from your device. no take-backs.',
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => ctx.pop(false),
-            child: const Text('nah'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Clear this chat?', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Text(
+                'All messages will be gone from your device. No take-backs.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.black,
+                        side: const BorderSide(color: AppColors.grey),
+                        minimumSize: const Size(0, 52),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.danger,
+                        foregroundColor: AppColors.white,
+                        minimumSize: const Size(0, 52),
+                      ),
+                      child: const Text('Clear chat'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          AppFilledButton(
-            onPressed: () => ctx.pop(true),
-            backgroundColor: AppColors.danger,
-            inline: true,
-            child: const Text('yeah, clear it'),
-          ),
-        ],
+        ),
       ),
     );
     if (confirmed == true) {
@@ -96,30 +126,30 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final messages = state.session?.messages ?? [];
     final theme = Theme.of(context);
 
-    // Auto-scroll as streaming text comes in.
     ref.listen<ChatState>(chatProvider, (prev, next) {
-      if (next.isStreaming &&
-          next.streamingContent != prev?.streamingContent) {
+      if (next.isStreaming && next.streamingContent != prev?.streamingContent) {
         _scrollToBottomInstant();
       }
     });
 
     return Scaffold(
+      backgroundColor: AppColors.white,
       appBar: AppBar(
-        title: const Row(
+        backgroundColor: AppColors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: 14,
-              backgroundColor: AppColors.brandLight,
-              child: Icon(
-                Icons.smart_toy_outlined,
-                size: 16,
-                color: AppColors.brandDark,
+            Text('CLUBSO Assistant', style: theme.textTheme.titleMedium),
+            Text(
+              'Gemini Flash Lite',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+                fontWeight: FontWeight.w400,
               ),
             ),
-            SizedBox(width: 8),
-            Text('CLUBSO Assistant'),
           ],
         ),
         actions: [
@@ -131,31 +161,12 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       ),
       body: Column(
         children: [
-          // Privacy notice
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            color: AppColors.brandLight.withValues(alpha: 0.4),
-            child: const Row(
-              children: [
-                Icon(Icons.lock_outlined, size: 12, color: AppColors.greyDark),
-                SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    'btw, this chat stays on your phone only',
-                    style: TextStyle(fontSize: 10, color: AppColors.greyDark),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Message list
           Expanded(
             child: messages.isEmpty
-                ? _EmptyState()
+                ? const _EmptyState()
                 : ListView.builder(
                     controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     itemCount:
                         messages.length +
                         (state.isLoading || state.isStreaming ? 1 : 0) +
@@ -169,7 +180,6 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                               : CrossAxisAlignment.start,
                           children: [
                             ChatBubble(message: msg),
-                            // Parse recommendation cards from assistant messages
                             if (msg.isAssistant)
                               ..._parseRecommendations(msg.content),
                           ],
@@ -202,76 +212,16 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     },
                   ),
           ),
-
-          // Input bar
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-            decoration: BoxDecoration(
-              color: theme.scaffoldBackgroundColor,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 8,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _inputController,
-                    maxLines: 4,
-                    minLines: 1,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration(
-                      hintText: 'type anything...',
-                      hintStyle: TextStyle(
-                        fontSize: 15,
-                        color: Color(0xFFADB5BD),
-                      ),
-                      filled: true,
-                      fillColor: Color(0xFFF2F3F5),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(50)),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(50)),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(50)),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 11,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: (state.isLoading || state.isStreaming) ? null : _send,
-                  icon: const Icon(Icons.send),
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.white,
-                    disabledBackgroundColor: AppColors.grey,
-                  ),
-                ),
-              ],
-            ),
+          _InputBar(
+            controller: _inputController,
+            isLoading: state.isLoading || state.isStreaming,
+            onSend: _send,
           ),
-          const SizedBox(height: 8),
         ],
       ),
     );
   }
 
-  /// Parses [CLUB:id:name] and [EVENT:id:name] markers from AI response.
   List<Widget> _parseRecommendations(String content) {
     final cards = <Widget>[];
     final upcomingEvents = ref.read(chatProvider).upcomingEvents;
@@ -286,7 +236,6 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     for (final m in eventRegex.allMatches(content)) {
       final eventId = m.group(1)!.replaceAll(RegExp(r'[\[\]\s]'), '');
       final eventName = m.group(2)!;
-      // Look up the event in the cached catalog to enrich the card.
       final event = upcomingEvents.where((e) => e.id == eventId).firstOrNull;
       cards.add(
         EventRecommendationCard(
@@ -298,53 +247,53 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       );
     }
 
-    final createEventRegex = RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]');
-    for (final m in createEventRegex.allMatches(content)) {
-      final clubId = m.group(1)!;
-      final jsonString = m.group(2)!;
-      cards.add(CreateEventCard(clubId: clubId, eventJson: jsonString));
-    }
-
     return cards;
   }
 }
 
+// ── Empty state ───────────────────────────────────────────────────────────────
+
 class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  String get _greeting {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'How can I help you\nthis morning?';
+    if (h < 17) return 'How can I help you\nthis afternoon?';
+    return 'How can I help you\nthis evening?';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.smart_toy_outlined, size: 64, color: AppColors.grey),
-          const SizedBox(height: 12),
-          Text(
-            'hey',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _greeting,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: AppColors.black,
+                fontWeight: FontWeight.w600,
+                height: 1.25,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'ask me about clubs, events, whatever',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.greyDark,
+            const SizedBox(height: 32),
+            const Wrap(
+              spacing: 8,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                _SuggestionChip('recommend clubs for me'),
+                _SuggestionChip("what's on this week"),
+                _SuggestionChip('popular clubs'),
+              ],
             ),
-          ),
-          const SizedBox(height: 24),
-          const Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              _SuggestionChip('recommend clubs for me'),
-              _SuggestionChip('what\'s on this week'),
-              _SuggestionChip('popular clubs'),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -352,26 +301,102 @@ class _EmptyState extends StatelessWidget {
 
 class _SuggestionChip extends ConsumerWidget {
   const _SuggestionChip(this.text);
-
   final String text;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ActionChip(
-      label: Text(text, style: const TextStyle(fontSize: 12)),
+      label: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          color: AppColors.black,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
       onPressed: () => ref.read(chatProvider.notifier).sendMessage(text),
-      backgroundColor: AppColors.brandLight,
-      side: const BorderSide(color: AppColors.brand, width: 0.5),
+      backgroundColor: AppColors.white,
+      side: const BorderSide(color: AppColors.grey, width: 1.5),
+      shape: const StadiumBorder(),
+      elevation: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     );
   }
 }
 
-/// Streaming bubble — shows partial AI text with a blinking cursor as chunks
-/// arrive from Gemini. When [content] is empty it falls back to the 3-dot
-/// indicator while waiting for the first chunk.
+// ── Input bar ─────────────────────────────────────────────────────────────────
+
+class _InputBar extends StatelessWidget {
+  const _InputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+  });
+
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        bottomInset > 0 ? 8 : bottomPadding + 8,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(top: BorderSide(color: AppColors.grey)),
+      ),
+      child: TextField(
+        controller: controller,
+        minLines: 1,
+        maxLines: 4,
+        textInputAction: TextInputAction.send,
+        onSubmitted: (_) => onSend(),
+        decoration: InputDecoration(
+          hintText: 'Ask anything...',
+          hintStyle: const TextStyle(fontSize: 15, color: AppColors.greyDark),
+          filled: true,
+          fillColor: AppColors.grey,
+          border: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(50)),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(50)),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(50)),
+            borderSide: BorderSide.none,
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 11,
+          ),
+          suffixIcon: IconButton(
+            icon: Icon(
+              Icons.arrow_upward_rounded,
+              color: isLoading ? AppColors.grey : AppColors.brand,
+              size: 20,
+            ),
+            onPressed: isLoading ? null : onSend,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Streaming bubble ──────────────────────────────────────────────────────────
+
 class _StreamingBubble extends StatefulWidget {
   const _StreamingBubble({required this.content});
-
   final String content;
 
   @override
@@ -406,7 +431,10 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
           RegExp(r'\[EVENT:[^:\]]+:([^\]]+)\]'),
           (m) => m.group(1)!,
         )
-        .replaceAll(RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true), '')
+        .replaceAllMapped(
+          RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true),
+          (_) => '',
+        )
         .trim();
   }
 
@@ -416,75 +444,51 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
     final displayText = _displayText(widget.content);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.only(top: 8, bottom: 2, right: 24),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CircleAvatar(
-            radius: 14,
-            backgroundColor: AppColors.brandLight,
-            child: Icon(
-              Icons.smart_toy_outlined,
-              size: 16,
-              color: AppColors.brandDark,
+          Container(
+            width: 22,
+            height: 22,
+            margin: const EdgeInsets.only(top: 2),
+            decoration: const BoxDecoration(
+              color: AppColors.brand,
+              shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.72,
-              ),
-              decoration: const BoxDecoration(
-                color: AppColors.brandLight,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(18),
-                  bottomLeft: Radius.circular(4),
-                  bottomRight: Radius.circular(18),
-                ),
-              ),
-              child: widget.content.isEmpty
-                  // Still waiting for first chunk — show the 3 dots.
-                  ? const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _Dot(),
-                        SizedBox(width: 4),
-                        _Dot(),
-                        SizedBox(width: 4),
-                        _Dot(),
-                      ],
-                    )
-                  // Text is flowing — render with blinking cursor.
-                  : MarkdownBody(
-                      data: '$displayText${_cursorVisible ? ' ▌' : ''}',
-                      styleSheet: MarkdownStyleSheet(
-                        p: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.black,
-                        ),
-                        strong: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.black,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        listBullet: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.black,
-                        ),
-                        blockSpacing: 0,
-                        listIndent: 12,
-                        pPadding: EdgeInsets.zero,
+            child: widget.content.isEmpty
+                ? const _TypingDots()
+                : MarkdownBody(
+                    data: '$displayText${_cursorVisible ? ' ▌' : ''}',
+                    styleSheet: MarkdownStyleSheet(
+                      p: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.black,
+                        height: 1.5,
                       ),
-                      shrinkWrap: true,
+                      strong: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.black,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      listBullet: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.black,
+                      ),
+                      blockSpacing: 0,
+                      listIndent: 12,
+                      pPadding: EdgeInsets.zero,
                     ),
-            ),
+                    shrinkWrap: true,
+                  ),
           ),
         ],
       ),
     );
   }
 }
+
+// ── Typing indicator ──────────────────────────────────────────────────────────
 
 class _TypingIndicator extends StatelessWidget {
   const _TypingIndicator();
@@ -492,40 +496,23 @@ class _TypingIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.only(top: 8, bottom: 2),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CircleAvatar(
-            radius: 14,
-            backgroundColor: AppColors.brandLight,
-            child: Icon(
-              Icons.smart_toy_outlined,
-              size: 16,
-              color: AppColors.brandDark,
+          Container(
+            width: 22,
+            height: 22,
+            margin: const EdgeInsets.only(top: 2),
+            decoration: const BoxDecoration(
+              color: AppColors.brand,
+              shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.brandLight,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(18),
-                topRight: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-                bottomLeft: Radius.circular(4),
-              ),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _Dot(),
-                SizedBox(width: 4),
-                _Dot(),
-                SizedBox(width: 4),
-                _Dot(),
-              ],
-            ),
+          const SizedBox(width: 10),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: _TypingDots(),
           ),
         ],
       ),
@@ -533,18 +520,64 @@ class _TypingIndicator extends StatelessWidget {
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot();
+class _TypingDots extends StatefulWidget {
+  const _TypingDots();
+
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 6,
-      height: 6,
-      decoration: const BoxDecoration(
-        color: AppColors.greyDark,
-        shape: BoxShape.circle,
-      ),
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (_, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            final delay = i / 3;
+            final t = (_controller.value - delay).clamp(0.0, 1.0);
+            final opacity =
+                (0.3 + 0.7 * (t < 0.5 ? t * 2 : (1 - t) * 2)).clamp(
+                  0.3,
+                  1.0,
+                );
+            return Padding(
+              padding: EdgeInsets.only(right: i < 2 ? 4 : 0),
+              child: Opacity(
+                opacity: opacity,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: AppColors.greyDark,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

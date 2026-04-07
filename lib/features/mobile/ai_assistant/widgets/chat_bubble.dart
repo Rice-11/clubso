@@ -7,14 +7,15 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/theme.dart';
 import '../models/chat_models.dart';
 
+/// Chat message bubble.
+///
+/// User messages: dark rounded pill (black bg, white text), right-aligned.
+/// AI messages: no bubble — plain markdown text with a small brand dot avatar.
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.message});
 
   final ChatMessage message;
 
-  /// Replaces [CLUB:id:name] and [EVENT:id:name] markers with just the name
-  /// so the sentence reads naturally. The actual cards are rendered separately
-  /// below the bubble by the parent widget.
   String _displayText(String content) {
     return content
         .replaceAllMapped(
@@ -25,6 +26,7 @@ class ChatBubble extends StatelessWidget {
           RegExp(r'\[EVENT:[^:\]]+:([^\]]+)\]'),
           (m) => m.group(1)!,
         )
+        .replaceAll(RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true), '')
         .trim();
   }
 
@@ -33,86 +35,108 @@ class ChatBubble extends StatelessWidget {
     final isUser = message.isUser;
     final theme = Theme.of(context);
     final displayText = _displayText(message.content);
+    final timestamp = DateFormat('HH:mm').format(message.timestamp);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: isUser
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (!isUser) ...[
-            CircleAvatar(
-              radius: 14,
-              backgroundColor: AppColors.brandLight,
-              child: const Icon(
-                Icons.smart_toy_outlined,
-                size: 16,
-                color: AppColors.brandDark,
+    if (isUser) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 2, left: 56),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              decoration: const BoxDecoration(
+                color: AppColors.black,
+                borderRadius: BorderRadius.all(Radius.circular(20)),
               ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.72,
-              ),
-              decoration: BoxDecoration(
-                color: isUser ? AppColors.brand : AppColors.brandLight,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(18),
-                  topRight: const Radius.circular(18),
-                  bottomLeft: Radius.circular(isUser ? 18 : 4),
-                  bottomRight: Radius.circular(isUser ? 4 : 18),
+              child: Text(
+                displayText,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.white,
+                  height: 1.4,
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (isUser)
-                    Text(
-                      displayText,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.black,
-                      ),
-                    )
-                  else
-                    MarkdownBody(
-                      data: displayText,
-                      styleSheet: MarkdownStyleSheet(
-                        p: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.black,
-                        ),
-                        strong: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.black,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        listBullet: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.black,
-                        ),
-                        blockSpacing: 0,
-                        listIndent: 12,
-                        pPadding: EdgeInsets.zero,
-                      ),
-                      shrinkWrap: true,
-                    ),
-                  const SizedBox(height: 2),
-                  Text(
-                    DateFormat('HH:mm').format(message.timestamp),
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: (isUser ? AppColors.black : AppColors.greyDark)
-                          .withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              timestamp,
+              style: const TextStyle(fontSize: 10, color: AppColors.greyDark),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // AI message — no bubble, small brand dot avatar on left
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 2, right: 24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            margin: const EdgeInsets.only(top: 2),
+            decoration: const BoxDecoration(
+              color: AppColors.brand,
+              shape: BoxShape.circle,
             ),
           ),
-          if (isUser) const SizedBox(width: 8),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MarkdownBody(
+                  data: displayText,
+                  styleSheet: MarkdownStyleSheet(
+                    p: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.black,
+                      height: 1.5,
+                    ),
+                    h1: theme.textTheme.titleMedium?.copyWith(
+                      color: AppColors.black,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    h2: theme.textTheme.titleSmall?.copyWith(
+                      color: AppColors.black,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    h3: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.black,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    em: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.black,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    strong: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    blockquote: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                    listBullet: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.black,
+                    ),
+                    blockSpacing: 6,
+                    listIndent: 16,
+                    pPadding: EdgeInsets.zero,
+                  ),
+                  shrinkWrap: true,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  timestamp,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

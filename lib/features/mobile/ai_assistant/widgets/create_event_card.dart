@@ -32,7 +32,23 @@ class CreateEventCard extends ConsumerWidget {
     final title = data['title'] as String? ?? 'New Event';
     final description = data['description'] as String? ?? '';
     final capacity = (data['capacity'] as num?)?.toInt() ?? 50;
-    
+    final venueId = data['venueId'] as String?;
+    final venueName = data['venueName'] as String?;
+
+    bool isOnline = false;
+    final isOnlineRaw = data['isOnline'];
+    if (isOnlineRaw is bool) {
+      isOnline = isOnlineRaw;
+    } else if (isOnlineRaw is String) {
+      isOnline = isOnlineRaw.toLowerCase().trim() == 'true';
+    }
+    final looksOnline = (venueName ?? '').toLowerCase().trim();
+    if (looksOnline == 'online' ||
+        looksOnline == 'virtual' ||
+        looksOnline == 'remote') {
+      isOnline = true;
+    }
+
     DateTime? startTime;
     if (data['startTime'] != null) {
       startTime = DateTime.tryParse(data['startTime'] as String);
@@ -41,7 +57,6 @@ class CreateEventCard extends ConsumerWidget {
     if (data['endTime'] != null) {
       endTime = DateTime.tryParse(data['endTime'] as String);
     }
-    final venueName = data['venueName'] as String?;
     final agenda = data['agenda'] as String?;
 
     return Container(
@@ -75,7 +90,9 @@ class CreateEventCard extends ConsumerWidget {
               startTime: startTime ?? DateTime.now(),
               endTime: endTime ?? DateTime.now().add(const Duration(hours: 2)),
               capacity: capacity,
+              venueId: isOnline ? null : venueId,
               venueName: venueName,
+              isOnline: isOnline,
               agenda: agenda,
               createdAt: DateTime.now(),
             );
@@ -110,15 +127,15 @@ class CreateEventCard extends ConsumerWidget {
                       Text(
                         'Autofill Event Details',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Title: $title',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.greyDark,
-                            ),
+                          color: AppColors.greyDark,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

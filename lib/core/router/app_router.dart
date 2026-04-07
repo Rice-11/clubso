@@ -88,7 +88,7 @@ import 'package:clubso/core/widgets/app_toast.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Mobile - AI Assistant
-import 'package:clubso/features/mobile/ai_assistant/screens/ai_assistant_screen.dart';
+import 'package:clubso/features/mobile/ai_assistant/screens/role_aware_ai_screen.dart';
 
 // Mobile - Timetable
 import 'package:clubso/features/mobile/timetable/screens/screens.dart';
@@ -562,7 +562,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.aiAssistant,
         name: RouteNames.aiAssistant,
-        builder: (context, state) => const AiAssistantScreen(),
+        builder: (context, state) => const RoleAwareAiScreen(),
       ),
 
       // ======================================================
@@ -647,6 +647,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) {
               final clubId = state.pathParameters['id']!;
               return ClubDocumentsScreen(clubId: clubId);
+            },
+          ),
+          GoRoute(
+            path: 'assistant',
+            name: RouteNames.leaderAssistant,
+            builder: (context, state) {
+              final clubId = state.pathParameters['id']!;
+              return LeaderAssistantScreen(clubId: clubId);
             },
           ),
           GoRoute(
@@ -1311,23 +1319,6 @@ class _ErrorScreen extends StatelessWidget {
             Text('Page not found', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 8),
             if (error != null)
-              Text(
-                error.toString(),
-                style: theme.textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () => context.go(RoutePaths.home),
-              child: const Text('Go Home'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-f (error != null)
               Text(
                 error.toString(),
                 style: theme.textTheme.bodySmall,

@@ -341,10 +341,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
 
     // Wait for feed load to finish, then navigate.
     _waitForFeedReady(preWarmed: universityId.isNotEmpty).then((_) {
-      if (!mounted) {
-        ref.read(navBlockedProvider.notifier).set(false);
-        return;
-      }
+      if (!mounted) return;
       // Set origin — GoRouter's StatefulShellRoute pageBuilder reads this to
       // return a CustomTransitionPage with the ShaderMask radial reveal.
       ref.read(loginTransitionOriginProvider.notifier).set(center);
@@ -352,7 +349,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
       // Clear origin after the 2500 ms transition completes so future
       // tab-switches and back-navigations use NoTransitionPage.
       Future.delayed(const Duration(milliseconds: 2600), () {
-        ref.read(loginTransitionOriginProvider.notifier).set(null);
+        if (mounted) ref.read(loginTransitionOriginProvider.notifier).set(null);
       });
     });
   }

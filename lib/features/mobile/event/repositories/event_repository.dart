@@ -884,17 +884,35 @@ class EventRepository {
     final building = (venueRow['building'] as String?)?.trim();
     final room = (venueRow['room'] as String?)?.trim();
 
-    final candidates = <String>{baseName};
+    final candidates = <String>{};
+    final hasRoom = room != null && room.isNotEmpty;
+    final roomLower = room?.toLowerCase();
+    final roomAlreadyInBase =
+        roomLower != null && baseName.toLowerCase().contains(roomLower);
 
-    if (room != null && room.isNotEmpty) {
-      if (!baseName.toLowerCase().contains(room.toLowerCase())) {
-        candidates.add('$baseName $room');
-      }
+    // Avoid broad base-name matches (e.g. "Badminton Court") when a separate
+    // room identifier exists (e.g. room "1"), because that would incorrectly
+    // match sibling rooms.
+    if (!hasRoom || roomAlreadyInBase) {
+      candidates.add(baseName);
+    }
+
+    String? baseWithRoom;
+    if (hasRoom && !roomAlreadyInBase) {
+      baseWithRoom = '$baseName $room';
+      candidates.add(baseWithRoom);
     }
 
     if (building != null && building.isNotEmpty) {
-      candidates.add('$baseName, $building');
-      candidates.add('$baseName $building');
+      final bases = <String>{
+        if (!hasRoom || roomAlreadyInBase) baseName,
+        if (baseWithRoom != null) baseWithRoom,
+      };
+      for (final b in bases) {
+        candidates.add('$b · $building');
+        candidates.add('$b, $building');
+        candidates.add('$b $building');
+      }
     }
 
     return candidates;
@@ -914,6 +932,33 @@ class EventRepository {
       if (left.isNotEmpty) candidates.add(left);
     }
     return candidates;
+  }
+
+  String? _resolveDelayConflictFallbackVenueName({
+    required String? originalVenueName,
+    required String? newVenueId,
+  }) {
+    final hasVenueOverride = newVenueId?.trim().isNotEmpty ?? false;
+    if (hasVenueOverride) return null;
+    final normalized = originalVenueName?.trim();
+    if (normalized == null || normalized.isEmpty) return null;
+    return normalized;
+  }
+
+  /// Test hook for fallback venue-name resolution during delay conflict checks.
+  String? resolveDelayConflictFallbackVenueNameForTest({
+    String? originalVenueName,
+    String? newVenueId,
+  }) {
+    return _resolveDelayConflictFallbackVenueName(
+      originalVenueName: originalVenueName,
+      newVenueId: newVenueId,
+    );
+  }
+
+  /// Test hook for candidate generation from canonical venue rows.
+  Set<String> buildVenueNameCandidatesForTest(Map<String, dynamic>? venueRow) {
+    return _buildVenueNameCandidates(venueRow);
   }
 
   /// Enforces physical room booking rules:
@@ -1175,6 +1220,8 @@ class EventRepository {
     required bool isOnline,
     required String? venueId,
     String? venueName,
+    DateTime? proposedStart,
+    DateTime? proposedEnd,
     required List<String> conflictTitles,
   }) {
     final hasPhysicalVenue =
@@ -1190,10 +1237,15 @@ class EventRepository {
     final remainingSuffix = remainingCount > 0
         ? '\n• +$remainingCount more event${remainingCount == 1 ? '' : 's'}'
         : '';
+    final proposedWindow = (proposedStart != null && proposedEnd != null)
+        ? '\nProposed booking window: '
+              '${proposedStart.toLocal().toString().substring(0, 16)} → '
+              '${proposedEnd.toLocal().toString().substring(0, 16)}.'
+        : '';
 
     throw ValidationException(
       'Delay not saved. This venue is already booked at the delayed time:\n'
-      '$shownTitles$remainingSuffix\n'
+      '$shownTitles$remainingSuffix$proposedWindow\n'
       'Try a different delay duration, or change the event venue.',
     );
   }
@@ -1203,12 +1255,16 @@ class EventRepository {
     required bool isOnline,
     String? venueId,
     String? venueName,
+    DateTime? proposedStart,
+    DateTime? proposedEnd,
     required List<String> conflictTitles,
   }) {
     _validateDelayedVenueConflict(
       isOnline: isOnline,
       venueId: venueId,
       venueName: venueName,
+      proposedStart: proposedStart,
+      proposedEnd: proposedEnd,
       conflictTitles: conflictTitles,
     );
   }
@@ -1254,19 +1310,24 @@ class EventRepository {
 
       // Use the override venue for conflict checking when provided.
       final checkVenueId = newVenueId ?? originalVenueId;
+      final fallbackVenueNameForCheck = _resolveDelayConflictFallbackVenueName(
+        originalVenueName: originalVenueName,
+        newVenueId: newVenueId,
+      );
       final hasVenueIdForCheck = checkVenueId?.trim().isNotEmpty ?? false;
-      final hasVenueNameForCheck = originalVenueName?.trim().isNotEmpty ?? false;
+      final hasVenueNameForCheck =
+          fallbackVenueNameForCheck?.trim().isNotEmpty ?? false;
       final conflictTitles = hasVenueIdForCheck
           ? await getVenueConflictTitles(
               venueId: checkVenueId!,
               startTime: newStart,
               endTime: newEnd,
               excludeEventId: eventId,
-              fallbackVenueName: originalVenueName,
+              fallbackVenueName: fallbackVenueNameForCheck,
             )
           : hasVenueNameForCheck
           ? await _getVenueConflictTitlesByVenueName(
-              venueName: originalVenueName!,
+              venueName: fallbackVenueNameForCheck!,
               startTime: newStart,
               endTime: newEnd,
               excludeEventId: eventId,
@@ -1275,7 +1336,9 @@ class EventRepository {
       _validateDelayedVenueConflict(
         isOnline: isOnline,
         venueId: checkVenueId,
-        venueName: originalVenueName,
+        venueName: fallbackVenueNameForCheck,
+        proposedStart: newStart,
+        proposedEnd: newEnd,
         conflictTitles: conflictTitles,
       );
 

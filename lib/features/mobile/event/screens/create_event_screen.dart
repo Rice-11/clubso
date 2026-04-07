@@ -95,6 +95,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   bool _checkingConflicts = false;
   List<String> _conflictTitles = [];
   String? _conflictErrorMessage;
+  bool _didAttemptTemplateVenueResolution = false;
 
   @override
   void initState() {
@@ -110,7 +111,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       _selectedCategory = t.categoryName;
       _startTime = t.startTime;
       _endTime = t.endTime;
-      if (!t.isOnline && t.venueName != null && t.venueId == null) {
+      if (!t.isOnline &&
+          t.venueName != null &&
+          t.venueName!.trim().isNotEmpty) {
         _useCustomVenue = true;
         _customVenueController.text = t.venueName!;
       }
@@ -239,6 +242,123 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
 
   String? get _effectiveVenueId =>
       (!_isOnline && !_useCustomVenue) ? _selectedVenue?.id : null;
+
+  Future<void> _resolveTemplateVenueSelection(String universityId) async {
+    final template = widget.templateEvent;
+    if (template == null || template.isOnline) return;
+
+    final templateVenueId = template.venueId?.trim();
+    final templateVenueName = template.venueName?.trim();
+    final hasTemplateVenueId =
+        templateVenueId != null && templateVenueId.isNotEmpty;
+    final hasTemplateVenueName =
+        templateVenueName != null && templateVenueName.isNotEmpty;
+    if (!hasTemplateVenueId && !hasTemplateVenueName) return;
+
+    try {
+      final venues = await EventRepository.instance.getVenues(universityId);
+
+      VenueModel? matchedVenue;
+      if (hasTemplateVenueId) {
+        for (final venue in venues) {
+          if (venue.id == templateVenueId) {
+            matchedVenue = venue;
+            break;
+          }
+        }
+      }
+
+      if (matchedVenue == null && hasTemplateVenueName) {
+        matchedVenue = _matchTemplateVenueByName(venues, templateVenueName);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (matchedVenue != null) {
+          _isOnline = false;
+          _useCustomVenue = false;
+          _selectedVenue = matchedVenue;
+          _customVenueController.clear();
+          return;
+        }
+
+        _isOnline = false;
+        _useCustomVenue = true;
+        _selectedVenue = null;
+        _customVenueController.text = templateVenueName ?? '';
+      });
+
+      if (matchedVenue != null &&
+          _startTime != null &&
+          _endTime != null &&
+          _effectiveVenueId != null) {
+        await _checkConflicts();
+      }
+    } catch (_) {
+      // Keep existing template values if lookup fails.
+    }
+  }
+
+  VenueModel? _matchTemplateVenueByName(
+    List<VenueModel> venues,
+    String templateVenueName,
+  ) {
+    final target = _normalizeVenueText(templateVenueName);
+    if (target.isEmpty) return null;
+
+    for (final venue in venues) {
+      final keys = _buildVenueSearchKeys(venue);
+      if (keys.contains(target)) return venue;
+    }
+
+    for (final venue in venues) {
+      final keys = _buildVenueSearchKeys(venue);
+      for (final key in keys) {
+        if (key.contains(target) || target.contains(key)) {
+          return venue;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  Set<String> _buildVenueSearchKeys(VenueModel venue) {
+    final keys = <String>{
+      _normalizeVenueText(venue.name),
+      _normalizeVenueText(venue.displayName),
+      _normalizeVenueText(venue.locationInfo),
+      _normalizeVenueText('${venue.name} ${venue.locationInfo}'),
+    };
+
+    final building = venue.building?.trim();
+    final room = venue.room?.trim();
+    if (building != null && building.isNotEmpty) {
+      keys.add(_normalizeVenueText('${venue.name} $building'));
+      keys.add(_normalizeVenueText(building));
+    }
+    if (room != null && room.isNotEmpty) {
+      keys.add(_normalizeVenueText('${venue.name} $room'));
+      keys.add(_normalizeVenueText(room));
+    }
+    if (building != null &&
+        building.isNotEmpty &&
+        room != null &&
+        room.isNotEmpty) {
+      keys.add(_normalizeVenueText('$building $room'));
+    }
+
+    keys.removeWhere((k) => k.isEmpty);
+    return keys;
+  }
+
+  String _normalizeVenueText(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
 
   String? _buildAgendaString() {
     final lines = _agendaItems
@@ -551,6 +671,15 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     final busy = state.isLoading || _isSubmitting;
 
     final profile = ref.watch(profileProvider).profile;
+    if (!_didAttemptTemplateVenueResolution &&
+        widget.templateEvent != null &&
+        profile != null &&
+        profile.universityId.isNotEmpty) {
+      _didAttemptTemplateVenueResolution = true;
+      Future.microtask(() {
+        _resolveTemplateVenueSelection(profile.universityId);
+      });
+    }
     final membershipAsync = profile != null
         ? ref.watch(
             clubMembershipProvider((
@@ -630,7 +759,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
             // ── Banner image ───────────────────────────────────────────
             _ImagePickerTile(
               pickedFile: _pickedImage,
@@ -715,12 +843,11 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                       Switch(
                         value: _type == EventType.volunteer,
                         onChanged: (v) => setState(
-                          () => _type =
-                              v ? EventType.volunteer : EventType.event,
+                          () =>
+                              _type = v ? EventType.volunteer : EventType.event,
                         ),
                         activeColor: AppColors.brand,
-                        materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                     ],
                   ),
@@ -736,9 +863,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               children: _kEventCategories.map((cat) {
                 final selected = _selectedCategory == cat;
                 return GestureDetector(
-                  onTap: () => setState(
-                    () => _selectedCategory = selected ? null : cat,
-                  ),
+                  onTap: () =>
+                      setState(() => _selectedCategory = selected ? null : cat),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     padding: const EdgeInsets.symmetric(
@@ -756,8 +882,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                       cat,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                         color: selected ? Colors.white : AppColors.greyDark,
                       ),
                     ),
@@ -810,7 +937,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                                 const SizedBox(height: 6),
                                 if (_startTime != null) ...[
                                   Text(
-                                    DateFormat('d MMM yyyy').format(_startTime!),
+                                    DateFormat(
+                                      'd MMM yyyy',
+                                    ).format(_startTime!),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,

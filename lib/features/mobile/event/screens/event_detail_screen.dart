@@ -121,29 +121,14 @@ class EventDetailScreen extends ConsumerWidget {
           child: CustomScrollView(
           slivers: [
             SliverAppBar(
-              expandedHeight: 260,
               pinned: true,
-              flexibleSpace: FlexibleSpaceBar(
-                background: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    event.imageUrl != null
-                        ? CachedNetworkImage(
-                            imageUrl: event.imageUrl!,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(color: AppColors.brandDark),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0xB8000000)],
-                          stops: [0.35, 1.0],
-                        ),
-                      ),
-                    ),
-                  ],
+              centerTitle: true,
+              title: Text(
+                event.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               actions: [
@@ -183,9 +168,36 @@ class EventDetailScreen extends ConsumerWidget {
               ],
             ),
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Hero image — contained card with mixed corner radius
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(26),
+                        topRight: Radius.circular(26),
+                        bottomLeft: Radius.circular(12),
+                        bottomRight: Radius.circular(12),
+                      ),
+                      child: SizedBox(
+                        height: 215,
+                        width: double.infinity,
+                        child: event.imageUrl != null
+                            ? CachedNetworkImage(
+                                imageUrl: event.imageUrl!,
+                                fit: BoxFit.cover,
+                              )
+                            : Container(
+                                color: AppColors.grey,
+                              ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Title
@@ -213,12 +225,18 @@ class EventDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    // Time & venue
+                    // Time row
                     _InfoRow(
-                      icon: Icons.access_time,
+                      icon: Icons.access_time_outlined,
                       text:
-                          '${DateFormat('E, d MMM yyyy · HH:mm').format(event.startTime.toLocal())} '
+                          '${DateFormat('HH:mm').format(event.startTime.toLocal())} '
                           '– ${DateFormat('HH:mm').format(event.endTime.toLocal())}',
+                    ),
+                    const SizedBox(height: 6),
+                    // Date row — shows range if multi-day
+                    _InfoRow(
+                      icon: Icons.calendar_today_outlined,
+                      text: _formatDateRange(event),
                     ),
                     if (event.isOnline) ...[
                       const SizedBox(height: 6),
@@ -232,12 +250,6 @@ class EventDetailScreen extends ConsumerWidget {
                         icon: Icons.location_on_outlined,
                         text: event.venueName!,
                       ),
-                    ],
-                    // Registration deadline row (only for published events
-                    // where the deadline is meaningfully displayed).
-                    if (event.status == EventStatus.published) ...[
-                      const SizedBox(height: 6),
-                      _RegistrationDeadlineRow(event: event),
                     ],
                     // Status banner — green / yellow / red depending on state.
                     if (event.status == EventStatus.published ||
@@ -257,6 +269,26 @@ class EventDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     _SeatsCard(event: event),
+                    if (event.status == EventStatus.published &&
+                        event.isRegistrationOpen) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.lock_clock_outlined,
+                            size: 13,
+                            color: AppColors.greyDark,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Registration closes ${DateFormat('E, d MMM · HH:mm').format(event.effectiveDeadline.toLocal())}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.greyDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (event.hasWaitlist) ...[
                       const SizedBox(height: 8),
                       _WaitlistTile(
@@ -268,14 +300,30 @@ class EventDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 16),
 
                     // Description
-                    Text(
-                      'About',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.grey),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'About',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            event.description,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(event.description, style: theme.textTheme.bodyMedium),
 
                     // Agenda
                     if (event.agenda != null && event.agenda!.isNotEmpty) ...[
@@ -327,22 +375,42 @@ class EventDetailScreen extends ConsumerWidget {
                       _MissedEventBanner(event: event),
                     ],
 
-                    // Organiser
-                    if (event.clubName != null) ...[
-                      const SizedBox(height: 8),
-                      const Divider(height: 24),
-                      _OrganizerRow(event: event),
-                    ],
-
-                    // Moments entry
-                    if (profile != null) ...[
-                      const Divider(height: 1),
-                      _MomentsRow(
-                        event: event,
-                        profileId: profile.profileId,
-                        isLeader: isLeader,
-                        isAttended:
-                            myReg?.status == RegistrationStatus.attended,
+                    // Organiser + Moments — combined card
+                    if (event.clubName != null || profile != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.grey),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (event.clubName != null)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                child: _OrganizerRow(event: event),
+                              ),
+                            if (event.clubName != null &&
+                                profile != null &&
+                                (isLeader ||
+                                    myReg?.status ==
+                                        RegistrationStatus.attended))
+                              const Divider(height: 1, indent: 0, endIndent: 0),
+                            if (profile != null)
+                              _MomentsRow(
+                                event: event,
+                                profileId: profile.profileId,
+                                isLeader: isLeader,
+                                isAttended:
+                                    myReg?.status ==
+                                    RegistrationStatus.attended,
+                              ),
+                          ],
+                        ),
                       ),
                     ],
 
@@ -362,7 +430,9 @@ class EventDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
+            ],
+          ),
+        ),
           ],
         ),
         ),
@@ -541,38 +611,42 @@ class EventDetailScreen extends ConsumerWidget {
       return Row(
         children: [
           Expanded(
-            child: OutlinedButton.icon(
+            child: AppFilledButton(
+              backgroundColor: const Color(0xFF2D3436),
               onPressed: () => EventDelaySheet.show(
                 context,
                 eventId: eventId,
                 clubId: event.clubId ?? '',
                 universityId: event.universityId,
               ),
-              icon: const Icon(Icons.schedule),
-              label: const Text('Delay'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.brand,
-                side: const BorderSide(color: AppColors.brand),
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(52),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.schedule),
+                  SizedBox(width: 8),
+                  Text('Delay'),
+                ],
               ),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton.icon(
+            child: AppFilledButton(
+              backgroundColor: AppColors.danger,
               onPressed: () => EventCancelSheet.show(
                 context,
                 eventId: eventId,
                 clubId: event.clubId ?? '',
               ),
-              icon: const Icon(Icons.cancel_outlined),
-              label: const Text('Cancel'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.danger),
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(52),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.cancel_outlined),
+                  SizedBox(width: 8),
+                  Text('Cancel'),
+                ],
               ),
             ),
           ),
@@ -1046,43 +1120,10 @@ class _MomentsRow extends ConsumerWidget {
     final bucketAsync = ref.watch(momentBucketProvider(event.id));
     final photoCount = bucketAsync.asData?.value?.photos.length ?? 0;
 
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: AppColors.brandLight,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: const Icon(
-          Icons.photo_library_outlined,
-          color: AppColors.brand,
-          size: 20,
-        ),
-      ),
-      title: const Text('Moments'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (photoCount > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.brand.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '$photoCount',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, color: AppColors.greyDark),
-        ],
+    return InkWell(
+      borderRadius: const BorderRadius.only(
+        bottomLeft: Radius.circular(12),
+        bottomRight: Radius.circular(12),
       ),
       onTap: () => context.pushNamed(
         RouteNames.momentBucket,
@@ -1094,6 +1135,51 @@ class _MomentsRow extends ConsumerWidget {
           'eventStartTime': event.effectiveStartTime.toIso8601String(),
           'eventEndTime': event.effectiveEndTime.toIso8601String(),
         },
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.brandLight,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.brand,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Event Moments',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+            ),
+            if (photoCount > 0)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.brand.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$photoCount',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, color: AppColors.greyDark),
+          ],
+        ),
       ),
     );
   }
@@ -1354,6 +1440,16 @@ class _WaitlistSheet extends ConsumerWidget {
 /// Shows a bottom sheet informing the student of a schedule conflict.
 /// Returns true if they want to cancel the conflicting registration and
 /// register for the new event, false if they want to keep the existing one.
+String _formatDateRange(EventModel event) {
+  final start = event.startTime.toLocal();
+  final end = event.endTime.toLocal();
+  final sameDay = start.year == end.year &&
+      start.month == end.month &&
+      start.day == end.day;
+  if (sameDay) return DateFormat('E, d MMM yyyy').format(start);
+  return '${DateFormat('E, d MMM').format(start)} – ${DateFormat('E, d MMM yyyy').format(end)}';
+}
+
 Future<bool> _showScheduleConflictSheet(
   BuildContext context, {
   required EventRegistrationModel conflictingReg,
@@ -1582,9 +1678,16 @@ class _EventStatusBanner extends StatelessWidget {
         color = AppColors.warning;
         label = 'Delayed';
         final mins = event.delayMinutes ?? 0;
-        final durationText = mins >= 60
-            ? '${(mins / 60).floor()} ${(mins / 60).floor() == 1 ? 'Hour' : 'Hours'}'
-            : '$mins Min';
+        final String durationText;
+        if (mins >= 1440) {
+          final days = (mins / 1440).floor();
+          durationText = '$days ${days == 1 ? 'Day' : 'Days'}';
+        } else if (mins >= 60) {
+          final hours = (mins / 60).floor();
+          durationText = '$hours ${hours == 1 ? 'Hour' : 'Hours'}';
+        } else {
+          durationText = '$mins Min';
+        }
         trailing = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1613,24 +1716,18 @@ class _EventStatusBanner extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: color.withValues(alpha: 0.45), width: 1.2),
       ),
       child: Row(
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 10),
           Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: color,
             ),
@@ -1675,7 +1772,7 @@ class _SeatsCard extends StatelessWidget {
                   vertical: 14,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
                       'Seats Left',
@@ -1710,7 +1807,7 @@ class _SeatsCard extends StatelessWidget {
                   vertical: 14,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     const Text(
                       'Waitlisted',

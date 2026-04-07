@@ -138,5 +138,26 @@ void main() {
         ),
       );
     });
+
+    test('delay conflict fallback name is cleared when venue is changed', () {
+      final fallback = repository.resolveDelayConflictFallbackVenueNameForTest(
+        originalVenueName: 'Badminton Court 1',
+        newVenueId: 'venue-court-2',
+      );
+      expect(fallback, isNull);
+    });
+
+    test(
+      'venue candidate generation avoids broad base name when room is separate',
+      () {
+        final candidates = repository.buildVenueNameCandidatesForTest({
+          'name': 'Badminton Court',
+          'room': '1',
+          'building': 'Sports Complex',
+        });
+        expect(candidates, contains('Badminton Court 1'));
+        expect(candidates, isNot(contains('Badminton Court')));
+      },
+    );
   });
 }

@@ -6,26 +6,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/chat_models.dart';
 
-/// Local-only repository for Leader Event Planning AI chat sessions.
+/// Local-only repository for leader event-planning chat sessions.
 ///
 /// Stores chat history in [SharedPreferences] per club.
 class LeaderChatRepository {
   LeaderChatRepository._();
   static final LeaderChatRepository instance = LeaderChatRepository._();
 
-  String _getStorageKey(String clubId) => 'leader_chat_session_v1_$clubId';
-
-  // ─────────────────────────────────────────
-  // Load / Save
-  // ─────────────────────────────────────────
+  String _storageKey(String clubId) => 'leader_chat_session_v1_$clubId';
 
   Future<ChatSession?> loadSession(String clubId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final json = prefs.getString(_getStorageKey(clubId));
-      if (json == null) return null;
+      final encoded = prefs.getString(_storageKey(clubId));
+      if (encoded == null) return null;
 
-      final map = jsonDecode(json) as Map<String, dynamic>;
+      final map = jsonDecode(encoded) as Map<String, dynamic>;
       return ChatSession.fromJson(map);
     } catch (_) {
       return null;
@@ -34,17 +30,13 @@ class LeaderChatRepository {
 
   Future<void> saveSession(String clubId, ChatSession session) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_getStorageKey(clubId), jsonEncode(session.toJson()));
+    await prefs.setString(_storageKey(clubId), jsonEncode(session.toJson()));
   }
 
   Future<void> clearSession(String clubId) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_getStorageKey(clubId));
+    await prefs.remove(_storageKey(clubId));
   }
-
-  // ─────────────────────────────────────────
-  // Helpers
-  // ─────────────────────────────────────────
 
   Future<ChatSession> appendMessage(String clubId, ChatMessage message) async {
     final existing = await loadSession(clubId);

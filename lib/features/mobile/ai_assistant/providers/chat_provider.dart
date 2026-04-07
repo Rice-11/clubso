@@ -16,7 +16,6 @@ import '../../badges/models/badge_model.dart';
 import '../../badges/repositories/badge_repository.dart';
 import '../../club/models/club_membership_model.dart';
 import '../../club/models/club_model.dart';
-import '../../club/providers/club_providers.dart';
 import '../../club/repositories/club_repository.dart';
 import '../../event/models/event_model.dart';
 import '../../event/models/event_registration_model.dart';
@@ -78,8 +77,9 @@ class ChatState {
       session: session ?? this.session,
       isLoading: isLoading ?? this.isLoading,
       isStreaming: isStreaming ?? this.isStreaming,
-      streamingContent:
-          clearStreaming ? null : (streamingContent ?? this.streamingContent),
+      streamingContent: clearStreaming
+          ? null
+          : (streamingContent ?? this.streamingContent),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       isInitialized: isInitialized ?? this.isInitialized,
       upcomingEvents: upcomingEvents ?? this.upcomingEvents,
@@ -107,6 +107,11 @@ class ChatNotifier extends Notifier<ChatState> {
   /// Events the student has registered for or already attended.
   List<EventRegistrationModel> _cachedMyRegistrations = [];
 
+  /// Active clubs and roles for the current student.
+  List<ClubMembershipModel> _cachedMyMemberships = [];
+
+  bool _didLoadMyMemberships = false;
+
   /// Badges the student has earned — used for activity pattern context.
   List<EarnedBadgeModel> _cachedEarnedBadges = [];
 
@@ -119,6 +124,8 @@ class ChatNotifier extends Notifier<ChatState> {
         _loadUniversityEvents();
       }
       if (next.profile?.profileId != prev?.profile?.profileId) {
+        _didLoadMyMemberships = false;
+        _loadMyMemberships();
         _loadMyRegistrations();
         _loadEarnedBadges();
       }
@@ -134,6 +141,7 @@ class ChatNotifier extends Notifier<ChatState> {
     await Future.wait([
       _loadUniversityClubs(),
       _loadUniversityEvents(),
+      _loadMyMemberships(),
       _loadMyRegistrations(),
       _loadEarnedBadges(),
     ]);
@@ -183,9 +191,29 @@ class ChatNotifier extends Notifier<ChatState> {
     _cachedMyRegistrations = [];
 
     try {
-      _cachedMyRegistrations =
-          await EventRepository.instance.getMyRegistrations(profileId);
+      _cachedMyRegistrations = await EventRepository.instance
+          .getMyRegistrations(profileId);
     } catch (_) {}
+  }
+
+  /// Fetches active memberships for joined-club context in student replies.
+  Future<void> _loadMyMemberships() async {
+    final profileId = ref.read(profileProvider).profile?.profileId;
+    if (profileId == null || profileId.isEmpty) {
+      _cachedMyMemberships = [];
+      _didLoadMyMemberships = true;
+      return;
+    }
+
+    try {
+      _cachedMyMemberships = await ClubRepository.instance.getMyMemberships(
+        profileId,
+      );
+    } catch (_) {
+      _cachedMyMemberships = [];
+    } finally {
+      _didLoadMyMemberships = true;
+    }
   }
 
   /// Fetches the student's earned badges for activity pattern context.
@@ -194,8 +222,9 @@ class ChatNotifier extends Notifier<ChatState> {
     final profileId = ref.read(profileProvider).profile?.profileId;
     if (profileId == null || profileId.isEmpty) return;
     try {
-      _cachedEarnedBadges =
-          await BadgeRepository.instance.getEarnedBadges(profileId);
+      _cachedEarnedBadges = await BadgeRepository.instance.getEarnedBadges(
+        profileId,
+      );
     } catch (_) {}
   }
 
@@ -211,6 +240,7 @@ class ChatNotifier extends Notifier<ChatState> {
     // Edge case: user opens chat before the async init completes.
     if (_cachedUniversityClubs.isEmpty) await _loadUniversityClubs();
     if (_cachedUniversityEvents.isEmpty) await _loadUniversityEvents();
+    if (!_didLoadMyMemberships) await _loadMyMemberships();
     if (_cachedMyRegistrations.isEmpty) await _loadMyRegistrations();
     if (_cachedEarnedBadges.isEmpty) await _loadEarnedBadges();
 
@@ -364,16 +394,21 @@ class ChatNotifier extends Notifier<ChatState> {
 
     // Validate club markers.
     if (_cachedUniversityClubs.isEmpty) {
-      return result.replaceAll(RegExp(r'\[CLUB:[^\]]*\]'), '');
-    }
-
-    final validClubIds = _cachedUniversityClubs.map((c) => c.id).toSet();
-    result = result.replaceAllMapped(
-      RegExp(r'\[CLUB:([^:\]]+):([^\]]+)\]'),
-      (match) {
+      result = result.replaceAll(RegExp(r'\[CLUB:[^\]]*\]'), '');
+    } else {
+      final validClubIds = _cachedUniversityClubs.map((c) => c.id).toSet();
+      result = result.replaceAllMapped(RegExp(r'\[CLUB:([^:\]]+):([^\]]+)\]'), (
+        match,
+      ) {
         final id = match.group(1)!.trim();
         return validClubIds.contains(id) ? match.group(0)! : '';
-      },
+      });
+    }
+
+    // Student assistant never renders event-autofill markers.
+    result = result.replaceAll(
+      RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true),
+      '',
     );
 
     return result;
@@ -385,7 +420,7 @@ class ChatNotifier extends Notifier<ChatState> {
 
   String _buildSystemPrompt() {
     final profile = ref.read(profileProvider).profile;
-    final myClubs = ref.read(myClubsProvider).memberships;
+    final myClubs = _cachedMyMemberships;
 
     final name = profile?.fullName ?? 'Student';
     final university = profile?.universityName ?? 'your university';
@@ -398,8 +433,14 @@ class ChatNotifier extends Notifier<ChatState> {
         : 'not specified';
 
     final joinedClubIds = myClubs.map((m) => m.clubId).toSet();
+    final joinedClubNames = myClubs.map((m) {
+      final clubName = m.clubName?.trim();
+      return (clubName != null && clubName.isNotEmpty)
+          ? clubName
+          : 'Unknown Club';
+    }).toList();
     final joinedClubs = myClubs.isNotEmpty
-        ? myClubs.map((m) => m.clubName).join(', ')
+        ? joinedClubNames.join(', ')
         : 'none';
 
     // Club catalog — exclude clubs the student already belongs to.
@@ -409,8 +450,10 @@ class ChatNotifier extends Notifier<ChatState> {
 
     final clubCatalog = availableClubs.isNotEmpty
         ? availableClubs
-            .map((c) => '${c.name} → [CLUB:${c.id}:${c.name}] (${c.category})')
-            .join('\n')
+              .map(
+                (c) => '${c.name} → [CLUB:${c.id}:${c.name}] (${c.category})',
+              )
+              .join('\n')
         : '(no clubs currently available at $university)';
 
     // Event catalog — upcoming events in the next 14 days, max 20 entries.
@@ -438,12 +481,14 @@ class ChatNotifier extends Notifier<ChatState> {
     final dateFmt = DateFormat('EEE, MMM d');
     final timeFmt = DateFormat('h:mm a');
     final eventCatalog = nearEvents.isNotEmpty
-        ? nearEvents.map((e) {
-            final date = dateFmt.format(e.startTime);
-            final time = timeFmt.format(e.startTime);
-            final club = e.clubName ?? 'University';
-            return '${e.title} → [EVENT:${e.id}:${e.title}] — $date at $time, by $club';
-          }).join('\n')
+        ? nearEvents
+              .map((e) {
+                final date = dateFmt.format(e.startTime);
+                final time = timeFmt.format(e.startTime);
+                final club = e.clubName ?? 'University';
+                return '${e.title} → [EVENT:${e.id}:${e.title}] — $date at $time, by $club';
+              })
+              .join('\n')
         : 'NONE. Do NOT recommend any events. There are currently no upcoming events in the next 14 days at $university.';
 
     // ── Attended events context ──────────────────────────────────────────
@@ -497,7 +542,6 @@ class ChatNotifier extends Notifier<ChatState> {
     final badgeLine = badgeCategoryCounts.isNotEmpty
         ? '\nEarned badges (activity signal, never mention by name): ${badgeCategoryCounts.entries.map((e) => '${e.key} ×${e.value}').join(', ')}'
         : '';
-
 
     return '''You are a chill student at $university who knows everything about clubs and events there. Text like a real person — not a bot, not customer support, not a salesman.
 
@@ -586,7 +630,6 @@ $clubCatalog
 UPCOMING EVENTS AT $university — next 14 days (only use IDs from this list):
 $eventCatalog''';
   }
-
 
   // ─────────────────────────────────────
   // Clear session

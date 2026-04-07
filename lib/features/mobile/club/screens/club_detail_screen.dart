@@ -41,6 +41,8 @@ const _kAvatarRadius = 40.0;
 const _kDesignHeight = 386.0;
 const _kPageBg = Color(0xFFF5F5F7);
 const _kCardBg = Color(0xFFE8EAED);
+const _kSegmentHeight = 62.0;
+const _kPostsSegmentEaseDistance = 72.0;
 
 class ClubDetailScreen extends ConsumerWidget {
   const ClubDetailScreen({super.key, required this.clubId});
@@ -168,6 +170,31 @@ class _ClubDetailBody extends ConsumerStatefulWidget {
 class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
   bool _uploadingBanner = false;
   bool _uploadingLogo = false;
+  TabController? _tabController;
+  int _activeTabIndex = 0;
+  double _postsScrollOffset = 0;
+
+  void _bindTabController(TabController controller) {
+    if (identical(_tabController, controller)) return;
+    _tabController?.removeListener(_handleTabChanged);
+    _tabController = controller;
+    _activeTabIndex = controller.index;
+    controller.addListener(_handleTabChanged);
+  }
+
+  void _handleTabChanged() {
+    final controller = _tabController;
+    if (controller == null || !mounted) return;
+    final nextIndex = controller.index;
+    if (nextIndex == _activeTabIndex) return;
+    setState(() => _activeTabIndex = nextIndex);
+  }
+
+  void _handlePostsScrollOffset(double offset) {
+    final safeOffset = offset < 0 ? 0.0 : offset;
+    if ((_postsScrollOffset - safeOffset).abs() < 0.5 || !mounted) return;
+    setState(() => _postsScrollOffset = safeOffset);
+  }
 
   // ── Image upload ────────────────────────────────────────────────────────────
 
@@ -255,11 +282,22 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
   // ── Build ───────────────────────────────────────────────────────────────────
 
   @override
+  void dispose() {
+    _tabController?.removeListener(_handleTabChanged);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final club = widget.club;
     final isMember = widget.isMember;
     final isManager = widget.isManager;
+    final postsScrollT =
+        (_postsScrollOffset / _kPostsSegmentEaseDistance).clamp(0.0, 1.0);
+    final postsSegmentVisibility = 1 - Curves.easeOutCubic.transform(postsScrollT);
+    final segmentVisibility = _activeTabIndex == 1 ? postsSegmentVisibility : 1.0;
+    final segmentHeight = _kSegmentHeight * segmentVisibility;
 
     // expandedHeight must subtract the status bar height so that the
     // FlexibleSpaceBar background always fills exactly _kDesignHeight total.
@@ -417,22 +455,35 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                 ),
               ),
               bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(62),
-                child: Container(
-                  color: _kPageBg,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                  child: Builder(
-                    builder: (context) {
-                      final tabCtrl = DefaultTabController.of(context);
-                      return AnimatedBuilder(
-                        animation: tabCtrl,
-                        builder: (_, _) => AppSegmentedControl<int>(
-                          segments: const {0: 'Details', 1: 'Posts'},
-                          selectedValue: (tabCtrl.animation?.value ?? tabCtrl.index.toDouble()).round(),
-                          onChanged: (i) => tabCtrl.animateTo(i),
+                preferredSize: Size.fromHeight(segmentHeight),
+                child: SizedBox(
+                  height: segmentHeight,
+                  child: IgnorePointer(
+                    ignoring: segmentVisibility <= 0.01,
+                    child: Opacity(
+                      opacity: segmentVisibility,
+                      child: Transform.translate(
+                        offset: Offset(0, -10 * (1 - segmentVisibility)),
+                        child: Container(
+                          color: _kPageBg,
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                          child: Builder(
+                            builder: (context) {
+                              final tabCtrl = DefaultTabController.of(context);
+                              _bindTabController(tabCtrl);
+                              return AnimatedBuilder(
+                                animation: tabCtrl,
+                                builder: (_, _) => AppSegmentedControl<int>(
+                                  segments: const {0: 'Details', 1: 'Posts'},
+                                  selectedValue: (tabCtrl.animation?.value ?? tabCtrl.index.toDouble()).round(),
+                                  onChanged: (i) => tabCtrl.animateTo(i),
+                                ),
+                              );
+                            },
+                          ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -673,6 +724,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   isMember: isMember,
                   isManager: isManager,
                   profileId: widget.profileId,
+                  onScrollOffsetChanged: _handlePostsScrollOffset,
                 ),
               ),
             ],
@@ -1520,6 +1572,7 @@ class _ClubPostsTab extends ConsumerWidget {
     required this.clubId,
     required this.isMember,
     required this.isManager,
+    required this.onScrollOffsetChanged,
     this.profileId,
   });
 
@@ -1527,6 +1580,7 @@ class _ClubPostsTab extends ConsumerWidget {
   final String clubId;
   final bool isMember;
   final bool isManager;
+  final ValueChanged<double> onScrollOffsetChanged;
   final String? profileId;
 
   @override
@@ -1535,9 +1589,21 @@ class _ClubPostsTab extends ConsumerWidget {
     final theme = Theme.of(context);
 
     final handle = NestedScrollView.sliverOverlapAbsorberHandleFor(outerContext);
+    Widget withScrollListener(Widget child) {
+      return NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.metrics.axis != Axis.vertical) {
+            return false;
+          }
+          onScrollOffsetChanged(notification.metrics.pixels);
+          return false;
+        },
+        child: child,
+      );
+    }
 
     return postsAsync.when(
-      loading: () => CustomScrollView(
+      loading: () => withScrollListener(CustomScrollView(
         slivers: [
           SliverOverlapInjector(handle: handle),
           const SliverFillRemaining(
@@ -1546,8 +1612,8 @@ class _ClubPostsTab extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-      error: (e, _) => CustomScrollView(
+      )),
+      error: (e, _) => withScrollListener(CustomScrollView(
         slivers: [
           SliverOverlapInjector(handle: handle),
           SliverFillRemaining(
@@ -1561,8 +1627,8 @@ class _ClubPostsTab extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-      data: (posts) => RefreshIndicator(
+      )),
+      data: (posts) => withScrollListener(RefreshIndicator(
         color: AppColors.brand,
         onRefresh: () =>
             ref.refresh(clubFeedProvider((clubId, isMember)).future),
@@ -1637,9 +1703,9 @@ class _ClubPostsTab extends ConsumerWidget {
                   childCount: posts.length,
                 ),
               ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        )),
     );
   }
 }

@@ -38,17 +38,29 @@ class DiscoverScreen extends ConsumerStatefulWidget {
 class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   _DiscoverEventFilter _selectedFilter = _DiscoverEventFilter.all;
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
   String _searchQuery = '';
+  double _gradientOpacity = 0.0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final offset = _scrollController.offset;
+    final opacity = (offset / 40.0).clamp(0.0, 1.0);
+    if (opacity != _gradientOpacity) {
+      setState(() => _gradientOpacity = opacity);
+    }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -155,16 +167,18 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         .toList();
 
     return Scaffold(
-      body: RefreshIndicator(
+      body: Stack(
+        children: [
+          RefreshIndicator(
         onRefresh: () async => _load(),
         color: AppColors.brand,
         child: CustomScrollView(
+          controller: _scrollController,
           cacheExtent: 3000.0,
           slivers: [
             SliverAppBar(
               title: const Text('Discover'),
-              floating: true,
-              snap: true,
+              pinned: true,
               actions: [
                 IconButton(
                   icon: const Icon(Icons.smart_toy_outlined, size: 20),
@@ -386,9 +400,37 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 ),
               ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            const SliverToBoxAdapter(child: SizedBox(height: 96)),
           ],
         ),
+      ),
+          Positioned(
+            top: kToolbarHeight + MediaQuery.of(context).padding.top,
+            left: 0,
+            right: 0,
+            height: 56,
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.2, 0.4, 0.6, 0.75, 0.875, 1.0],
+                    colors: [
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: _gradientOpacity * 1.0),
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: _gradientOpacity * 0.72),
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: _gradientOpacity * 0.47),
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: _gradientOpacity * 0.25),
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: _gradientOpacity * 0.11),
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: _gradientOpacity * 0.03),
+                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

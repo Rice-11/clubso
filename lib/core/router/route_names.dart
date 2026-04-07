@@ -96,6 +96,9 @@ abstract final class RouteNames {
   /// Leader view of pending applications.
   static const String leaderApplications = 'leader-applications';
 
+  /// Leader event-planning assistant (President/VP).
+  static const String leaderAssistant = 'leader-assistant';
+
   /// Leadership transfer screen.
   static const String leadershipTransfer = 'leadership-transfer';
 
@@ -311,6 +314,4 @@ abstract final class RoutePaths {
 
   /// Admin OTP verification (2FA after password auth).
   static const String adminVerifyOtp = '/admin/verify-otp';
-}
-adminVerifyOtp = '/admin/verify-otp';
 }
