@@ -127,6 +127,19 @@ class _AuthRefreshNotifier extends ChangeNotifier {
   }
 }
 
+/// Returns whether a logged-out mobile user may remain on [path].
+///
+/// Any other path is redirected to `/login`.
+bool canStayLoggedOutOnMobilePath({
+  required String path,
+  required bool isMaintenancePath,
+}) {
+  return path == RoutePaths.login ||
+      path == RoutePaths.forgotPassword ||
+      path == RoutePaths.uiCatalog ||
+      isMaintenancePath;
+}
+
 // ============================================================
 // Router provider
 // ============================================================
@@ -171,7 +184,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   // finished its async load, which causes registered users to be redirected
   // to /register because profileComplete reads as false (profile still null).
   ref.listen<ProfileState>(profileProvider, (prev, next) {
-    if (prev?.profile != next.profile) notifier.notify();
+    // Only notify the router when profile availability changes (null ↔ loaded).
+    // Profile *updates* (non-null → non-null) don't affect routing decisions
+    // and must not trigger a refresh — GoRouter would re-confirm the current
+    // route (e.g. /profile/edit) and re-push it on top of an ongoing pop.
+    final wasLoaded = prev?.profile != null;
+    final isLoaded = next.profile != null;
+    if (wasLoaded != isLoaded) notifier.notify();
   });
 
   return GoRouter(
@@ -271,8 +290,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         // Normal auth gate — read live from Supabase (not the cached provider)
         // so that signOut() is reflected immediately without a stale cache hit.
         final isLoggedIn = SupabaseService.isAuthenticated;
-        if (!isLoggedIn && !isAuthPath && !isMaintenancePath) {
-          return RoutePaths.login;
+        if (!isLoggedIn) {
+          final canStayLoggedOut = canStayLoggedOutOnMobilePath(
+            path: path,
+            isMaintenancePath: isMaintenancePath,
+          );
+          if (!canStayLoggedOut) return RoutePaths.login;
         }
 
         if (isLoggedIn) {
@@ -695,14 +718,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 return _slideFromLeftPage(key: state.pageKey, child: child);
               }
               return MaterialPage(key: state.pageKey, child: child);
-            },
-          ),
-          GoRoute(
-            path: 'assistant',
-            name: RouteNames.leaderAssistant,
-            builder: (context, state) {
-              final clubId = state.pathParameters['id']!;
-              return LeaderAssistantScreen(clubId: clubId);
             },
           ),
         ],

@@ -1,6 +1,8 @@
 /// Event state management for CLUBSO mobile app.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/errors.dart';
@@ -10,6 +12,28 @@ import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../models/venue_model.dart';
 import '../repositories/event_repository.dart';
+
+// ─────────────────────────────────────────
+// Shared clock (for time-reactive event UI)
+// ─────────────────────────────────────────
+
+final eventNowProvider =
+    NotifierProvider.autoDispose<EventNowNotifier, DateTime>(
+      EventNowNotifier.new,
+    );
+
+class EventNowNotifier extends Notifier<DateTime> {
+  Timer? _timer;
+
+  @override
+  DateTime build() {
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      state = DateTime.now();
+    });
+    ref.onDispose(() => _timer?.cancel());
+    return DateTime.now();
+  }
+}
 
 // ─────────────────────────────────────────
 // Discover events
@@ -92,8 +116,15 @@ class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
 final eventDetailProvider = FutureProvider.family<EventModel, String>((
   ref,
   eventId,
-) {
-  return EventRepository.instance.getEvent(eventId);
+) async {
+  final repo = EventRepository.instance;
+  final event = await repo.getEvent(eventId);
+  if (event.status == EventStatus.published ||
+      event.status == EventStatus.delayed) {
+    // Fire-and-forget lifecycle sync for direct deep links into event details.
+    repo.autoCompleteExpiredEvents(event.universityId).ignore();
+  }
+  return event;
 });
 
 // ─────────────────────────────────────────
@@ -113,8 +144,12 @@ final myEventsProvider =
 final clubEventsProvider = FutureProvider.family<List<EventModel>, String>((
   ref,
   clubId,
-) {
-  return EventRepository.instance.getClubEvents(clubId);
+) async {
+  final repo = EventRepository.instance;
+  final events = await repo.getClubEvents(clubId);
+  // Fire-and-forget lifecycle sync so leader lists self-heal stale statuses.
+  repo.autoCompleteExpiredClubEvents(clubId).ignore();
+  return events;
 });
 
 // ─────────────────────────────────────────
@@ -309,7 +344,8 @@ class CreateEventState {
   final bool isLoading;
   final String? errorMessage;
   final EventModel? createdEvent;
-  final ({bool shouldWarn, bool shouldBlock, int daysUntilStart})? publishTiming;
+  final ({bool shouldWarn, bool shouldBlock, int daysUntilStart})?
+  publishTiming;
 
   CreateEventState copyWith({
     bool? isLoading,
@@ -555,10 +591,8 @@ class EventActionNotifier extends Notifier<EventActionState> {
   @override
   EventActionState build() => const EventActionState();
 
-  void clearConflict() => state = state.copyWith(
-        hasVenueConflict: false,
-        venueConflictTitles: [],
-      );
+  void clearConflict() =>
+      state = state.copyWith(hasVenueConflict: false, venueConflictTitles: []);
 
   Future<bool> delay({
     required String eventId,

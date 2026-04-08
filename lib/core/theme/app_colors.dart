@@ -26,10 +26,10 @@ abstract final class AppColors {
 
   /// Primary brand color - sage/mint green.
   /// Use sparingly. Present but not attention-seeking.
-  static const Color brand = Color(0xFF3C7853);
+  static const Color brand = Color(0xFF8AB8A0);
 
   /// Darker green for hover states, active indicators, links.
-  static const Color brandDark = Color(0xFF2B5E3F);
+  static const Color brandDark = Color(0xFF6B9B7E);
 
   /// Light brand tint for subtle backgrounds.
   static const Color brandLight = Color(0xFFB5DECA);
@@ -114,10 +114,21 @@ abstract final class AppColors {
     secondary: info,
     surface: surfaceLight,
     error: danger,
-    onPrimary: black, // Dark text on sage green
+    onPrimary: black,
     onSecondary: white,
     onSurface: textPrimaryLight,
     onError: white,
+    // Suppress M3 tonal elevation tinting on all surfaces. Without this,
+    // M3 blends the primary (brand green) into every elevated surface at
+    // runtime, overriding the AppColors palette values.
+    surfaceTint: Colors.transparent,
+    // M3 uses onSurfaceVariant for secondary text/icons in many widgets.
+    // Without an explicit value it falls back to M3's baseline purple-grey.
+    onSurfaceVariant: greyDark,
+    // M3 uses outline/outlineVariant for borders and dividers.
+    // Default is a purple-grey from the M3 baseline palette.
+    outline: grey,
+    outlineVariant: grey,
   );
 
   /// Dark theme color scheme.
@@ -131,5 +142,10 @@ abstract final class AppColors {
     onSecondary: white,
     onSurface: textPrimaryDark,
     onError: white,
+    // Same tint suppression for dark mode.
+    surfaceTint: Colors.transparent,
+    onSurfaceVariant: grey,
+    outline: dividerDark,
+    outlineVariant: dividerDark,
   );
 }

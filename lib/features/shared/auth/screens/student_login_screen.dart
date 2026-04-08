@@ -306,10 +306,9 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     if (success && mounted) {
       // Wait for the button's erase animation (800 ms) to finish, then
       // launch the ShaderMask radial reveal page transition.
-      Future.delayed(
-        const Duration(milliseconds: 800),
-        () { if (mounted) _triggerTransition(); },
-      );
+      Future.delayed(const Duration(milliseconds: 800), () {
+        if (mounted) _triggerTransition();
+      });
     }
     return success;
   }
@@ -401,9 +400,19 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     );
   }
 
+  // Animate the PageView back to the login page.
+  void _goToLoginPage() {
+    _pageController.animateToPage(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loginState = ref.watch(_loginControllerProvider);
+    final registrationLocked = ref.watch(registrationLockedProvider);
     // Top of screen → headline is at Figma Y:243.
     // SafeArea consumes the status bar, so padding inside SafeArea = 243 - safeTop.
     final safeTop = MediaQuery.of(context).padding.top;
@@ -443,9 +452,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
               ),
             )
           : null,
-      // PopScope: back button on page 1 (registration) slides back to login
-      // instead of popping the route. Page 0 (login) is the root auth screen
-      // so there is nothing to pop to anyway.
+      // PopScope: page-level back is only allowed to return to login while
+      // registration is still on step 1 (registrationLocked == false).
       body: Listener(
         // Raw pointer tracking — never enters the gesture arena so there is
         // zero conflict with PageView swipes or the form's scroll view.
@@ -471,122 +479,123 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
           _pullCurrentY = 0;
         },
         child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && (_pageController.page ?? 0) > 0.5) {
-            _pageController.animateToPage(
-              0,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutCubic,
-            );
-          }
-        },
-        child: PageView(
-          controller: _pageController,
-          // Dismiss keyboard when swiping between login ↔ registration so the
-          // keyboard doesn't stay attached to a field on the previous page.
-          onPageChanged: (_) => FocusScope.of(context).unfocus(),
-          // NeverScrollableScrollPhysics on the PageView so it doesn't
-          // fight with the inner SingleChildScrollView's vertical scroll.
-          // The PageView still responds to horizontal flings via its own
-          // physics — we use BouncingScrollPhysics for the swipe feel.
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          children: [
-            // ── Page 0: Login ───────────────────────────────────────────
-            Stack(
-              children: [
-                // Background watermark
-                const _ClubsoBackground(),
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop &&
+                (_pageController.page ?? 0) > 0.5 &&
+                !registrationLocked) {
+              _goToLoginPage();
+            }
+          },
+          child: PageView(
+            controller: _pageController,
+            // Dismiss keyboard when swiping between login ↔ registration so the
+            // keyboard doesn't stay attached to a field on the previous page.
+            onPageChanged: (_) => FocusScope.of(context).unfocus(),
+            // Lock horizontal swipe once registration is past the email step so
+            // an accidental swipe cannot discard mid-registration progress.
+            // On the email step (or before registering), BouncingScrollPhysics
+            // restores the normal swipe-to-register feel.
+            physics: registrationLocked
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+            children: [
+              // ── Page 0: Login ───────────────────────────────────────────
+              Stack(
+                children: [
+                  // Background watermark
+                  const _ClubsoBackground(),
 
-                // Form with scroll
-                _buildFormPage(loginState, headlinePad, bottomInset),
+                  // Form with scroll
+                  _buildFormPage(loginState, headlinePad, bottomInset),
 
-                // Mascot — slides up with the page as keyboard opens.
-                // Driven by the actual scroll controller offset (not a formula)
-                // so it stays in sync even when the keyboard height changes
-                // mid-session (e.g. autofill / password bar appearing).
-                ListenableBuilder(
-                  listenable: _scrollCtrl,
-                  builder: (_, _) {
-                    final offset =
-                        _scrollCtrl.hasClients ? _scrollCtrl.offset : 0.0;
-                    return Positioned(
-                      left: 286,
-                      top: (safeTop - 22) - offset * 1.5,
-                      width: 70,
-                      height: 732,
-                      child: Image.asset(
-                        'assets/mascot_waving.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    );
-                  },
-                ),
+                  // Mascot — slides up with the page as keyboard opens.
+                  // Driven by the actual scroll controller offset (not a formula)
+                  // so it stays in sync even when the keyboard height changes
+                  // mid-session (e.g. autofill / password bar appearing).
+                  ListenableBuilder(
+                    listenable: _scrollCtrl,
+                    builder: (_, _) {
+                      final offset = _scrollCtrl.hasClients
+                          ? _scrollCtrl.offset
+                          : 0.0;
+                      return Positioned(
+                        left: 286,
+                        top: (safeTop - 22) - offset * 1.5,
+                        width: 70,
+                        height: 732,
+                        child: Image.asset(
+                          'assets/mascot_waving.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      );
+                    },
+                  ),
 
-                // Swipe hint — hidden when keyboard is open
-                if (!keyboardOpen)
-                  Positioned(
-                    left: 274,
-                    top: 112,
-                    child: GestureDetector(
-                      onTap: _goToRegister,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'Swipe left\nto register',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              fontFamily: 'Pretendard',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.black,
-                              height: 1.25,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          AnimatedBuilder(
-                            animation: _arrowAnim,
-                            builder: (_, _) => Transform.translate(
-                              offset: Offset(_arrowAnim.value, 0),
-                              child: const Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 16,
+                  // Swipe hint — hidden when keyboard is open
+                  if (!keyboardOpen)
+                    Positioned(
+                      left: 274,
+                      top: 112,
+                      child: GestureDetector(
+                        onTap: _goToRegister,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Swipe left\nto register',
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontFamily: 'Pretendard',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.black,
+                                height: 1.25,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            AnimatedBuilder(
+                              animation: _arrowAnim,
+                              builder: (_, _) => Transform.translate(
+                                offset: Offset(_arrowAnim.value, 0),
+                                child: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 16,
+                                  color: AppColors.black,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
 
-                // DEV UI catalog icon
-                if (ref.watch(devToolsEnabledProvider))
-                  SafeArea(
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: IconButton(
-                        icon: const Icon(Icons.palette_outlined),
-                        tooltip: 'UI Preview Catalog',
-                        onPressed: () =>
-                            context.pushNamed(RouteNames.uiCatalog),
+                  // DEV UI catalog icon
+                  if (ref.watch(devToolsEnabledProvider))
+                    SafeArea(
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: IconButton(
+                          icon: const Icon(Icons.palette_outlined),
+                          tooltip: 'UI Preview Catalog',
+                          onPressed: () =>
+                              context.pushNamed(RouteNames.uiCatalog),
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
 
-            // ── Page 1: Registration — live widget, already in tree ─────
-            // GoRouter auth redirects handle navigation away after
-            // registration completes; no onPageChanged push needed.
-            const RegistrationScreen(),
-          ],
+              // ── Page 1: Registration — live widget, already in tree ─────
+              // GoRouter auth redirects handle navigation away after
+              // registration completes; no onPageChanged push needed.
+              RegistrationScreen(onExitToLogin: _goToLoginPage),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -693,9 +702,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                     decoration: InputDecoration(
                       hintText: 'Email',
-                      hintStyle: const TextStyle(
-                        color: Color(0xFFADB5BD),
-                      ),
+                      hintStyle: const TextStyle(color: Color(0xFFADB5BD)),
                       filled: true,
                       fillColor: AppColors.white,
                       contentPadding: const EdgeInsets.symmetric(
@@ -736,9 +743,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                     decoration: InputDecoration(
                       hintText: 'Password',
-                      hintStyle: const TextStyle(
-                        color: Color(0xFFADB5BD),
-                      ),
+                      hintStyle: const TextStyle(color: Color(0xFFADB5BD)),
                       filled: true,
                       fillColor: AppColors.white,
                       contentPadding: const EdgeInsets.symmetric(
@@ -971,10 +976,7 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _DevQuickLoginList extends StatelessWidget {
-  const _DevQuickLoginList({
-    required this.enabled,
-    required this.onSelect,
-  });
+  const _DevQuickLoginList({required this.enabled, required this.onSelect});
 
   final bool enabled;
   final Future<void> Function(String email, String password) onSelect;
@@ -1014,10 +1016,7 @@ class _DevQuickLoginList extends StatelessWidget {
             ),
             label: Text(
               name,
-              style: const TextStyle(
-                color: Colors.deepPurple,
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: Colors.deepPurple, fontSize: 12),
             ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1030,7 +1029,6 @@ class _DevQuickLoginList extends StatelessWidget {
     );
   }
 }
-
 
 class _DevRow extends StatelessWidget {
   const _DevRow({required this.label, required this.value, this.valueColor});

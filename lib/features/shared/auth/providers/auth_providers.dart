@@ -102,6 +102,17 @@ class _NullableStringNotifier extends Notifier<String?> {
   void set(String? value) => state = value;
 }
 
+/// Locks the [StudentLoginScreen] PageView swipe once the registration wizard
+/// has advanced past the email step.
+///
+/// Set to `true` by [RegistrationScreen] when the user moves to the OTP step.
+/// Cleared when the user returns to the email step or the screen is disposed.
+/// While `true`, the parent PageView uses [NeverScrollableScrollPhysics] so
+/// the user cannot swipe back to the login page mid-registration.
+final registrationLockedProvider = NotifierProvider<_BoolNotifier, bool>(
+  _BoolNotifier.new,
+);
+
 /// Signals that the admin session was terminated due to inactivity.
 ///
 /// Set to `true` by [DashboardShell] before signing out on idle timeout.

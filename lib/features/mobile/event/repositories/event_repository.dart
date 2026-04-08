@@ -26,12 +26,29 @@ class EventRepository {
   static final EventRepository instance = EventRepository._();
 
   SupabaseClient get _client => SupabaseService.client;
+  static const _activeDiscoveryStatuses = ['published', 'delayed'];
+
+  bool _isAutoCompletableStatus(EventStatus status) =>
+      status == EventStatus.published || status == EventStatus.delayed;
+
+  DateTime _effectiveStartForStatus({
+    required DateTime start,
+    required EventStatus status,
+    int? delayMinutes,
+  }) {
+    if (delayMinutes == null ||
+        status == EventStatus.delayed ||
+        !status.isAccepted) {
+      return start;
+    }
+    return start.add(Duration(minutes: delayMinutes));
+  }
 
   // ─────────────────────────────────────────
   // Discovery
   // ─────────────────────────────────────────
 
-  /// Returns published events for [universityId].
+  /// Returns published/delayed events for [universityId].
   ///
   /// Optionally filter by [clubId] or [eventType].
   Future<List<EventModel>> getEvents({
@@ -48,7 +65,7 @@ class EventRepository {
             club:club(id, name, logo_url)
             ''')
           .eq('university_id', universityId)
-          .eq('status', 'published');
+          .inFilter('status', _activeDiscoveryStatuses);
 
       if (clubId != null) query = query.eq('club_id', clubId);
       if (eventType != null) query = query.eq('event_type', eventType.value);
@@ -75,8 +92,18 @@ class EventRepository {
             ''')
           .eq('id', eventId)
           .single();
-
-      return EventModel.fromJson(data);
+      var event = EventModel.fromJson(data);
+      if (_isAutoCompletableStatus(event.status) &&
+          event.runtimePhase == EventRuntimePhase.finished) {
+        await _client
+            .from(Tables.event)
+            .update({'status': EventStatus.completed.value})
+            .eq('id', eventId)
+            .inFilter('status', _activeDiscoveryStatuses);
+        markMissingAttendees(eventId).ignore();
+        event = event.copyWith(status: EventStatus.completed);
+      }
+      return event;
     } on PostgrestException catch (e) {
       if (e.code == 'PGRST116') throw NotFoundException.event(eventId);
       throw NetworkException.serverError(e.message);
@@ -169,30 +196,31 @@ class EventRepository {
     }
   }
 
-  /// Silently auto-completes published events for [clubId] whose end time has
-  /// passed. Never throws — intended for fire-and-forget calls.
+  /// Silently auto-completes published/delayed events for [clubId] whose end
+  /// time has passed. Never throws — intended for fire-and-forget calls.
   Future<void> autoCompleteExpiredClubEvents(String clubId) async {
     try {
       await _client
           .from(Tables.event)
           .update({'status': EventStatus.completed.value})
           .eq('club_id', clubId)
-          .eq('status', EventStatus.published.value)
+          .inFilter('status', _activeDiscoveryStatuses)
           .lt('end_time', DateTime.now().toUtc().toIso8601String());
     } catch (e) {
       debugPrint('[EventRepository] autoCompleteExpiredClubEvents: $e');
     }
   }
 
-  /// Silently auto-completes all published events for [universityId] whose end
-  /// time has passed. Never throws — intended for fire-and-forget calls.
+  /// Silently auto-completes all published/delayed events for [universityId]
+  /// whose end time has passed. Never throws — intended for fire-and-forget
+  /// calls.
   Future<void> autoCompleteExpiredEvents(String universityId) async {
     try {
       await _client
           .from(Tables.event)
           .update({'status': EventStatus.completed.value})
           .eq('university_id', universityId)
-          .eq('status', EventStatus.published.value)
+          .inFilter('status', _activeDiscoveryStatuses)
           .lt('end_time', DateTime.now().toUtc().toIso8601String());
     } catch (e) {
       debugPrint('[EventRepository] autoCompleteExpiredEvents: $e');
@@ -277,7 +305,8 @@ class EventRepository {
   }) async {
     final event = await getEvent(eventId);
 
-    if (event.status != EventStatus.published) {
+    if (event.status != EventStatus.published &&
+        event.status != EventStatus.delayed) {
       throw BusinessRuleException.registrationClosed();
     }
     if (event.hasEnded) {
@@ -359,7 +388,9 @@ class EventRepository {
     try {
       final regData = await _client
           .from(Tables.eventRegistrations)
-          .select('event_id, event:event(id, start_time, title, delay_minutes)')
+          .select(
+            'event_id, event:event(id, start_time, title, delay_minutes, status)',
+          )
           .eq('id', registrationId)
           .single();
 
@@ -371,11 +402,16 @@ class EventRepository {
       final startTimeStr = eventRow?['start_time'] as String?;
       if (startTimeStr != null) {
         var effectiveStart = DateTime.parse(startTimeStr);
+        final status = EventStatus.fromString(
+          eventRow?['status'] as String? ?? '',
+        );
         final delayMins = eventRow?['delay_minutes'] as int?;
-        if (delayMins != null) {
-          effectiveStart = effectiveStart.add(Duration(minutes: delayMins));
-        }
-        if (DateTime.now().toUtc().isAfter(effectiveStart.toUtc())) {
+        effectiveStart = _effectiveStartForStatus(
+          start: effectiveStart,
+          status: status,
+          delayMinutes: delayMins,
+        );
+        if (!DateTime.now().toUtc().isBefore(effectiveStart.toUtc())) {
           throw const BusinessRuleException(
             'You cannot cancel your registration after the event has started.',
           );
@@ -1231,7 +1267,10 @@ class EventRepository {
             (venueName?.trim().isNotEmpty ?? false));
     if (!hasPhysicalVenue || conflictTitles.isEmpty) return;
 
-    final shownTitles = conflictTitles.take(3).map((title) => '• $title').join('\n');
+    final shownTitles = conflictTitles
+        .take(3)
+        .map((title) => '• $title')
+        .join('\n');
     final remainingCount = conflictTitles.length > 3
         ? conflictTitles.length - 3
         : 0;
@@ -1289,12 +1328,18 @@ class EventRepository {
       final row = await _client
           .from(Tables.event)
           .select(
-            'club_id, university_id, created_by_id, title, start_time, end_time, venue_id, venue_name, is_online',
+            'club_id, university_id, created_by_id, title, status, start_time, end_time, delay_minutes, venue_id, venue_name, is_online',
           )
           .eq('id', eventId)
           .single();
 
       final title = row['title'] as String? ?? 'Event';
+      final status = EventStatus.fromString(row['status'] as String? ?? '');
+      if (!status.canLeaderModify) {
+        throw const BusinessRuleException(
+          'This event can no longer be modified.',
+        );
+      }
       final clubId = row['club_id'] as String?;
       final universityId = row['university_id'] as String? ?? '';
       final createdById = row['created_by_id'] as String? ?? '';
@@ -1303,6 +1348,17 @@ class EventRepository {
       final isOnline = row['is_online'] as bool? ?? false;
       final currentStart = DateTime.parse(row['start_time'] as String);
       final currentEnd = DateTime.parse(row['end_time'] as String);
+      final existingDelayMins = row['delay_minutes'] as int?;
+      final effectiveStart = _effectiveStartForStatus(
+        start: currentStart,
+        status: status,
+        delayMinutes: existingDelayMins,
+      );
+      if (!DateTime.now().toUtc().isBefore(effectiveStart.toUtc())) {
+        throw const BusinessRuleException(
+          'This event has already started and can no longer be delayed.',
+        );
+      }
       final newStart = currentStart.toUtc().add(
         Duration(minutes: delayMinutes),
       );
@@ -1344,7 +1400,7 @@ class EventRepository {
       );
 
       // Resolve new venue name before the DB write so we can store it.
-      String? newVenueRawName;   // stored in venue_name column
+      String? newVenueRawName; // stored in venue_name column
       String? newVenueDisplayName; // used in notifications / social post
       if (newVenueId != null) {
         try {
@@ -1386,8 +1442,9 @@ class EventRepository {
 
       final fromLabel = currentStart.toLocal().toString().substring(0, 16);
       final toLabel = newStart.toLocal().toString().substring(0, 16);
-      final venueChangeSuffix =
-          newVenueName != null ? ' Venue changed to $newVenueName.' : '';
+      final venueChangeSuffix = newVenueName != null
+          ? ' Venue changed to $newVenueName.'
+          : '';
       final reasonSuffix = reason.isEmpty ? '' : ' Reason: $reason';
       try {
         await NotificationRepository.instance.sendEventNotification(
@@ -1406,8 +1463,9 @@ class EventRepository {
           createdById.isNotEmpty &&
           universityId.isNotEmpty) {
         try {
-          final venuePostSuffix =
-              newVenueName != null ? ' at $newVenueName' : '';
+          final venuePostSuffix = newVenueName != null
+              ? ' at $newVenueName'
+              : '';
           final postReasonSuffix = reason.isEmpty ? '' : '\nReason: $reason';
           await SocialRepository.instance.createPost(
             clubId: clubId,
@@ -1442,17 +1500,38 @@ class EventRepository {
     late final String? clubId;
     late final String universityId;
     late final String createdById;
+    late final EventStatus eventStatus;
+    late final DateTime effectiveStart;
     late final List<String> registrantProfileIds;
     try {
       final eventRow = await _client
           .from(Tables.event)
-          .select('title, club_id, university_id, created_by_id')
+          .select(
+            'title, club_id, university_id, created_by_id, status, start_time, delay_minutes',
+          )
           .eq('id', eventId)
           .single();
       eventTitle = eventRow['title'] as String? ?? 'Event';
       clubId = eventRow['club_id'] as String?;
       universityId = eventRow['university_id'] as String? ?? '';
       createdById = eventRow['created_by_id'] as String? ?? '';
+      eventStatus = EventStatus.fromString(eventRow['status'] as String? ?? '');
+      if (!eventStatus.canLeaderModify) {
+        throw const BusinessRuleException(
+          'This event can no longer be cancelled.',
+        );
+      }
+      final start = DateTime.parse(eventRow['start_time'] as String);
+      effectiveStart = _effectiveStartForStatus(
+        start: start,
+        status: eventStatus,
+        delayMinutes: eventRow['delay_minutes'] as int?,
+      );
+      if (!DateTime.now().toUtc().isBefore(effectiveStart.toUtc())) {
+        throw const BusinessRuleException(
+          'This event has already started and can no longer be cancelled.',
+        );
+      }
 
       final regs = await _client
           .from(Tables.eventRegistrations)
@@ -1464,6 +1543,8 @@ class EventRepository {
           .map((r) => r['profile_id'] as String?)
           .whereType<String>()
           .toList();
+    } on AppException {
+      rethrow;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
@@ -1681,7 +1762,9 @@ class EventRepository {
             ''')
           .eq('event_id', eventId)
           .maybeSingle();
-      return data != null ? MomentBucketModel.fromJson(data as Map<String, dynamic>) : null;
+      return data != null
+          ? MomentBucketModel.fromJson(data as Map<String, dynamic>)
+          : null;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

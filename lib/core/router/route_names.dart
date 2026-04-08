@@ -198,9 +198,6 @@ abstract final class RouteNames {
   /// AI assistant chat screen.
   static const String aiAssistant = 'ai-assistant';
 
-  /// Leader AI assistant for event planning.
-  static const String leaderAssistant = 'leader-assistant';
-
   // ============================================================
   // Admin Dashboard
   // ============================================================
@@ -318,4 +315,3 @@ abstract final class RoutePaths {
   /// Admin OTP verification (2FA after password auth).
   static const String adminVerifyOtp = '/admin/verify-otp';
 }
-

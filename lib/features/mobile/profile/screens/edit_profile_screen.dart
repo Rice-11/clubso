@@ -7,30 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/constants/constants.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_chips.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/profile_provider.dart';
 
 // ── Predefined options ────────────────────────────────────────────────────────
-
-const _kInterests = [
-  'Sports & Fitness',
-  'Arts & Culture',
-  'Technology',
-  'Music',
-  'Photography',
-  'Gaming',
-  'Volunteering',
-  'Debate & Public Speaking',
-  'Entrepreneurship',
-  'Reading',
-  'Environmental',
-  'Film & Media',
-  'Dance',
-  'Fashion',
-  'Food & Cooking',
-  'Travel',
-];
 
 const _kSkillTags = [
   'Leadership',
@@ -78,19 +63,20 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   bool _isUploadingAvatar = false;
 
-  // Username: lowercase letters, numbers, underscores, 3–20 chars.
   static final _usernameRegex = RegExp(r'^[a-z0-9_]{3,20}$');
 
   String? get _usernameError {
     final v = _usernameController.text;
-    if (v.isEmpty) return null; // Optional
+    if (v.isEmpty) return null;
     if (!_usernameRegex.hasMatch(v)) {
-      return '3–20 chars: lowercase letters, numbers, underscores only';
+      return '3\u201320 chars: lowercase letters, numbers, underscores only';
     }
     return null;
   }
 
   bool get _isFormValid => _usernameError == null;
+  bool get _isInterestCountValid =>
+      InterestCatalog.isValidSelectionCount(_selectedInterests.length);
 
   @override
   void initState() {
@@ -148,18 +134,20 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     String current,
     ValueChanged<String> onPick,
   ) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     await showModalBottomSheet<void>(
       context: context,
+      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 12),
           Container(
-            width: 36,
-            height: 4,
+            width: 32,
+            height: 3,
             decoration: BoxDecoration(
               color: AppColors.grey,
               borderRadius: BorderRadius.circular(2),
@@ -168,14 +156,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           const SizedBox(height: 16),
           Text(
             title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           ...options.map(
             (opt) => ListTile(
-              title: Text(opt),
+              dense: true,
+              title: Text(opt, style: const TextStyle(fontSize: 15)),
               trailing: opt == current
-                  ? const Icon(Icons.check, color: AppColors.brand, size: 18)
+                  ? const Icon(Icons.check, color: AppColors.brand, size: 16)
                   : null,
               onTap: () {
                 onPick(opt);
@@ -191,6 +180,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _save() async {
     if (!_isFormValid) return;
+    if (!_isInterestCountValid) {
+      AppToast.showError(
+        context,
+        'Please choose ${InterestCatalog.minSelection}\u2013${InterestCatalog.maxSelection} interests.',
+      );
+      return;
+    }
 
     final studentId = _studentIdController.text.trim();
     final ok = await ref
@@ -210,14 +206,52 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           yearOfStudy: _selectedYear,
           semester: _selectedSemester,
         );
-    if (ok && mounted) Navigator.pop(context);
+    if (ok && mounted) {
+      AppToast.showSuccess(context, 'Profile updated');
+      context.pop();
+    }
   }
+
+  void _toggleInterest(String tag) {
+    if (_selectedInterests.contains(tag)) {
+      setState(() => _selectedInterests.remove(tag));
+      return;
+    }
+    if (_selectedInterests.length >= InterestCatalog.maxSelection) {
+      AppToast.showError(
+        context,
+        'You can choose up to ${InterestCatalog.maxSelection} interests.',
+      );
+      return;
+    }
+    setState(() => _selectedInterests.add(tag));
+  }
+
+  // Borderless InputDecoration for use inside section cards.
+  static InputDecoration _inlineDecoration({
+    String? hintText,
+    String? errorText,
+  }) =>
+      InputDecoration(
+        hintText: hintText,
+        errorText: errorText,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+        filled: false,
+        counterText: '',
+      );
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(profileProvider);
     final profile = state.profile;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     ref.listen(profileProvider, (prev, next) {
       if (next.errorMessage != null &&
@@ -234,240 +268,238 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          TextButton(
-            onPressed: state.isLoading || !_isFormValid ? null : _save,
-            child: state.isLoading
-                ? const SizedBox(
-                    height: 16,
-                    width: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    'Save',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: _isFormValid
-                          ? AppColors.brand
-                          : AppColors.grey,
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton(
+              onPressed: state.isLoading || !_isFormValid ? null : _save,
+              child: state.isLoading
+                  ? const SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      'Save',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _isFormValid
+                            ? AppColors.brand
+                            : AppColors.greyDark,
+                      ),
                     ),
-                  ),
+            ),
           ),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Avatar ──────────────────────────────────────────────────────
             Center(
-              child: GestureDetector(
-                onTap: _isUploadingAvatar ? null : _pickAndUploadAvatar,
-                child: Stack(
-                  children: [
-                    CircleAvatar(
-                      radius: 48,
-                      backgroundColor: AppColors.brandLight,
-                      backgroundImage: profile?.avatarUrl != null
-                          ? CachedNetworkImageProvider(profile!.avatarUrl!)
-                          : null,
-                      child: profile?.avatarUrl == null
-                          ? Text(
-                              (profile?.fullName.isNotEmpty == true)
-                                  ? profile!.fullName[0].toUpperCase()
-                                  : '?',
-                              style: const TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
+              child: Column(
+                children: [
+                  GestureDetector(
+                    onTap: _isUploadingAvatar ? null : _pickAndUploadAvatar,
+                    child: Stack(
+                      children: [
+                        CircleAvatar(
+                          radius: 44,
+                          backgroundColor: AppColors.brandLight,
+                          backgroundImage: profile?.avatarUrl != null
+                              ? CachedNetworkImageProvider(profile!.avatarUrl!)
+                              : null,
+                          child: profile?.avatarUrl == null
+                              ? Text(
+                                  (profile?.fullName.isNotEmpty == true)
+                                      ? profile!.fullName[0].toUpperCase()
+                                      : '?',
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.white,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        if (_isUploadingAvatar)
+                          const Positioned.fill(
+                            child: CircleAvatar(
+                              backgroundColor: Colors.black38,
+                              child: CircularProgressIndicator(
+                                color: AppColors.white,
+                                strokeWidth: 2,
+                              ),
+                            ),
+                          )
+                        else
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.surfaceDark
+                                    : AppColors.black,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isDark
+                                      ? AppColors.dividerDark
+                                      : AppColors.white,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 13,
                                 color: AppColors.white,
                               ),
-                            )
-                          : null,
+                            ),
+                          ),
+                      ],
                     ),
-                    if (_isUploadingAvatar)
-                      const Positioned.fill(
-                        child: CircleAvatar(
-                          backgroundColor: Colors.black38,
-                          child: CircularProgressIndicator(
-                            color: AppColors.white,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      )
-                    else
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: AppColors.brand,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            size: 16,
-                            color: AppColors.black,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    profile?.fullName ?? '',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Name cannot be changed',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                  ),
+                ],
               ),
             ),
+            const SizedBox(height: 28),
+
+            // ── Personal ────────────────────────────────────────────────────
+            const _SectionLabel('Personal'),
             const SizedBox(height: 8),
-
-            // ── Name (read-only) ─────────────────────────────────────────────
-            Center(
-              child: Text(
-                profile?.fullName ?? '',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+            _SectionCard(
+              isDark: isDark,
+              children: [
+                _CardFieldRow(
+                  label: 'Username',
+                  child: TextField(
+                    controller: _usernameController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: _inlineDecoration(
+                      hintText: 'e.g. john_doe',
+                      errorText: _usernameError,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Center(
-              child: Text(
-                'Name cannot be changed',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.greyDark,
+                _CardFieldRow(
+                  label: 'Phone',
+                  child: TextField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: _inlineDecoration(
+                      hintText: 'Your phone number',
+                    ),
+                  ),
                 ),
-              ),
+                _CardFieldRow(
+                  label: 'About',
+                  child: TextField(
+                    controller: _bioController,
+                    maxLines: null,
+                    maxLength: 200,
+                    decoration: _inlineDecoration(
+                      hintText: 'Tell others about yourself',
+                    ),
+                  ),
+                ),
+                _CardFieldRow(
+                  label: 'Portfolio / LinkedIn',
+                  child: TextField(
+                    controller: _portfolioController,
+                    keyboardType: TextInputType.url,
+                    decoration: _inlineDecoration(hintText: 'https://'),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
 
-            // ── Username ─────────────────────────────────────────────────────
-            TextField(
-              controller: _usernameController,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Username',
-                hintText: 'e.g. john_doe',
-                prefixIcon: const Icon(Icons.alternate_email),
-                errorText: _usernameError,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+            // ── Academic ────────────────────────────────────────────────────
+            const _SectionLabel('Academic'),
+            const SizedBox(height: 8),
+            _SectionCard(
+              isDark: isDark,
+              children: [
+                _CardFieldRow(
+                  label: 'Student ID',
+                  child: TextField(
+                    controller: _studentIdController,
+                    decoration: _inlineDecoration(
+                      hintText: 'e.g. 21WMR10001',
+                    ),
+                  ),
                 ),
-                helperText:
-                    'Lowercase letters, numbers, underscores · 3–20 chars',
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ── Phone ────────────────────────────────────────────────────────
-            TextField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: 'Phone Number',
-                prefixIcon: const Icon(Icons.phone_outlined),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                _CardPickerRow(
+                  label: 'Academic Year',
+                  value: _selectedYear != null ? 'Year $_selectedYear' : null,
+                  placeholder: 'Select year',
+                  onTap: () => _showPicker(
+                    'Academic Year',
+                    _kYears,
+                    _selectedYear != null ? 'Year $_selectedYear' : '',
+                    (v) {
+                      final n = int.tryParse(
+                        v.replaceAll(RegExp(r'[^0-9]'), ''),
+                      );
+                      setState(() => _selectedYear = n);
+                    },
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ── Bio ──────────────────────────────────────────────────────────
-            TextField(
-              controller: _bioController,
-              maxLines: 3,
-              maxLength: 200,
-              decoration: InputDecoration(
-                labelText: 'About',
-                hintText: 'Tell others about yourself',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                _CardPickerRow(
+                  label: 'Semester',
+                  value: _selectedSemester != null
+                      ? 'Semester $_selectedSemester'
+                      : null,
+                  placeholder: 'Select semester',
+                  onTap: () => _showPicker(
+                    'Semester',
+                    _kSemesters,
+                    _selectedSemester != null
+                        ? 'Semester $_selectedSemester'
+                        : '',
+                    (v) {
+                      final n = int.tryParse(
+                        v.replaceAll(RegExp(r'[^0-9]'), ''),
+                      );
+                      setState(() => _selectedSemester = n);
+                    },
+                  ),
                 ),
-              ),
+                if (profile?.faculty != null && profile!.faculty!.isNotEmpty)
+                  _CardReadOnlyRow(
+                    label: 'Faculty',
+                    value: profile.faculty!,
+                    isDark: isDark,
+                  ),
+                if (profile?.programme != null &&
+                    profile!.programme!.isNotEmpty)
+                  _CardReadOnlyRow(
+                    label: 'Programme',
+                    value: profile.programme!,
+                    isDark: isDark,
+                  ),
+              ],
             ),
-            const SizedBox(height: 16),
-
-            // ── Portfolio URL ────────────────────────────────────────────────
-            TextField(
-              controller: _portfolioController,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: 'Portfolio / LinkedIn URL',
-                prefixIcon: const Icon(Icons.link_outlined),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Academic Info ────────────────────────────────────────────────
-            _SectionLabel('Academic Info'),
-            const SizedBox(height: 12),
-
-            // Student ID (editable)
-            TextField(
-              controller: _studentIdController,
-              decoration: InputDecoration(
-                labelText: 'Student ID Number',
-                prefixIcon: const Icon(Icons.badge_outlined),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Year (editable dropdown)
-            _DropdownTile(
-              label: 'Academic Year',
-              value: _selectedYear != null ? 'Year $_selectedYear' : null,
-              icon: Icons.school_outlined,
-              onTap: () => _showPicker(
-                'Academic Year',
-                _kYears,
-                _selectedYear != null ? 'Year $_selectedYear' : '',
-                (v) {
-                  final n = int.tryParse(v.replaceAll(RegExp(r'[^0-9]'), ''));
-                  setState(() => _selectedYear = n);
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Semester (editable dropdown)
-            _DropdownTile(
-              label: 'Semester',
-              value: _selectedSemester != null
-                  ? 'Semester $_selectedSemester'
-                  : null,
-              icon: Icons.calendar_today_outlined,
-              onTap: () => _showPicker(
-                'Semester',
-                _kSemesters,
-                _selectedSemester != null ? 'Semester $_selectedSemester' : '',
-                (v) {
-                  final n = int.tryParse(v.replaceAll(RegExp(r'[^0-9]'), ''));
-                  setState(() => _selectedSemester = n);
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Faculty & Programme (read-only — immutable per C8)
-            if (profile?.faculty != null && profile!.faculty!.isNotEmpty) ...[
-              _ReadOnlyField(
-                label: 'Faculty',
-                value: profile.faculty!,
-                icon: Icons.account_balance_outlined,
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (profile?.programme != null &&
-                profile!.programme!.isNotEmpty) ...[
-              _ReadOnlyField(
-                label: 'Programme',
-                value: profile.programme!,
-                icon: Icons.menu_book_outlined,
-              ),
-              const SizedBox(height: 4),
+            if (profile?.faculty != null || profile?.programme != null) ...[
+              const SizedBox(height: 6),
               Text(
                 'Faculty and programme cannot be changed after registration.',
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -477,29 +509,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ],
             const SizedBox(height: 24),
 
-            // ── Interests ────────────────────────────────────────────────────
-            _SectionLabel('Interests'),
+            // ── Interests ───────────────────────────────────────────────────
+            const _SectionLabel('Interests'),
             const SizedBox(height: 4),
             Text(
-              'Select all that apply.',
+              'Select ${InterestCatalog.minSelection}\u2013${InterestCatalog.maxSelection} interests.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AppColors.greyDark,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _ChipSelector(
-              options: _kInterests,
+              options: InterestCatalog.options,
               selected: _selectedInterests,
-              onToggle: (tag) => setState(() {
-                _selectedInterests.contains(tag)
-                    ? _selectedInterests.remove(tag)
-                    : _selectedInterests.add(tag);
-              }),
+              onToggle: _toggleInterest,
             ),
             const SizedBox(height: 24),
 
-            // ── Skill Tags ───────────────────────────────────────────────────
-            _SectionLabel('Skills'),
+            // ── Skills ──────────────────────────────────────────────────────
+            const _SectionLabel('Skills'),
             const SizedBox(height: 4),
             Text(
               'Pick skills you can contribute to clubs.',
@@ -507,7 +535,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 color: AppColors.greyDark,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _ChipSelector(
               options: _kSkillTags,
               selected: _selectedSkillTags,
@@ -525,8 +553,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 }
 
-// ── Supporting widgets ────────────────────────────────────────────────────────
+// ── Layout Widgets ────────────────────────────────────────────────────────────
 
+/// Uppercase, letter-spaced section header.
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   final String text;
@@ -534,62 +563,39 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      text,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.bold,
+      text.toUpperCase(),
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        letterSpacing: 1.1,
+        fontWeight: FontWeight.w600,
         color: AppColors.greyDark,
       ),
     );
   }
 }
 
-/// Tap-to-open dropdown tile for year/semester selection.
-class _DropdownTile extends StatelessWidget {
-  const _DropdownTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final String? value;
-  final IconData icon;
-  final VoidCallback onTap;
+/// Bordered section container with thin dividers between rows.
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.children, required this.isDark});
+  final List<Widget> children;
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasValue = value != null;
-    return GestureDetector(
-      onTap: onTap,
+    final borderColor = isDark ? AppColors.dividerDark : AppColors.grey;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         decoration: BoxDecoration(
-          border: Border.all(color: AppColors.grey),
+          border: Border.all(color: borderColor),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Row(
+        child: Column(
           children: [
-            Icon(
-              icon,
-              size: 20,
-              color: hasValue ? AppColors.greyDark : AppColors.grey,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                hasValue ? value! : label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: hasValue ? null : AppColors.greyDark,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.keyboard_arrow_down,
-              size: 20,
-              color: AppColors.greyDark,
-            ),
+            for (int i = 0; i < children.length; i++) ...[
+              children[i],
+              if (i < children.length - 1)
+                Divider(height: 1, thickness: 0.5, color: borderColor),
+            ],
           ],
         ),
       ),
@@ -597,52 +603,131 @@ class _DropdownTile extends StatelessWidget {
   }
 }
 
-/// Read-only display for locked fields (faculty, programme).
-class _ReadOnlyField extends StatelessWidget {
-  const _ReadOnlyField({
+/// Editable field row: small label above, borderless TextField below.
+class _CardFieldRow extends StatelessWidget {
+  const _CardFieldRow({required this.label, required this.child});
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: AppColors.greyDark,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 5),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Tappable picker row: label above, selected value + chevron.
+class _CardPickerRow extends StatelessWidget {
+  const _CardPickerRow({
     required this.label,
     required this.value,
-    required this.icon,
+    required this.placeholder,
+    required this.onTap,
+  });
+
+  final String label;
+  final String? value;
+  final String placeholder;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasValue = value != null;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppColors.greyDark,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    hasValue ? value! : placeholder,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: hasValue ? null : AppColors.greyDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.greyDark),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Read-only row for locked fields — muted background, lock icon.
+class _CardReadOnlyRow extends StatelessWidget {
+  const _CardReadOnlyRow({
+    required this.label,
+    required this.value,
+    required this.isDark,
   });
 
   final String label;
   final String value;
-  final IconData icon;
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.grey.withValues(alpha: 0.4),
-        border: Border.all(color: AppColors.grey),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      color: isDark
+          ? AppColors.dividerDark.withValues(alpha: 0.4)
+          : AppColors.grey.withValues(alpha: 0.6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.greyDark),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: AppColors.greyDark,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                Text(value, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 5),
+                Text(value, style: Theme.of(context).textTheme.bodyMedium),
               ],
             ),
           ),
-          const Icon(Icons.lock_outline, size: 16, color: AppColors.greyDark),
+          const Icon(Icons.lock_outline, size: 14, color: AppColors.greyDark),
         ],
       ),
     );
   }
 }
+
+// ── Chip Selector ─────────────────────────────────────────────────────────────
 
 class _ChipSelector extends StatelessWidget {
   const _ChipSelector({
@@ -660,31 +745,11 @@ class _ChipSelector extends StatelessWidget {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: options.map((tag) {
-        final isSelected = selected.contains(tag);
-        return GestureDetector(
-          onTap: () => onToggle(tag),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.brand : AppColors.grey,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isSelected ? AppColors.brandDark : Colors.transparent,
-              ),
-            ),
-            child: Text(
-              tag,
-              style: TextStyle(
-                color: isSelected ? AppColors.black : AppColors.greyDark,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        );
-      }).toList(),
+      children: options.map((tag) => SelectionChip(
+        label: tag,
+        selected: selected.contains(tag),
+        onTap: () => onToggle(tag),
+      )).toList(),
     );
   }
 }

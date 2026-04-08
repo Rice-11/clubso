@@ -18,11 +18,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
-import '../../../../core/constants/supabase_constants.dart';
+import '../../../../core/constants/constants.dart';
 import '../../../../core/errors/errors.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/widgets/app_chips.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/auth_providers.dart';
 import '../repositories/auth_repository.dart';
@@ -31,25 +32,6 @@ import '../../../../features/mobile/profile/providers/profile_provider.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
 // ─────────────────────────────────────────────────────────────────────────────
-
-const _kInterests = [
-  'Sports & Fitness',
-  'Arts & Culture',
-  'Technology',
-  'Music',
-  'Photography',
-  'Gaming',
-  'Volunteering',
-  'Debate & Public Speaking',
-  'Entrepreneurship',
-  'Reading',
-  'Environmental',
-  'Film & Media',
-  'Dance',
-  'Fashion',
-  'Food & Cooking',
-  'Travel',
-];
 
 const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
@@ -68,7 +50,13 @@ enum _Step { email, otp, fullName, username, password, academic, interests }
 // ─────────────────────────────────────────────────────────────────────────────
 
 class RegistrationScreen extends ConsumerStatefulWidget {
-  const RegistrationScreen({super.key});
+  const RegistrationScreen({super.key, this.onExitToLogin});
+
+  /// Optional callback used by the embedded login PageView flow.
+  ///
+  /// When provided, step-1 back exits registration by switching the parent
+  /// PageView to the login page instead of route navigation.
+  final VoidCallback? onExitToLogin;
 
   @override
   ConsumerState<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -79,9 +67,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   _Step _step = _Step.email;
   bool _isLoading = false;
 
-  // Cached setter for navBlockedProvider — captured in initState() because
-  // ref is invalid during dispose() and cannot be called there.
+  // Cached setters captured in initState() — ref is invalid during dispose().
   late final void Function(bool) _setNavBlocked;
+  late final void Function(bool) _setRegistrationLocked;
 
   // Which OTP type was issued — set during _onEmailNext based on user status.
   OtpType _otpType = OtpType.signup;
@@ -111,9 +99,22 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
-  final _facultyCtrl = TextEditingController(); // used when university has no faculty list
+  final _facultyCtrl =
+      TextEditingController(); // used when university has no faculty list
   final _programmeCtrl = TextEditingController();
   final _studentIdCtrl = TextEditingController();
+
+  // Focus nodes (step-to-step and field-to-field keyboard flow).
+  final _emailFocus = FocusNode();
+  final _otpFocus = FocusNode();
+  final _firstNameFocus = FocusNode();
+  final _lastNameFocus = FocusNode();
+  final _usernameFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _confirmFocus = FocusNode();
+  final _facultyFocus = FocusNode();
+  final _programmeFocus = FocusNode();
+  final _studentIdFocus = FocusNode();
 
   bool _obscurePassword = true;
   final bool _obscureConfirm = true;
@@ -121,9 +122,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   @override
   void initState() {
     super.initState();
-    // Capture the set method while ref is valid. Riverpod forbids ref.read()
-    // inside dispose(), so we grab the function reference here instead.
+    // Capture setters while ref is valid — Riverpod forbids ref.read() in dispose().
     _setNavBlocked = ref.read(navBlockedProvider.notifier).set;
+    _setRegistrationLocked = ref.read(registrationLockedProvider.notifier).set;
   }
 
   @override
@@ -132,7 +133,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     // Must be deferred via microtask — Riverpod forbids modifying providers
     // during the widget-tree finalization phase (dispose runs inside
     // BuildOwner.finalizeTree, which is still a "build frame" to Riverpod).
-    Future.microtask(() => _setNavBlocked(false));
+    Future.microtask(() {
+      _setNavBlocked(false);
+      _setRegistrationLocked(false);
+    });
     _pageCtrl.dispose();
     _emailCtrl.dispose();
     _otpCtrl.dispose();
@@ -144,37 +148,122 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _facultyCtrl.dispose();
     _programmeCtrl.dispose();
     _studentIdCtrl.dispose();
+    _emailFocus.dispose();
+    _otpFocus.dispose();
+    _firstNameFocus.dispose();
+    _lastNameFocus.dispose();
+    _usernameFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmFocus.dispose();
+    _facultyFocus.dispose();
+    _programmeFocus.dispose();
+    _studentIdFocus.dispose();
     super.dispose();
   }
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
+  FocusNode? _firstFocusForStep(_Step step) {
+    switch (step) {
+      case _Step.email:
+        return _emailFocus;
+      case _Step.otp:
+        return _otpFocus;
+      case _Step.fullName:
+        return _firstNameFocus;
+      case _Step.username:
+        return _usernameFocus;
+      case _Step.password:
+        return _passwordFocus;
+      case _Step.academic:
+        return _faculties.isEmpty ? _facultyFocus : null;
+      case _Step.interests:
+        return null;
+    }
+  }
+
+  void _requestFocusForStep(_Step step) {
+    final focusNode = _firstFocusForStep(step);
+    if (focusNode == null || !mounted) return;
+    FocusScope.of(context).requestFocus(focusNode);
+  }
+
   void _advance() {
     if (_step.index >= _Step.values.length - 1) return;
     final next = _Step.values[_step.index + 1];
+    FocusScope.of(context).unfocus();
+    // Lock the parent PageView swipe as soon as the user leaves the email step,
+    // preventing an accidental swipe from erasing their registration progress.
+    if (_step == _Step.email) _setRegistrationLocked(true);
     setState(() => _step = next);
-    _pageCtrl.animateToPage(
-      next.index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    _pageCtrl
+        .animateToPage(
+          next.index,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        )
+        .whenComplete(() {
+          if (!mounted) return;
+          if (_step != next) return;
+          _requestFocusForStep(next);
+        });
   }
 
-  void _back() {
-    if (_step == _Step.email) {
-      context.goNamed(RouteNames.login);
+  Future<void> _exitToLogin() async {
+    final hasSession = SupabaseService.isAuthenticated;
+
+    if (hasSession) {
+      // Keep redirects frozen while revoking the partial registration session.
+      _setNavBlocked(true);
+      try {
+        await AuthRepository.instance.signOut();
+      } catch (e) {
+        _setNavBlocked(false);
+        if (mounted) {
+          AppToast.showError(
+            context,
+            'Unable to return to login right now. Please try again.',
+          );
+        }
+        return;
+      }
+    }
+
+    _setNavBlocked(false);
+    _setRegistrationLocked(false);
+    ref.read(pendingTwoFactorEmailProvider.notifier).set(null);
+
+    if (!mounted) return;
+    final onExitToLogin = widget.onExitToLogin;
+    if (onExitToLogin != null) {
+      onExitToLogin();
       return;
     }
-    // Going back before OTP is verified is fine — session not yet created.
-    // Going back after OTP was verified (session exists) just moves the
-    // PageController; the session and nav-block remain.
+    context.goNamed(RouteNames.login);
+  }
+
+  Future<void> _back() async {
+    if (_step == _Step.email) {
+      await _exitToLogin();
+      return;
+    }
     final prev = _Step.values[_step.index - 1];
+    FocusScope.of(context).unfocus();
+    // Unlock the parent PageView swipe when returning to the email step so the
+    // user can swipe back to login from there if they change their mind.
+    if (prev == _Step.email) _setRegistrationLocked(false);
     setState(() => _step = prev);
-    _pageCtrl.animateToPage(
-      prev.index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    _pageCtrl
+        .animateToPage(
+          prev.index,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        )
+        .whenComplete(() {
+          if (!mounted) return;
+          if (_step != prev) return;
+          _requestFocusForStep(prev);
+        });
   }
 
   // ── Step handlers ───────────────────────────────────────────────────────────
@@ -221,10 +310,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       _email = email;
 
       // 2. RBAC gate — block students from registering with an admin email.
-      final eligibility =
-          await AuthRepository.instance.checkEmailRegistrationEligibility(
-        email,
-      );
+      final eligibility = await AuthRepository.instance
+          .checkEmailRegistrationEligibility(email);
       if (!mounted) return;
       if (eligibility.isAdminEmail) {
         AppToast.showError(
@@ -369,7 +456,23 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _advance();
   }
 
+  String? _validateInterestSelection() {
+    final count = _interests.length;
+    if (count < InterestCatalog.minSelection) {
+      return 'Please choose at least ${InterestCatalog.minSelection} interests.';
+    }
+    if (count > InterestCatalog.maxSelection) {
+      return 'Please keep your selection to ${InterestCatalog.maxSelection} interests.';
+    }
+    return null;
+  }
+
   Future<void> _onInterestsDone() async {
+    final interestError = _validateInterestSelection();
+    if (interestError != null) {
+      AppToast.showError(context, interestError);
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       await _completeRegistration();
@@ -480,7 +583,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         title: const Text('Register'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, size: 18, color: AppColors.black),
-          onPressed: _back,
+          onPressed: _isLoading ? null : _back,
         ),
       ),
       body: PageView(
@@ -496,6 +599,40 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           _buildInterestsStep(),
         ],
       ),
+      bottomNavigationBar: _step == _Step.interests
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: _isLoading ? null : _onInterestsDone,
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      backgroundColor: AppColors.brand,
+                      foregroundColor: AppColors.black,
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.black,
+                            ),
+                          )
+                        : const Text(
+                            'Get started',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -503,7 +640,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   Widget _buildEmailStep() {
     return _StepLayout(
-      headline: 'Ready to find\nyour people?',
+      headline: 'Ready to find your people?',
       subtitleParts: const [
         ('Let\'s start with your ', false),
         ('university email.', true),
@@ -511,6 +648,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       children: [
         _RegField(
           controller: _emailCtrl,
+          focusNode: _emailFocus,
           hint: 'University Email',
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.done,
@@ -530,14 +668,15 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   Widget _buildOtpStep() {
     return _StepLayout(
-      headline: 'Check your\ninbox',
+      headline: 'Check your inbox',
       subtitleParts: [
-        const ('We sent a 6-digit code to ', false),
+        const ('We sent a 6-digit code to\n', false),
         (_email.isEmpty ? 'your email.' : _email, true),
       ],
       children: [
         _RegField(
           controller: _otpCtrl,
+          focusNode: _otpFocus,
           hint: 'Verification Code',
           keyboardType: TextInputType.number,
           inputFormatters: [
@@ -565,6 +704,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       children: [
         _RegField(
           controller: _firstNameCtrl,
+          focusNode: _firstNameFocus,
           hint: 'First Name',
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
@@ -572,6 +712,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const SizedBox(height: 12),
         _RegField(
           controller: _lastNameCtrl,
+          focusNode: _lastNameFocus,
           hint: 'Last Name',
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,
@@ -593,6 +734,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       children: [
         _RegField(
           controller: _usernameCtrl,
+          focusNode: _usernameFocus,
           hint: 'Username',
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _onUsernameNext(),
@@ -613,6 +755,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       children: [
         _RegField(
           controller: _passwordCtrl,
+          focusNode: _passwordFocus,
           hint: 'Password',
           obscureText: _obscurePassword,
           textInputAction: TextInputAction.next,
@@ -631,6 +774,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const SizedBox(height: 12),
         _RegField(
           controller: _confirmCtrl,
+          focusNode: _confirmFocus,
           hint: 'Confirm Password',
           obscureText: _obscureConfirm,
           textInputAction: TextInputAction.done,
@@ -643,33 +787,41 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   Widget _buildAcademicStep() {
     return _StepLayout(
-      headline: 'Academic\nDetails',
+      headline: 'Academic Details',
       subtitleParts: const [
         ('Tell us about your ', false),
         ('studies', true),
         (' at your university.', false),
       ],
       children: [
-        _DropdownField(
-          hint: 'Academic Year',
-          value: _academicYear,
-          onTap: () => _showPicker(
-            'Academic Year',
-            _kYears,
-            _academicYear,
-            (v) => setState(() => _academicYear = v),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _DropdownField(
-          hint: 'Semester',
-          value: _semester,
-          onTap: () => _showPicker(
-            'Semester',
-            _kSemesters,
-            _semester,
-            (v) => setState(() => _semester = v),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _DropdownField(
+                hint: 'Year',
+                value: _academicYear,
+                onTap: () => _showPicker(
+                  'Academic Year',
+                  _kYears,
+                  _academicYear,
+                  (v) => setState(() => _academicYear = v),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _DropdownField(
+                hint: 'Semester',
+                value: _semester,
+                onTap: () => _showPicker(
+                  'Semester',
+                  _kSemesters,
+                  _semester,
+                  (v) => setState(() => _semester = v),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         // Show a picker when the university has a faculty list, otherwise
@@ -688,6 +840,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         else
           _RegField(
             controller: _facultyCtrl,
+            focusNode: _facultyFocus,
             hint: 'Faculty',
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
@@ -695,6 +848,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const SizedBox(height: 12),
         _RegField(
           controller: _programmeCtrl,
+          focusNode: _programmeFocus,
           hint: 'Programme / Major',
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
@@ -702,6 +856,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const SizedBox(height: 12),
         _RegField(
           controller: _studentIdCtrl,
+          focusNode: _studentIdFocus,
           hint: 'Student ID Number',
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _onAcademicNext(),
@@ -712,78 +867,49 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   }
 
   Widget _buildInterestsStep() {
+    final validInterestCount = InterestCatalog.isValidSelectionCount(
+      _interests.length,
+    );
+
     return _StepLayout(
-      headline: 'What are\nyou into?',
+      headline: 'What are you into?',
       subtitleParts: const [
         ('Helps us find ', false),
         ('the right clubs', true),
         (' for you.', false),
       ],
-      bottomPadding: 80,
       children: [
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _kInterests.map((interest) {
+          children: InterestCatalog.options.map((interest) {
             final selected = _interests.contains(interest);
-            return GestureDetector(
-              onTap: () => setState(() {
-                _interests = selected
-                    ? (List.of(_interests)..remove(interest))
-                    : (List.of(_interests)..add(interest));
-              }),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color: selected ? AppColors.brand : Colors.transparent,
-                  border: Border.all(
-                    color: selected ? AppColors.brand : AppColors.grey,
-                    width: 1.5,
-                  ),
-                ),
-                child: Text(
-                  interest,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: selected ? AppColors.white : AppColors.greyDark,
-                  ),
-                ),
-              ),
+            return SelectionChip(
+              label: interest,
+              selected: selected,
+              onTap: () {
+                if (!selected &&
+                    _interests.length >= InterestCatalog.maxSelection) {
+                  AppToast.showError(
+                    context,
+                    'You can choose up to ${InterestCatalog.maxSelection} interests.',
+                  );
+                  return;
+                }
+                setState(() {
+                  _interests = selected
+                      ? (List.of(_interests)..remove(interest))
+                      : (List.of(_interests)..add(interest));
+                });
+              },
             );
           }).toList(),
         ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton(
-            onPressed: _isLoading ? null : _onInterestsDone,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.black,
-              shape: const StadiumBorder(),
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.white,
-                    ),
-                  )
-                : const Text(
-                    'Get started',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.white,
-                    ),
-                  ),
+        const SizedBox(height: 10),
+        Text(
+          'Selected ${_interests.length} · Choose ${InterestCatalog.minSelection} to ${InterestCatalog.maxSelection}',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: validInterestCount ? AppColors.greyDark : AppColors.warning,
           ),
         ),
       ],
@@ -811,42 +937,48 @@ class _StepLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.of(context).size.height;
+    final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 50;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(height: height * 0.17),
+          SizedBox(height: keyboardVisible ? 20 : height * 0.17),
           Text(
             headline,
-            style: const TextStyle(
-              fontSize: 28,
+            style: TextStyle(
+              fontSize: keyboardVisible ? 20 : 24,
               fontWeight: FontWeight.bold,
               color: AppColors.black,
               height: 1.2,
             ),
           ),
-          const SizedBox(height: 8),
-          RichText(
-            text: TextSpan(
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.greyDark,
-                height: 1.4,
+          const SizedBox(height: 6),
+          if (!keyboardVisible)
+            RichText(
+              text: TextSpan(
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.greyDark,
+                  height: 1.4,
+                ),
+                children: subtitleParts
+                    .map(
+                      (p) => TextSpan(
+                        text: p.$1,
+                        style: p.$2
+                            ? const TextStyle(
+                                color: AppColors.brand,
+                                fontWeight: FontWeight.bold,
+                              )
+                            : null,
+                      ),
+                    )
+                    .toList(),
               ),
-              children: subtitleParts
-                  .map(
-                    (p) => TextSpan(
-                      text: p.$1,
-                      style: p.$2
-                          ? const TextStyle(color: AppColors.brand)
-                          : null,
-                    ),
-                  )
-                  .toList(),
             ),
-          ),
-          SizedBox(height: height * 0.09),
+          SizedBox(height: keyboardVisible ? 16 : height * 0.09),
           ...children,
           SizedBox(height: bottomPadding),
         ],
@@ -863,6 +995,7 @@ class _RegField extends StatelessWidget {
   const _RegField({
     required this.controller,
     required this.hint,
+    this.focusNode,
     this.obscureText = false,
     this.keyboardType,
     this.textInputAction,
@@ -874,6 +1007,7 @@ class _RegField extends StatelessWidget {
 
   final TextEditingController controller;
   final String hint;
+  final FocusNode? focusNode;
   final bool obscureText;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -890,6 +1024,7 @@ class _RegField extends StatelessWidget {
     );
     return TextField(
       controller: controller,
+      focusNode: focusNode,
       obscureText: obscureText,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
@@ -1067,13 +1202,27 @@ class _PickerSheet extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        ...options.map(
-          (opt) => ListTile(
-            title: Text(opt),
-            trailing: opt == selected
-                ? const Icon(Icons.check, color: AppColors.brand, size: 18)
-                : null,
-            onTap: () => onPick(opt),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.45,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: options
+                .map(
+                  (opt) => ListTile(
+                    title: Text(opt),
+                    trailing: opt == selected
+                        ? const Icon(
+                            Icons.check,
+                            color: AppColors.brand,
+                            size: 18,
+                          )
+                        : null,
+                    onTap: () => onPick(opt),
+                  ),
+                )
+                .toList(),
           ),
         ),
         SizedBox(height: MediaQuery.of(context).viewInsets.bottom + 16),

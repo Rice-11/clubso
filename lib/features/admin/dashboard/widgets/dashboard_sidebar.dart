@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clubso/core/controllers/navigation_controller.dart';
+import 'package:clubso/core/theme/theme.dart';
 
 // ── Destination metadata ───────────────────────────────────────────────────
 
@@ -122,6 +123,9 @@ class DashboardSidebar extends ConsumerWidget {
           onTap: () => navigationController.navigateTo(data.dest),
         );
 
+    final themeMode = ref.watch(themeModeProvider);
+    final isDark = themeMode == ThemeMode.dark;
+
     return Container(
       width: _kWidth,
       color: colorScheme.surfaceContainer,
@@ -151,7 +155,71 @@ class DashboardSidebar extends ConsumerWidget {
 
           // ── Secondary group (Audit Logs → Provision) ─────────────────
           for (final data in _kSecondaryGroup) buildItem(data),
+
+          // ── Bottom spacer + theme toggle ──────────────────────────────
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20.0),
+            child: _ThemeToggleButton(isDark: isDark),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+// ── Theme toggle button ────────────────────────────────────────────────────
+
+class _ThemeToggleButton extends ConsumerWidget {
+  const _ThemeToggleButton({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+      preferBelow: false,
+      child: InkWell(
+        onTap: () => ref.read(themeModeProvider.notifier).toggle(),
+        customBorder: const CircleBorder(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 56,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colorScheme.secondaryContainer.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (child, anim) =>
+                    RotationTransition(turns: anim, child: child),
+                child: Icon(
+                  isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                  key: ValueKey(isDark),
+                  size: 20,
+                  color: colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              isDark ? 'Light' : 'Dark',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

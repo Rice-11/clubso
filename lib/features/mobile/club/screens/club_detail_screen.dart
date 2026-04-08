@@ -1,7 +1,6 @@
 library;
 
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 
@@ -33,14 +32,14 @@ import '../../social/widgets/post_card.dart';
 import '../widgets/suspension_appeal_sheet.dart';
 
 // ── Page-level constants ──────────────────────────────────────────────────────
-const _kBannerHeight = 240.0;
-const _kAvatarRadius = 40.0;
-// Total design height = banner(240) + identity(84) + tabbar(62) = 386.
+const _kAvatarRadius = 52.0;
+const _kHeroImageHeight = 200.0;
+// Avatar (radius 52) sits BELOW the image. Layout:
+//   topOffset(max 115) + gap(20) + image(200) + gap(16) + avatar((52+3)*2=110) + pad(8) + segment(62) = 531 + 5 buffer = 536.
 // Flutter adds MediaQuery.padding.top to expandedHeight internally, so we
-// subtract it here so the background always fills exactly 386px total.
-const _kDesignHeight = 386.0;
-const _kPageBg = Color(0xFFF5F5F7);
-const _kCardBg = Color(0xFFE8EAED);
+// subtract it here so the background always fills exactly _kDesignHeight px.
+const _kDesignHeight = 536.0;
+const _kPageBg = AppColors.white;
 const _kSegmentHeight = 62.0;
 const _kPostsSegmentEaseDistance = 72.0;
 
@@ -416,33 +415,48 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
             SliverOverlapAbsorber(
               handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
               sliver: SliverAppBar(
-              backgroundColor: Colors.transparent,
+              backgroundColor: _kPageBg,
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
               expandedHeight: expandedHeight,
               pinned: true,
-              automaticallyImplyLeading: false,
-              leadingWidth: 0,
               titleSpacing: 0,
-              title: _GlassAppBarPill(
-                name: club.name,
-                onBack: () => context.pop(),
-                action: ref.watch(devToolsEnabledProvider)
-                    ? IconButton(
-                        icon: const Icon(
-                          Icons.build_outlined,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        tooltip: 'DEV: Set role',
-                        onPressed: () => _showDevSheet(
-                          context,
-                          widget.clubId,
-                          widget.profileId,
-                        ),
-                      )
-                    : null,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => context.pop(),
               ),
+              title: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text(
+                  club.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+              actions: [
+                if (widget.isMember)
+                  IconButton(
+                    icon: const Icon(Icons.group_outlined),
+                    onPressed: () => context.pushNamed(
+                      RouteNames.clubMembers,
+                      pathParameters: {'id': widget.clubId},
+                    ),
+                  ),
+                if (ref.watch(devToolsEnabledProvider))
+                  IconButton(
+                    icon: const Icon(Icons.build_outlined, size: 20),
+                    tooltip: 'DEV: Set role',
+                    onPressed: () => _showDevSheet(
+                      context,
+                      widget.clubId,
+                      widget.profileId,
+                    ),
+                  ),
+              ],
               flexibleSpace: FlexibleSpaceBar(
                 collapseMode: CollapseMode.none,
                 background: _HeroSection(
@@ -798,87 +812,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Glass AppBar pill — frosted-glass toolbar that floats over the banner
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _GlassAppBarPill extends StatelessWidget {
-  const _GlassAppBarPill({
-    required this.name,
-    required this.onBack,
-    this.action,
-  });
-
-  final String name;
-  final VoidCallback onBack;
-
-  /// Optional action widget shown on the trailing side (48×50 hit area).
-  /// Pass `null` for an empty spacer that keeps the title truly centred.
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(50),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            height: 50,
-            decoration: BoxDecoration(
-              color: const Color(0xFF32292F).withValues(alpha: 0.40),
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: Row(
-              children: [
-                // Back button
-                GestureDetector(
-                  onTap: onBack,
-                  behavior: HitTestBehavior.opaque,
-                  child: const SizedBox(
-                    width: 48,
-                    height: 50,
-                    child: Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
-                ),
-                // Club name — always centred
-                Expanded(
-                  child: Text(
-                    name,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                // Trailing action (or spacer to keep title centred)
-                SizedBox(
-                  width: 48,
-                  height: 50,
-                  child: action != null
-                      ? Center(child: action)
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Hero section — banner + overlapping avatar + name/category
+// Hero section — contained banner image + identity row below toolbar
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _HeroSection extends StatelessWidget {
@@ -901,212 +835,211 @@ class _HeroSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final topOffset = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    const avatarPad = 3.0;
 
-    return Stack(
-      children: [
-        // ── Page background (identity area below banner) ───────────────
-        Positioned.fill(child: Container(color: _kPageBg)),
+    return Container(
+      color: _kPageBg,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Space for status bar + toolbar + gap above image
+            SizedBox(height: topOffset + 20),
 
-        // ── Banner image ───────────────────────────────────────────────
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: _kBannerHeight,
-          child: GestureDetector(
-            onLongPress: isManager && !uploadingBanner
-                ? () {
-                    HapticFeedback.mediumImpact();
-                    onEditBanner();
-                  }
-                : null,
-            child: club.bannerUrl != null
-                ? CachedNetworkImage(
-                    imageUrl: club.bannerUrl!,
-                    fit: BoxFit.cover,
-                  )
-                : Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF5E8E73), AppColors.brandDark],
+            // ── Banner image ─────────────────────────────────────────
+            SizedBox(
+              height: _kHeroImageHeight,
+              child: Stack(
+                children: [
+                  GestureDetector(
+                    onLongPress: isManager && !uploadingBanner
+                        ? () {
+                            HapticFeedback.mediumImpact();
+                            onEditBanner();
+                          }
+                        : null,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      child: SizedBox.expand(
+                        child: club.bannerUrl != null
+                            ? CachedNetworkImage(
+                                imageUrl: club.bannerUrl!,
+                                fit: BoxFit.cover,
+                              )
+                            : Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [Color(0xFF5E8E73), AppColors.brandDark],
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),
-          ),
-        ),
-
-        // ── Dark scrim at top of banner for AppBar text legibility ─────
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 110,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.68),
-                  Colors.transparent,
+                  if (isManager)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: GestureDetector(
+                        onTap: uploadingBanner ? null : onEditBanner,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black45,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: uploadingBanner
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.camera_alt_outlined,
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Edit',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-          ),
-        ),
 
-        // ── Edit banner button (manager) ───────────────────────────────
-        if (isManager)
-          Positioned(
-            top: 80,
-            right: 12,
-            child: GestureDetector(
-              onTap: uploadingBanner ? null : onEditBanner,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black45,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: uploadingBanner
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.camera_alt_outlined,
-                            size: 13,
-                            color: Colors.white,
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'Edit',
-                            style: TextStyle(fontSize: 11, color: Colors.white),
+            const SizedBox(height: 16),
+
+            // ── Identity row — avatar left, name+slogan right ─────────
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Avatar
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(avatarPad),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _kPageBg,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black12,
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
                           ),
                         ],
                       ),
-              ),
-            ),
-          ),
-
-        // ── Avatar (sits mostly below banner boundary) ─────────────────
-        Positioned(
-          top: _kBannerHeight - _kAvatarRadius * 0.4,
-          left: 16,
-          child: Stack(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: _kPageBg, width: 3),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
+                      child: CircleAvatar(
+                        radius: _kAvatarRadius,
+                        backgroundColor: AppColors.brandLight,
+                        backgroundImage: club.logoUrl != null
+                            ? CachedNetworkImageProvider(club.logoUrl!)
+                            : null,
+                        child: club.logoUrl == null
+                            ? Text(
+                                club.name[0],
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.brand,
+                                ),
+                              )
+                            : null,
+                      ),
                     ),
+                    if (isManager)
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          onTap: uploadingLogo ? null : onEditLogo,
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: AppColors.brandDark,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: _kPageBg, width: 2),
+                            ),
+                            child: uploadingLogo
+                                ? const Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 1.5,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.camera_alt,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-                child: CircleAvatar(
-                  radius: _kAvatarRadius,
-                  backgroundColor: AppColors.brandLight,
-                  backgroundImage: club.logoUrl != null
-                      ? CachedNetworkImageProvider(club.logoUrl!)
-                      : null,
-                  child: club.logoUrl == null
-                      ? Text(
-                          club.name[0],
-                          style: const TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.brand,
-                          ),
-                        )
-                      : null,
-                ),
-              ),
-              if (isManager)
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: GestureDetector(
-                    onTap: uploadingLogo ? null : onEditLogo,
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: AppColors.brandDark,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: _kPageBg, width: 2),
+                const SizedBox(width: 16),
+                // Name + slogan
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        club.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.black,
+                          letterSpacing: -0.5,
+                          height: 1.15,
+                        ),
                       ),
-                      child: uploadingLogo
-                          ? const Padding(
-                              padding: EdgeInsets.all(4),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.5,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.camera_alt,
-                              size: 12,
-                              color: Colors.white,
-                            ),
-                    ),
+                      if (club.description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          club.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
-
-        // ── Club name + category (right of avatar, in identity area) ───
-        Positioned(
-          top: _kBannerHeight + 8,
-          left: 16 + _kAvatarRadius * 2 + 14,
-          right: 16,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                club.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.black,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Text(
-                    club.category,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.greyDark,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  _StatusChip(status: club.status),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-      ],
+      ),
     );
   }
 }
@@ -1135,8 +1068,16 @@ class _SectionCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: BoxDecoration(
-        color: _kCardBg,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.grey),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x07000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1148,6 +1089,7 @@ class _SectionCard extends StatelessWidget {
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: titleColor ?? AppColors.black,
+                  letterSpacing: -0.2,
                 ),
               ),
               if (trailing != null) ...[const Spacer(), trailing!],
@@ -1181,13 +1123,14 @@ class _StatItem extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 18, color: AppColors.greyDark),
+        Icon(icon, size: 18, color: AppColors.brandDark),
         const SizedBox(height: 4),
         Text(
           value,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: AppColors.black,
+            letterSpacing: -0.3,
           ),
         ),
         Text(

@@ -211,3 +211,15 @@ class TimetableNotifier extends Notifier<TimetableState> {
 
 final timetableProvider =
     NotifierProvider<TimetableNotifier, TimetableState>(TimetableNotifier.new);
+
+/// Emits at subscription time and again at each local day rollover.
+final timetableDateTickerProvider = StreamProvider.autoDispose<DateTime>((
+  ref,
+) async* {
+  while (true) {
+    final now = DateTime.now();
+    yield now;
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    await Future<void>.delayed(nextDay.difference(now));
+  }
+});

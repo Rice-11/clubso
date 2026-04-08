@@ -22,6 +22,7 @@ class ClubsoApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
       // App identity
@@ -31,7 +32,7 @@ class ClubsoApp extends ConsumerWidget {
       // Theme configuration
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
 
       // Router configuration
       routerConfig: router,

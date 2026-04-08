@@ -61,22 +61,21 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
   /// True while the event is currently running — the only window for uploads.
   bool get _isEventOngoing {
     final now = DateTime.now();
-    return now.isAfter(widget.eventStartTime) &&
+    return !now.isBefore(widget.eventStartTime) &&
         now.isBefore(widget.eventEndTime);
   }
 
   /// True once the event has ended.
-  bool get _isEventEnded => DateTime.now().isAfter(widget.eventEndTime);
+  bool get _isEventEnded => !DateTime.now().isBefore(widget.eventEndTime);
 
   Future<void> _loadBucket() async {
     setState(() => _isLoading = true);
     try {
-      final bucket =
-          await EventRepository.instance.getMomentBucket(widget.eventId);
+      final bucket = await EventRepository.instance.getMomentBucket(
+        widget.eventId,
+      );
       if (mounted) {
-        setState(
-          () => _bucket = bucket,
-        );
+        setState(() => _bucket = bucket);
       }
     } catch (e) {
       debugPrint('[MomentBucket] _loadBucket error: $e');
@@ -192,11 +191,43 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
               const SizedBox(height: 16),
               Text(
                 'Attendance required',
-                style: theme.textTheme.bodyLarge
-                    ?.copyWith(color: AppColors.greyDark),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
               ),
               const SizedBox(height: 8),
               const Text('Only checked-in attendees can view Moments.'),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Students lose Moments access once the event has finished.
+    if (!widget.isLeader && _isEventEnded) {
+      return Scaffold(
+        appBar: AppBar(title: Text('Moments · ${widget.eventTitle}')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.lock_clock_outlined,
+                size: 64,
+                color: AppColors.grey,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Moments closed',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'You can only access Moments while the event is ongoing.',
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -249,11 +280,14 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
               const SizedBox(height: 16),
               Text(
                 'No Moments album yet',
-                style: theme.textTheme.bodyLarge
-                    ?.copyWith(color: AppColors.greyDark),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.greyDark,
+                ),
               ),
               const SizedBox(height: 8),
-              const Text('Create an album so attendees can share event photos.'),
+              const Text(
+                'Create an album so attendees can share event photos.',
+              ),
               const SizedBox(height: 24),
               AppFilledButton(
                 onPressed: _isCreating ? null : _createBucket,
@@ -283,8 +317,9 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
             const SizedBox(height: 16),
             Text(
               'No Moments album for this event',
-              style: theme.textTheme.bodyLarge
-                  ?.copyWith(color: AppColors.greyDark),
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: AppColors.greyDark,
+              ),
             ),
           ],
         ),
@@ -310,8 +345,9 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
                       const SizedBox(height: 16),
                       Text(
                         'No photos yet',
-                        style: theme.textTheme.bodyLarge
-                            ?.copyWith(color: AppColors.greyDark),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
                       ),
                       if (_isEventOngoing) ...[
                         const SizedBox(height: 8),
@@ -322,8 +358,7 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
                 )
               : GridView.builder(
                   padding: const EdgeInsets.all(8),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3,
                     mainAxisSpacing: 4,
                     crossAxisSpacing: 4,
@@ -340,8 +375,7 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
                             photo.uploadedById == widget.profileId);
 
                     return GestureDetector(
-                      onLongPress:
-                          canDelete ? () => _deletePhoto(photo) : null,
+                      onLongPress: canDelete ? () => _deletePhoto(photo) : null,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: CachedNetworkImage(
@@ -371,11 +405,7 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
         color: AppColors.brand.withValues(alpha: 0.1),
         child: const Row(
           children: [
-            Icon(
-              Icons.camera_alt_outlined,
-              size: 14,
-              color: AppColors.brand,
-            ),
+            Icon(Icons.camera_alt_outlined, size: 14, color: AppColors.brand),
             SizedBox(width: 6),
             Text(
               'Event is live — upload your photos now',
@@ -399,10 +429,7 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
               widget.isLeader
                   ? 'Event ended — you can still remove photos'
                   : 'Event ended — photos are view-only',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.greyDark,
-              ),
+              style: const TextStyle(fontSize: 12, color: AppColors.greyDark),
             ),
           ],
         ),

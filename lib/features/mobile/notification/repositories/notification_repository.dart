@@ -1,6 +1,7 @@
 /// Notification repository for CLUBSO mobile app.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -163,12 +164,28 @@ class NotificationRepository {
     }
   }
 
+  @visibleForTesting
+  Set<String> reminderSlotsForDiff(Duration diff) {
+    if (diff.inSeconds <= 0) return const {};
+    final slots = <String>{};
+    if (diff.inDays <= 7 && diff.inHours > 24) {
+      slots.add('7d');
+    }
+    if (diff.inHours <= 24 && diff.inHours > 1) {
+      slots.add('24h');
+    }
+    if (diff.inMinutes <= 60 && diff.inMinutes > 0) {
+      slots.add('1h');
+    }
+    return slots;
+  }
+
   // ─────────────────────────────────────────
   // Event reminders (client-side scheduling)
   // ─────────────────────────────────────────
 
   /// Checks all registered upcoming events for [profileId] and creates
-  /// reminder notifications for events within 24h and 1h.
+  /// reminder notifications for events within 7 days, 24h and 1h.
   ///
   /// Uses SharedPreferences to avoid duplicate reminders.
   /// Called on app start from the mobile shell.
@@ -176,6 +193,9 @@ class NotificationRepository {
     try {
       final prefs = await SharedPreferences.getInstance();
       final now = DateTime.now().toUtc();
+      final eventRemindersEnabled =
+          prefs.getBool('notif_event_reminders') ?? true;
+      if (!eventRemindersEnabled) return;
 
       // Fetch upcoming registered events
       final data = await _client
@@ -190,15 +210,34 @@ class NotificationRepository {
       for (final row in data as List) {
         final event = row['event'] as Map<String, dynamic>?;
         if (event == null) continue;
-        if (event['status'] != 'published') continue;
+        final status = event['status'] as String? ?? '';
+        if (status != 'published' && status != 'delayed') continue;
 
         final eventId = event['id'] as String;
         final title = event['title'] as String? ?? 'Event';
         final startTime = DateTime.parse(event['start_time'] as String);
         final diff = startTime.difference(now);
+        final slots = reminderSlotsForDiff(diff);
+
+        // 7-day reminder (between 24h and 7 days before)
+        if (slots.contains('7d')) {
+          final key = 'reminder_7d_$eventId';
+          if (prefs.getBool(key) != true) {
+            final days = diff.inDays <= 0 ? 1 : diff.inDays;
+            await sendNotification(
+              recipientProfileId: profileId,
+              type: NotificationType.eventReminder,
+              title: 'Upcoming this week: $title',
+              body: 'Starts in $days day${days == 1 ? '' : 's'}. Plan ahead!',
+              referenceId: eventId,
+              referenceType: 'event',
+            );
+            await prefs.setBool(key, true);
+          }
+        }
 
         // 24h reminder (between 1h and 24h before)
-        if (diff.inHours <= 24 && diff.inHours > 1) {
+        if (slots.contains('24h')) {
           final key = 'reminder_24h_$eventId';
           if (prefs.getBool(key) != true) {
             await sendNotification(
@@ -214,7 +253,7 @@ class NotificationRepository {
         }
 
         // 1h reminder (within 1 hour before)
-        if (diff.inMinutes <= 60 && diff.inMinutes > 0) {
+        if (slots.contains('1h')) {
           final key = 'reminder_1h_$eventId';
           if (prefs.getBool(key) != true) {
             await sendNotification(

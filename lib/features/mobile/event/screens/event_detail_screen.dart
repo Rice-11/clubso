@@ -34,6 +34,7 @@ class EventDetailScreen extends ConsumerWidget {
     final eventAsync = ref.watch(eventDetailProvider(eventId));
     final profile = ref.watch(profileProvider).profile;
     final theme = Theme.of(context);
+    ref.watch(eventNowProvider);
 
     ref.listen(eventRegisterProvider, (prev, next) {
       if (next.errorMessage != null &&
@@ -52,6 +53,7 @@ class EventDetailScreen extends ConsumerWidget {
           )
         : null;
     final myReg = myRegAsync?.asData?.value;
+    final hasVerifiedCheckIn = myReg?.hasCheckedIn == true;
 
     // Pre-fetch all registrations so the schedule engine can check conflicts
     // without a round-trip at the moment the Register button is tapped.
@@ -65,10 +67,12 @@ class EventDetailScreen extends ConsumerWidget {
         myReg?.status == RegistrationStatus.registered ||
         myReg?.status == RegistrationStatus.waitlisted;
     final membershipAsync = profile != null && event?.clubId != null
-        ? ref.watch(clubMembershipProvider((
-            clubId: event!.clubId!,
-            profileId: profile.profileId,
-          )))
+        ? ref.watch(
+            clubMembershipProvider((
+              clubId: event!.clubId!,
+              profileId: profile.profileId,
+            )),
+          )
         : null;
     final isCreator = event?.createdById == profile?.profileId;
     final isLeader =
@@ -119,322 +123,329 @@ class EventDetailScreen extends ConsumerWidget {
             await ref.read(eventDetailProvider(eventId).future);
           },
           child: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              centerTitle: true,
-              title: Text(
-                event.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                centerTitle: true,
+                title: Text(
+                  event.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+                actions: [
+                  if (isLeader)
+                    IconButton(
+                      icon: const Icon(Icons.people_outlined),
+                      onPressed: () => context.pushNamed(
+                        RouteNames.eventRegistrations,
+                        pathParameters: {'id': eventId},
+                      ),
+                    ),
+                  if (ref.watch(devToolsEnabledProvider) &&
+                      isLeader &&
+                      event.eventType == EventType.event)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.qr_code_scanner,
+                        color: Colors.amber,
+                      ),
+                      tooltip: 'DEV: Open scanner',
+                      onPressed: () => context.pushNamed(
+                        RouteNames.eventCheckIn,
+                        pathParameters: {'id': eventId},
+                      ),
+                    ),
+                  if (ref.watch(devToolsEnabledProvider) &&
+                      isLeader &&
+                      event.eventType == EventType.volunteer)
+                    IconButton(
+                      icon: const Icon(Icons.checklist, color: Colors.amber),
+                      tooltip: 'DEV: Mark attendance',
+                      onPressed: () => context.pushNamed(
+                        RouteNames.presenceMarking,
+                        pathParameters: {'id': event.id},
+                      ),
+                    ),
+                ],
               ),
-              actions: [
-                if (isLeader)
-                  IconButton(
-                    icon: const Icon(Icons.people_outlined),
-                    onPressed: () => context.pushNamed(
-                      RouteNames.eventRegistrations,
-                      pathParameters: {'id': eventId},
-                    ),
-                  ),
-                if (ref.watch(devToolsEnabledProvider) &&
-                    isLeader &&
-                    event.eventType == EventType.event)
-                  IconButton(
-                    icon: const Icon(
-                      Icons.qr_code_scanner,
-                      color: Colors.amber,
-                    ),
-                    tooltip: 'DEV: Open scanner',
-                    onPressed: () => context.pushNamed(
-                      RouteNames.eventCheckIn,
-                      pathParameters: {'id': eventId},
-                    ),
-                  ),
-                if (ref.watch(devToolsEnabledProvider) &&
-                    isLeader &&
-                    event.eventType == EventType.volunteer)
-                  IconButton(
-                    icon: const Icon(Icons.checklist, color: Colors.amber),
-                    tooltip: 'DEV: Mark attendance',
-                    onPressed: () => context.pushNamed(
-                      RouteNames.presenceMarking,
-                      pathParameters: {'id': event.id},
-                    ),
-                  ),
-              ],
-            ),
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Hero image — contained card with mixed corner radius
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(26),
-                        topRight: Radius.circular(26),
-                        bottomLeft: Radius.circular(12),
-                        bottomRight: Radius.circular(12),
-                      ),
-                      child: SizedBox(
-                        height: 215,
-                        width: double.infinity,
-                        child: event.imageUrl != null
-                            ? CachedNetworkImage(
-                                imageUrl: event.imageUrl!,
-                                fit: BoxFit.cover,
-                              )
-                            : Container(
-                                color: AppColors.grey,
-                              ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
+              SliverToBoxAdapter(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title
-                    Text(
-                      event.title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                        letterSpacing: -0.3,
+                    // Hero image — contained card with mixed corner radius
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(26),
+                          topRight: Radius.circular(26),
+                          bottomLeft: Radius.circular(12),
+                          bottomRight: Radius.circular(12),
+                        ),
+                        child: SizedBox(
+                          height: 215,
+                          width: double.infinity,
+                          child: event.imageUrl != null
+                              ? CachedNetworkImage(
+                                  imageUrl: event.imageUrl!,
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(color: AppColors.grey),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-
-                    // Status badges
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _StatusBadge(event: event),
-                        if (event.eventType == EventType.volunteer)
-                          const _TypeBadge(),
-                        if (event.categoryName != null)
-                          _CategoryChip(label: event.categoryName!),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Time row
-                    _InfoRow(
-                      icon: Icons.access_time_outlined,
-                      text:
-                          '${DateFormat('HH:mm').format(event.startTime.toLocal())} '
-                          '– ${DateFormat('HH:mm').format(event.endTime.toLocal())}',
-                    ),
-                    const SizedBox(height: 6),
-                    // Date row — shows range if multi-day
-                    _InfoRow(
-                      icon: Icons.calendar_today_outlined,
-                      text: _formatDateRange(event),
-                    ),
-                    if (event.isOnline) ...[
-                      const SizedBox(height: 6),
-                      const _InfoRow(
-                        icon: Icons.videocam_outlined,
-                        text: 'Online event',
-                      ),
-                    ] else if (event.venueName != null) ...[
-                      const SizedBox(height: 6),
-                      _InfoRow(
-                        icon: Icons.location_on_outlined,
-                        text: event.venueName!,
-                      ),
-                    ],
-                    // Status banner — green / yellow / red depending on state.
-                    if (event.status == EventStatus.published ||
-                        event.status == EventStatus.delayed ||
-                        event.status == EventStatus.cancelled) ...[
-                      const SizedBox(height: 12),
-                      _EventStatusBanner(event: event),
-                    ],
-                    const SizedBox(height: 16),
-
-                    // Available seats section
-                    Text(
-                      'Available Seats',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _SeatsCard(event: event),
-                    if (event.status == EventStatus.published &&
-                        event.isRegistrationOpen) ...[
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.lock_clock_outlined,
-                            size: 13,
-                            color: AppColors.greyDark,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Registration closes ${DateFormat('E, d MMM · HH:mm').format(event.effectiveDeadline.toLocal())}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.greyDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (event.hasWaitlist) ...[
-                      const SizedBox(height: 8),
-                      _WaitlistTile(
-                        eventId: event.id,
-                        waitlistSize: event.waitlistSize,
-                        myReg: myReg,
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-
-                    // Description
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.grey),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                    Padding(
+                      padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Title
                           Text(
-                            'About',
+                            event.title,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Status badges
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _StatusBadge(event: event),
+                              if (event.eventType == EventType.volunteer)
+                                const _TypeBadge(),
+                              if (event.categoryName != null)
+                                _CategoryChip(label: event.categoryName!),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Time row
+                          _InfoRow(
+                            icon: Icons.access_time_outlined,
+                            text:
+                                '${DateFormat('HH:mm').format(event.startTime.toLocal())} '
+                                '– ${DateFormat('HH:mm').format(event.endTime.toLocal())}',
+                          ),
+                          const SizedBox(height: 6),
+                          // Date row — shows range if multi-day
+                          _InfoRow(
+                            icon: Icons.calendar_today_outlined,
+                            text: _formatDateRange(event),
+                          ),
+                          if (event.isOnline) ...[
+                            const SizedBox(height: 6),
+                            const _InfoRow(
+                              icon: Icons.videocam_outlined,
+                              text: 'Online event',
+                            ),
+                          ] else if (event.venueName != null) ...[
+                            const SizedBox(height: 6),
+                            _InfoRow(
+                              icon: Icons.location_on_outlined,
+                              text: event.venueName!,
+                            ),
+                          ],
+                          // Status banner — green / yellow / red depending on state.
+                          if (event.status == EventStatus.published ||
+                              event.status == EventStatus.delayed ||
+                              event.status == EventStatus.cancelled) ...[
+                            const SizedBox(height: 12),
+                            _EventStatusBanner(event: event),
+                          ],
+                          const SizedBox(height: 16),
+
+                          // Available seats section
+                          Text(
+                            'Available Seats',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            event.description,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
+                          _SeatsCard(event: event),
+                          if ((event.status == EventStatus.published ||
+                                  event.status == EventStatus.delayed) &&
+                              event.isRegistrationOpen) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.lock_clock_outlined,
+                                  size: 13,
+                                  color: AppColors.greyDark,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Registration closes ${DateFormat('E, d MMM · HH:mm').format(event.effectiveDeadline.toLocal())}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.greyDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (event.hasWaitlist) ...[
+                            const SizedBox(height: 8),
+                            _WaitlistTile(
+                              eventId: event.id,
+                              waitlistSize: event.waitlistSize,
+                              myReg: myReg,
+                            ),
+                          ],
+                          const SizedBox(height: 16),
 
-                    // Agenda
-                    if (event.agenda != null && event.agenda!.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        'Agenda',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ...event.agenda!
-                          .split('\n')
-                          .where((l) => l.trim().isNotEmpty)
-                          .map(
-                            (line) => Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          // Description
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: AppColors.grey),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'About',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  event.description,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // Agenda
+                          if (event.agenda != null &&
+                              event.agenda!.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              'Agenda',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ...event.agenda!
+                                .split('\n')
+                                .where((l) => l.trim().isNotEmpty)
+                                .map(
+                                  (line) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 5,
+                                          height: 5,
+                                          margin: const EdgeInsets.only(
+                                            top: 7,
+                                            right: 8,
+                                          ),
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.brand,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Text(
+                                            line.trim(),
+                                            style: theme.textTheme.bodyMedium,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                          ],
+
+                          // Missed event banner
+                          if (!isLeader &&
+                              myReg?.status == RegistrationStatus.missing) ...[
+                            const SizedBox(height: 8),
+                            _MissedEventBanner(event: event),
+                          ],
+
+                          // Organiser + Moments — combined card
+                          if (event.clubName != null || profile != null) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(color: AppColors.grey),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Container(
-                                    width: 5,
-                                    height: 5,
-                                    margin: const EdgeInsets.only(
-                                      top: 7,
-                                      right: 8,
+                                  if (event.clubName != null)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      child: _OrganizerRow(event: event),
                                     ),
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.brand,
-                                      shape: BoxShape.circle,
+                                  if (event.clubName != null &&
+                                      profile != null &&
+                                      (isLeader ||
+                                          (hasVerifiedCheckIn &&
+                                              event.runtimePhase ==
+                                                  EventRuntimePhase.ongoing)))
+                                    const Divider(
+                                      height: 1,
+                                      indent: 0,
+                                      endIndent: 0,
                                     ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      line.trim(),
-                                      style: theme.textTheme.bodyMedium,
+                                  if (profile != null)
+                                    _MomentsRow(
+                                      event: event,
+                                      profileId: profile.profileId,
+                                      isLeader: isLeader,
+                                      isAttended:
+                                          hasVerifiedCheckIn &&
+                                          event.runtimePhase ==
+                                              EventRuntimePhase.ongoing,
                                     ),
-                                  ),
                                 ],
                               ),
                             ),
-                          ),
-                    ],
-
-                    // Missed event banner
-                    if (!isLeader &&
-                        myReg?.status == RegistrationStatus.missing) ...[
-                      const SizedBox(height: 8),
-                      _MissedEventBanner(event: event),
-                    ],
-
-                    // Organiser + Moments — combined card
-                    if (event.clubName != null || profile != null) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: AppColors.grey),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (event.clubName != null)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                child: _OrganizerRow(event: event),
-                              ),
-                            if (event.clubName != null &&
-                                profile != null &&
-                                (isLeader ||
-                                    myReg?.status ==
-                                        RegistrationStatus.attended))
-                              const Divider(height: 1, indent: 0, endIndent: 0),
-                            if (profile != null)
-                              _MomentsRow(
-                                event: event,
-                                profileId: profile.profileId,
-                                isLeader: isLeader,
-                                isAttended:
-                                    myReg?.status ==
-                                    RegistrationStatus.attended,
-                              ),
                           ],
-                        ),
-                      ),
-                    ],
 
-                    // Check-in dispute — attended non-leaders only
-                    if (!isLeader &&
-                        myReg != null &&
-                        myReg.status == RegistrationStatus.attended) ...[
-                      const SizedBox(height: 8),
-                      myReg.isDisputed
-                          ? _DisputedBanner(reason: myReg.disputeReason)
-                          : _DisputeCheckInTile(
-                              registrationId: myReg.id,
-                              eventId: eventId,
-                              profileId: profile?.profileId ?? '',
-                            ),
-                    ],
+                          // Check-in dispute — attended non-leaders only
+                          if (!isLeader &&
+                              myReg != null &&
+                              myReg.hasCheckedIn) ...[
+                            const SizedBox(height: 8),
+                            myReg.isDisputed
+                                ? _DisputedBanner(reason: myReg.disputeReason)
+                                : _DisputeCheckInTile(
+                                    registrationId: myReg.id,
+                                    eventId: eventId,
+                                    profileId: profile?.profileId ?? '',
+                                  ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-        ),
-          ],
-        ),
         ),
       ),
     );
@@ -453,6 +464,14 @@ class EventDetailScreen extends ConsumerWidget {
     required bool isCreator,
     required bool isLeader,
   }) {
+    final isPublishedOrDelayed =
+        event.status == EventStatus.published ||
+        event.status == EventStatus.delayed;
+    final isOnSchedule = event.runtimePhase == EventRuntimePhase.onSchedule;
+    final isOngoing = event.runtimePhase == EventRuntimePhase.ongoing;
+    final isFinished = event.runtimePhase == EventRuntimePhase.finished;
+    final isWaitlisted = myReg?.status == RegistrationStatus.waitlisted;
+
     // 1. Approved — creator can publish to make it visible to students
     if (event.status == EventStatus.approved && isCreator) {
       return _PublishEventButton(event: event);
@@ -477,11 +496,11 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 3. Leader + regular event + QR check-in within window → scan button
+    // 3. Leader + regular event during ongoing phase → scan button
     if (isLeader &&
         event.eventType == EventType.event &&
-        event.requiresCheckIn &&
-        event.isWithinCheckInWindow) {
+        isPublishedOrDelayed &&
+        isOngoing) {
       return AppFilledButton(
         onPressed: () => context.pushNamed(
           RouteNames.eventCheckIn,
@@ -502,9 +521,8 @@ class EventDetailScreen extends ConsumerWidget {
     // 4. Leader + volunteer event — show Mark Attendance during the event
     if (isLeader &&
         event.eventType == EventType.volunteer &&
-        event.hasStarted &&
-        !event.hasEnded &&
-        event.status == EventStatus.published) {
+        isPublishedOrDelayed &&
+        isOngoing) {
       return AppFilledButton(
         onPressed: () => context.pushNamed(
           RouteNames.presenceMarking,
@@ -522,42 +540,53 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 5. Leader + event has ended (published or delayed) → post-event actions.
-    //    Volunteer: Mark Attendance + Complete side by side (E19: can mark after).
-    //    Regular:   Complete alone.
+    // 5. Leader + regular event has ended → keep Moments access in completed.
     if (isLeader &&
-        (event.status == EventStatus.published ||
-            event.status == EventStatus.delayed) &&
-        event.hasEnded) {
-      if (event.eventType == EventType.volunteer) {
-        return Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.checklist),
-                label: const Text('Attendance'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.brand,
-                  side: const BorderSide(color: AppColors.brand),
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                onPressed: () => context.pushNamed(
-                  RouteNames.presenceMarking,
-                  pathParameters: {'id': eventId},
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: _CompleteEventButton(event: event)),
-          ],
-        );
-      }
-      return _CompleteEventButton(event: event);
+        event.eventType == EventType.event &&
+        (isPublishedOrDelayed || event.status == EventStatus.completed) &&
+        isFinished) {
+      return _buildMomentsButton(
+        context: context,
+        event: event,
+        isLeader: true,
+        label: 'Check Photo Moments',
+      );
     }
 
-    // 5b. Leader + completed event → Moments + Duplicate side by side
-    if (isLeader && event.status == EventStatus.completed) {
+    // 6. Leader + volunteer event has ended (published or delayed) → post-event actions.
+    //    Volunteer: Mark Attendance + Complete side by side (E19: can mark after).
+    if (isLeader &&
+        event.eventType == EventType.volunteer &&
+        isPublishedOrDelayed &&
+        isFinished) {
+      return Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.checklist),
+              label: const Text('Attendance'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brand,
+                side: const BorderSide(color: AppColors.brand),
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: () => context.pushNamed(
+                RouteNames.presenceMarking,
+                pathParameters: {'id': eventId},
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: _CompleteEventButton(event: event)),
+        ],
+      );
+    }
+
+    // 6b. Leader + completed volunteer event → Moments + Duplicate side by side
+    if (isLeader &&
+        event.eventType == EventType.volunteer &&
+        event.status == EventStatus.completed) {
       return Row(
         children: [
           Expanded(
@@ -606,13 +635,13 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 6. Leader — delay / cancel (only while event hasn't ended)
-    if (isLeader && event.status.canLeaderModify && !event.hasEnded) {
+    // 7. Leader — delay / cancel while event is still on-schedule.
+    if (isLeader && event.status.canLeaderModify && isOnSchedule) {
       return Row(
         children: [
           Expanded(
             child: AppFilledButton(
-              backgroundColor: const Color(0xFF2D3436),
+              backgroundColor: AppColors.black,
               onPressed: () => EventDelaySheet.show(
                 context,
                 eventId: eventId,
@@ -654,13 +683,15 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 7. Student registered (not missing) and within check-in window → show QR
+    // 8. Student who has not verified check-in yet during ongoing phase → show QR
     if (!isLeader &&
         myReg != null &&
-        myReg.status == RegistrationStatus.registered &&
         !myReg.hasCheckedIn &&
         event.eventType == EventType.event &&
-        event.isWithinCheckInWindow) {
+        isPublishedOrDelayed &&
+        (myReg.status == RegistrationStatus.registered ||
+            myReg.status == RegistrationStatus.attended) &&
+        isOngoing) {
       return OutlinedButton.icon(
         icon: const Icon(Icons.qr_code),
         label: const Text('Show My QR to Check In'),
@@ -674,35 +705,21 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 7b. Student marked as attended → open Event Moments
+    // 8b. Student with verified check-in during event → open Event Moments
     if (!isLeader &&
         myReg != null &&
-        myReg.status == RegistrationStatus.attended) {
-      return AppFilledButton(
-        onPressed: () => context.pushNamed(
-          RouteNames.momentBucket,
-          pathParameters: {'id': event.id},
-          queryParameters: {'title': event.title},
-          extra: {
-            'isLeader': false,
-            'isAttended': true,
-            'eventStartTime': event.effectiveStartTime.toIso8601String(),
-            'eventEndTime': event.effectiveEndTime.toIso8601String(),
-          },
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.photo_library_outlined),
-            SizedBox(width: 8),
-            Text('Open Event Moments'),
-          ],
-        ),
+        myReg.hasCheckedIn &&
+        isPublishedOrDelayed &&
+        isOngoing) {
+      return _buildMomentsButton(
+        context: context,
+        event: event,
+        isLeader: false,
+        label: 'Open Event Moments',
       );
     }
 
-    // 7c. Rejected — creator can update and resubmit.
+    // 8c. Rejected — creator can update and resubmit.
     if (isCreator && event.status == EventStatus.rejected) {
       return OutlinedButton.icon(
         onPressed: () => context.pushNamed(
@@ -721,8 +738,8 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 8. Student — register / cancel (published events that haven't ended)
-    if (event.status == EventStatus.published && !event.hasEnded && !isLeader) {
+    // 9. Student — register / cancel while event is still on-schedule.
+    if (isPublishedOrDelayed && isOnSchedule && !isLeader) {
       // If the registration deadline has passed and the student isn't already
       // registered/waitlisted, show a closed pill — no action possible.
       if (!event.isRegistrationOpen && !isRegistered) {
@@ -760,11 +777,14 @@ class EventDetailScreen extends ConsumerWidget {
                 shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(52),
               ),
-              child: const Text('Cancel Registration'),
+              child: Text(
+                isWaitlisted ? 'Cancel Waitlist' : 'Cancel Registration',
+              ),
             )
           : AppFilledButton(
-              backgroundColor:
-                  event.isFull ? AppColors.warning : AppColors.brand,
+              backgroundColor: event.isFull
+                  ? AppColors.warning
+                  : AppColors.brand,
               onPressed: () async {
                 // 1. QR check-in requires an official university student ID.
                 if (profile.studentId.isEmpty) {
@@ -849,6 +869,36 @@ class EventDetailScreen extends ConsumerWidget {
 
     return null;
   }
+
+  AppFilledButton _buildMomentsButton({
+    required BuildContext context,
+    required EventModel event,
+    required bool isLeader,
+    required String label,
+  }) {
+    return AppFilledButton(
+      onPressed: () => context.pushNamed(
+        RouteNames.momentBucket,
+        pathParameters: {'id': event.id},
+        queryParameters: {'title': event.title},
+        extra: {
+          'isLeader': isLeader,
+          'isAttended': true,
+          'eventStartTime': event.effectiveStartTime.toIso8601String(),
+          'eventEndTime': event.effectiveEndTime.toIso8601String(),
+        },
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.photo_library_outlined),
+          const SizedBox(width: 8),
+          Text(label),
+        ],
+      ),
+    );
+  }
 }
 
 class _CompleteEventButton extends ConsumerWidget {
@@ -908,7 +958,9 @@ class _PublishEventButton extends ConsumerWidget {
               if (context.mounted) {
                 if (ok) {
                   final timing = ref.read(createEventProvider).publishTiming;
-                  if (timing != null && timing.shouldWarn && !timing.shouldBlock) {
+                  if (timing != null &&
+                      timing.shouldWarn &&
+                      !timing.shouldBlock) {
                     AppToast.showInfo(
                       context,
                       'Warning: this event starts in less than ${AppConstants.publishWarnBeforeDays} days.',
@@ -945,17 +997,26 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     Color color;
     String label;
-    if (event.isOngoing) {
-      color = AppColors.info;
-      label = 'Ongoing';
+    if (event.status == EventStatus.published ||
+        event.status == EventStatus.delayed) {
+      switch (event.runtimePhase) {
+        case EventRuntimePhase.finished:
+          color = AppColors.greyDark;
+          label = 'Finished';
+        case EventRuntimePhase.ongoing:
+          color = AppColors.info;
+          label = 'Ongoing';
+        case EventRuntimePhase.onSchedule:
+          if (event.status == EventStatus.delayed) {
+            color = AppColors.warning;
+            label = 'Delayed';
+          } else {
+            color = AppColors.success;
+            label = 'On Schedule';
+          }
+      }
     } else {
       switch (event.status) {
-        case EventStatus.published:
-          color = AppColors.success;
-          label = 'Published';
-        case EventStatus.delayed:
-          color = AppColors.warning;
-          label = 'Delayed';
         case EventStatus.cancelled:
           color = AppColors.danger;
           label = 'Cancelled';
@@ -1049,9 +1110,9 @@ class _InfoRow extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.greyDark,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.greyDark),
           ),
         ),
       ],
@@ -1162,8 +1223,7 @@ class _MomentsRow extends ConsumerWidget {
             ),
             if (photoCount > 0)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.brand.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
@@ -1213,7 +1273,11 @@ class _OrganizerRow extends StatelessWidget {
                 : null,
           ),
           child: event.clubLogoUrl == null
-              ? const Icon(Icons.groups_rounded, color: AppColors.brand, size: 22)
+              ? const Icon(
+                  Icons.groups_rounded,
+                  color: AppColors.brand,
+                  size: 22,
+                )
               : null,
         ),
         const SizedBox(width: 12),
@@ -1443,7 +1507,8 @@ class _WaitlistSheet extends ConsumerWidget {
 String _formatDateRange(EventModel event) {
   final start = event.startTime.toLocal();
   final end = event.endTime.toLocal();
-  final sameDay = start.year == end.year &&
+  final sameDay =
+      start.year == end.year &&
       start.month == end.month &&
       start.day == end.day;
   if (sameDay) return DateFormat('E, d MMM yyyy').format(start);
@@ -1479,8 +1544,7 @@ class _ScheduleConflictSheet extends StatelessWidget {
         ? '${DateFormat('E, d MMM · HH:mm').format(start.toLocal())} – '
               '${DateFormat('HH:mm').format(end.toLocal())}'
         : 'Time unavailable';
-    final isWaitlisted =
-        conflictingReg.status == RegistrationStatus.waitlisted;
+    final isWaitlisted = conflictingReg.status == RegistrationStatus.waitlisted;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1675,42 +1739,64 @@ class _EventStatusBanner extends StatelessWidget {
 
     switch (event.status) {
       case EventStatus.delayed:
-        color = AppColors.warning;
-        label = 'Delayed';
-        final mins = event.delayMinutes ?? 0;
-        final String durationText;
-        if (mins >= 1440) {
-          final days = (mins / 1440).floor();
-          durationText = '$days ${days == 1 ? 'Day' : 'Days'}';
-        } else if (mins >= 60) {
-          final hours = (mins / 60).floor();
-          durationText = '$hours ${hours == 1 ? 'Hour' : 'Hours'}';
+        if (event.runtimePhase == EventRuntimePhase.finished) {
+          color = AppColors.greyDark;
+          label = 'Finished';
+          trailing = null;
+        } else if (event.runtimePhase == EventRuntimePhase.ongoing) {
+          color = AppColors.info;
+          label = 'Ongoing';
+          trailing = null;
         } else {
-          durationText = '$mins Min';
-        }
-        trailing = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.schedule, color: color, size: 15),
-            const SizedBox(width: 4),
-            Text(
-              durationText,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: color,
+          color = AppColors.warning;
+          label = 'Delayed';
+          final mins = event.delayMinutes ?? 0;
+          final String durationText;
+          if (mins >= 1440) {
+            final days = (mins / 1440).floor();
+            durationText = '$days ${days == 1 ? 'Day' : 'Days'}';
+          } else if (mins >= 60) {
+            final hours = (mins / 60).floor();
+            durationText = '$hours ${hours == 1 ? 'Hour' : 'Hours'}';
+          } else {
+            durationText = '$mins Min';
+          }
+          trailing = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.schedule, color: color, size: 15),
+              const SizedBox(width: 4),
+              Text(
+                durationText,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
               ),
-            ),
-          ],
-        );
+            ],
+          );
+        }
       case EventStatus.cancelled:
         color = AppColors.danger;
         label = 'Cancelled';
         trailing = null;
       case EventStatus.published:
+        switch (event.runtimePhase) {
+          case EventRuntimePhase.finished:
+            color = AppColors.greyDark;
+            label = 'Finished';
+          case EventRuntimePhase.ongoing:
+            color = AppColors.info;
+            label = 'Ongoing';
+          case EventRuntimePhase.onSchedule:
+            color = AppColors.success;
+            label = 'On Schedule';
+        }
+        trailing = null;
       default:
-        color = AppColors.success;
-        label = event.isOngoing ? 'Ongoing' : 'On Schedule';
+        color = AppColors.greyDark;
+        label = event.status.displayLabel;
         trailing = null;
     }
 
@@ -1732,10 +1818,7 @@ class _EventStatusBanner extends StatelessWidget {
               color: color,
             ),
           ),
-          if (trailing != null) ...[
-            const Spacer(),
-            trailing,
-          ],
+          if (trailing != null) ...[const Spacer(), trailing],
         ],
       ),
     );
@@ -1795,11 +1878,7 @@ class _SeatsCard extends StatelessWidget {
                 ),
               ),
             ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: AppColors.grey,
-            ),
+            VerticalDivider(width: 1, thickness: 1, color: AppColors.grey),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(

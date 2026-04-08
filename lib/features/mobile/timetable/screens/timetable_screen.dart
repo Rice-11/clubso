@@ -276,14 +276,17 @@ class _TimetableBody extends ConsumerWidget {
     final classes = ref
         .read(timetableProvider.notifier)
         .entriesForDate(selectedDay);
+    final now =
+        ref.watch(timetableDateTickerProvider).asData?.value ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
     // Week number for the viewed week — regex parse with index fallback.
     final viewedWeekNum = state.weekNumberFor(weekStart) ??
         state.weekIndexFor(weekStart);
 
     // Week number today falls in — same dual strategy.
-    final todayWeekNum = state.weekNumberFor(DateTime.now()) ??
-        state.weekIndexFor(DateTime.now());
+    final todayWeekNum =
+        state.weekNumberFor(today) ?? state.weekIndexFor(today);
 
     return Column(
       children: [
@@ -366,7 +369,7 @@ class _TimetableBody extends ConsumerWidget {
               children: List.generate(dayLabels.length, (i) {
                 final day = weekDays[i];
                 final isSelected = i == selectedDayIndex;
-                final isToday = _isToday(day);
+                final isToday = _isSameDay(day, today);
                 final hasCls = hasClasses(day);
 
                 return Expanded(
@@ -480,9 +483,8 @@ class _TimetableBody extends ConsumerWidget {
     );
   }
 
-  bool _isToday(DateTime d) {
-    final now = DateTime.now();
-    return d.year == now.year && d.month == now.month && d.day == now.day;
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 }
 

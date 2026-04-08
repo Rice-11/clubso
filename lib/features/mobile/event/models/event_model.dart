@@ -97,6 +97,9 @@ enum EventType {
   };
 }
 
+/// Runtime timing phase used by UI labels for active events.
+enum EventRuntimePhase { onSchedule, ongoing, finished }
+
 @immutable
 class EventModel {
   const EventModel({
@@ -204,30 +207,48 @@ class EventModel {
   /// True when the event is accepted/live but carries delay info.
   bool get isEffectivelyDelayed => delayMinutes != null && status.isAccepted;
 
+  bool get _shouldApplyLegacyDelayOffset =>
+      delayMinutes != null &&
+      status.isAccepted &&
+      status != EventStatus.delayed;
+
   /// Actual start time after any confirmed delay is applied.
-  DateTime get effectiveStartTime => isEffectivelyDelayed
+  DateTime get effectiveStartTime => _shouldApplyLegacyDelayOffset
       ? startTime.add(Duration(minutes: delayMinutes!))
       : startTime;
 
   /// Actual end time after any confirmed delay is applied.
-  DateTime get effectiveEndTime => isEffectivelyDelayed
+  DateTime get effectiveEndTime => _shouldApplyLegacyDelayOffset
       ? endTime.add(Duration(minutes: delayMinutes!))
       : endTime;
 
-  bool get hasStarted => DateTime.now().isAfter(effectiveStartTime);
-  bool get hasEnded => DateTime.now().isAfter(effectiveEndTime);
+  bool get hasStarted => !DateTime.now().isBefore(effectiveStartTime);
+  bool get hasEnded => !DateTime.now().isBefore(effectiveEndTime);
+
+  EventRuntimePhase runtimePhaseAt(DateTime timestamp) {
+    final now = timestamp.toUtc();
+    final start = effectiveStartTime.toUtc();
+    final end = effectiveEndTime.toUtc();
+    if (now.isBefore(start)) return EventRuntimePhase.onSchedule;
+    if (now.isBefore(end)) return EventRuntimePhase.ongoing;
+    return EventRuntimePhase.finished;
+  }
+
+  EventRuntimePhase get runtimePhase => runtimePhaseAt(DateTime.now());
 
   /// The cutoff after which no new registrations or waitlist joins are allowed.
   /// Defaults to [startTime] when [registrationDeadline] is not set.
   DateTime get effectiveDeadline => registrationDeadline ?? startTime;
 
   /// True while the registration window is still open.
-  bool get isRegistrationOpen =>
-      DateTime.now().isBefore(effectiveDeadline);
+  bool get isRegistrationOpen => DateTime.now().isBefore(effectiveDeadline);
 
   /// True while the event is currently running.
   bool get isOngoing =>
-      hasStarted && !hasEnded && (status == EventStatus.published || status == EventStatus.delayed);
+      runtimePhase == EventRuntimePhase.ongoing &&
+      (status == EventStatus.published || status == EventStatus.delayed);
+
+  bool get isFinished => runtimePhase == EventRuntimePhase.finished;
 
   /// True if current time is within the check-in window.
   ///

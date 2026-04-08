@@ -8,6 +8,7 @@ import '../../../../core/theme/theme.dart';
 import '../providers/profile_provider.dart';
 import '../providers/participation_provider.dart';
 import '../../event/models/event_registration_model.dart';
+import '../../badges/models/badge_model.dart';
 
 class ParticipationSummaryScreen extends ConsumerWidget {
   const ParticipationSummaryScreen({super.key});
@@ -16,12 +17,20 @@ class ParticipationSummaryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).profile;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final border = BorderSide(
+      color: isDark ? AppColors.dividerDark : AppColors.grey,
+      width: 1,
+    );
 
     if (profile == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('My Portfolio')),
+        appBar: _buildAppBar(context),
         body: const Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
+          child: CircularProgressIndicator(
+            strokeWidth: 1.5,
+            color: AppColors.brand,
+          ),
         ),
       );
     }
@@ -31,155 +40,194 @@ class ParticipationSummaryScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Portfolio')),
+      appBar: _buildAppBar(context),
       body: summaryAsync.when(
         loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
+          child: CircularProgressIndicator(
+            strokeWidth: 1.5,
+            color: AppColors.brand,
+          ),
         ),
         error: (e, _) => Center(
           child: Text(
             'Failed to load portfolio',
-            style: theme.textTheme.bodyLarge,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.greyDark,
+            ),
           ),
         ),
-        data: (summary) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // Stats row
-              Row(
-                children: [
-                  _StatCard(
-                    label: 'Events',
-                    value: '${summary.eventsAttended}',
-                    icon: Icons.event,
-                    color: AppColors.brand,
-                  ),
-                  const SizedBox(width: 12),
-                  _StatCard(
-                    label: 'Vol. Hours',
-                    value: '${summary.volunteerHours}h',
-                    icon: Icons.volunteer_activism,
-                    color: AppColors.info,
-                  ),
-                  const SizedBox(width: 12),
-                  _StatCard(
-                    label: 'Clubs',
-                    value: '${summary.clubsJoined}',
-                    icon: Icons.group,
-                    color: AppColors.brandDark,
-                  ),
-                ],
+        data: (summary) => _PortfolioBody(
+          profile: profile,
+          summary: summary,
+          border: border,
+          isDark: isDark,
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar(BuildContext context) {
+    return AppBar(
+      title: const Text('Portfolio'),
+    );
+  }
+}
+
+// ─── Body ────────────────────────────────────────────────────────────────────
+
+class _PortfolioBody extends StatelessWidget {
+  const _PortfolioBody({
+    required this.profile,
+    required this.summary,
+    required this.border,
+    required this.isDark,
+  });
+
+  final dynamic profile;
+  final ParticipationSummary summary;
+  final BorderSide border;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        // ── Identity strip ───────────────────────────────────────────────
+        _IdentityStrip(profile: profile, border: border),
+
+        // ── Stats grid ──────────────────────────────────────────────────
+        _StatsGrid(summary: summary, border: border),
+
+        const SizedBox(height: 32),
+
+        // ── Badges ──────────────────────────────────────────────────────
+        if (summary.badgesEarned.isNotEmpty) ...[
+          _SectionLabel(label: 'Badges', count: summary.badgesEarned.length),
+          _BadgesRow(badges: summary.badgesEarned, border: border),
+          const SizedBox(height: 32),
+        ],
+
+        // ── Activity ────────────────────────────────────────────────────
+        _SectionLabel(
+          label: 'Activity',
+          count: summary.registrations.length,
+        ),
+        const SizedBox(height: 12),
+        if (summary.registrations.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: Text(
+              'No events attended yet.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.greyDark,
               ),
-              const SizedBox(height: 20),
+            ),
+          )
+        else
+          _ActivityList(registrations: summary.registrations, border: border),
 
-              // Badges section
-              if (summary.badgesEarned.isNotEmpty) ...[
-                _SectionHeader(
-                  title: 'Badges Earned',
-                  count: summary.badgesEarned.length,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: summary.badgesEarned.map((eb) {
-                    return Chip(
-                      avatar: const Icon(
-                        Icons.star,
-                        size: 16,
-                        color: AppColors.award,
-                      ),
-                      label: Text(
-                        eb.badgeName ?? 'Badge',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      backgroundColor: AppColors.award.withValues(alpha: 0.1),
-                      side: BorderSide.none,
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 20),
-              ],
+        const SizedBox(height: 48),
+      ],
+    );
+  }
+}
 
-              // Event history
-              if (summary.registrations.isNotEmpty) ...[
-                _SectionHeader(
-                  title: 'Event History',
-                  count: summary.registrations.length,
-                ),
-                const SizedBox(height: 8),
-                ...summary.registrations.map(
-                  (reg) => _EventHistoryTile(registration: reg),
-                ),
-              ] else
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.event_busy,
-                          size: 48,
-                          color: AppColors.grey,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No events attended yet',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.greyDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
+// ─── Identity strip ──────────────────────────────────────────────────────────
+
+class _IdentityStrip extends StatelessWidget {
+  const _IdentityStrip({required this.profile, required this.border});
+
+  final dynamic profile;
+  final BorderSide border;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final sub = <String>[];
+    if (profile.faculty != null) sub.add(profile.faculty!);
+    if (profile.programme != null) sub.add(profile.programme!);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      decoration: BoxDecoration(
+        border: Border(bottom: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            profile.fullName,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
+          ),
+          if (sub.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              sub.join(' · '),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.greyDark,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            profile.studentId.isNotEmpty ? profile.studentId : profile.email,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.greyDark,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
+// ─── Stats grid ──────────────────────────────────────────────────────────────
 
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
+class _StatsGrid extends StatelessWidget {
+  const _StatsGrid({required this.summary, required this.border});
+
+  final ParticipationSummary summary;
+  final BorderSide border;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
+    final theme = Theme.of(context);
+
+    final cells = [
+      _StatCell(
+        value: '${summary.eventsAttended}',
+        label: 'EVENTS',
+        accent: false,
+      ),
+      _StatCell(
+        value: '${summary.volunteerHours}h',
+        label: 'VOL. HOURS',
+        accent: true,
+      ),
+      _StatCell(
+        value: '${summary.clubsJoined}',
+        label: 'CLUBS',
+        accent: false,
+      ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: border)),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
-            ),
+            for (int i = 0; i < cells.length; i++) ...[
+              Expanded(child: cells[i]),
+              if (i < cells.length - 1) VerticalDivider(width: 1, color: border.color),
+            ],
           ],
         ),
       ),
@@ -187,47 +235,160 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.count});
+class _StatCell extends StatelessWidget {
+  const _StatCell({
+    required this.value,
+    required this.label,
+    required this.accent,
+  });
 
-  final String title;
-  final int count;
+  final String value;
+  final String label;
+  final bool accent;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: AppColors.brand.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            '$count',
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.brandDark,
-              fontWeight: FontWeight.bold,
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1,
+              color: accent ? AppColors.brand : null,
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.greyDark,
+              letterSpacing: 1.2,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _EventHistoryTile extends StatelessWidget {
-  const _EventHistoryTile({required this.registration});
+// ─── Section label ───────────────────────────────────────────────────────────
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+      child: Row(
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+              color: AppColors.greyDark,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '$count',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.greyDark,
+              letterSpacing: 0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Badges row ──────────────────────────────────────────────────────────────
+
+class _BadgesRow extends StatelessWidget {
+  const _BadgesRow({required this.badges, required this.border});
+
+  final List<EarnedBadgeModel> badges;
+  final BorderSide border;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, left: 24, right: 24),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: badges.map((eb) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              border: Border.all(color: border.color),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.workspace_premium, size: 12, color: AppColors.award),
+                const SizedBox(width: 5),
+                Text(
+                  eb.badgeName ?? 'Badge',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 0.2,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+// ─── Activity list ───────────────────────────────────────────────────────────
+
+class _ActivityList extends StatelessWidget {
+  const _ActivityList({required this.registrations, required this.border});
+
+  final List<EventRegistrationModel> registrations;
+  final BorderSide border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(top: border),
+      ),
+      child: Column(
+        children: registrations
+            .map((reg) => _ActivityRow(registration: reg, border: border))
+            .toList(),
+      ),
+    );
+  }
+}
+
+class _ActivityRow extends StatelessWidget {
+  const _ActivityRow({required this.registration, required this.border});
 
   final EventRegistrationModel registration;
+  final BorderSide border;
 
   @override
   Widget build(BuildContext context) {
@@ -235,44 +396,106 @@ class _EventHistoryTile extends StatelessWidget {
     final isVolunteer = registration.eventType == 'volunteer';
     final date = registration.checkedInAt ?? registration.registeredAt;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: (isVolunteer ? AppColors.info : AppColors.brand)
-              .withValues(alpha: 0.15),
-          child: Icon(
-            isVolunteer ? Icons.volunteer_activism : Icons.event,
-            color: isVolunteer ? AppColors.info : AppColors.brand,
-            size: 18,
-          ),
-        ),
-        title: Text(
-          registration.eventTitle ?? 'Event',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Text(
-          DateFormat('d MMM yyyy').format(date.toLocal()),
-          style: theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
-        ),
-        trailing: isVolunteer
-            ? Chip(
-                label: const Text(
-                  '+2h',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.info,
-                    fontWeight: FontWeight.bold,
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: border)),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: Row(
+        children: [
+          // Date column
+          SizedBox(
+            width: 48,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DateFormat('d').format(date.toLocal()),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
                   ),
                 ),
-                backgroundColor: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-                side: BorderSide.none,
-                padding: EdgeInsets.zero,
-              )
-            : null,
+                Text(
+                  DateFormat('MMM').format(date.toLocal()).toUpperCase(),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.greyDark,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          // Title + type
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  registration.eventTitle ?? 'Event',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (registration.clubName != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    registration.clubName!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.greyDark,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          // Type pill
+          if (isVolunteer)
+            _TypePill(label: 'VOL', color: AppColors.brand, border: border)
+          else
+            _TypePill(label: 'EVENT', color: AppColors.greyDark, border: border),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypePill extends StatelessWidget {
+  const _TypePill({
+    required this.label,
+    required this.color,
+    required this.border,
+  });
+
+  final String label;
+  final Color color;
+  final BorderSide border;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: color == AppColors.brand
+              ? AppColors.brand.withValues(alpha: 0.5)
+              : border.color,
+        ),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          letterSpacing: 0.8,
+          fontSize: 10,
+        ),
       ),
     );
   }

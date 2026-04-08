@@ -507,9 +507,14 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
   String _displayText(String content) {
     return content
         .replaceAllMapped(
-          RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true),
-          (_) => '',
+          RegExp(r'\[CLUB:[^:\]]+:([^\]]+)\]'),
+          (m) => m.group(1)!,
         )
+        .replaceAllMapped(
+          RegExp(r'\[EVENT:[^:\]]+:([^\]]+)\]'),
+          (m) => m.group(1)!,
+        )
+        .replaceAll(RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true), '')
         .trim();
   }
 
