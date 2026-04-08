@@ -1848,6 +1848,7 @@ class _StatBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1864,7 +1865,7 @@ class _StatBox extends StatelessWidget {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: valueColor ?? AppColors.black,
+                color: valueColor ?? theme.colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 2),

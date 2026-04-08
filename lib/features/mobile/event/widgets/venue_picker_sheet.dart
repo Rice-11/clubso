@@ -50,9 +50,9 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
       minChildSize: 0.4,
       maxChildSize: 0.93,
       builder: (_, scrollController) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
           children: [
@@ -82,11 +82,11 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
                 controller: _searchController,
                 onChanged: (v) =>
                     setState(() => _query = v.toLowerCase()),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'Search venues…',
-                  prefixIcon: Icon(Icons.search, size: 20),
+                  prefixIcon: const Icon(Icons.search, size: 20),
                   filled: true,
-                  fillColor: Color(0xFFF2F3F5),
+                  fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(50)),
                     borderSide: BorderSide.none,

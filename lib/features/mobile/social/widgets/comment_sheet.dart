@@ -157,12 +157,12 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
                   onSubmitted: (_) => _submit(profileId),
                   decoration: InputDecoration(
                     hintText: 'Add a comment…',
-                    hintStyle: const TextStyle(
+                    hintStyle: TextStyle(
                       fontSize: 15,
-                      color: Color(0xFFADB5BD),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                     ),
                     filled: true,
-                    fillColor: const Color(0xFFF2F3F5),
+                    fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
                     border: const OutlineInputBorder(
                       borderRadius: BorderRadius.all(Radius.circular(50)),
                       borderSide: BorderSide.none,

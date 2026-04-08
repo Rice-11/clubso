@@ -697,6 +697,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               return MaterialPage(key: state.pageKey, child: child);
             },
           ),
+          GoRoute(
+            path: 'assistant',
+            name: RouteNames.leaderAssistant,
+            builder: (context, state) {
+              final clubId = state.pathParameters['id']!;
+              return LeaderAssistantScreen(clubId: clubId);
+            },
+          ),
         ],
       ),
 

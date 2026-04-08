@@ -85,6 +85,7 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));
 
     // ── Role check: only committee and above can create events ───────────
@@ -153,15 +154,15 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                 Expanded(
                   child: TextField(
                     onChanged: (v) => setState(() => _searchQuery = v),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Search',
                       prefixIcon: Icon(
                         Icons.search,
                         size: 20,
-                        color: AppColors.black,
+                        color: theme.colorScheme.onSurface,
                       ),
                       filled: true,
-                      fillColor: Color(0xFFF2F3F5),
+                      fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.all(Radius.circular(50)),
                         borderSide: BorderSide.none,
@@ -191,7 +192,7 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                     decoration: BoxDecoration(
                       color: _typeFilter != null
                           ? AppColors.brandLight
-                          : const Color(0xFFF2F3F5),
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.06),
                       shape: BoxShape.circle,
                       border: _typeFilter != null
                           ? Border.all(color: AppColors.brand)

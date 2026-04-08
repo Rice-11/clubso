@@ -259,8 +259,8 @@ class _EventHistoryTile extends StatelessWidget {
           style: theme.textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
         ),
         trailing: isVolunteer
-            ? const Chip(
-                label: Text(
+            ? Chip(
+                label: const Text(
                   '+2h',
                   style: TextStyle(
                     fontSize: 11,
@@ -268,7 +268,7 @@ class _EventHistoryTile extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                backgroundColor: Color(0xFFE3F0FF),
+                backgroundColor: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
                 side: BorderSide.none,
                 padding: EdgeInsets.zero,
               )

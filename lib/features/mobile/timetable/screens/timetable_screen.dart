@@ -296,10 +296,10 @@ class _TimetableBody extends ConsumerWidget {
           child: Container(
             height: 50,
             decoration: BoxDecoration(
-              color: AppColors.white,
+              color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(50),
               border: Border.all(
-                color: Colors.black.withValues(alpha: 0.08),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
               ),
             ),
             child: Row(
@@ -316,7 +316,7 @@ class _TimetableBody extends ConsumerWidget {
                         Icons.arrow_back_rounded,
                         size: 18,
                         color: canGoPrev
-                            ? AppColors.black
+                            ? theme.colorScheme.onSurface
                             : AppColors.grey,
                       ),
                     ),
@@ -346,7 +346,7 @@ class _TimetableBody extends ConsumerWidget {
                         Icons.arrow_forward_rounded,
                         size: 18,
                         color: canGoNext
-                            ? AppColors.black
+                            ? theme.colorScheme.onSurface
                             : AppColors.grey,
                       ),
                     ),

@@ -735,7 +735,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       }
     });
 
-    const bg = Color(0xFFF2F3F5);
+    final theme = Theme.of(context);
+    final bg = theme.colorScheme.onSurface.withValues(alpha: 0.06);
 
     return Scaffold(
       backgroundColor: bg,
@@ -872,7 +873,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.brand : Colors.white,
+                      color: selected ? AppColors.brand : theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: selected ? AppColors.brand : AppColors.grey,
@@ -1502,7 +1503,7 @@ class _TypeCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.brandLight : Colors.white,
+          color: selected ? AppColors.brandLight : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? AppColors.brand : AppColors.grey,
@@ -1527,7 +1528,7 @@ class _TypeCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.brandDark : AppColors.black,
+                      color: selected ? AppColors.brandDark : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1568,6 +1569,7 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1586,7 +1588,7 @@ class _SectionCard extends StatelessWidget {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.grey),
           ),
@@ -1647,10 +1649,10 @@ class _DateRow extends StatelessWidget {
               width: 64,
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.black,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -1665,7 +1667,7 @@ class _DateRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       color: hasValue
-                          ? AppColors.black
+                          ? Theme.of(context).colorScheme.onSurface
                           : (dimmed || !enabled
                                 ? AppColors.grey
                                 : AppColors.greyDark),
@@ -1777,7 +1779,7 @@ class _ImagePickerTile extends StatelessWidget {
         height: 110,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.grey, style: BorderStyle.solid),
         ),
@@ -1889,7 +1891,7 @@ class _InlineVenueTile extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 14,
-                      color: hasValue ? AppColors.black : AppColors.greyDark,
+                      color: hasValue ? Theme.of(context).colorScheme.onSurface : AppColors.greyDark,
                     ),
                   ),
                   if (sublabel != null && sublabel.isNotEmpty)
@@ -1963,9 +1965,9 @@ class _VenuePickerSheetState extends ConsumerState<_VenuePickerSheet> {
       minChildSize: 0.4,
       maxChildSize: 0.93,
       builder: (_, scrollController) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
           children: [
@@ -1993,11 +1995,11 @@ class _VenuePickerSheetState extends ConsumerState<_VenuePickerSheet> {
               child: TextField(
                 controller: _searchController,
                 onChanged: (v) => setState(() => _query = v.toLowerCase()),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'Search venues…',
-                  prefixIcon: Icon(Icons.search, size: 20),
+                  prefixIcon: const Icon(Icons.search, size: 20),
                   filled: true,
-                  fillColor: Color(0xFFF2F3F5),
+                  fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(50)),
                     borderSide: BorderSide.none,

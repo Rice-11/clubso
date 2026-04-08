@@ -292,9 +292,7 @@ class _ApplicationSummaryCard extends StatelessWidget {
                 Text(
                   app.reason,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark
-                        ? AppColors.white.withValues(alpha: 0.7)
-                        : AppColors.black.withValues(alpha: 0.6),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                     height: 1.45,
                   ),
                   maxLines: 2,

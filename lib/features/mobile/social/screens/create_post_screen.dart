@@ -138,7 +138,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       }
     });
 
-    const bg = Color(0xFFF2F3F5);
+    final theme = Theme.of(context);
+    final bg = theme.colorScheme.onSurface.withValues(alpha: 0.06);
 
     return Scaffold(
       backgroundColor: bg,
@@ -557,6 +558,7 @@ class _FChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return GestureDetector(
       onTap: onTap,
       child: TweenAnimationBuilder<double>(
@@ -566,13 +568,13 @@ class _FChip extends StatelessWidget {
           final borderColor =
               Color.lerp(AppColors.grey, AppColors.brand, t)!;
           final textColor =
-              Color.lerp(AppColors.black, AppColors.brandDark, t)!;
+              Color.lerp(theme.colorScheme.onSurface, AppColors.brandDark, t)!;
           final weight = 400.0 + 200.0 * t;
 
           return Container(
             padding: _kChipPadding,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: theme.colorScheme.surface,
               borderRadius: _kChipRadius,
               border: Border.all(color: borderColor, width: 1.5),
             ),
@@ -636,7 +638,7 @@ class _VisibilityChip extends StatelessWidget {
           final contentColor =
               Color.lerp(AppColors.greyDark, AppColors.brandDark, t)!;
           final bgColor = Color.lerp(
-            const Color(0xFFF2F3F5),
+            Theme.of(context).colorScheme.surface,
             AppColors.brandLight.withValues(alpha: 0.4),
             t,
           )!;
@@ -683,6 +685,7 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -701,7 +704,7 @@ class _SectionCard extends StatelessWidget {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.grey),
           ),

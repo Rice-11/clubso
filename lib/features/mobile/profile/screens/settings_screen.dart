@@ -41,7 +41,7 @@ class SettingsScreen extends ConsumerWidget {
               final confirmed = await showModalBottomSheet<bool>(
                 context: context,
                 isScrollControlled: true,
-                backgroundColor: AppColors.white,
+                backgroundColor: Theme.of(context).colorScheme.surface,
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(20),
@@ -99,8 +99,8 @@ class SettingsScreen extends ConsumerWidget {
                               text: 'Cancel',
                               successText: '',
                               failureText: '',
-                              backgroundColor: AppColors.black,
-                              foregroundColor: AppColors.white,
+                              backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+                              foregroundColor: Theme.of(ctx).colorScheme.onSurface,
                               onPressed: () async {
                                 ctx.pop(false);
                                 return true;

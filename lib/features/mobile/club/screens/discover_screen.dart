@@ -198,7 +198,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   decoration: InputDecoration(
                     hintText: 'Search clubs and events…',
                     filled: true,
-                    fillColor: const Color(0xFFF2F3F5),
+                    fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
                     prefixIcon: const Icon(
                       Icons.search,
                       color: AppColors.greyDark,
@@ -491,9 +491,10 @@ class _FilterPill extends StatelessWidget {
         tween: Tween(end: selected ? 1.0 : 0.0),
         duration: const Duration(milliseconds: 220),
         builder: (context, t, _) {
+          final cs = Theme.of(context).colorScheme;
           final borderColor = Color.lerp(AppColors.grey, AppColors.brand, t)!;
           final textColor = Color.lerp(
-            AppColors.black,
+            cs.onSurface,
             AppColors.brandDark,
             t,
           )!;
@@ -502,7 +503,7 @@ class _FilterPill extends StatelessWidget {
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.white,
+              color: cs.surface,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: borderColor, width: 1.5),
             ),
@@ -671,7 +672,7 @@ class _ClubCompactCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.white,
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.grey),
         ),

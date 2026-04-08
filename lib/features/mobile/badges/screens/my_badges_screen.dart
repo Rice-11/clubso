@@ -274,12 +274,13 @@ class _BadgeTile extends StatelessWidget {
     _ => AppColors.greyDark,
   };
 
-  Color _rarityBg(BadgeRarity? rarity) => switch (rarity) {
-    BadgeRarity.legendary => const Color(0xFFFFF8E1),
-    BadgeRarity.epic => const Color(0xFFF3E5F5),
-    BadgeRarity.rare => const Color(0xFFE3F2FD),
-    _ => AppColors.white,
-  };
+  Color _rarityBg(BadgeRarity? rarity, {Color fallback = AppColors.white}) =>
+      switch (rarity) {
+        BadgeRarity.legendary => const Color(0xFFFFF8E1),
+        BadgeRarity.epic => const Color(0xFFF3E5F5),
+        BadgeRarity.rare => const Color(0xFFE3F2FD),
+        _ => fallback,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +293,7 @@ class _BadgeTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: _rarityBg(rarity),
+          color: _rarityBg(rarity, fallback: theme.colorScheme.surface),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: _rarityColor(rarity).withValues(alpha: 0.4),

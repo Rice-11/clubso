@@ -4,17 +4,12 @@
 /// appearance while supporting a visual divider between the primary group
 /// (Dashboard → Live Feed) and the secondary group
 /// (Reporting → Provision).
-///
-/// Event Queue and Club Health icons carry live notification badges
-/// sourced from their respective Riverpod providers.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clubso/core/controllers/navigation_controller.dart';
-import '../../analytics/providers/club_health_providers.dart';
-import '../../event_management/providers/event_providers.dart';
 
 // ── Destination metadata ───────────────────────────────────────────────────
 
@@ -119,35 +114,11 @@ class DashboardSidebar extends ConsumerWidget {
         ref.read(dashboardNavigationProvider.notifier);
     final colorScheme = Theme.of(context).colorScheme;
 
-    // ── Live badge counts ──────────────────────────────────────────────
-    final pendingEventCount =
-        ref.watch(pendingEventsWithConflictsProvider).whenOrNull(
-              data: (events) => events.length,
-            ) ??
-            0;
-
-    final flaggedClubCount =
-        ref.watch(atRiskClubsProvider).whenOrNull(
-              data: (clubs) => clubs.length,
-            ) ??
-            0;
-
     final selectedDest = navigationState.currentDestination;
-
-    int? _badgeFor(DashboardDestination dest) {
-      if (dest == DashboardDestination.eventQueue && pendingEventCount > 0) {
-        return pendingEventCount;
-      }
-      if (dest == DashboardDestination.clubHealth && flaggedClubCount > 0) {
-        return flaggedClubCount;
-      }
-      return null;
-    }
 
     Widget buildItem(_NavDestData data) => _SidebarItem(
           data: data,
           isSelected: selectedDest == data.dest,
-          badgeCount: _badgeFor(data.dest),
           onTap: () => navigationController.navigateTo(data.dest),
         );
 
@@ -193,35 +164,23 @@ class _SidebarItem extends StatelessWidget {
     required this.data,
     required this.isSelected,
     required this.onTap,
-    this.badgeCount,
   });
 
   final _NavDestData data;
   final bool isSelected;
   final VoidCallback onTap;
-  final int? badgeCount;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    Widget iconWidget = Icon(
+    final Widget iconWidget = Icon(
       isSelected ? data.selectedIcon : data.icon,
       size: 24,
       color: isSelected
           ? colorScheme.onSecondaryContainer
           : colorScheme.onSurfaceVariant,
     );
-
-    if (badgeCount != null) {
-      iconWidget = Badge(
-        label: Text('$badgeCount'),
-        isLabelVisible: true,
-        backgroundColor: colorScheme.error,
-        textColor: colorScheme.onError,
-        child: iconWidget,
-      );
-    }
 
     return InkWell(
       onTap: onTap,

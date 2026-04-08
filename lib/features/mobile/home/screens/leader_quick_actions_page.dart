@@ -289,7 +289,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     // is just the leftmost page in the feed's PageView, so swiping left
     // naturally returns to Main Feed without any GestureDetector needed.
     return Scaffold(
-      backgroundColor: const Color(0xFFFEFEFA),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: Listener(
           behavior: HitTestBehavior.translucent,
@@ -456,11 +456,11 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
 
   static Color _itemColor(double d) {
     final double op = _itemOpacity(d);
-    if (d <= 1.0) return AppColors.black.withValues(alpha: op);
-    // Blend base colour from black → greyDark beyond distance 1
+    if (d <= 1.0) return AppColors.greyDark.withValues(alpha: op);
+    // Blend base colour from greyDark → grey beyond distance 1
     final Color base = Color.lerp(
-      AppColors.black,
       AppColors.greyDark,
+      AppColors.grey,
       (d - 1.0).clamp(0.0, 1.0),
     )!;
     return base.withValues(alpha: op);

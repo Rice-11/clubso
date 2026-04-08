@@ -496,17 +496,10 @@ class _GlassHeaderPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
 
-    // Identical colour logic to _GlassNavPill:
-    //   bright BG → white bar, dark icons
-    //   dark BG   → grey bar, white icons
-    final barColor = isDark
-        ? const Color(0xFF9E9E9E).withValues(alpha: 0.40)
-        : Colors.white.withValues(alpha: 0.72);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.35)
-        : Colors.black.withValues(alpha: 0.08);
+    final barColor = cs.surface.withValues(alpha: 0.72);
+    final borderColor = cs.onSurface.withValues(alpha: 0.12);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(100),

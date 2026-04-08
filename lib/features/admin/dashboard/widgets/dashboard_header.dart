@@ -175,7 +175,7 @@ class DashboardHeader extends ConsumerWidget {
   }
 
   Widget _buildNotificationBell(BuildContext context, WidgetRef ref) {
-    final asyncCount = ref.watch(unreadNotificationCountProvider);
+    final asyncCount = ref.watch(adminUnreadCountProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     final count = asyncCount.when(

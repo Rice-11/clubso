@@ -171,9 +171,10 @@ class _AvatarCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return CircleAvatar(
       radius: 36,
-      backgroundColor: const Color(0xFFDADAD4),
+      backgroundColor: cs.surfaceContainerHighest,
       backgroundImage: profile.avatarUrl != null
           ? CachedNetworkImageProvider(profile.avatarUrl!)
           : null,
@@ -185,7 +186,7 @@ class _AvatarCircle extends StatelessWidget {
               style: TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w500,
-                color: Colors.black.withValues(alpha: 0.38),
+                color: cs.onSurface.withValues(alpha: 0.38),
               ),
             )
           : null,
@@ -727,9 +728,7 @@ class _Hairline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).brightness == Brightness.dark
-        ? Colors.white.withValues(alpha: 0.08)
-        : const Color(0xFFE8E8E8);
+    final color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08);
     return Divider(height: 1, thickness: 0.5, indent: indent, color: color);
   }
 }

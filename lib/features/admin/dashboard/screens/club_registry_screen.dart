@@ -454,6 +454,36 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                     ),
                   ),
                 ),
+                    // Reactivate — only when the club is inactive
+                    if (club.status == ClubStatus.inactive.value) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: 'Reactivate',
+                        child: SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                _confirmReactivate(context, club),
+                            style: OutlinedButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              foregroundColor: AppColors.success,
+                              side: BorderSide(
+                                color: AppColors.success
+                                    .withValues(alpha: 0.45),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.play_circle_outline_rounded,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     // Deactivate — only when the club is still operable
                     if (club.status != ClubStatus.inactive.value &&
                         club.status != ClubStatus.dissolved.value) ...[
@@ -550,6 +580,56 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
           SnackBar(
             content: Text('"${club.name}" has been deactivated.'),
             backgroundColor: AppColors.warning,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Shows a confirmation dialog and reactivates an inactive club.
+  Future<void> _confirmReactivate(BuildContext context, ClubModel club) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _StatusChangeDialog(
+        clubName: club.name,
+        action: 'Reactivate',
+        description:
+            'The club will be restored to active status, allowing venue '
+            'bookings and new applications again.',
+        confirmColor: AppColors.success,
+        confirmIcon: Icons.play_circle_outline_rounded,
+        isDangerous: false,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref
+          .read(clubManagementServiceProvider)
+          .restoreClub(club.id, club.name);
+      ref.invalidate(adminClubListProvider);
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('"${club.name}" has been reactivated.'),
+            backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),

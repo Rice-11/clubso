@@ -141,7 +141,7 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                       borderSide: BorderSide.none,
                     ),
                     filled: true,
-                    fillColor: const Color(0xFFF2F3F5),
+                    fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
                   ),
                 ),
               ),

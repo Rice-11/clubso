@@ -205,7 +205,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                                   color: AppColors.greyDark,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: AppColors.white,
+                                    color: Theme.of(context).colorScheme.surface,
                                     width: 1.5,
                                   ),
                                 ),
