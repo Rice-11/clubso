@@ -361,16 +361,32 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
         content: const Text(
           'Decline this membership offer? You can re-apply later.',
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
-          TextButton(
-            onPressed: () => ctx.pop(false),
-            child: const Text('Cancel'),
-          ),
-          AppFilledButton(
-            onPressed: () => ctx.pop(true),
-            backgroundColor: AppColors.danger,
-            inline: true,
-            child: const Text('Decline'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => ctx.pop(false),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(26),
+                    ),
+                  ),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppFilledButton(
+                  onPressed: () => ctx.pop(true),
+                  backgroundColor: AppColors.danger,
+                  inline: true,
+                  child: const Text('Decline'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

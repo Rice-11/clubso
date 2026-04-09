@@ -1,2 +1,6 @@
 // admin club registry widgets barrel file
-// Widgets for admin club registry (shared with mobile).
+export 'club_detail_banner.dart';
+export 'club_detail_documents_card.dart';
+export 'club_detail_events_card.dart';
+export 'club_detail_members_card.dart';
+export 'club_detail_tokens.dart';

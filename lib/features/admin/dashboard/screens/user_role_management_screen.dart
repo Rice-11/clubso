@@ -4,23 +4,24 @@
 /// or revoking system-level roles (student / club_admin / super_admin).
 ///
 /// Access restriction:
-///   • All admins can VIEW the table.
-///   • Only Super Admins can CHANGE roles.
-///   • Admins cannot change their own role (self-demotion guard).
+///   - All admins can VIEW the table.
+///   - Only Super Admins can CHANGE roles.
+///   - Admins cannot change their own role (self-demotion guard).
 library;
 
 import 'dart:async';
 
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
-import '../../../../core/models/club_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../mobile/club/providers/club_registry_providers.dart';
 import '../providers/user_directory_provider.dart';
+import '../widgets/assign_club_role_dialog.dart';
+import '../widgets/role_change_dialog.dart';
+import '../widgets/role_widgets.dart';
+import '../widgets/user_directory_row.dart';
 
 // ════════════════════════════════════════════════════════════════
 // Screen
@@ -86,7 +87,7 @@ class _UserRoleManagementScreenState
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => _RoleChangeDialog(entry: entry, newRole: newRole),
+      builder: (ctx) => RoleChangeDialog(entry: entry, newRole: newRole),
     );
 
     if (confirmed != true || !mounted) return;
@@ -160,7 +161,7 @@ class _UserRoleManagementScreenState
   void _showAssignClubRoleDialog(UserDirectoryEntry entry) {
     showDialog(
       context: context,
-      builder: (ctx) => _AssignClubRoleDialog(entry: entry),
+      builder: (ctx) => AssignClubRoleDialog(entry: entry),
     );
   }
 
@@ -278,7 +279,7 @@ class _UserRoleManagementScreenState
         ),
         const Spacer(),
         if (isSuperAdmin) ...[
-          const _SuperAdminBadge(),
+          const SuperAdminBadge(),
           const SizedBox(width: 12),
         ],
         FilledButton.tonalIcon(
@@ -334,27 +335,27 @@ class _UserRoleManagementScreenState
         const SizedBox(width: 12),
 
         // Role filter chips
-        _RoleFilterChip(
+        RoleFilterChip(
           label: 'All',
           selected: _roleFilter == null,
           onSelected: () => setState(() => _roleFilter = null),
         ),
         const SizedBox(width: 6),
-        _RoleFilterChip(
+        RoleFilterChip(
           label: 'Student',
           selected: _roleFilter == 'student',
           onSelected: () => setState(() => _roleFilter = 'student'),
           color: AppColors.brand,
         ),
         const SizedBox(width: 6),
-        _RoleFilterChip(
+        RoleFilterChip(
           label: 'Uni Admin',
           selected: _roleFilter == 'club_admin',
           onSelected: () => setState(() => _roleFilter = 'club_admin'),
           color: AppColors.info,
         ),
         const SizedBox(width: 6),
-        _RoleFilterChip(
+        RoleFilterChip(
           label: 'Super Admin',
           selected: _roleFilter == 'super_admin',
           onSelected: () => setState(() => _roleFilter = 'super_admin'),
@@ -418,17 +419,13 @@ class _UserRoleManagementScreenState
               color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
             ),
 
-            // ── Virtualized rows ──────────────────────────
-            // itemExtent tells Flutter the exact pixel height of every item
-            // upfront, so it can skip the layout phase entirely during scroll
-            // and jump straight to paint — the single highest FPS gain
-            // available on Flutter Web for fixed-height lists.
+            // ── Virtualized rows ──────���───────────────────
             Expanded(
               child: ListView.builder(
                 controller: _tableScrollController,
                 itemExtent: 65.0, // 64px row + 1px border
                 itemCount: users.length,
-                itemBuilder: (_, i) => _UserDirectoryRow(
+                itemBuilder: (_, i) => UserDirectoryRow(
                   entry: users[i],
                   isSuperAdmin: isSuperAdmin,
                   isAdmin: isAdmin,
@@ -488,9 +485,6 @@ class _UserRoleManagementScreenState
   }
 
   /// Tappable column label with a sort-direction indicator.
-  ///
-  /// Active column: label + arrow (up = ascending, down = descending).
-  /// Inactive column: label + faint double-arrow hinting it is sortable.
   Widget _sortableHeader(
     String label,
     SortColumn column,
@@ -599,926 +593,6 @@ class _UserRoleManagementScreenState
             onPressed: () => ref.invalidate(userDirectoryProvider),
             icon: const Icon(Icons.refresh_rounded, size: 18),
             label: const Text('Retry'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════
-// User Directory Row (virtualized, hover-aware)
-// ════════════════════════════════════════════════════════════════
-
-/// Single row in the user directory list.
-///
-/// Uses [MouseRegion] to reveal action buttons on hover — a web-native
-/// affordance that reduces visual clutter in the resting state.
-/// [_dateFormat] is [static final] — allocated once, not per-row.
-class _UserDirectoryRow extends StatefulWidget {
-  const _UserDirectoryRow({
-    required this.entry,
-    required this.isSuperAdmin,
-    required this.isAdmin,
-    required this.isSelf,
-    required this.onRoleSelected,
-    required this.onAssignClubRole,
-  });
-
-  final UserDirectoryEntry entry;
-  final bool isSuperAdmin;
-  final bool isAdmin;
-  final bool isSelf;
-  final ValueChanged<String> onRoleSelected;
-  final VoidCallback onAssignClubRole;
-
-  static final _dateFormat = DateFormat('dd MMM yyyy');
-
-  @override
-  State<_UserDirectoryRow> createState() => _UserDirectoryRowState();
-}
-
-class _UserDirectoryRowState extends State<_UserDirectoryRow> {
-  bool _hovered = false;
-
-  /// Deterministic background colour for the initials avatar derived from
-  /// the user's name hash — consistent across sessions.
-  Color _avatarColor(ThemeData theme) {
-    final palette = [
-      AppColors.brand,
-      AppColors.info,
-      AppColors.warning,
-      AppColors.success,
-      AppColors.danger,
-      AppColors.award,
-    ];
-    final hash = widget.entry.displayName.codeUnits.fold(0, (a, b) => a + b);
-    return palette[hash % palette.length];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final canChangeRole = widget.isSuperAdmin && !widget.isSelf;
-    final canAssignClubRole = widget.isAdmin && !widget.isSelf;
-
-    final initials = widget.entry.displayName.isNotEmpty
-        ? widget.entry.displayName
-            .trim()
-            .split(' ')
-            .take(2)
-            .map((w) => w.isNotEmpty ? w[0].toUpperCase() : '')
-            .join()
-        : '?';
-
-    final avatarBg = _avatarColor(theme);
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        color: _hovered
-            ? theme.colorScheme.onSurface.withValues(alpha: 0.04)
-            : Colors.transparent,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: theme.colorScheme.outlineVariant
-                    .withValues(alpha: 0.25),
-              ),
-            ),
-          ),
-          child: SizedBox(
-            height: 64,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  // ── Initials avatar ─────────────────────────
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: avatarBg.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        initials,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: avatarBg,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // ── User name + email ──────────────────────
-                  Expanded(
-                    flex: 4,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.entry.displayName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          widget.entry.email,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.55),
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // ── Current Role ───────────────────────────
-                  Expanded(
-                    flex: 3,
-                    child: _RoleBadge(role: widget.entry.role),
-                  ),
-
-                  // ── Joined ─────────────────────────────────
-                  SizedBox(
-                    width: 120,
-                    child: Text(
-                      widget.entry.createdAt != null
-                          ? _UserDirectoryRow._dateFormat
-                              .format(widget.entry.createdAt!.toLocal())
-                          : '—',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ),
-
-                  // ── Actions (revealed on hover) ────────────
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 150),
-                    opacity: _hovered ? 1.0 : 0.0,
-                    child: SizedBox(
-                      width: 192,
-                      child: widget.isSelf
-                          ? Tooltip(
-                              message: 'You cannot change your own role',
-                              child: Chip(
-                                label: const Text(
-                                  'You',
-                                  style: TextStyle(fontSize: 11),
-                                ),
-                                backgroundColor: theme
-                                    .colorScheme.surfaceContainerHighest,
-                                side: BorderSide.none,
-                                padding: EdgeInsets.zero,
-                              ),
-                            )
-                          : (canChangeRole || canAssignClubRole)
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (canChangeRole) ...[
-                                      _ChangeRoleButton(
-                                        entry: widget.entry,
-                                        onRoleSelected:
-                                            widget.onRoleSelected,
-                                      ),
-                                      if (canAssignClubRole)
-                                        const SizedBox(width: 6),
-                                    ],
-                                    if (canAssignClubRole)
-                                      Tooltip(
-                                        message: 'Assign club role',
-                                        child: OutlinedButton(
-                                          onPressed: widget.onAssignClubRole,
-                                          style: OutlinedButton.styleFrom(
-                                            padding: const EdgeInsets.all(7),
-                                            minimumSize:
-                                                const Size(34, 34),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            side: BorderSide(
-                                              color: theme
-                                                  .colorScheme.outlineVariant,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.group_add_rounded,
-                                            size: 15,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════
-// Change Role Button
-// ════════════════════════════════════════════════════════════════
-
-/// Compact outlined button showing all role options in a dropdown menu.
-class _ChangeRoleButton extends StatelessWidget {
-  const _ChangeRoleButton({
-    required this.entry,
-    required this.onRoleSelected,
-  });
-
-  final UserDirectoryEntry entry;
-  final ValueChanged<String> onRoleSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
-      tooltip: 'Change role',
-      offset: const Offset(0, 40),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      onSelected: onRoleSelected,
-      itemBuilder: (_) => kAssignableRoles
-          .where((r) => r != entry.role)
-          .map(
-            (r) => PopupMenuItem<String>(
-              value: r,
-              child: Row(
-                children: [
-                  _RoleDot(role: r),
-                  const SizedBox(width: 10),
-                  Text(roleLabel(r), style: const TextStyle(fontSize: 14)),
-                ],
-              ),
-            ),
-          )
-          .toList(),
-      child: OutlinedButton.icon(
-        onPressed: null, // tap handled by PopupMenuButton
-        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-        label: const Text('Change Role', style: TextStyle(fontSize: 13)),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          side: BorderSide(
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════
-// Role Change Confirmation Dialog
-// ════════════════════════════════════════════════════════════════
-
-class _RoleChangeDialog extends StatelessWidget {
-  const _RoleChangeDialog({required this.entry, required this.newRole});
-
-  final UserDirectoryEntry entry;
-  final String newRole;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: [
-          Icon(
-            Icons.manage_accounts_rounded,
-            color: AppColors.warning,
-            size: 26,
-          ),
-          const SizedBox(width: 10),
-          const Text('Confirm Role Change'),
-        ],
-      ),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // User summary
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor:
-                        AppColors.brand.withValues(alpha: 0.15),
-                    child: Text(
-                      entry.displayName.isNotEmpty
-                          ? entry.displayName[0].toUpperCase()
-                          : '?',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.brandDark,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.displayName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                        Text(
-                          entry.email,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.55),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Role change arrow
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _RoleBadge(role: entry.role),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                    size: 20,
-                  ),
-                ),
-                _RoleBadge(role: newRole),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Warning note
-            Row(
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'This action is logged in the system audit trail and '
-                    'takes effect immediately.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.55),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton.icon(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.warning,
-            foregroundColor: AppColors.white,
-          ),
-          icon: const Icon(Icons.check_rounded, size: 18),
-          label: const Text('Confirm Change'),
-        ),
-      ],
-    );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════
-// Reusable small widgets
-// ════════════════════════════════════════════════════════════════
-
-/// Colored pill badge for a role string.
-class _RoleBadge extends StatelessWidget {
-  const _RoleBadge({required this.role});
-  final String role;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _colorForRole(role);
-    final icon = _iconForRole(role);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 5),
-          Text(
-            roleLabel(role),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static Color _colorForRole(String role) => switch (role) {
-        'super_admin' => AppColors.award,
-        'club_admin'  => AppColors.info,
-        _             => AppColors.brand,
-      };
-
-  static IconData _iconForRole(String role) => switch (role) {
-        'super_admin' => Icons.star_rounded,
-        'club_admin'  => Icons.admin_panel_settings_rounded,
-        _             => Icons.school_rounded,
-      };
-}
-
-/// Small colored dot used in the popup menu.
-class _RoleDot extends StatelessWidget {
-  const _RoleDot({required this.role});
-  final String role;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (role) {
-      'super_admin' => AppColors.award,
-      'club_admin'  => AppColors.info,
-      _             => AppColors.brand,
-    };
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
-}
-
-/// Filter chip for the role filter row.
-class _RoleFilterChip extends StatelessWidget {
-  const _RoleFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-    this.color,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final effectiveColor = color ?? theme.colorScheme.primary;
-
-    return GestureDetector(
-      onTap: onSelected,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected
-              ? effectiveColor.withValues(alpha: 0.12)
-              : theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected
-                ? effectiveColor.withValues(alpha: 0.5)
-                : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? effectiveColor
-                : theme.colorScheme.onSurface.withValues(alpha: 0.7),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════
-// Assign Club Role Dialog
-// ════════════════════════════════════════════════════════════════
-
-/// Dialog for assigning a user a role within a specific club.
-///
-/// Loads the active club list via [adminClubListProvider] and lets the
-/// admin pick a club + role. Upserts a [club_memberships] row, so
-/// existing members get their role updated rather than duplicated.
-class _AssignClubRoleDialog extends ConsumerStatefulWidget {
-  const _AssignClubRoleDialog({required this.entry});
-
-  final UserDirectoryEntry entry;
-
-  @override
-  ConsumerState<_AssignClubRoleDialog> createState() =>
-      _AssignClubRoleDialogState();
-}
-
-class _AssignClubRoleDialogState
-    extends ConsumerState<_AssignClubRoleDialog> {
-  ClubModel? _selectedClub;
-  String _selectedRole = 'member';
-  bool _isSubmitting = false;
-  String? _errorMessage;
-
-  static const _clubRoles = [
-    ('member', 'Member'),
-    ('committee', 'Committee'),
-    ('treasurer', 'Treasurer'),
-    ('secretary', 'Secretary'),
-    ('vice_president', 'Vice President'),
-    ('president', 'President'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final clubsAsync = ref.watch(adminClubListProvider);
-
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: [
-          const Icon(Icons.group_add_rounded, color: AppColors.brand, size: 26),
-          const SizedBox(width: 10),
-          const Text('Assign Club Role'),
-        ],
-      ),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Error Banner ──────────────────────────────
-            if (_errorMessage != null) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.error_rounded,
-                      color: theme.colorScheme.error,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _errorMessage!,
-                        style: TextStyle(
-                          color: theme.colorScheme.onErrorContainer,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // ── User Summary ──────────────────────────────
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppColors.brand.withValues(alpha: 0.15),
-                    child: Text(
-                      widget.entry.displayName.isNotEmpty
-                          ? widget.entry.displayName[0].toUpperCase()
-                          : '?',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.brandDark,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.entry.displayName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
-                        Text(
-                          widget.entry.email,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.55),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // ── Club Dropdown ─────────────────────────────
-            clubsAsync.when(
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-              error: (e, _) => Text(
-                'Failed to load clubs: $e',
-                style: TextStyle(
-                  color: theme.colorScheme.error,
-                  fontSize: 13,
-                ),
-              ),
-              data: (clubs) {
-                final active = clubs
-                    .where((c) => c.status == 'active')
-                    .toList();
-                return DropdownButtonFormField<ClubModel>(
-                  initialValue: _selectedClub,
-                  decoration: InputDecoration(
-                    labelText: 'Select Club *',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    prefixIcon: const Icon(Icons.groups_rounded),
-                    isDense: true,
-                  ),
-                  hint: const Text('Choose a club...'),
-                  items: active
-                      .map(
-                        (c) => DropdownMenuItem(
-                          value: c,
-                          child: Text(
-                            c.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) => setState(() => _selectedClub = v),
-                );
-              },
-            ),
-
-            const SizedBox(height: 16),
-
-            // ── Role Dropdown ─────────────────────────────
-            DropdownButtonFormField<String>(
-              initialValue: _selectedRole,
-              decoration: InputDecoration(
-                labelText: 'Club Role *',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                prefixIcon: const Icon(Icons.badge_rounded),
-                isDense: true,
-              ),
-              items: _clubRoles
-                  .map(
-                    (r) => DropdownMenuItem(
-                      value: r.$1,
-                      child: Text(r.$2),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (v) =>
-                  setState(() => _selectedRole = v ?? 'committee'),
-            ),
-
-            const SizedBox(height: 8),
-
-            // ── Info Note ─────────────────────────────────
-            Row(
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 14,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'If this user is already a member of the selected club, '
-                    'their role will be updated.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton.icon(
-          onPressed: _isSubmitting ? null : _handleSubmit,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.brand,
-            foregroundColor: AppColors.white,
-          ),
-          icon: _isSubmitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.white,
-                  ),
-                )
-              : const Icon(Icons.check_rounded, size: 18),
-          label: Text(_isSubmitting ? 'Assigning...' : 'Assign Role'),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _handleSubmit() async {
-    if (_selectedClub == null) {
-      setState(() => _errorMessage = 'Please select a club.');
-      return;
-    }
-
-    setState(() {
-      _isSubmitting = true;
-      _errorMessage = null;
-    });
-
-    try {
-      await UserDirectoryService.instance.assignClubRole(
-        profileId: widget.entry.id,
-        clubId: _selectedClub!.id,
-        clubName: _selectedClub!.name,
-        role: _selectedRole,
-      );
-
-      if (mounted) {
-        final roleMatch =
-            _clubRoles.firstWhereOrNull((r) => r.$1 == _selectedRole);
-        final roleLabel = roleMatch?.$2 ?? _selectedRole;
-        final messenger = ScaffoldMessenger.of(context);
-        Navigator.of(context).pop();
-        messenger.showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.white,
-                  size: 18,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '${widget.entry.displayName} assigned as $roleLabel '
-                    'in ${_selectedClub!.name}.',
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      setState(() {
-        _isSubmitting = false;
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
-}
-
-/// Super Admin badge shown in the header when the viewer has full privileges.
-class _SuperAdminBadge extends StatelessWidget {
-  const _SuperAdminBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.award.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.award.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: const [
-          Icon(Icons.star_rounded, size: 14, color: AppColors.award),
-          SizedBox(width: 5),
-          Text(
-            'Super Admin',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.award,
-            ),
           ),
         ],
       ),

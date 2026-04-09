@@ -257,8 +257,6 @@ class _ProfileHeader extends StatelessWidget {
                       meta,
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: AppColors.greyDark),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ],

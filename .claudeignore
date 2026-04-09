@@ -1,0 +1,26 @@
+# Build artifacts
+build/
+.dart_tool/
+
+# Platform dependencies
+ios/Pods/
+ios/.symlinks/
+android/.gradle/
+android/build/
+
+# Node dependencies (520 files, not needed for Flutter)
+node_modules/
+
+# Large spec artifact (56KB docx conversion — smaller CY files remain accessible)
+materials/documentation/specification (CY)/202509_CLUBSO_GanChuanYou_RSW2S3G2.docx.txt
+
+# Binary assets (UML PNGs — not useful for code context)
+materials/documentation/uml/*.png
+materials/documentation/diagrams/*.png
+
+# Dev-only UI catalogue (mock-heavy, 25 imports spanning 7+ feature modules)
+lib/features/admin/dashboard/screens/ui_catalogue_screen.dart
+
+# Generated code
+*.g.dart
+*.freezed.dart

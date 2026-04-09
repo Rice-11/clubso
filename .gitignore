@@ -47,6 +47,9 @@ app.*.map.json
 # Environment secrets
 .env
 
+# Node dependencies
+node_modules/
+
 # Agent / tooling configs (developer-specific)
 .mcp.json
 .claude/

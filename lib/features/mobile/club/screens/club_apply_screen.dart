@@ -71,7 +71,6 @@ class ClubApplyScreen extends ConsumerStatefulWidget {
 
 class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
   final _reasonController = TextEditingController();
-  final _portfolioController = TextEditingController();
   final _skillController = TextEditingController();
 
   List<String> _skills = [];
@@ -79,7 +78,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
   String? _desiredRole;
 
   bool _skillsPrefilled = false;
-  bool _portfolioPrefilled = false;
   bool _prefillDone = false;
 
   @override
@@ -91,7 +89,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
   @override
   void dispose() {
     _reasonController.dispose();
-    _portfolioController.dispose();
     _skillController.dispose();
     super.dispose();
   }
@@ -103,12 +100,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
       if (_skills.isEmpty && profile.skillTags.isNotEmpty) {
         _skills = List.from(profile.skillTags);
         _skillsPrefilled = true;
-      }
-      if (_portfolioController.text.isEmpty &&
-          profile.portfolioUrl != null &&
-          profile.portfolioUrl!.isNotEmpty) {
-        _portfolioController.text = profile.portfolioUrl!;
-        _portfolioPrefilled = true;
       }
       _prefillDone = true;
     });
@@ -204,9 +195,9 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
       profileId: profile.profileId,
       reason: _reasonController.text.trim(),
       skillTags: _skills,
-      portfolioUrl: _portfolioController.text.trim().isEmpty
-          ? null
-          : _portfolioController.text.trim(),
+      portfolioUrl: profile.portfolioUrl?.isNotEmpty == true
+          ? profile.portfolioUrl
+          : null,
       commitmentLevel: _commitmentLevel,
       desiredRole: _desiredRole,
     );
@@ -237,7 +228,7 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final anyPrefilled = _skillsPrefilled || _portfolioPrefilled;
+    final anyPrefilled = _skillsPrefilled;
 
     final selectedRole = _desiredRole == null
         ? null
@@ -251,11 +242,14 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             // ── Prefill notice ───────────────────────────────────────────
             if (anyPrefilled && _prefillDone) ...[
               _PrefillBanner(isDark: isDark),
@@ -427,50 +421,38 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
               ),
             ],
             const SizedBox(height: 24),
-
-            // ── Portfolio ────────────────────────────────────────────────
-            Row(
-              children: [
-                _SectionLabel('Portfolio / LinkedIn', required: false),
-                const SizedBox(width: 6),
-                Text(
-                  'optional',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.greyDark,
-                  ),
-                ),
-                if (_portfolioPrefilled) ...[
-                  const SizedBox(width: 8),
-                  const _FromProfileBadge(),
-                ],
-              ],
-            ),
-            const SizedBox(height: 8),
-            _SectionCard(
-              isDark: isDark,
-              children: [
-                _CardFieldRow(
-                  label: 'URL',
-                  child: TextField(
-                    controller: _portfolioController,
-                    keyboardType: TextInputType.url,
-                    decoration: _inlineDecoration(hintText: 'https://'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 36),
-
-            // ── Submit ───────────────────────────────────────────────────
-            PulseLoadingButton(
-              text: 'Submit Application',
-              successText: 'Application sent!',
-              failureText: 'Failed \u2014 try again',
-              onPressed: _submit,
-            ),
-            const SizedBox(height: 24),
           ],
         ),
+      ),
+          ),
+          // ── Submit — pinned to bottom ────────────────────────────────
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              MediaQuery.of(context).padding.bottom + 16,
+            ),
+            decoration: BoxDecoration(
+              color: theme.scaffoldBackgroundColor,
+              border: Border(
+                top: BorderSide(
+                  color: isDark ? AppColors.dividerDark : AppColors.grey,
+                  width: 0.5,
+                ),
+              ),
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: PulseLoadingButton(
+                text: 'Submit Application',
+                successText: 'Application sent!',
+                failureText: 'Failed \u2014 try again',
+                onPressed: _submit,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

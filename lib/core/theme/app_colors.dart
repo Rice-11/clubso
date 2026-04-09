@@ -96,9 +96,15 @@ abstract final class AppColors {
   /// Dark theme surface (cards, sheets).
   static const Color surfaceDark = Color(0xFF3D4448);
 
+  /// Elevated dark surface (lighter than surfaceDark).
+  static const Color surfaceDarkHigh = Color(0xFF464D52);
+
   /// Dark theme text.
   static const Color textPrimaryDark = white;
   static const Color textSecondaryDark = grey;
+
+  /// Muted secondary text on dark surfaces.
+  static const Color textMutedDark = Color(0xFFB2BEC3);
 
   /// Dark theme divider.
   static const Color dividerDark = Color(0xFF4A5154);

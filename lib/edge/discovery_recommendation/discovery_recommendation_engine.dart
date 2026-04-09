@@ -26,19 +26,23 @@ abstract final class DiscoveryRecommendationEngine {
     final scored = [
       for (final club in clubs)
         if (!excludedClubIds.contains(club.id))
-          (
-            club: club,
-            score: _clubScore(
+          () {
+            final clubScore = _clubScore(
               club: club,
               normalizedInterests: normalizedInterests,
               interestKeywords: interestKeywords,
-            ) +
-                _personalizationBoost(
-                  seed: personalizationSeed,
-                  itemId: club.id,
-                  maxScore: 2.0,
-                ),
-          ),
+            );
+            return (
+              club: club,
+              score:
+                  clubScore.score +
+                  _personalizationBoost(
+                    seed: personalizationSeed,
+                    itemId: club.id,
+                    maxScore: clubScore.hasInterestSignal ? 2.0 : 8.0,
+                  ),
+            );
+          }(),
     ];
 
     scored.sort((a, b) {
@@ -71,9 +75,8 @@ abstract final class DiscoveryRecommendationEngine {
     final scored = [
       for (final event in events)
         if (!excludedEventIds.contains(event.id))
-          (
-            event: event,
-            score: _eventScore(
+          () {
+            final eventScore = _eventScore(
               event: event,
               nowUtc: nowUtc,
               normalizedInterests: normalizedInterests,
@@ -81,14 +84,18 @@ abstract final class DiscoveryRecommendationEngine {
               hostingClubCategory: event.clubId == null
                   ? null
                   : clubCategoryById[event.clubId!],
-            ) +
-                _personalizationBoost(
-                  seed: personalizationSeed,
-                  itemId: event.id,
-                  maxScore: 4.0,
-                ),
-            ),
-          ),
+            );
+            return (
+              event: event,
+              score:
+                  eventScore.score +
+                  _personalizationBoost(
+                    seed: personalizationSeed,
+                    itemId: event.id,
+                    maxScore: eventScore.hasInterestSignal ? 4.0 : 16.0,
+                  ),
+            );
+          }(),
     ];
 
     scored.sort((a, b) {
@@ -111,7 +118,7 @@ abstract final class DiscoveryRecommendationEngine {
     return scored.map((entry) => entry.event).toList();
   }
 
-  static double _clubScore({
+  static ({double score, bool hasInterestSignal}) _clubScore({
     required ClubModel club,
     required Set<String> normalizedInterests,
     required Set<String> interestKeywords,
@@ -123,6 +130,8 @@ abstract final class DiscoveryRecommendationEngine {
       category: club.category,
     );
 
+    final hasInterestSignal = keywordMatches > 0 || categoryMatchesInterest;
+    final affinityBoost = hasInterestSignal ? 24.0 : 0.0;
     final interestScore = keywordMatches * 12.0;
     final categoryBonus = categoryMatchesInterest ? 18.0 : 0.0;
     final popularityScore = _ratioScore(
@@ -131,10 +140,13 @@ abstract final class DiscoveryRecommendationEngine {
       maxScore: 10.0,
     );
 
-    return interestScore + categoryBonus + popularityScore;
+    return (
+      score: affinityBoost + interestScore + categoryBonus + popularityScore,
+      hasInterestSignal: hasInterestSignal,
+    );
   }
 
-  static double _eventScore({
+  static ({double score, bool hasInterestSignal}) _eventScore({
     required EventModel event,
     required DateTime nowUtc,
     required Set<String> normalizedInterests,
@@ -171,11 +183,20 @@ abstract final class DiscoveryRecommendationEngine {
         ? 8.0
         : 0.0;
 
-    return (keywordMatches * 14.0) +
-        categorySignal +
-        freshnessScore +
-        popularityScore +
-        volunteerBonus;
+    final hasInterestSignal =
+        keywordMatches > 0 || categorySignal > 0 || volunteerBonus > 0;
+    final affinityBoost = hasInterestSignal ? 30.0 : 0.0;
+
+    return (
+      score:
+          affinityBoost +
+          (keywordMatches * 14.0) +
+          categorySignal +
+          freshnessScore +
+          popularityScore +
+          volunteerBonus,
+      hasInterestSignal: hasInterestSignal,
+    );
   }
 
   static String _clubHaystack(ClubModel club) {

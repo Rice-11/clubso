@@ -605,6 +605,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: SizedBox(
                   height: 52,
+                  width: double.infinity,
                   child: FilledButton(
                     onPressed: _isLoading ? null : _onInterestsDone,
                     style: FilledButton.styleFrom(

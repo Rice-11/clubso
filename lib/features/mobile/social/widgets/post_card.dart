@@ -42,6 +42,18 @@ class _PostCardState extends ConsumerState<PostCard> {
   bool _liked = false;
   bool _initiallyLiked = false;
 
+  String _formatCount(int n) {
+    if (n < 1000) return '$n';
+    if (n < 10000) {
+      final d = (n / 1000);
+      final rounded = (d * 10).round() / 10;
+      return rounded == rounded.truncateToDouble()
+          ? '${rounded.toInt()}k'
+          : '${rounded.toStringAsFixed(1)}k';
+    }
+    return '${(n / 1000).truncate()}k';
+  }
+
   String get _profileId => ref.read(profileProvider).profile?.profileId ?? '';
 
   String get _prefsKey => 'liked_posts_$_profileId';
@@ -347,13 +359,10 @@ class _PostCardState extends ConsumerState<PostCard> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  SizedBox(
-                    width: 32,
-                    child: Text(
-                      '${widget.post.likeCount + _likeDelta}',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: AppColors.greyDark,
-                      ),
+                  Text(
+                    _formatCount(widget.post.likeCount + _likeDelta),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: AppColors.greyDark,
                     ),
                   ),
                   const SizedBox(width: 16),
