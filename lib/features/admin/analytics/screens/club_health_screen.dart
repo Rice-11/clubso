@@ -1,7 +1,7 @@
 /// Club Health Operations Screen.
 ///
 /// Enterprise list view of at-risk clubs with filter chips, rich data-density
-/// cards (score ring + 40/40/20 breakdown), and quick-action affordances.
+/// cards (score ring + current target progress), and quick-action affordances.
 /// The entire card is a clickable InkWell that routes to the club action page.
 library;
 
@@ -20,17 +20,17 @@ enum _HealthFilter { all, healthy, atRisk, ghost }
 
 extension _HealthFilterExt on _HealthFilter {
   String get label => switch (this) {
-    _HealthFilter.all     => 'All',
+    _HealthFilter.all => 'All',
     _HealthFilter.healthy => 'Healthy',
-    _HealthFilter.atRisk  => 'At Risk',
-    _HealthFilter.ghost   => 'Ghost',
+    _HealthFilter.atRisk => 'At Risk',
+    _HealthFilter.ghost => 'Ghost',
   };
 
   bool matches(HealthStatus status) => switch (this) {
-    _HealthFilter.all     => true,
+    _HealthFilter.all => true,
     _HealthFilter.healthy => status == HealthStatus.healthy,
-    _HealthFilter.atRisk  => status == HealthStatus.atRisk,
-    _HealthFilter.ghost   => status == HealthStatus.ghost,
+    _HealthFilter.atRisk => status == HealthStatus.atRisk,
+    _HealthFilter.ghost => status == HealthStatus.ghost,
   };
 }
 
@@ -151,13 +151,12 @@ class _ClubHealthListState extends State<_ClubHealthList> {
   }
 
   List<AtRiskClubData> get _filtered {
-    var result = widget.clubs
-        .where((c) => _activeFilter.matches(c.healthResult.status));
+    var result = widget.clubs.where(
+      (c) => _activeFilter.matches(c.healthResult.status),
+    );
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
-      result = result.where(
-        (c) => c.club.name.toLowerCase().contains(q),
-      );
+      result = result.where((c) => c.club.name.toLowerCase().contains(q));
     }
     return result.toList()
       ..sort((a, b) => a.healthResult.score.compareTo(b.healthResult.score));
@@ -214,9 +213,7 @@ class _ClubHealthListState extends State<_ClubHealthList> {
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
                   ),
                 ),
@@ -229,10 +226,10 @@ class _ClubHealthListState extends State<_ClubHealthList> {
                   children: _HealthFilter.values.map((filter) {
                     final isSelected = _activeFilter == filter;
                     final chipColor = switch (filter) {
-                      _HealthFilter.all     => AppColors.greyDark,
+                      _HealthFilter.all => AppColors.greyDark,
                       _HealthFilter.healthy => AppColors.success,
-                      _HealthFilter.atRisk  => AppColors.warning,
-                      _HealthFilter.ghost   => AppColors.danger,
+                      _HealthFilter.atRisk => AppColors.warning,
+                      _HealthFilter.ghost => AppColors.danger,
                     };
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -248,21 +245,18 @@ class _ClubHealthListState extends State<_ClubHealthList> {
                           fontWeight: FontWeight.w600,
                           color: isSelected
                               ? chipColor
-                              : Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: 0.6),
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.6),
                         ),
                         side: BorderSide(
                           color: isSelected
                               ? chipColor.withValues(alpha: 0.5)
-                              : Theme.of(context)
-                                    .colorScheme
-                                    .outline
-                                    .withValues(alpha: 0.2),
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.outline.withValues(alpha: 0.2),
                         ),
-                        backgroundColor:
-                            Theme.of(context).colorScheme.surface,
+                        backgroundColor: Theme.of(context).colorScheme.surface,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
                           vertical: 0,
@@ -279,9 +273,7 @@ class _ClubHealthListState extends State<_ClubHealthList> {
         Divider(
           height: 1,
           thickness: 1,
-          color: Theme.of(
-            context,
-          ).colorScheme.outline.withValues(alpha: 0.08),
+          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.08),
         ),
 
         // ── Responsive grid: 3-col desktop / 2-col tablet / 1-col mobile ─
@@ -293,12 +285,11 @@ class _ClubHealthListState extends State<_ClubHealthList> {
                     final cols = constraints.maxWidth >= 1100
                         ? 3
                         : constraints.maxWidth >= 700
-                            ? 2
-                            : 1;
+                        ? 2
+                        : 1;
                     return GridView.builder(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                      gridDelegate:
-                          SliverGridDelegateWithFixedCrossAxisCount(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: cols,
                         crossAxisSpacing: 16,
                         mainAxisSpacing: 12,
@@ -364,9 +355,7 @@ class _ClubHealthListState extends State<_ClubHealthList> {
             ),
             const SizedBox(height: 14),
             Text(
-              isHealthyFilter
-                  ? 'No healthy clubs in this view'
-                  : 'No results',
+              isHealthyFilter ? 'No healthy clubs in this view' : 'No results',
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -375,7 +364,7 @@ class _ClubHealthListState extends State<_ClubHealthList> {
             Text(
               isHealthyFilter
                   ? 'This screen shows at-risk & ghost clubs only.\n'
-                    'Healthy clubs are visible on the Analytics dashboard.'
+                        'Healthy clubs are visible on the Analytics dashboard.'
                   : 'No clubs match the selected filter.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -429,7 +418,7 @@ class _ClubHealthListState extends State<_ClubHealthList> {
 /// Layout (three columns):
 ///   Left   — Circular score ring, colour-coded to health status
 ///   Middle — Club name + status badge + last active date
-///   Right  — 40/40/20 pillar breakdown with mini progress bars
+///   Right  — Current semester progress against targets (3/40/10)
 ///   Edge   — Static chevron hint (non-interactive)
 class _ClubHealthCard extends StatelessWidget {
   final AtRiskClubData club;
@@ -440,14 +429,20 @@ class _ClubHealthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hr = club.healthResult;
     final scoreColor = _scoreColor(hr.status);
+    final delta = hr.scoreDelta;
+    final deltaText = '${delta > 0 ? '+' : ''}${delta.round()}';
+    final deltaColor = switch (delta) {
+      > 0 => AppColors.success,
+      < 0 => AppColors.danger,
+      _ => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+    };
     final lastActive = club.lastEventDate != null
         ? _formatDate(club.lastEventDate!)
         : 'Unknown';
 
-    // Weighted pillar contributions (raw score × weight → contribution/max)
-    final eventsWeighted = (hr.eventsScore * 0.4).round(); // /40
-    final membersWeighted = (hr.membersScore * 0.4).round(); // /40
-    final postsWeighted = (hr.postsScore * 0.2).round(); // /20
+    final eventsCount = hr.displayEventsCount;
+    final membersCount = hr.currentMembersCount;
+    final postsCount = hr.currentPostsCount;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -522,13 +517,22 @@ class _ClubHealthCard extends StatelessWidget {
                           'Last active: $lastActive',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.45),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.45),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Prev ${hr.previousDisplayScore} · '
+                      'Current ${hr.currentDisplayScore} · Δ $deltaText',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: deltaColor,
+                      ),
                     ),
                   ],
                 ),
@@ -536,7 +540,7 @@ class _ClubHealthCard extends StatelessWidget {
 
               const SizedBox(width: 14),
 
-              // ── Right: 40/40/20 health factors ─────────
+              // ── Right: current semester targets ─────────
               Expanded(
                 flex: 4,
                 child: Column(
@@ -545,24 +549,24 @@ class _ClubHealthCard extends StatelessWidget {
                     _HealthFactor(
                       icon: Icons.event_rounded,
                       label: 'Events',
-                      weighted: eventsWeighted,
-                      maxPoints: 40,
+                      current: eventsCount,
+                      target: HealthScoreResult.eventsTarget,
                       color: scoreColor,
                     ),
                     const SizedBox(height: 5),
                     _HealthFactor(
                       icon: Icons.people_rounded,
                       label: 'Members',
-                      weighted: membersWeighted,
-                      maxPoints: 40,
+                      current: membersCount,
+                      target: HealthScoreResult.membersTarget,
                       color: scoreColor,
                     ),
                     const SizedBox(height: 5),
                     _HealthFactor(
                       icon: Icons.article_rounded,
                       label: 'Posts',
-                      weighted: postsWeighted,
-                      maxPoints: 20,
+                      current: postsCount,
+                      target: HealthScoreResult.postsTarget,
                       color: scoreColor,
                     ),
                   ],
@@ -588,14 +592,24 @@ class _ClubHealthCard extends StatelessWidget {
 
   static Color _scoreColor(HealthStatus status) => switch (status) {
     HealthStatus.healthy => AppColors.success,
-    HealthStatus.atRisk  => AppColors.warning,
-    HealthStatus.ghost   => AppColors.danger,
+    HealthStatus.atRisk => AppColors.warning,
+    HealthStatus.ghost => AppColors.danger,
   };
 
   static String _formatDate(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
@@ -643,26 +657,26 @@ class _ScoreRing extends StatelessWidget {
   }
 }
 
-// ── Health factor row (label + mini bar + X/max) ──────────────────────────────
+// ── Health factor row (label + mini bar + current/target) ─────────────────────
 
 class _HealthFactor extends StatelessWidget {
   final IconData icon;
   final String label;
-  final int weighted; // contribution already weighted (e.g. eventsScore * 0.4)
-  final int maxPoints; // 40 or 20
+  final int current;
+  final int target;
   final Color color;
 
   const _HealthFactor({
     required this.icon,
     required this.label,
-    required this.weighted,
-    required this.maxPoints,
+    required this.current,
+    required this.target,
     required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fraction = (weighted / maxPoints).clamp(0.0, 1.0);
+    final fraction = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
 
     return Row(
       children: [
@@ -696,9 +710,9 @@ class _HealthFactor extends StatelessWidget {
         ),
         const SizedBox(width: 5),
         SizedBox(
-          width: 30,
+          width: 36,
           child: Text(
-            '$weighted/$maxPoints',
+            '$current/$target',
             textAlign: TextAlign.right,
             style: TextStyle(
               fontSize: 10,

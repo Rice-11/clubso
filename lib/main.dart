@@ -10,6 +10,7 @@
 /// runApp(); it skips re-initialization (idempotent) and navigates forward.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,6 +26,22 @@ import 'core/services/supabase_service.dart';
 Future<void> main() async {
   // Step 1: Flutter engine bindings must be ready before any plugin/service.
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Suppress a known Flutter Web engine bug where trackpad scroll events are
+  // incorrectly routed through PointerScrollEvent (which asserts trackpad is
+  // not allowed). This is an engine-level issue — not caused by app code.
+  // Remove once the Flutter engine fixes pointer_binding.dart/_handleWheelEvent.
+  if (kIsWeb) {
+    FlutterError.onError = (FlutterErrorDetails details) {
+      final exception = details.exception;
+      if (exception is AssertionError &&
+          exception.message?.toString().contains('PointerDeviceKind.trackpad') ==
+              true) {
+        return; // swallow the known Flutter Web trackpad bug
+      }
+      FlutterError.presentError(details);
+    };
+  }
 
   // Step 2: Supabase must be fully initialized before runApp() is called.
   // The routerProvider accesses SupabaseService.auth synchronously during

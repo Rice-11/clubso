@@ -6,10 +6,8 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:clubso/core/constants/supabase_constants.dart';
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/models/membership_model.dart';
-import 'package:clubso/core/models/profile_model.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 import '../repositories/club_registry_service.dart';
 
@@ -71,10 +69,7 @@ final clubFilterProvider = NotifierProvider<ClubFilterNotifier, ClubFilter>(
 );
 
 /// Available category chips for the UI.
-final clubCategories = [
-  'All',
-  ...ClubCategory.values.map((c) => c.label),
-];
+final clubCategories = ['All', ...ClubCategory.values.map((c) => c.label)];
 
 // ============================================================
 // Club List Providers
@@ -133,8 +128,8 @@ final filteredClubListProvider = Provider<AsyncValue<List<ClubModel>>>((ref) {
 /// Optimised (Phase 2): collapses the previous two-step pattern
 /// (profile lookup → getMembership call) into a single PostgREST
 /// embedded query — halves the network round-trips.
-final membershipStatusProvider =
-    FutureProvider.autoDispose.family<MembershipModel?, String>((ref, clubId) async {
+final membershipStatusProvider = FutureProvider.autoDispose
+    .family<MembershipModel?, String>((ref, clubId) async {
       final user = SupabaseService.currentUser;
       if (user == null) return null;
 
@@ -169,29 +164,4 @@ final currentStudentFacultyProvider = FutureProvider<String?>((ref) async {
 
   if (response == null) return null;
   return response['faculty_id'] as String?;
-});
-
-// ============================================================
-// Admin Providers
-// ============================================================
-
-/// Current admin's profile for RBAC checks.
-///
-/// Used to gate Super Admin actions like club registration.
-final adminProfileProvider = FutureProvider<ProfileModel?>((ref) async {
-  final user = SupabaseService.currentUser;
-  if (user == null) return null;
-
-  final response = await SupabaseService.from(
-    Tables.profile,
-  ).select().eq('user_id', user.id).maybeSingle();
-
-  if (response == null) return null;
-  return ProfileModel.fromJson(response);
-});
-
-/// Fetches all clubs (any status) for the admin dashboard.
-final adminClubListProvider = FutureProvider<List<ClubModel>>((ref) async {
-  final service = ref.watch(clubRegistryServiceProvider);
-  return service.fetchAllClubs();
 });

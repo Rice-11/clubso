@@ -17,7 +17,9 @@ const _kChipBg = Color(0x33F59E0B); // amber tint — "PENDING REVIEW" chip bg
 const _kChipFg = Color(0xFFFBBF24); // amber-300 — "PENDING REVIEW" chip label
 const _kConflictBg = Color(0x18EF4444); // red-500@10% — conflict banner bg
 const _kConflictBorder = Color(0x40EF4444); // red-500@25% — conflict border
-const _kConflictFg = Color(0xFFDC2626); // red-600 — conflict text (readable on light)
+const _kConflictFg = Color(
+  0xFFDC2626,
+); // red-600 — conflict text (readable on light)
 const _kConflictIcon = Color(0xFFEF4444); // red-500 — conflict icon
 // Conflict-risk tokens (pending-vs-pending venue competition)
 const _kRiskBorder = Color(0xFFF59E0B); // amber-400 — risk card border
@@ -98,14 +100,12 @@ class _PendingEventCardState extends State<PendingEventCard> {
 
             // ── Metadata + description ───────────────
             _MetaRow(event: event),
-            if (event.description != null &&
-                event.description!.isNotEmpty) ...[
+            if (event.description != null && event.description!.isNotEmpty) ...[
               const SizedBox(height: 10),
               _Description(
                 text: event.description!,
                 expanded: _descExpanded,
-                onToggle: () =>
-                    setState(() => _descExpanded = !_descExpanded),
+                onToggle: () => setState(() => _descExpanded = !_descExpanded),
               ),
             ],
 
@@ -167,8 +167,7 @@ class _Header extends StatelessWidget {
             // Conflict-risk pill OR pending chip
             if (isConflictRisk)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: _kRiskPillBg,
                   borderRadius: BorderRadius.circular(20),
@@ -199,8 +198,7 @@ class _Header extends StatelessWidget {
               )
             else
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: _kChipBg,
                   borderRadius: BorderRadius.circular(20),
@@ -252,18 +250,21 @@ class _MetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateStr =
-        DateFormat('EEE, d MMM yyyy').format(event.startTime as DateTime);
+    final dateStr = DateFormat(
+      'EEE, d MMM yyyy',
+    ).format(event.startTime as DateTime);
     final timeStr =
         '${DateFormat('hh:mm a').format(event.startTime as DateTime)}'
         ' – '
         '${DateFormat('hh:mm a').format(event.endTime as DateTime)}';
 
-    final venueId = event.venueId as String?;
-    final venueLabel =
-        venueId != null && venueId.length == 36 && venueId.contains('-')
-            ? 'Venue assigned'
-            : venueId ?? 'No venue assigned';
+    final venueName = (event.venueName as String?)?.trim();
+    final venueId = (event.venueId as String?)?.trim();
+    final venueLabel = venueName != null && venueName.isNotEmpty
+        ? venueName
+        : venueId != null && venueId.isNotEmpty
+        ? 'Venue assigned'
+        : 'No venue assigned';
 
     return Wrap(
       spacing: 20,
@@ -285,8 +286,9 @@ class _MetaChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final metaColor =
-        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
+    final metaColor = Theme.of(
+      context,
+    ).colorScheme.onSurface.withValues(alpha: 0.55);
 
     return Row(
       mainAxisSize: MainAxisSize.min,

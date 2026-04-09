@@ -94,7 +94,7 @@ abstract final class ReportGenerator {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'Executive Report — Generated ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                    'Executive Report - Generated ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
                     style: pw.TextStyle(
                       fontSize: 11,
                       color: PdfColor.fromHex('#2D3436'),
@@ -187,7 +187,7 @@ abstract final class ReportGenerator {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'ACTION REQUIRED — At-Risk Clubs',
+                      'ACTION REQUIRED - At-Risk Clubs',
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -196,8 +196,8 @@ abstract final class ReportGenerator {
                     ),
                     pw.SizedBox(height: 6),
                     pw.Text(
-                      'The following clubs have health scores below 40 and '
-                      'require administrative review to prevent inactivity:',
+                      'The following clubs are currently flagged (At Risk / Ghost) '
+                      'and require administrative review:',
                       style: pw.TextStyle(fontSize: 10),
                     ),
                     pw.SizedBox(height: 6),
@@ -205,7 +205,7 @@ abstract final class ReportGenerator {
                       (c) => pw.Padding(
                         padding: const pw.EdgeInsets.symmetric(vertical: 2),
                         child: pw.Text(
-                          '•  ${c.clubName} — Score: ${c.displayScore}',
+                          '-  ${c.clubName} - Score: ${c.displayScore}',
                           style: pw.TextStyle(fontSize: 10, color: dangerColor),
                         ),
                       ),
@@ -231,8 +231,8 @@ abstract final class ReportGenerator {
               pw.Text('Club Health Rankings', style: headerStyle),
               pw.SizedBox(height: 6),
               pw.Text(
-                'Ranked by composite health score (Recency 30%, '
-                'Engagement 40%, Consistency 30%)',
+                'Ranked by composite health score (Events 40%, '
+                'Members 40%, Posts 20%)',
                 style: bodyStyle,
               ),
               pw.SizedBox(height: 16),
@@ -262,7 +262,7 @@ abstract final class ReportGenerator {
               pw.SizedBox(height: 24),
 
               // Monthly Engagement Table
-              pw.Text('Monthly Attendance', style: subHeaderStyle),
+              pw.Text('Monthly Registrations', style: subHeaderStyle),
               pw.SizedBox(height: 8),
               pw.TableHelper.fromTextArray(
                 headerStyle: pw.TextStyle(
@@ -275,7 +275,7 @@ abstract final class ReportGenerator {
                   color: PdfColor.fromHex('#F0F0F0'),
                 ),
                 cellPadding: const pw.EdgeInsets.all(6),
-                headers: ['Month', 'Attendees'],
+                headers: ['Month', 'Registrations'],
                 data: data.monthlyAttendance.entries
                     .map((e) => [e.key, '${e.value}'])
                     .toList(),

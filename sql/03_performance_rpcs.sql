@@ -84,86 +84,178 @@ SECURITY DEFINER
 AS $$
 DECLARE
   result json;
-  semester_start timestamptz := now() - interval '6 months';
+  window_months int := 6;
+  window_start timestamptz := date_trunc('month', now()) - (window_months || ' months')::interval;
+  included_statuses text[] := ARRAY['approved', 'published', 'completed'];
 BEGIN
+  WITH scoped_events AS (
+    SELECT
+      e.id,
+      e.title,
+      e.event_type,
+      e.start_time,
+      e.end_time,
+      e.venue_id,
+      coalesce(e.registered_count, 0)::int AS registrations,
+      c.name AS club_name
+    FROM public.event e
+    JOIN public.club c
+      ON c.id = e.club_id
+    WHERE e.status::text = ANY(included_statuses)
+      AND e.start_time >= window_start
+      AND (p_university_id IS NULL OR c.university_id = p_university_id)
+  ),
+  all_time_events AS (
+    SELECT e.id
+    FROM public.event e
+    JOIN public.club c
+      ON c.id = e.club_id
+    WHERE e.status::text = ANY(included_statuses)
+      AND (p_university_id IS NULL OR c.university_id = p_university_id)
+  ),
+  attendance_by_event AS (
+    SELECT
+      er.event_id,
+      count(*) FILTER (
+        WHERE er.checked_in_at IS NOT NULL
+           OR er.status = 'attended'
+      )::int AS attendances
+    FROM public.event_registrations er
+    GROUP BY er.event_id
+  ),
+  ended_events AS (
+    SELECT *
+    FROM scoped_events se
+    WHERE se.end_time IS NOT NULL
+      AND se.end_time <= now()
+  )
   SELECT json_build_object(
+    'reporting_window_months', window_months,
+    'included_event_statuses', included_statuses,
     'total_events', (
-      SELECT count(*)::int FROM public.event e
-      JOIN public.club c ON c.id = e.club_id
-      WHERE e.status = 'approved' AND e.start_time >= semester_start
-        AND (p_university_id IS NULL OR c.university_id = p_university_id)
+      SELECT count(*)::int
+      FROM scoped_events
+    ),
+    'total_events_all_time', (
+      SELECT count(*)::int
+      FROM all_time_events
     ),
     'total_registrations', (
-      SELECT coalesce(sum(e.registered_count), 0)::int FROM public.event e
-      JOIN public.club c ON c.id = e.club_id
-      WHERE e.status = 'approved' AND e.start_time >= semester_start
-        AND (p_university_id IS NULL OR c.university_id = p_university_id)
+      SELECT coalesce(sum(se.registrations), 0)::int
+      FROM scoped_events se
+    ),
+    'total_attendances', (
+      SELECT coalesce(sum(coalesce(ab.attendances, 0)), 0)::int
+      FROM ended_events ee
+      LEFT JOIN attendance_by_event ab
+        ON ab.event_id = ee.id
+    ),
+    'success_rate_registrations', (
+      SELECT coalesce(sum(ee.registrations), 0)::int
+      FROM ended_events ee
+    ),
+    'success_rate_attendances', (
+      SELECT coalesce(sum(coalesce(ab.attendances, 0)), 0)::int
+      FROM ended_events ee
+      LEFT JOIN attendance_by_event ab
+        ON ab.event_id = ee.id
     ),
     'event_type_distribution', (
-      SELECT coalesce(json_object_agg(
-        coalesce(event_type, 'General'), cnt
-      ), '{}'::json)
+      SELECT coalesce(
+        json_object_agg(coalesce(event_type, 'General'), cnt),
+        '{}'::json
+      )
       FROM (
-        SELECT e.event_type, count(*)::int as cnt
-        FROM public.event e
-        JOIN public.club c ON c.id = e.club_id
-        WHERE e.status = 'approved' AND e.start_time >= semester_start
-          AND (p_university_id IS NULL OR c.university_id = p_university_id)
-        GROUP BY e.event_type
+        SELECT se.event_type, count(*)::int AS cnt
+        FROM scoped_events se
+        GROUP BY se.event_type
       ) sub
     ),
     'venue_utilization', (
-      SELECT coalesce(json_agg(json_build_object('name', venue_name, 'count', cnt) ORDER BY cnt DESC), '[]'::json)
+      SELECT coalesce(
+        json_agg(
+          json_build_object('name', venue_name, 'count', cnt)
+          ORDER BY cnt DESC
+        ),
+        '[]'::json
+      )
       FROM (
-        SELECT v.name as venue_name, count(*)::int as cnt
-        FROM public.event e
-        JOIN public.club c ON c.id = e.club_id
-        JOIN public.venues v ON v.id = e.venue_id
-        WHERE e.status = 'approved'
-          AND e.start_time >= semester_start
-          AND e.venue_id IS NOT NULL
-          AND (p_university_id IS NULL OR c.university_id = p_university_id)
+        SELECT v.name AS venue_name, count(*)::int AS cnt
+        FROM scoped_events se
+        JOIN public.venues v
+          ON v.id = se.venue_id
+        WHERE se.venue_id IS NOT NULL
         GROUP BY v.name
         ORDER BY cnt DESC
       ) sub
     ),
     'monthly_events', (
-      SELECT coalesce(json_agg(json_build_object('label', month_label, 'count', cnt) ORDER BY month_ts), '[]'::json)
+      SELECT coalesce(
+        json_agg(
+          json_build_object('label', month_label, 'count', cnt)
+          ORDER BY month_ts
+        ),
+        '[]'::json
+      )
       FROM (
         SELECT
-          to_char(date_trunc('month', e.start_time), 'Mon') as month_label,
-          date_trunc('month', e.start_time) as month_ts,
-          count(*)::int as cnt
-        FROM public.event e
-        JOIN public.club c ON c.id = e.club_id
-        WHERE e.status = 'approved' AND e.start_time >= semester_start
-          AND (p_university_id IS NULL OR c.university_id = p_university_id)
-        GROUP BY date_trunc('month', e.start_time)
-        ORDER BY date_trunc('month', e.start_time)
+          to_char(date_trunc('month', se.start_time), 'Mon') AS month_label,
+          date_trunc('month', se.start_time) AS month_ts,
+          count(*)::int AS cnt
+        FROM scoped_events se
+        GROUP BY date_trunc('month', se.start_time)
+        ORDER BY date_trunc('month', se.start_time)
+      ) sub
+    ),
+    'monthly_engagement', (
+      SELECT coalesce(
+        json_agg(
+          json_build_object('label', month_label, 'count', cnt)
+          ORDER BY month_ts
+        ),
+        '[]'::json
+      )
+      FROM (
+        SELECT
+          to_char(date_trunc('month', se.start_time), 'Mon') AS month_label,
+          date_trunc('month', se.start_time) AS month_ts,
+          coalesce(sum(se.registrations), 0)::int AS cnt
+        FROM scoped_events se
+        GROUP BY date_trunc('month', se.start_time)
+        ORDER BY date_trunc('month', se.start_time)
       ) sub
     ),
     'total_student_hours', (
-      SELECT coalesce(round(sum(
-        e.registered_count * EXTRACT(EPOCH FROM (e.end_time - e.start_time)) / 3600.0
-      )::numeric, 1), 0)
-      FROM public.event e
-      JOIN public.club c ON c.id = e.club_id
-      WHERE e.status = 'approved'
-        AND e.start_time >= semester_start
-        AND e.end_time IS NOT NULL
-        AND (p_university_id IS NULL OR c.university_id = p_university_id)
+      SELECT coalesce(
+        round(
+          sum(
+            coalesce(ab.attendances, 0)
+            * EXTRACT(EPOCH FROM (ee.end_time - ee.start_time)) / 3600.0
+          )::numeric,
+          1
+        ),
+        0
+      )
+      FROM ended_events ee
+      LEFT JOIN attendance_by_event ab
+        ON ab.event_id = ee.id
     ),
     'event_performance', (
-      SELECT coalesce(json_agg(json_build_object(
-        'event_name', e.title,
-        'club_name', c.name,
-        'registrations', coalesce(e.registered_count, 0),
-        'attendances', coalesce(e.registered_count, 0)
-      ) ORDER BY coalesce(e.registered_count, 0) DESC), '[]'::json)
-      FROM public.event e
-      LEFT JOIN public.club c ON c.id = e.club_id
-      WHERE e.status = 'approved' AND e.start_time >= semester_start
-        AND (p_university_id IS NULL OR c.university_id = p_university_id)
+      SELECT coalesce(
+        json_agg(
+          json_build_object(
+            'event_name', se.title,
+            'club_name', se.club_name,
+            'registrations', se.registrations,
+            'attendances', coalesce(ab.attendances, 0)
+          )
+          ORDER BY se.registrations DESC
+        ),
+        '[]'::json
+      )
+      FROM scoped_events se
+      LEFT JOIN attendance_by_event ab
+        ON ab.event_id = se.id
     )
   ) INTO result;
 

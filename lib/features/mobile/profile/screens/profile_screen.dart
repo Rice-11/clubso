@@ -279,24 +279,38 @@ class _ProfileHeader extends StatelessWidget {
           ),
         ],
 
-        // ── Verified line ──────────────────────────────────────────────
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            const Icon(
-              Icons.verified_outlined,
-              size: 13,
-              color: AppColors.greyDark,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              profile.universityName?.isNotEmpty == true
-                  ? profile.universityName!
-                  : 'Verified student',
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(color: AppColors.greyDark),
-            ),
-          ],
+        // ── University card ────────────────────────────────────────────
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.grey.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.greyDark.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              Image.asset(
+                'assets/tarumt_logo.png',
+                width: 36,
+                height: 36,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  profile.universityName?.isNotEmpty == true
+                      ? profile.universityName!
+                      : 'Verified student',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

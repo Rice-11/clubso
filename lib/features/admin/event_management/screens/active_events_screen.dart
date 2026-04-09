@@ -1,7 +1,7 @@
 /// Active Events Screen — Monitor and manage non-completed events.
 ///
-/// Shows all events that are not completed (draft, pending, approved, published, delayed, cancelled).
-/// Admins can search, filter, sort, and perform actions: cancel, delay, or view in queue (for pending).
+/// Vercel-style light theme. Single unified view with persistent toolbar —
+/// no tab switching means no filter reset and no redundant renders.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,22 +13,31 @@ import '../../../../core/models/event_model.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/active_events_provider.dart';
 
+// ── Design tokens ─────────────────────────────────────────────────────────
+
+const _kBg = AppColors.grey;
+const _kSurface = AppColors.white;
+const _kBorder = AppColors.grey;
+const _kText = AppColors.black;
+const _kSubtext = AppColors.greyDark;
+const _kBrand = AppColors.brand;
+
 // ── Enums ─────────────────────────────────────────────────────────────────
 
-enum EventTabFilter {
-  today('Happening Today'),
-  thisWeek('This Week'),
-  all('All Events');
+enum TimeFilter {
+  all('All Events'),
+  today('Today'),
+  thisWeek('This Week');
 
-  const EventTabFilter(this.label);
+  const TimeFilter(this.label);
   final String label;
 }
 
 enum SortOption {
-  dateAsc('Oldest First'),
   dateDesc('Newest First'),
-  alphabetical('A-Z'),
-  statusGrouped('Status');
+  dateAsc('Oldest First'),
+  alphabetical('A → Z'),
+  statusGrouped('By Status');
 
   const SortOption(this.label);
   final String label;
@@ -36,7 +45,7 @@ enum SortOption {
 
 enum StatusFilter {
   all('All'),
-  approved('Approved / Published'),
+  approved('Approved'),
   pending('Pending'),
   delayed('Delayed'),
   draft('Draft'),
@@ -45,21 +54,19 @@ enum StatusFilter {
   const StatusFilter(this.label);
   final String label;
 
-  bool matches(String status) {
-    return switch (this) {
-      StatusFilter.all => true,
-      StatusFilter.approved => status == 'approved' || status == 'published',
-      StatusFilter.pending => status == 'pending_approval',
-      StatusFilter.delayed => status == 'delayed',
-      StatusFilter.draft => status == 'draft',
-      StatusFilter.cancelled => status == 'cancelled' || status == 'rejected',
-    };
-  }
+  bool matches(String status) => switch (this) {
+        StatusFilter.all => true,
+        StatusFilter.approved =>
+          status == 'approved' || status == 'published',
+        StatusFilter.pending => status == 'pending_approval',
+        StatusFilter.delayed => status == 'delayed',
+        StatusFilter.draft => status == 'draft',
+        StatusFilter.cancelled => status == 'cancelled' || status == 'rejected',
+      };
 }
 
 // ── Main Screen ────────────────────────────────────────────────────────────
 
-/// Active Events Screen with tabs for Today, This Week, and All.
 class ActiveEventsScreen extends ConsumerStatefulWidget {
   const ActiveEventsScreen({super.key});
 
@@ -67,37 +74,23 @@ class ActiveEventsScreen extends ConsumerStatefulWidget {
   ConsumerState<ActiveEventsScreen> createState() => _ActiveEventsScreenState();
 }
 
-class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> with SingleTickerProviderStateMixin {
-  late TextEditingController _searchController;
-  late TabController _tabController;
+class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> {
+  final _searchController = TextEditingController();
   String _searchQuery = '';
-  SortOption _sortOption = SortOption.dateAsc;
+  SortOption _sortOption = SortOption.dateDesc;
   StatusFilter _statusFilter = StatusFilter.all;
+  TimeFilter _timeFilter = TimeFilter.all;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _searchController = TextEditingController();
-    _searchController.addListener(() {
-      setState(() => _searchQuery = _searchController.text.trim());
-    });
-    _tabController.addListener(_onTabChanged);
-  }
-
-  void _onTabChanged() {
-    // Reset filters when switching tabs
-    setState(() {
-      _searchQuery = '';
-      _searchController.clear();
-      _statusFilter = StatusFilter.all;
-      _sortOption = SortOption.dateAsc;
-    });
+    _searchController.addListener(
+      () => setState(() => _searchQuery = _searchController.text.trim()),
+    );
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -105,273 +98,391 @@ class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> with Si
   @override
   Widget build(BuildContext context) {
     final eventsAsync = ref.watch(activeEventsProvider);
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: _kBg,
       body: eventsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, st) => Center(
+        loading: () =>
+            const Center(child: CircularProgressIndicator(color: _kBrand)),
+        error: (err, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline, size: 48, color: colorScheme.error),
+              const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
               const SizedBox(height: 16),
-              Text('Failed to load events', style: Theme.of(context).textTheme.bodyLarge),
+              const Text(
+                'Failed to load events',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: _kText,
+                ),
+              ),
               const SizedBox(height: 8),
-              Text(err.toString(), style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                err.toString(),
+                style: const TextStyle(fontSize: 12, color: _kSubtext),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 24),
-              FilledButton.icon(
+              OutlinedButton.icon(
                 onPressed: () => ref.invalidate(activeEventsProvider),
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh, size: 16),
                 label: const Text('Retry'),
               ),
             ],
           ),
         ),
-        data: (entries) => Column(
-          children: [
-            // ── Tab bar ──
-            Material(
-              color: colorScheme.surface,
-              child: TabBar(
-                controller: _tabController,
-                tabs: EventTabFilter.values
-                    .map((filter) => Tab(text: filter.label))
-                    .toList(),
-                indicatorColor: AppColors.brand,
-                labelColor: AppColors.brand,
-                unselectedLabelColor: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            // ── Tab content ──
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildTabContent(context, entries, EventTabFilter.today),
-                  _buildTabContent(context, entries, EventTabFilter.thisWeek),
-                  _buildTabContent(context, entries, EventTabFilter.all),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+        data: (entries) {
+          final timeFiltered = _applyTimeFilter(entries);
+          final filtered = _applyFilters(entries);
 
-  Widget _buildTabContent(
-    BuildContext context,
-    List<ActiveEventEntry> entries,
-    EventTabFilter tabFilter,
-  ) {
-    // Filter by tab (today/this week/all)
-    final tabFiltered = entries.where((e) {
-      switch (tabFilter) {
-        case EventTabFilter.today:
-          return _isEventToday(e.event.startTime);
-        case EventTabFilter.thisWeek:
-          return _isEventThisWeek(e.event.startTime);
-        case EventTabFilter.all:
-          return true;
-      }
-    }).toList();
+          final approvedCount = timeFiltered
+              .where((e) =>
+                  e.event.status == 'approved' ||
+                  e.event.status == 'published')
+              .length;
+          final pendingCount = timeFiltered
+              .where((e) => e.event.status == 'pending_approval')
+              .length;
+          final delayedCount = timeFiltered
+              .where((e) => e.event.status == 'delayed')
+              .length;
 
-    final filtered = _getFilteredAndSortedEvents(tabFiltered);
-    final colorScheme = Theme.of(context).colorScheme;
-
-
-    // Summary counts (all entries, not just this tab)
-    final approvedCount = entries.where((e) => e.event.status == 'approved' || e.event.status == 'published').length;
-    final pendingCount = entries.where((e) => e.event.status == 'pending_approval').length;
-    final delayedCount = entries.where((e) => e.event.status == 'delayed').length;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          return Column(
             children: [
-              // ── Summary chips (centered) ──
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  _SummaryChip(label: 'Approved', count: approvedCount, color: AppColors.success),
-                  _SummaryChip(label: 'Pending', count: pendingCount, color: AppColors.warning),
-                  _SummaryChip(label: 'Delayed', count: delayedCount, color: const Color(0xFFEA580C)),
-                ],
+              _Toolbar(
+                searchController: _searchController,
+                searchQuery: _searchQuery,
+                sortOption: _sortOption,
+                statusFilter: _statusFilter,
+                timeFilter: _timeFilter,
+                totalCount: timeFiltered.length,
+                approvedCount: approvedCount,
+                pendingCount: pendingCount,
+                delayedCount: delayedCount,
+                filteredCount: filtered.length,
+                onSortChanged: (v) => setState(() => _sortOption = v),
+                onStatusChanged: (v) => setState(() => _statusFilter = v),
+                onTimeChanged: (v) => setState(() => _timeFilter = v),
+                onClearSearch: () => _searchController.clear(),
               ),
-              const SizedBox(height: 24),
-
-              // ── Search bar (centered max-width) ──
-              SizedBox(
-                width: 400,
-                child: TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Search events...',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () => _searchController.clear(),
-                          )
-                        : null,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // ── Filter chips (centered) ──
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final filter in StatusFilter.values)
-                    FilterChip(
-                      label: Text(filter.label),
-                      selected: _statusFilter == filter,
-                      onSelected: (_) => setState(() => _statusFilter = filter),
-                      backgroundColor: colorScheme.surfaceContainerHigh,
-                      selectedColor: AppColors.brand.withValues(alpha: 0.3),
-                      labelStyle: TextStyle(
-                        color: _statusFilter == filter ? AppColors.brand : null,
-                        fontWeight: _statusFilter == filter ? FontWeight.w600 : null,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // ── Sort dropdown (centered) ──
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  border: Border.all(color: colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Sort: ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    DropdownButton<SortOption>(
-                      value: _sortOption,
-                      items: SortOption.values
-                          .map((opt) => DropdownMenuItem(value: opt, child: Text(opt.label)))
-                          .toList(),
-                      onChanged: (opt) => setState(() => _sortOption = opt ?? SortOption.dateAsc),
-                      underline: const SizedBox(),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // ── Events list (centered) ──
-              if (filtered.isEmpty)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(48),
-                    child: Column(
-                      children: [
-                        Icon(Icons.event_busy, size: 48, color: colorScheme.outline),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No events found',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Try adjusting your filters or search',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.outline,
+              Expanded(
+                child: filtered.isEmpty
+                    ? _buildEmptyState()
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(20),
+                        itemCount: filtered.length,
+                        itemBuilder: (_, i) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _ActiveEventCard(
+                            entry: filtered[i],
+                            onRefresh: () => setState(() {}),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                SizedBox(
-                  width: double.infinity,
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      return _ActiveEventCard(entry: filtered[index], onRefresh: () => setState(() {}));
-                    },
-                  ),
-                ),
+                      ),
+              ),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 
-  bool _isEventToday(DateTime eventTime) {
-    final now = DateTime.now();
-    final eventDate = eventTime.toLocal();
-    final todayDate = now.toLocal();
-    return eventDate.year == todayDate.year &&
-        eventDate.month == todayDate.month &&
-        eventDate.day == todayDate.day;
-  }
+  List<ActiveEventEntry> _applyTimeFilter(List<ActiveEventEntry> entries) =>
+      entries.where((e) => switch (_timeFilter) {
+            TimeFilter.all => true,
+            TimeFilter.today => _isToday(e.event.startTime),
+            TimeFilter.thisWeek => _isThisWeek(e.event.startTime),
+          }).toList();
 
-  bool _isEventThisWeek(DateTime eventTime) {
-    final now = DateTime.now();
-    final eventDate = eventTime.toLocal();
-    final todayDate = now.toLocal();
-    final endOfWeek = todayDate.add(Duration(days: 7 - todayDate.weekday));
+  List<ActiveEventEntry> _applyFilters(List<ActiveEventEntry> entries) {
+    final q = _searchQuery.toLowerCase();
+    var result = _applyTimeFilter(entries);
 
-    return !_isEventToday(eventTime) &&
-        eventDate.isAfter(todayDate) &&
-        eventDate.isBefore(endOfWeek.add(const Duration(days: 1)));
-  }
+    if (q.isNotEmpty) {
+      result = result
+          .where((e) =>
+              e.event.title.toLowerCase().contains(q) ||
+              (e.event.clubName?.toLowerCase().contains(q) ?? false))
+          .toList();
+    }
 
-  List<ActiveEventEntry> _getFilteredAndSortedEvents(List<ActiveEventEntry> entries) {
-    var filtered = entries
-        .where((e) =>
-            e.event.title.toLowerCase().contains(_searchQuery) ||
-            (e.event.clubName?.toLowerCase().contains(_searchQuery) ?? false))
-        .where((e) => _statusFilter.matches(e.event.status))
-        .toList();
+    result =
+        result.where((e) => _statusFilter.matches(e.event.status)).toList();
+
+    const statusOrder = {
+      'pending_approval': 0,
+      'approved': 1,
+      'published': 1,
+      'delayed': 2,
+      'draft': 3,
+      'cancelled': 4,
+    };
 
     switch (_sortOption) {
       case SortOption.dateAsc:
-        filtered.sort((a, b) => a.event.startTime.compareTo(b.event.startTime));
+        result.sort(
+            (a, b) => a.event.startTime.compareTo(b.event.startTime));
       case SortOption.dateDesc:
-        filtered.sort((a, b) => b.event.startTime.compareTo(a.event.startTime));
+        result.sort(
+            (a, b) => b.event.startTime.compareTo(a.event.startTime));
       case SortOption.alphabetical:
-        filtered.sort((a, b) => a.event.title.compareTo(b.event.title));
+        result.sort((a, b) => a.event.title.compareTo(b.event.title));
       case SortOption.statusGrouped:
-        filtered.sort((a, b) {
-          final statusOrder = {'pending_approval': 0, 'approved': 1, 'published': 1, 'delayed': 2, 'draft': 3, 'cancelled': 4};
-          final aOrder = statusOrder[a.event.status] ?? 999;
-          final bOrder = statusOrder[b.event.status] ?? 999;
-          if (aOrder != bOrder) return aOrder.compareTo(bOrder);
-          return a.event.startTime.compareTo(b.event.startTime);
+        result.sort((a, b) {
+          final ao = statusOrder[a.event.status] ?? 999;
+          final bo = statusOrder[b.event.status] ?? 999;
+          return ao != bo
+              ? ao.compareTo(bo)
+              : a.event.startTime.compareTo(b.event.startTime);
         });
     }
 
-    return filtered;
+    return result;
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: _kSurface,
+              shape: BoxShape.circle,
+              border: Border.all(color: _kBorder),
+            ),
+            child: const Icon(Icons.event_busy, size: 40, color: _kSubtext),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'No events found',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: _kText,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Try adjusting your filters or search.',
+            style: TextStyle(fontSize: 13, color: _kSubtext),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _isToday(DateTime t) {
+    final now = DateTime.now().toLocal();
+    final d = t.toLocal();
+    return d.year == now.year && d.month == now.month && d.day == now.day;
+  }
+
+  bool _isThisWeek(DateTime t) {
+    final now = DateTime.now().toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final nextWeek = today.add(Duration(days: 8 - today.weekday));
+    final d = t.toLocal();
+    // This week = from tomorrow through end of this week (excludes today)
+    return !_isToday(t) &&
+        d.isAfter(today) &&
+        d.isBefore(nextWeek);
   }
 }
 
-// ── Summary Chip ───────────────────────────────────────────────────────────
+// ── Toolbar ────────────────────────────────────────────────────────────────
 
-class _SummaryChip extends StatelessWidget {
-  const _SummaryChip({required this.label, required this.count, required this.color});
+class _Toolbar extends StatelessWidget {
+  const _Toolbar({
+    required this.searchController,
+    required this.searchQuery,
+    required this.sortOption,
+    required this.statusFilter,
+    required this.timeFilter,
+    required this.totalCount,
+    required this.approvedCount,
+    required this.pendingCount,
+    required this.delayedCount,
+    required this.filteredCount,
+    required this.onSortChanged,
+    required this.onStatusChanged,
+    required this.onTimeChanged,
+    required this.onClearSearch,
+  });
+
+  final TextEditingController searchController;
+  final String searchQuery;
+  final SortOption sortOption;
+  final StatusFilter statusFilter;
+  final TimeFilter timeFilter;
+  final int totalCount, approvedCount, pendingCount, delayedCount,
+      filteredCount;
+  final ValueChanged<SortOption> onSortChanged;
+  final ValueChanged<StatusFilter> onStatusChanged;
+  final ValueChanged<TimeFilter> onTimeChanged;
+  final VoidCallback onClearSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final showingAll =
+        filteredCount == totalCount && searchQuery.isEmpty && statusFilter == StatusFilter.all;
+
+    return Container(
+      color: _kSurface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Row 1: stat badges + count ───────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Row(
+              children: [
+                _StatBadge(
+                  label: 'Approved',
+                  count: approvedCount,
+                  color: AppColors.success,
+                ),
+                const SizedBox(width: 8),
+                _StatBadge(
+                  label: 'Pending',
+                  count: pendingCount,
+                  color: AppColors.warning,
+                ),
+                const SizedBox(width: 8),
+                _StatBadge(
+                  label: 'Delayed',
+                  count: delayedCount,
+                  color: AppColors.danger,
+                ),
+                const Spacer(),
+                Text(
+                  showingAll
+                      ? '$totalCount event${totalCount == 1 ? '' : 's'}'
+                      : '$filteredCount of $totalCount',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: _kSubtext,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // ── Row 2: search + sort ─────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 36,
+                    child: TextField(
+                      controller: searchController,
+                      style:
+                          const TextStyle(fontSize: 13, color: _kText),
+                      decoration: InputDecoration(
+                        hintText: 'Search events or clubs…',
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          color: _kSubtext.withValues(alpha: 0.6),
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search,
+                          size: 16,
+                          color: _kSubtext.withValues(alpha: 0.6),
+                        ),
+                        suffixIcon: searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 14),
+                                color: _kSubtext,
+                                onPressed: onClearSearch,
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: _kBg,
+                        contentPadding: EdgeInsets.zero,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: _kBorder),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: _kBorder),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: _kBrand.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _SortButton(value: sortOption, onChanged: onSortChanged),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // ── Row 3: time segment + status chips ───────────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                _TimeSegment(
+                  selected: timeFilter,
+                  onChanged: onTimeChanged,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (int i = 0;
+                            i < StatusFilter.values.length;
+                            i++) ...[
+                          if (i != 0) const SizedBox(width: 6),
+                          _FilterChip(
+                            label: StatusFilter.values[i].label,
+                            selected: statusFilter == StatusFilter.values[i],
+                            onTap: () =>
+                                onStatusChanged(StatusFilter.values[i]),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: _kBorder),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Toolbar widgets ────────────────────────────────────────────────────────
+
+class _StatBadge extends StatelessWidget {
+  const _StatBadge({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
 
   final String label;
   final int count;
@@ -380,25 +491,200 @@ class _SummaryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-          const SizedBox(width: 6),
-          Text('$count', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 11,
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-// ── Active Event Card ──────────────────────────────────────────────────────
+class _SortButton extends StatelessWidget {
+  const _SortButton({required this.value, required this.onChanged});
+
+  final SortOption value;
+  final ValueChanged<SortOption> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: _kBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _kBorder),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<SortOption>(
+          value: value,
+          isDense: true,
+          icon:
+              const Icon(Icons.unfold_more, size: 14, color: _kSubtext),
+          style: const TextStyle(fontSize: 12, color: _kText),
+          items: SortOption.values
+              .map((o) =>
+                  DropdownMenuItem(value: o, child: Text(o.label)))
+              .toList(),
+          onChanged: (v) => v != null ? onChanged(v) : null,
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeSegment extends StatelessWidget {
+  const _TimeSegment({required this.selected, required this.onChanged});
+
+  final TimeFilter selected;
+  final ValueChanged<TimeFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 30,
+      decoration: BoxDecoration(
+        color: _kBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _kBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < TimeFilter.values.length; i++) ...[
+            if (i != 0)
+              Container(width: 1, height: 18, color: _kBorder),
+            _SegmentButton(
+              label: TimeFilter.values[i].label,
+              selected: selected == TimeFilter.values[i],
+              isFirst: i == 0,
+              isLast: i == TimeFilter.values.length - 1,
+              onTap: () => onChanged(TimeFilter.values[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentButton extends StatelessWidget {
+  const _SegmentButton({
+    required this.label,
+    required this.selected,
+    required this.isFirst,
+    required this.isLast,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected, isFirst, isLast;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        height: double.infinity,
+        decoration: BoxDecoration(
+          color: selected ? _kBrand : Colors.transparent,
+          borderRadius: BorderRadius.horizontal(
+            left: isFirst ? const Radius.circular(7) : Radius.zero,
+            right: isLast ? const Radius.circular(7) : Radius.zero,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: selected ? AppColors.white : _kSubtext,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? _kBrand.withValues(alpha: 0.1) : _kBg,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: selected
+                ? _kBrand.withValues(alpha: 0.5)
+                : _kBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: selected ? _kBrand : _kSubtext,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Event Card ─────────────────────────────────────────────────────────────
 
 class _ActiveEventCard extends ConsumerWidget {
   const _ActiveEventCard({required this.entry, required this.onRefresh});
@@ -409,202 +695,246 @@ class _ActiveEventCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final event = entry.event;
-    final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Header: Status + Title ──
-              Row(
+    return Container(
+      decoration: BoxDecoration(
+        color: _kSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _kBorder),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.black.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Left: status chip, title, club, meta ─────────────────────
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _StatusChip(status: event.status),
-                        const SizedBox(height: 8),
-                        Text(
-                          event.title,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (event.clubName != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
+                  // Status + club name on same row
+                  Row(
+                    children: [
+                      _StatusChip(status: event.status),
+                      if (event.clubName != null) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
                             event.clubName!,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: _kSubtext,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 16),
-                  // ── Registration badge ──
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                  const SizedBox(height: 8),
+                  Text(
+                    event.title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _kText,
                     ),
-                    child: Column(
-                      children: [
-                        Text(
-                          '${entry.registrationCount}',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 4,
+                    children: [
+                      _MetaItem(
+                        icon: Icons.calendar_today_outlined,
+                        label: DateFormat('EEE, d MMM yyyy')
+                            .format(event.startTime),
+                      ),
+                      _MetaItem(
+                        icon: Icons.schedule_outlined,
+                        label: DateFormat('hh:mm a').format(event.startTime),
+                      ),
+                      if (_venueLabel(event) != null)
+                        _MetaItem(
+                          icon: Icons.location_on_outlined,
+                          label: _venueLabel(event)!,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Registered',
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-
-              // ── Metadata ──
-              Wrap(
-                spacing: 16,
-                runSpacing: 8,
-                children: [
-                  _MetaChip(
-                    icon: Icons.calendar_today,
-                    label: DateFormat('MMM d, yyyy').format(event.startTime),
+            ),
+            const SizedBox(width: 16),
+            // ── Right: registration count + actions ───────────────────────
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _kBrand.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border:
+                        Border.all(color: _kBrand.withValues(alpha: 0.3)),
                   ),
-                  _MetaChip(
-                    icon: Icons.access_time,
-                    label: DateFormat('HH:mm').format(event.startTime),
+                  child: Column(
+                    children: [
+                      Text(
+                        '${entry.registrationCount}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: _kBrand,
+                        ),
+                      ),
+                      const Text(
+                        'Registered',
+                        style:
+                            TextStyle(fontSize: 10, color: _kSubtext),
+                      ),
+                    ],
                   ),
-                  if (event.venueId != null)
-                    _MetaChip(
-                      icon: Icons.location_on,
-                      label: 'Venue: ${event.venueId}',
-                    ),
+                ),
+                if (_buildActions(context, ref, event).isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  ..._buildActions(context, ref, event),
                 ],
-              ),
-              const SizedBox(height: 12),
-
-              // ── Actions ──
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: _buildActions(context, ref, event),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  List<Widget> _buildActions(BuildContext context, WidgetRef ref, EventModel event) {
-    final actions = <Widget>[];
-
-    if (event.status == 'pending_approval') {
-      actions.add(
-        OutlinedButton.icon(
-          onPressed: () {
-            ref.read(dashboardNavigationProvider.notifier).navigateTo(DashboardDestination.eventQueue);
-          },
-          icon: const Icon(Icons.open_in_new, size: 16),
-          label: const Text('View in Queue'),
-        ),
-      );
-    } else if (event.status == 'approved' || event.status == 'published') {
-      actions.addAll([
-        OutlinedButton.icon(
-          onPressed: () => _showDelayDialog(context, ref),
-          icon: const Icon(Icons.schedule, size: 16),
-          label: const Text('Delay'),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          onPressed: () => _showCancelDialog(context, ref),
-          icon: const Icon(Icons.close, size: 16),
-          label: const Text('Cancel'),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-        ),
-      ]);
-    } else if (event.status == 'delayed') {
-      actions.add(
-        FilledButton.icon(
-          onPressed: () => _showCancelDialog(context, ref),
-          icon: const Icon(Icons.close, size: 16),
-          label: const Text('Cancel'),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-        ),
-      );
-    }
-
-    return actions;
+  String? _venueLabel(EventModel event) {
+    final n = event.venueName?.trim();
+    if (n != null && n.isNotEmpty) return n;
+    final id = event.venueId?.trim();
+    if (id != null && id.isNotEmpty) return 'Venue assigned';
+    return null;
   }
 
-  Future<void> _showCancelDialog(BuildContext context, WidgetRef ref) async {
+  List<Widget> _buildActions(
+    BuildContext context,
+    WidgetRef ref,
+    EventModel event,
+  ) {
+    if (event.status == 'pending_approval') {
+      return [
+        _ActionButton(
+          label: 'View in Queue',
+          icon: Icons.open_in_new,
+          onPressed: () => ref
+              .read(dashboardNavigationProvider.notifier)
+              .navigateTo(DashboardDestination.eventQueue),
+        ),
+      ];
+    }
+    if (event.status == 'approved' || event.status == 'published') {
+      return [
+        _ActionButton(
+          label: 'Delay',
+          icon: Icons.schedule,
+          onPressed: () => _showDelayDialog(context, ref),
+        ),
+        const SizedBox(height: 6),
+        _ActionButton(
+          label: 'Cancel',
+          icon: Icons.close,
+          onPressed: () => _showCancelDialog(context, ref),
+          danger: true,
+        ),
+      ];
+    }
+    if (event.status == 'delayed') {
+      return [
+        _ActionButton(
+          label: 'Cancel',
+          icon: Icons.close,
+          onPressed: () => _showCancelDialog(context, ref),
+          danger: true,
+        ),
+      ];
+    }
+    return [];
+  }
+
+  Future<void> _showCancelDialog(
+      BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: 24), SizedBox(width: 8), Text('Cancel Event?')],
-        ),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(children: [
+          Icon(Icons.warning_amber_rounded,
+              color: AppColors.danger, size: 24),
+          SizedBox(width: 8),
+          Text('Cancel Event?'),
+        ]),
         content: const Text('This action cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep Event')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep Event'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger),
             child: const Text('Cancel Event'),
           ),
         ],
       ),
     );
-
     if (confirmed != true) return;
-
     try {
       await ref.read(cancelActiveEventProvider)(entry.event.id);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('✓ Event cancelled'), backgroundColor: AppColors.success),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('✓ Event cancelled'),
+          backgroundColor: AppColors.success,
+        ));
       }
       onRefresh();
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Error: $e'),
+          backgroundColor: AppColors.danger,
+        ));
       }
     }
   }
 
-  Future<void> _showDelayDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _showDelayDialog(
+      BuildContext context, WidgetRef ref) async {
     final reasonController = TextEditingController();
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [Icon(Icons.schedule, color: AppColors.warning, size: 24), SizedBox(width: 8), Text('Delay Event')],
-        ),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(children: [
+          Icon(Icons.schedule, color: AppColors.warning, size: 24),
+          SizedBox(width: 8),
+          Text('Delay Event'),
+        ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Reason for delay (optional):'),
             const SizedBox(height: 12),
@@ -613,13 +943,17 @@ class _ActiveEventCard extends ConsumerWidget {
               maxLines: 3,
               decoration: InputDecoration(
                 hintText: 'e.g., Waiting for venue confirmation',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delay'),
@@ -627,76 +961,68 @@ class _ActiveEventCard extends ConsumerWidget {
         ],
       ),
     );
-
     if (confirmed != true) return;
-
     try {
-      await ref.read(delayActiveEventProvider)(entry.event.id, reasonController.text);
+      await ref.read(delayActiveEventProvider)(
+        entry.event.id,
+        reasonController.text,
+      );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('✓ Event delayed'), backgroundColor: AppColors.success),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('✓ Event delayed'),
+          backgroundColor: AppColors.success,
+        ));
       }
       onRefresh();
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Error: $e'),
+          backgroundColor: AppColors.danger,
+        ));
       }
     }
   }
 }
 
-// ── Status Chip ────────────────────────────────────────────────────────────
+// ── Small reusable widgets ─────────────────────────────────────────────────
 
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status});
-
   final String status;
-
-  Color _getStatusColor() {
-    return switch (status) {
-      'approved' || 'published' => AppColors.success,
-      'pending_approval' => AppColors.warning,
-      'delayed' => const Color(0xFFEA580C),
-      'cancelled' || 'rejected' => AppColors.danger,
-      _ => const Color(0xFF64748B),
-    };
-  }
-
-  String _getStatusLabel() {
-    return switch (status) {
-      'pending_approval' => 'PENDING',
-      'approved' => 'APPROVED',
-      'published' => 'PUBLISHED',
-      'delayed' => 'DELAYED',
-      'cancelled' => 'CANCELLED',
-      'rejected' => 'REJECTED',
-      'draft' => 'DRAFT',
-      _ => status.toUpperCase(),
-    };
-  }
 
   @override
   Widget build(BuildContext context) {
-    final color = _getStatusColor();
+    final (color, label) = switch (status) {
+      'approved' || 'published' => (AppColors.success, 'APPROVED'),
+      'pending_approval' => (AppColors.warning, 'PENDING'),
+      'delayed' => (AppColors.warning, 'DELAYED'),
+      'cancelled' || 'rejected' => (AppColors.danger, 'CANCELLED'),
+      'draft' => (_kSubtext, 'DRAFT'),
+      _ => (_kSubtext, status.toUpperCase()),
+    };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
       child: Text(
-        _getStatusLabel(),
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3),
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: color,
+          letterSpacing: 0.5,
+        ),
       ),
     );
   }
 }
 
-// ── Meta Chip ──────────────────────────────────────────────────────────────
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.icon, required this.label});
-
+class _MetaItem extends StatelessWidget {
+  const _MetaItem({required this.icon, required this.label});
   final IconData icon;
   final String label;
 
@@ -705,13 +1031,56 @@ class _MetaChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: Theme.of(context).colorScheme.outline),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.outline),
-        ),
+        Icon(icon, size: 12, color: _kSubtext.withValues(alpha: 0.7)),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 12, color: _kSubtext)),
       ],
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.danger = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? AppColors.danger : _kSubtext;
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        padding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

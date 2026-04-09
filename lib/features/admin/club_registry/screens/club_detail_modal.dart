@@ -8,7 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../../../core/models/club_model.dart';
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/club_detail_providers.dart';
 import '../widgets/club_detail_banner.dart';
@@ -33,7 +36,12 @@ class ClubDetailModal extends ConsumerWidget {
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       backgroundColor: kDetailBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 12,
+      shadowColor: AppColors.black.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppColors.grey),
+      ),
       clipBehavior: Clip.antiAlias,
       child: clubAsync.when(
         loading: () => const SizedBox(
@@ -85,9 +93,6 @@ class _ClubDetailBody extends ConsumerStatefulWidget {
 }
 
 class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
-  bool _showAllMembers = false;
-  int _eventPage = 0;
-
   ClubModel get club => widget.club;
   String get clubId => widget.clubId;
 
@@ -107,37 +112,37 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
           ClubDetailBanner(club: club),
 
           // ── Two-column body ─────────────────────────────────────────────
+          // No outer scroll — each column manages its own scrolling.
+          // crossAxisAlignment.stretch ensures the left column fills the
+          // same height as the (taller) right column.
           Expanded(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Left column: description + members ──────────────
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _DescriptionCard(club: club),
-                          const SizedBox(height: 16),
-                          ClubDetailMembersCard(
-                            clubId: clubId,
-                            showAll: _showAllMembers,
-                            onToggleShowAll: () => setState(
-                              () => _showAllMembers = !_showAllMembers,
-                            ),
-                          ),
-                        ],
-                      ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ── Left column: description + members (fills height) ───
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _DescriptionCard(club: club),
+                        const SizedBox(height: 16),
+                        // Expanded so the members card fills remaining height.
+                        Expanded(
+                          child: ClubDetailMembersCard(clubId: clubId),
+                        ),
+                      ],
                     ),
+                  ),
 
-                    const SizedBox(width: 16),
+                  const SizedBox(width: 16),
 
-                    // ── Right column: stats + events + docs ─────────────
-                    Expanded(
-                      flex: 4,
+                  // ── Right column: scrolls independently ─────────────────
+                  Expanded(
+                    flex: 4,
+                    child: SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -145,19 +150,18 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                           const SizedBox(height: 16),
                           ClubDetailEventsCard(
                             clubId: clubId,
-                            page: _eventPage,
-                            onPrev: () =>
-                                setState(() => _eventPage = (_eventPage - 1).clamp(0, 999)),
-                            onNext: () =>
-                                setState(() => _eventPage = _eventPage + 1),
+                            onViewAll: () {
+                              Navigator.of(context).pop();
+                              context.goNamed(RouteNames.adminEvents);
+                            },
                           ),
                           const SizedBox(height: 16),
                           ClubDetailDocumentsCard(clubId: clubId),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -182,13 +186,36 @@ class _DescriptionCard extends StatelessWidget {
     final hasDesc = desc != null && desc.isNotEmpty;
 
     return ClubDetailCard(
-      child: Text(
-        hasDesc ? desc : 'No description provided.',
-        style: TextStyle(
-          fontSize: 13,
-          color: hasDesc ? kDetailSubtext : kDetailSubtext.withValues(alpha: 0.5),
-          height: 1.6,
-        ),
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Text(
+              'About',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: kDetailText,
+              ),
+            ),
+          ),
+          const Divider(height: 1, color: kDetailDivider),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              hasDesc ? desc : 'No description provided.',
+              style: TextStyle(
+                fontSize: 13,
+                color: hasDesc
+                    ? kDetailSubtext
+                    : kDetailSubtext.withValues(alpha: 0.5),
+                height: 1.6,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -205,32 +232,42 @@ class _StatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final createdLabel = club.createdAt != null
+        ? DateFormat('MMM d, yyyy').format(club.createdAt!)
+        : '—';
+
     return ClubDetailCard(
-      child: Column(
-        children: [
-          _StatRow(
-            icon: Icons.people_alt_outlined,
-            label: 'Members',
-            value: '${club.memberCount ?? 0}',
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: kDetailDivider),
-          const SizedBox(height: 10),
-          _StatRow(
-            icon: Icons.calendar_today_outlined,
-            label: 'Created',
-            value: club.createdAt != null
-                ? DateFormat('MMM d, yyyy').format(club.createdAt!)
-                : '—',
-          ),
-        ],
+      padding: EdgeInsets.zero,
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _StatCell(
+                icon: Icons.people_alt_outlined,
+                label: 'Members',
+                value: '${club.memberCount ?? 0}',
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              color: kDetailDivider,
+            ),
+            Expanded(
+              child: _StatCell(
+                icon: Icons.calendar_today_outlined,
+                label: 'Created',
+                value: createdLabel,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _StatRow extends StatelessWidget {
-  const _StatRow({
+class _StatCell extends StatelessWidget {
+  const _StatCell({
     required this.icon,
     required this.label,
     required this.value,
@@ -242,39 +279,47 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: kDetailBrand.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: kDetailBrand.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: kDetailBrand),
           ),
-          child: Icon(icon, size: 18, color: kDetailBrand),
-        ),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: kDetailSubtext,
-                fontWeight: FontWeight.w500,
-              ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: kDetailSubtext,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: kDetailText,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: kDetailText,
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

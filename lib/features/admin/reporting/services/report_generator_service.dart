@@ -26,7 +26,7 @@ import '../../../../core/models/club_model.dart';
 import '../../../../edge/health_score/health_score_result.dart';
 import '../../../admin/analytics/providers/analytics_providers.dart';
 import '../../../admin/analytics/providers/club_health_providers.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
 
 // ══════════════════════════════════════════════════════════════════
@@ -186,7 +186,7 @@ abstract final class ReportGeneratorService {
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            '$reportTitle — Generated '
+            '$reportTitle - Generated '
             '${now.day}/${now.month}/${now.year} at '
             '${now.hour.toString().padLeft(2, '0')}:'
             '${now.minute.toString().padLeft(2, '0')}',
@@ -412,7 +412,8 @@ abstract final class ReportGeneratorService {
     required Map<String, int> monthlyEngagement,
   }) {
     final totalRegs = monthlyEngagement.values.fold<int>(0, (a, b) => a + b);
-    final avgPerMonth = monthlyEngagement.isEmpty || monthlyEngagement.length == 0
+    final avgPerMonth =
+        monthlyEngagement.isEmpty || monthlyEngagement.length == 0
         ? 0
         : totalRegs ~/ monthlyEngagement.length;
 
@@ -491,8 +492,8 @@ abstract final class ReportGeneratorService {
               pw.SizedBox(height: 12),
               pw.Text(
                 'Composite health scores assess club vitality through '
-                'three pillars: Events (40%), Active Members (40%), and '
-                'Posts (20%). Scores range from 0 to 100.',
+                'three pillars: Events (40%), Members (40%), and Posts (20%). '
+                'Targets: 3 events/semester, 40 members, 10 posts/semester.',
                 style: _body,
               ),
               pw.SizedBox(height: 20),
@@ -527,7 +528,12 @@ abstract final class ReportGeneratorService {
                 data: top10.asMap().entries.map((entry) {
                   final i = entry.key + 1;
                   final r = entry.value;
-                  return ['$i', r.clubName, '${r.displayScore}', r.status.label];
+                  return [
+                    '$i',
+                    r.clubName,
+                    '${r.displayScore}',
+                    r.status.label,
+                  ];
                 }).toList(),
               ),
 
@@ -538,7 +544,7 @@ abstract final class ReportGeneratorService {
                 _dataTable(
                   headers: ['Club Name', 'Category', 'Faculty'],
                   data: ghostClubs.map((c) {
-                    return [c.name, c.category, c.facultyId ?? '—'];
+                    return [c.name, c.category, c.facultyId ?? '-'];
                   }).toList(),
                 ),
               ],
@@ -578,6 +584,7 @@ abstract final class ReportGeneratorService {
       final attendanceRate = data.totalRegistrations > 0
           ? ((data.totalAttendances / data.totalRegistrations) * 100).round()
           : 0;
+      final statusScope = data.includedEventStatuses.join(', ');
 
       doc.addPage(
         pw.MultiPage(
@@ -585,120 +592,124 @@ abstract final class ReportGeneratorService {
           margin: const pw.EdgeInsets.all(40),
           footer: (ctx) => _auditFooter(adminName),
           build: (ctx) => [
-          _header('Event Analytics'),
-          pw.SizedBox(height: 24),
-          pw.Text('Event Analytics', style: _h1),
-          pw.SizedBox(height: 12),
-          pw.Text(
-            'Performance metrics for approved events this semester. '
-            'Rejected and cancelled events are excluded from all '
-            'calculations to ensure data integrity.',
-            style: _body,
-          ),
-          pw.SizedBox(height: 20),
+            _header('Event Analytics'),
+            pw.SizedBox(height: 24),
+            pw.Text('Event Analytics', style: _h1),
+            pw.SizedBox(height: 12),
+            pw.Text(
+              'Performance metrics for $statusScope events over the last '
+              '${data.reportingWindowMonths} months. Draft, pending, '
+              'rejected, and cancelled events are excluded.',
+              style: _body,
+            ),
+            pw.SizedBox(height: 20),
 
-          // Performance KPIs
-          pw.Text('Key Performance Metrics', style: _h2),
-          pw.SizedBox(height: 12),
-          pw.Row(
-            children: [
-              _kpiBox('Total Events', '${data.totalEvents}'),
-              _kpiBox('Registrations', '${data.totalRegistrations}'),
-              _kpiBox('Attendance Rate', '$attendanceRate%'),
-              _kpiBox('Student Hours', _fmtHours(data.totalStudentHours)),
-            ],
-          ),
-          pw.SizedBox(height: 24),
+            // Performance KPIs
+            pw.Text('Key Performance Metrics', style: _h2),
+            pw.SizedBox(height: 12),
+            pw.Row(
+              children: [
+                _kpiBox('Total Events', '${data.totalEvents}'),
+                _kpiBox('Registrations', '${data.totalRegistrations}'),
+                _kpiBox('Attendance Rate', '$attendanceRate%'),
+                _kpiBox('Student Hours', _fmtHours(data.totalStudentHours)),
+              ],
+            ),
+            pw.SizedBox(height: 24),
 
-          // Attendance vs Registration
-          pw.Text('Attendance vs Registration', style: _h2),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            'Per-event breakdown showing registration turnout.',
-            style: _body,
-          ),
-          pw.SizedBox(height: 8),
-          _dataTable(
-            headers: ['Event', 'Club', 'Reg.', 'Att.', 'Ratio'],
-            data: data.eventPerformance
-                .take(15)
-                .map(
-                  (e) => [
-                    e.eventName.length > 28
-                        ? '${e.eventName.substring(0, 25)}...'
-                        : e.eventName,
-                    e.clubName.length > 20
-                        ? '${e.clubName.substring(0, 17)}...'
-                        : e.clubName,
-                    '${e.registrations}',
-                    '${e.attendances}',
-                    '${(e.ratio * 100).round()}%',
-                  ],
-                )
-                .toList(),
-          ),
-          pw.SizedBox(height: 24),
+            // Attendance vs Registration
+            pw.Text('Attendance vs Registration', style: _h2),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              'Per-event breakdown showing registration turnout.',
+              style: _body,
+            ),
+            pw.SizedBox(height: 8),
+            _dataTable(
+              headers: ['Event', 'Club', 'Reg.', 'Att.', 'Ratio'],
+              data: data.eventPerformance
+                  .take(15)
+                  .map(
+                    (e) => [
+                      e.eventName.length > 28
+                          ? '${e.eventName.substring(0, 25)}...'
+                          : e.eventName,
+                      e.clubName.length > 20
+                          ? '${e.clubName.substring(0, 17)}...'
+                          : e.clubName,
+                      '${e.registrations}',
+                      '${e.attendances}',
+                      '${(e.ratio * 100).round()}%',
+                    ],
+                  )
+                  .toList(),
+            ),
+            pw.SizedBox(height: 24),
 
-          // Venue Utilization
-          pw.Text('Venue Utilization', style: _h2),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            'Most frequently booked venues — identifies resource '
-            'bottlenecks and underutilized spaces.',
-            style: _body,
-          ),
-          pw.SizedBox(height: 10),
-          data.venueUtilization.isNotEmpty
-              ? _dataTable(
-                  headers: ['Venue', 'Bookings', '% of Total'],
-                  data: data.venueUtilization.entries.map((e) {
-                    final pct = data.totalEvents > 0
-                        ? ((e.value / data.totalEvents) * 100).round()
-                        : 0;
-                    return [e.key, '${e.value}', '$pct%'];
-                  }).toList(),
-                )
-              : pw.Text(
-                  'No venue data available — events may not '
-                  'have assigned venues.',
-                  style: _body,
-                ),
-          pw.SizedBox(height: 24),
+            // Venue Utilization
+            pw.Text('Venue Utilization', style: _h2),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              'Most frequently booked venues - identifies resource '
+              'bottlenecks and underutilized spaces.',
+              style: _body,
+            ),
+            pw.SizedBox(height: 10),
+            data.venueUtilization.isNotEmpty
+                ? _dataTable(
+                    headers: ['Venue', 'Bookings', '% of Total'],
+                    data: data.venueUtilization.entries.map((e) {
+                      final pct = data.totalEvents > 0
+                          ? ((e.value / data.totalEvents) * 100).round()
+                          : 0;
+                      return [e.key, '${e.value}', '$pct%'];
+                    }).toList(),
+                  )
+                : pw.Text(
+                    'No venue data available - events may not '
+                    'have assigned venues.',
+                    style: _body,
+                  ),
+            pw.SizedBox(height: 24),
 
-          // Event Type Distribution
-          pw.Text('Event Type Distribution', style: _h2),
-          pw.SizedBox(height: 8),
-          _dataTable(
-            headers: ['Category', 'Events', '% of Total'],
-            data: data.eventTypeDistribution.entries.map((e) {
-              final pct = data.totalEvents > 0
-                  ? ((e.value / data.totalEvents) * 100).round()
-                  : 0;
-              return [e.key, '${e.value}', '$pct%'];
-            }).toList(),
-          ),
-          pw.SizedBox(height: 24),
+            // Event Type Distribution
+            pw.Text('Event Type Distribution', style: _h2),
+            pw.SizedBox(height: 8),
+            _dataTable(
+              headers: ['Category', 'Events', '% of Total'],
+              data: data.eventTypeDistribution.entries.map((e) {
+                final pct = data.totalEvents > 0
+                    ? ((e.value / data.totalEvents) * 100).round()
+                    : 0;
+                return [e.key, '${e.value}', '$pct%'];
+              }).toList(),
+            ),
+            pw.SizedBox(height: 24),
 
-          // Monthly Engagement
-          pw.Text('Monthly Engagement', style: _h2),
-          pw.SizedBox(height: 4),
-          pw.Text('Events aggregated by month.', style: _body),
-          pw.SizedBox(height: 8),
-          _dataTable(
-            headers: ['Month', 'Events'],
-            data: data.monthlyAttendance.entries
-                .map((e) => [e.key, '${e.value}'])
-                .toList(),
-          ),
-          pw.SizedBox(height: 24),
+            // Monthly Engagement
+            pw.Text('Monthly Engagement', style: _h2),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              'Student registrations aggregated by month '
+              '(last ${data.reportingWindowMonths} months).',
+              style: _body,
+            ),
+            pw.SizedBox(height: 8),
+            _dataTable(
+              headers: ['Month', 'Registrations'],
+              data: data.monthlyAttendance.entries
+                  .map((e) => [e.key, '${e.value}'])
+                  .toList(),
+            ),
+            pw.SizedBox(height: 24),
 
-          // Engagement Summary
-          pw.Text('Engagement Summary', style: _h2),
-          pw.SizedBox(height: 8),
-          pw.Text(_buildEventNarrative(data), style: _body),
-          pw.SizedBox(height: 16),
-        ],
-      ),
+            // Engagement Summary
+            pw.Text('Engagement Summary', style: _h2),
+            pw.SizedBox(height: 8),
+            pw.Text(_buildEventNarrative(data), style: _body),
+            pw.SizedBox(height: 16),
+          ],
+        ),
       );
 
       return doc.save();

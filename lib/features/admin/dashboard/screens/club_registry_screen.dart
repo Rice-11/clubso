@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,9 +14,10 @@ import 'package:intl/intl.dart';
 
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/theme/app_colors.dart';
+import 'package:clubso/core/widgets/app_toast.dart';
+import 'package:clubso/features/admin/club_registry/providers/providers.dart';
 import 'package:clubso/features/admin/club_registry/screens/club_detail_modal.dart';
 import 'package:clubso/features/admin/club_registry/services/club_management_service.dart';
-import 'package:clubso/features/mobile/club/providers/providers.dart';
 import '../widgets/club_status_change_dialog.dart';
 import '../widgets/club_table_chips.dart';
 import '../widgets/edit_club_dialog.dart';
@@ -46,8 +48,15 @@ class ClubRegistryScreen extends ConsumerStatefulWidget {
 }
 
 class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
+  static const _kSearchDebounce = Duration(milliseconds: 300);
+  static const _kDefaultPageSize = 20;
+  static const List<int> _kPageSizeOptions = [10, 20, 50];
+  static const double _kMaxContentWidth = 1360;
+
   final _searchController = TextEditingController();
   _SortOption _sortOption = _SortOption.nameAsc;
+  int _pageIndex = 0;
+  int _pageSize = _kDefaultPageSize;
   Timer? _searchDebounce;
 
   @override
@@ -57,59 +66,76 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
     super.dispose();
   }
 
-  /// Applies search filter and sort to the raw club list.
-  List<ClubModel> _applyFilterAndSort(List<ClubModel> clubs) {
-    final query = _searchController.text.trim().toLowerCase();
+  AdminClubRegistrySort _toServerSort(_SortOption option) {
+    return switch (option) {
+      _SortOption.nameAsc => AdminClubRegistrySort.nameAsc,
+      _SortOption.nameDesc => AdminClubRegistrySort.nameDesc,
+      _SortOption.newest => AdminClubRegistrySort.newest,
+      _SortOption.oldest => AdminClubRegistrySort.oldest,
+      _SortOption.category => AdminClubRegistrySort.category,
+      _SortOption.status => AdminClubRegistrySort.status,
+    };
+  }
 
-    // Filter by search
-    var result = query.isEmpty
-        ? clubs
-        : clubs
-              .where(
-                (c) =>
-                    c.name.toLowerCase().contains(query) ||
-                    c.category.toLowerCase().contains(query) ||
-                    (c.facultyId?.toLowerCase().contains(query) ?? false),
-              )
-              .toList();
+  AdminClubRegistryQuery _buildQuery() {
+    return AdminClubRegistryQuery(
+      pageIndex: _pageIndex,
+      pageSize: _pageSize,
+      searchQuery: _searchController.text.trim(),
+      sort: _toServerSort(_sortOption),
+    );
+  }
 
-    // Sort
-    result = List.from(result);
-    switch (_sortOption) {
-      case _SortOption.nameAsc:
-        result.sort((a, b) => a.name.compareTo(b.name));
-      case _SortOption.nameDesc:
-        result.sort((a, b) => b.name.compareTo(a.name));
-      case _SortOption.newest:
-        result.sort((a, b) {
-          if (a.createdAt == null && b.createdAt == null) return 0;
-          if (a.createdAt == null) return 1;
-          if (b.createdAt == null) return -1;
-          return b.createdAt!.compareTo(a.createdAt!);
-        });
-      case _SortOption.oldest:
-        result.sort((a, b) {
-          if (a.createdAt == null && b.createdAt == null) return 0;
-          if (a.createdAt == null) return 1;
-          if (b.createdAt == null) return -1;
-          return a.createdAt!.compareTo(b.createdAt!);
-        });
-      case _SortOption.category:
-        result.sort((a, b) => a.category.compareTo(b.category));
-      case _SortOption.status:
-        result.sort((a, b) => a.status.compareTo(b.status));
+  void _refreshVisibleData([AdminClubRegistryQuery? query]) {
+    final effectiveQuery = query ?? _buildQuery();
+    ref.invalidate(adminClubRegistryPageProvider(effectiveQuery));
+    ref.invalidate(adminClubListProvider);
+  }
+
+  void _setPage(int nextPageIndex) {
+    if (!mounted || nextPageIndex < 0) return;
+    setState(() => _pageIndex = nextPageIndex);
+  }
+
+  // ── Page range computation for pagination ──────────────────────────────────
+
+  /// Returns a list of page indices (0-indexed) with `null` as ellipsis markers.
+  List<int?> _computePageWindow(int currentPage, int totalPages) {
+    if (totalPages <= 7) {
+      return List<int?>.generate(totalPages, (i) => i);
     }
 
+    const int window = 2;
+    final Set<int> visible = {
+      0,
+      totalPages - 1,
+      currentPage,
+      ...List.generate(
+        window * 2 + 1,
+        (i) => currentPage - window + i,
+      ).where((p) => p >= 0 && p < totalPages),
+    };
+
+    final sorted = visible.toList()..sort();
+    final List<int?> result = [];
+    for (int i = 0; i < sorted.length; i++) {
+      if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+        result.add(null); // ellipsis
+      }
+      result.add(sorted[i]);
+    }
     return result;
   }
 
   @override
   Widget build(BuildContext context) {
-    final clubsAsync = ref.watch(adminClubListProvider);
+    final registryQuery = _buildQuery();
+    final clubsPageAsync = ref.watch(
+      adminClubRegistryPageProvider(registryQuery),
+    );
     final profileAsync = ref.watch(adminProfileProvider);
-    final theme = Theme.of(context);
+    final cs = Theme.of(context).colorScheme;
 
-    // Derive Super Admin flag safely
     final isSuperAdmin = profileAsync.when(
       data: (p) => p?.isSuperAdmin ?? false,
       loading: () => false,
@@ -118,283 +144,485 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
 
     return Padding(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header ────────────────────────────────
-          Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.groups_rounded,
-                size: 28,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Club Registry',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-
-              // Refresh button (all admins)
-              FilledButton.tonalIcon(
-                onPressed: () => ref.invalidate(adminClubListProvider),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Refresh'),
-              ),
-
-              // ── RBAC: Super Admin only ──────────────
-              if (isSuperAdmin) ...[
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  onPressed: () => _showRegisterDialog(context, ref),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Register New Club'),
-                ),
-              ],
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          // ── Search & Sort bar ─────────────────────
-          Row(
-            children: [
-              // Search field
-              Expanded(
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (_) {
-                    _searchDebounce?.cancel();
-                    _searchDebounce = Timer(
-                      const Duration(milliseconds: 300),
-                      () => setState(() {}),
-                    );
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Search by name, category or faculty...',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {});
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: AppColors.surfaceDark,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 11,
+              // ── Page header ───────────────────────────────────────────────
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.brand.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    border: const OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(50)),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: const OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(50)),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: const OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(50)),
-                      borderSide: BorderSide.none,
+                    child: const Icon(
+                      Icons.groups_rounded,
+                      size: 18,
+                      color: AppColors.brand,
                     ),
                   ),
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              // Sort dropdown
-              DropdownButtonHideUnderline(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.sort_rounded,
-                        size: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      Text(
+                        'Club Registry',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface,
+                        ),
                       ),
-                      const SizedBox(width: 6),
-                      DropdownButton<_SortOption>(
-                        value: _sortOption,
-                        isDense: true,
-                        items: _SortOption.values
-                            .map(
-                              (o) => DropdownMenuItem(
-                                value: o,
-                                child: Text(
-                                  o.label,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _sortOption = v);
-                        },
+                      Text(
+                        'Manage and monitor all registered clubs',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
+                  const Spacer(),
+                  // Refresh
+                  OutlinedButton.icon(
+                    onPressed: () => _refreshVisibleData(registryQuery),
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Refresh'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: cs.onSurface,
+                      side: BorderSide(color: cs.outlineVariant),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  // Register (Super Admin only)
+                  if (isSuperAdmin) ...[
+                    const SizedBox(width: 10),
+                    FilledButton.icon(
+                      onPressed: () => _showRegisterDialog(context, ref),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Register Club'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.brand,
+                        foregroundColor: AppColors.black,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+
+              const SizedBox(height: 20),
+              Divider(height: 1, color: cs.outlineVariant),
+              const SizedBox(height: 16),
+
+              // ── Search & Sort bar ─────────────────────────────────────────
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (_) {
+                        _searchDebounce?.cancel();
+                        _searchDebounce = Timer(_kSearchDebounce, () {
+                          if (!mounted) return;
+                          setState(() => _pageIndex = 0);
+                        });
+                      },
+                      style: TextStyle(fontSize: 14, color: cs.onSurface),
+                      decoration: InputDecoration(
+                        hintText: 'Search by name, category or faculty…',
+                        hintStyle: TextStyle(
+                          color: cs.onSurfaceVariant,
+                          fontSize: 14,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _pageIndex = 0);
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: cs.surface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: cs.outlineVariant),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                            color: AppColors.brand,
+                            width: 1.5,
+                          ),
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: cs.outlineVariant),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  // Sort dropdown
+                  Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      border: Border.all(color: cs.outlineVariant),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.sort_rounded,
+                          size: 16,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        DropdownButtonHideUnderline(
+                          child: DropdownButton<_SortOption>(
+                            value: _sortOption,
+                            isDense: true,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: cs.onSurface,
+                            ),
+                            items: _SortOption.values
+                                .map(
+                                  (o) => DropdownMenuItem(
+                                    value: o,
+                                    child: Text(o.label),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setState(() {
+                                _sortOption = v;
+                                _pageIndex = 0;
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              // ── Data Table ────────────────────────────────────────────────
+              Expanded(
+                child: clubsPageAsync.when(
+                  data: (page) {
+                    final displayed = page.clubs;
+                    final hasQuery = _searchController.text.trim().isNotEmpty;
+
+                    if (page.totalCount == 0 && !hasQuery) {
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.groups_outlined,
+                              size: 56,
+                              color: cs.onSurface.withValues(alpha: 0.25),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No clubs registered yet',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    if (page.totalCount == 0) {
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 48,
+                              color: cs.onSurface.withValues(alpha: 0.25),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'No clubs match "${_searchController.text}"',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _pageIndex = 0);
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.brand,
+                              ),
+                              child: const Text('Clear search'),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    if (displayed.isEmpty && page.pageIndex > 0) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _setPage(page.pageIndex - 1);
+                      });
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    final showingStart =
+                        page.pageIndex * page.pageSize + 1;
+                    final showingEnd = showingStart + displayed.length - 1;
+                    final canGoPrevious = page.pageIndex > 0;
+                    final canGoNext =
+                        (page.pageIndex + 1) * page.pageSize <
+                        page.totalCount;
+                    final totalPages = max(
+                      1,
+                      (page.totalCount + _pageSize - 1) ~/ _pageSize,
+                    );
+
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: Card(
+                            elevation: 0,
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(color: cs.outlineVariant),
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final minTableWidth =
+                                    constraints.maxWidth < 1180
+                                    ? 1180.0
+                                    : constraints.maxWidth;
+
+                                return Scrollbar(
+                                  child: SingleChildScrollView(
+                                    // vertical — lets rows scroll within the bounded Card height
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: SizedBox(
+                                        width: minTableWidth,
+                                        child: DataTable(
+                                        headingRowColor:
+                                            WidgetStateProperty.all(
+                                              AppColors.brand.withValues(
+                                                alpha: 0.05,
+                                              ),
+                                            ),
+                                        headingTextStyle: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.onSurfaceVariant,
+                                          letterSpacing: 0.3,
+                                        ),
+                                        columnSpacing: 24,
+                                        dividerThickness: 1,
+                                        columns: const [
+                                          DataColumn(label: Text('NAME')),
+                                          DataColumn(label: Text('CATEGORY')),
+                                          DataColumn(label: Text('FACULTY')),
+                                          DataColumn(label: Text('STATUS')),
+                                          DataColumn(label: Text('MEMBERS')),
+                                          DataColumn(label: Text('CREATED')),
+                                          DataColumn(label: Text('ACTIONS')),
+                                        ],
+                                        rows: displayed
+                                            .map(
+                                              (club) => _buildRow(
+                                                club,
+                                                cs,
+                                                isSuperAdmin,
+                                              ),
+                                            )
+                                            .toList(),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // ── Pagination bar ──────────────────────────────────
+                        _PaginationBar(
+                          showingStart: showingStart,
+                          showingEnd: showingEnd,
+                          totalCount: page.totalCount,
+                          currentPage: page.pageIndex,
+                          totalPages: totalPages,
+                          pageSize: _pageSize,
+                          pageSizeOptions: _kPageSizeOptions,
+                          canGoPrevious: canGoPrevious,
+                          canGoNext: canGoNext,
+                          pageWindow: _computePageWindow(
+                            page.pageIndex,
+                            totalPages,
+                          ),
+                          onPrevious: () => _setPage(_pageIndex - 1),
+                          onNext: () => _setPage(_pageIndex + 1),
+                          onPageTap: _setPage,
+                          onPageSizeChanged: (nextSize) {
+                            if (nextSize == _pageSize) return;
+                            setState(() {
+                              _pageSize = nextSize;
+                              _pageIndex = 0;
+                            });
+                          },
+                          cs: cs,
+                        ),
+                      ],
+                    );
+                  },
+                  loading: () => const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.brand,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                  error: (err, _) => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 48,
+                          color: cs.error,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Failed to load clubs',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          err.toString(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton(
+                          onPressed: () => _refreshVisibleData(registryQuery),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: cs.outlineVariant),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: 12),
-
-          // ── Data Table ────────────────────────────
-          Expanded(
-            child: clubsAsync.when(
-              data: (clubs) {
-                final displayed = _applyFilterAndSort(clubs);
-
-                if (clubs.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.groups_outlined,
-                          size: 64,
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No clubs registered yet',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                // No results after filtering
-                if (displayed.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: 56,
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No clubs match "${_searchController.text}"',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {});
-                          },
-                          child: const Text('Clear search'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: theme.colorScheme.outlineVariant.withValues(
-                        alpha: 0.5,
-                      ),
-                    ),
-                  ),
-                  child: SingleChildScrollView(
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(
-                          theme.colorScheme.surfaceContainerHighest.withValues(
-                            alpha: 0.5,
-                          ),
-                        ),
-                        columnSpacing: 24,
-                        columns: const [
-                          DataColumn(label: Text('Name')),
-                          DataColumn(label: Text('Category')),
-                          DataColumn(label: Text('Faculty')),
-                          DataColumn(label: Text('Status')),
-                          DataColumn(label: Text('Members')),
-                          DataColumn(label: Text('Created')),
-                          DataColumn(label: Text('Actions')),
-                        ],
-                        rows: displayed
-                            .map((club) => _buildRow(club, theme, isSuperAdmin))
-                            .toList(),
-                      ),
-                    ),
-                  ),
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 48,
-                      color: theme.colorScheme.error,
-                    ),
-                    const SizedBox(height: 12),
-                    Text('Failed to load clubs: $err'),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => ref.invalidate(adminClubListProvider),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  DataRow _buildRow(ClubModel club, ThemeData theme, bool isSuperAdmin) {
+  DataRow _buildRow(ClubModel club, ColorScheme cs, bool isSuperAdmin) {
     return DataRow(
       cells: [
         DataCell(
-          Text(club.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(
+            club.name,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: cs.onSurface,
+            ),
+          ),
         ),
         DataCell(CategoryChip(category: club.category)),
-        DataCell(Text(club.facultyId ?? '—')),
+        DataCell(
+          Text(
+            club.facultyId ?? '—',
+            style: TextStyle(fontSize: 13, color: cs.onSurface),
+          ),
+        ),
         DataCell(StatusChip(status: club.status)),
         DataCell(
           Text(
             club.memberCount?.toString() ?? '—',
             style: TextStyle(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
               fontSize: 13,
               fontWeight: FontWeight.w600,
+              color: cs.onSurface,
             ),
           ),
         ),
@@ -403,151 +631,56 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
             club.createdAt != null
                 ? DateFormat('dd MMM yyyy').format(club.createdAt!)
                 : '—',
-            style: TextStyle(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-              fontSize: 13,
-            ),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
         ),
         DataCell(
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // View button (all admins)
-              OutlinedButton.icon(
+              // View (all admins)
+              _RowButton(
+                label: 'View',
+                icon: Icons.open_in_new_rounded,
+                cs: cs,
                 onPressed: () => _showClubDetail(context, club),
-                icon: const Icon(Icons.info_outlined, size: 15),
-                label: const Text(
-                  'View',
-                  style: TextStyle(fontSize: 12),
-                ),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  side: BorderSide(
-                    color: theme.colorScheme.outlineVariant,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
               ),
-              // Edit + deactivate/dissolve (super admin only)
               if (isSuperAdmin) ...[
                 const SizedBox(width: 6),
-                OutlinedButton.icon(
+                _RowButton(
+                  label: 'Edit',
+                  icon: Icons.edit_rounded,
+                  cs: cs,
                   onPressed: () => _showEditDialog(context, club),
-                  icon: const Icon(Icons.edit_rounded, size: 15),
-                  label: const Text(
-                    'Edit',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    side: BorderSide(
-                      color: theme.colorScheme.outlineVariant,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
                 ),
-                    // Reactivate — only when the club is inactive
-                    if (club.status == ClubStatus.inactive.value) ...[
-                      const SizedBox(width: 6),
-                      Tooltip(
-                        message: 'Reactivate',
-                        child: SizedBox(
-                          width: 30,
-                          height: 30,
-                          child: OutlinedButton(
-                            onPressed: () =>
-                                _confirmReactivate(context, club),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              foregroundColor: AppColors.success,
-                              side: BorderSide(
-                                color: AppColors.success
-                                    .withValues(alpha: 0.45),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.play_circle_outline_rounded,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    // Deactivate — only when the club is still operable
-                    if (club.status != ClubStatus.inactive.value &&
-                        club.status != ClubStatus.dissolved.value) ...[
-                      const SizedBox(width: 6),
-                      Tooltip(
-                        message: 'Deactivate',
-                        child: SizedBox(
-                          width: 30,
-                          height: 30,
-                          child: OutlinedButton(
-                            onPressed: () =>
-                                _confirmDeactivate(context, club),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              foregroundColor: AppColors.warning,
-                              side: BorderSide(
-                                color: AppColors.warning
-                                    .withValues(alpha: 0.45),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.pause_circle_outline_rounded,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    // Dissolve — available for any non-dissolved club
-                    if (club.status != ClubStatus.dissolved.value) ...[
-                      const SizedBox(width: 6),
-                      Tooltip(
-                        message: 'Dissolve',
-                        child: SizedBox(
-                          width: 30,
-                          height: 30,
-                          child: OutlinedButton(
-                            onPressed: () =>
-                                _confirmDissolve(context, club),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              foregroundColor: AppColors.danger,
-                              side: BorderSide(
-                                color: AppColors.danger
-                                    .withValues(alpha: 0.45),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.block_rounded,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                if (club.status == ClubStatus.inactive.value) ...[
+                  const SizedBox(width: 6),
+                  _IconRowButton(
+                    icon: Icons.play_circle_outline_rounded,
+                    tooltip: 'Reactivate',
+                    color: AppColors.success,
+                    onPressed: () => _confirmReactivate(context, club),
+                  ),
+                ],
+                if (club.status != ClubStatus.inactive.value &&
+                    club.status != ClubStatus.dissolved.value) ...[
+                  const SizedBox(width: 6),
+                  _IconRowButton(
+                    icon: Icons.pause_circle_outline_rounded,
+                    tooltip: 'Deactivate',
+                    color: AppColors.warning,
+                    onPressed: () => _confirmDeactivate(context, club),
+                  ),
+                ],
+                if (club.status != ClubStatus.dissolved.value) ...[
+                  const SizedBox(width: 6),
+                  _IconRowButton(
+                    icon: Icons.block_rounded,
+                    tooltip: 'Dissolve',
+                    color: AppColors.danger,
+                    onPressed: () => _confirmDissolve(context, club),
+                  ),
+                ],
               ],
             ],
           ),
@@ -556,9 +689,9 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
     );
   }
 
-  /// Shows a confirmation dialog and deactivates the club on confirmation.
+  // ── Action handlers ─────────────────────────────────────────────────────────
+
   Future<void> _confirmDeactivate(BuildContext context, ClubModel club) async {
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => ClubStatusChangeDialog(
@@ -577,38 +710,16 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
       await ref
           .read(clubManagementServiceProvider)
           .deactivateClub(club.id, club.name);
-      ref.invalidate(adminClubListProvider);
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('"${club.name}" has been deactivated.'),
-            backgroundColor: AppColors.warning,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
+      _refreshVisibleData();
+      if (!mounted) return;
+      AppToast.showInfo(context, '"${club.name}" deactivated.');
     } catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: AppColors.danger,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
+      if (!mounted) return;
+      AppToast.showError(context, e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
-  /// Shows a confirmation dialog and reactivates an inactive club.
   Future<void> _confirmReactivate(BuildContext context, ClubModel club) async {
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => ClubStatusChangeDialog(
@@ -627,38 +738,16 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
       await ref
           .read(clubManagementServiceProvider)
           .restoreClub(club.id, club.name);
-      ref.invalidate(adminClubListProvider);
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('"${club.name}" has been reactivated.'),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
+      _refreshVisibleData();
+      if (!mounted) return;
+      AppToast.showSuccess(context, '"${club.name}" reactivated.');
     } catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: AppColors.danger,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
+      if (!mounted) return;
+      AppToast.showError(context, e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
-  /// Shows a confirmation dialog and dissolves the club on confirmation.
   Future<void> _confirmDissolve(BuildContext context, ClubModel club) async {
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => ClubStatusChangeDialog(
@@ -677,36 +766,15 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
       await ref
           .read(clubManagementServiceProvider)
           .dissolveClub(club.id, club.name);
-      ref.invalidate(adminClubListProvider);
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('"${club.name}" has been dissolved.'),
-            backgroundColor: AppColors.danger,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
+      _refreshVisibleData();
+      if (!mounted) return;
+      AppToast.showInfo(context, '"${club.name}" dissolved.');
     } catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: AppColors.danger,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
+      if (!mounted) return;
+      AppToast.showError(context, e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
-  /// Show the Register Club modal dialog.
   void _showRegisterDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
@@ -714,7 +782,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
     );
   }
 
-  /// Show the Edit Club modal dialog for an existing club.
   void _showEditDialog(BuildContext context, ClubModel club) {
     showDialog(
       context: context,
@@ -722,11 +789,308 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
     );
   }
 
-  /// Show the Club Detail modal with members, events, documents.
   void _showClubDetail(BuildContext context, ClubModel club) {
     showDialog(
       context: context,
       builder: (ctx) => ClubDetailModal(clubId: club.id),
+    );
+  }
+}
+
+// ── Row action buttons ────────────────────────────────────────────────────────
+
+class _RowButton extends StatelessWidget {
+  const _RowButton({
+    required this.label,
+    required this.icon,
+    required this.cs,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final ColorScheme cs;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 13),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: cs.onSurface,
+        side: BorderSide(color: cs.outlineVariant),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+  }
+}
+
+class _IconRowButton extends StatelessWidget {
+  const _IconRowButton({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 30,
+        height: 30,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: color,
+            side: BorderSide(color: color.withValues(alpha: 0.4)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(7),
+            ),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Icon(icon, size: 15),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Pagination bar ────────────────────────────────────────────────────────────
+
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.showingStart,
+    required this.showingEnd,
+    required this.totalCount,
+    required this.currentPage,
+    required this.totalPages,
+    required this.pageSize,
+    required this.pageSizeOptions,
+    required this.canGoPrevious,
+    required this.canGoNext,
+    required this.pageWindow,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onPageTap,
+    required this.onPageSizeChanged,
+    required this.cs,
+  });
+
+  final int showingStart;
+  final int showingEnd;
+  final int totalCount;
+  final int currentPage;
+  final int totalPages;
+  final int pageSize;
+  final List<int> pageSizeOptions;
+  final bool canGoPrevious;
+  final bool canGoNext;
+  final List<int?> pageWindow; // null = ellipsis
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final ValueChanged<int> onPageTap;
+  final ValueChanged<int> onPageSizeChanged;
+  final ColorScheme cs;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          // Rows per page
+          Text(
+            'Rows:',
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(width: 6),
+          DropdownButtonHideUnderline(
+            child: DropdownButton<int>(
+              value: pageSize,
+              isDense: true,
+              style: TextStyle(fontSize: 12, color: cs.onSurface),
+              items: pageSizeOptions
+                  .map(
+                    (s) => DropdownMenuItem<int>(
+                      value: s,
+                      child: Text('$s'),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) onPageSizeChanged(v);
+              },
+            ),
+          ),
+          const SizedBox(width: 16),
+          Text(
+            '$showingStart–$showingEnd of $totalCount',
+            style: TextStyle(
+              fontSize: 12,
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const Spacer(),
+
+          // Previous button
+          _NavButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: 'Previous page',
+            enabled: canGoPrevious,
+            onTap: onPrevious,
+            cs: cs,
+          ),
+
+          const SizedBox(width: 4),
+
+          // Page number buttons
+          ...pageWindow.map((p) {
+            if (p == null) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  '…',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              );
+            }
+            final isActive = p == currentPage;
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _PageButton(
+                page: p,
+                isActive: isActive,
+                onTap: () => onPageTap(p),
+                cs: cs,
+              ),
+            );
+          }),
+
+          const SizedBox(width: 4),
+
+          // Next button
+          _NavButton(
+            icon: Icons.chevron_right_rounded,
+            tooltip: 'Next page',
+            enabled: canGoNext,
+            onTap: onNext,
+            cs: cs,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PageButton extends StatelessWidget {
+  const _PageButton({
+    required this.page,
+    required this.isActive,
+    required this.onTap,
+    required this.cs,
+  });
+
+  final int page;
+  final bool isActive;
+  final VoidCallback onTap;
+  final ColorScheme cs;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 32,
+      height: 32,
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          backgroundColor:
+              isActive ? AppColors.brand : Colors.transparent,
+          foregroundColor:
+              isActive ? AppColors.black : cs.onSurface,
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(32, 32),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(7),
+            side: isActive
+                ? BorderSide.none
+                : BorderSide(color: cs.outlineVariant),
+          ),
+          textStyle: TextStyle(
+            fontSize: 13,
+            fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+          ),
+        ),
+        child: Text('${page + 1}'),
+      ),
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({
+    required this.icon,
+    required this.tooltip,
+    required this.enabled,
+    required this.onTap,
+    required this.cs,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool enabled;
+  final VoidCallback onTap;
+  final ColorScheme cs;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 32,
+        height: 32,
+        child: OutlinedButton(
+          onPressed: enabled ? onTap : null,
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: cs.onSurface,
+            disabledForegroundColor: cs.onSurface.withValues(alpha: 0.3),
+            side: BorderSide(
+              color: enabled
+                  ? cs.outlineVariant
+                  : cs.outlineVariant.withValues(alpha: 0.4),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(7),
+            ),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Icon(icon, size: 18),
+        ),
+      ),
     );
   }
 }

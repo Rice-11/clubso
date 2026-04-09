@@ -1,4 +1,4 @@
-/// Club Detail Modal — Members card with search and pagination.
+/// Club Detail Modal — Members card with search and scrollable list.
 ///
 /// Extracted from `club_detail_modal.dart` to reduce file size.
 library;
@@ -15,16 +15,9 @@ import 'club_detail_tokens.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 class ClubDetailMembersCard extends ConsumerStatefulWidget {
-  const ClubDetailMembersCard({
-    super.key,
-    required this.clubId,
-    required this.showAll,
-    required this.onToggleShowAll,
-  });
+  const ClubDetailMembersCard({super.key, required this.clubId});
 
   final String clubId;
-  final bool showAll;
-  final VoidCallback onToggleShowAll;
 
   @override
   ConsumerState<ClubDetailMembersCard> createState() =>
@@ -48,10 +41,11 @@ class _ClubDetailMembersCardState
 
     return ClubDetailCard(
       padding: EdgeInsets.zero,
+      expand: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header row
+          // ── Header ────────────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
             child: Row(
@@ -65,7 +59,6 @@ class _ClubDetailMembersCardState
                   ),
                 ),
                 const Spacer(),
-                // Search
                 SizedBox(
                   width: 160,
                   height: 32,
@@ -85,7 +78,7 @@ class _ClubDetailMembersCardState
                         color: kDetailSubtext.withValues(alpha: 0.6),
                       ),
                       filled: true,
-                      fillColor: kDetailCardHigh,
+                      fillColor: kDetailCardHigh.withValues(alpha: 0.5),
                       contentPadding: EdgeInsets.zero,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(20),
@@ -97,8 +90,9 @@ class _ClubDetailMembersCardState
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(20),
-                        borderSide:
-                            BorderSide(color: kDetailBrand.withValues(alpha: 0.5)),
+                        borderSide: BorderSide(
+                          color: kDetailBrand.withValues(alpha: 0.5),
+                        ),
                       ),
                     ),
                   ),
@@ -109,6 +103,7 @@ class _ClubDetailMembersCardState
 
           const Divider(height: 1, color: kDetailDivider),
 
+          // ── Scrollable list ───────────────────────────────────────────────
           membersAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(24),
@@ -141,8 +136,9 @@ class _ClubDetailMembersCardState
 
               // Sort by role priority
               final sorted = [...rawMembers]
-                ..sort((a, b) =>
-                    rolePriority(a.role).compareTo(rolePriority(b.role)));
+                ..sort(
+                  (a, b) => rolePriority(a.role).compareTo(rolePriority(b.role)),
+                );
 
               // Apply search filter
               final filtered = _query.isEmpty
@@ -155,76 +151,17 @@ class _ClubDetailMembersCardState
                       )
                       .toList();
 
-              // Split leaders vs regular members
-              final leaders =
-                  filtered.where((m) => rolePriority(m.role) < 3).toList();
-              const kExtra = 5;
-              final others = filtered
-                  .where((m) => rolePriority(m.role) >= 3)
-                  .toList();
-              final visibleOthers =
-                  widget.showAll ? others : others.take(kExtra).toList();
-              final visible = [...leaders, ...visibleOthers];
-              final hasMore = others.length > kExtra;
-
-              return Column(
-                children: [
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: visible.length,
-                    separatorBuilder: (_, __) =>
-                        const Divider(height: 1, color: kDetailDivider),
-                    itemBuilder: (_, i) {
-                      final m = visible[i];
-                      final isLeader = rolePriority(m.role) < 3;
-                      return _MemberRow(
-                        member: m,
-                        isLeader: isLeader,
-                      );
-                    },
-                  ),
-
-                  // View All / Show More button
-                  InkWell(
-                    onTap: hasMore ? widget.onToggleShowAll : null,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: kDetailBrandDark.withValues(alpha: 0.15),
-                        border: const Border(
-                          top: BorderSide(color: kDetailDivider),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            hasMore
-                                ? (widget.showAll
-                                    ? 'Show Less'
-                                    : 'View All Members')
-                                : 'View All Members',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: kDetailBrand,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            widget.showAll && hasMore
-                                ? Icons.keyboard_arrow_up
-                                : Icons.keyboard_arrow_down,
-                            size: 16,
-                            color: kDetailBrand,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+              return Expanded(
+                child: ListView.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) =>
+                      const Divider(height: 1, color: kDetailDivider),
+                  itemBuilder: (_, i) {
+                    final m = filtered[i];
+                    final isLeader = rolePriority(m.role) < 3;
+                    return _MemberRow(member: m, isLeader: isLeader);
+                  },
+                ),
               );
             },
           ),
@@ -250,11 +187,11 @@ class _MemberRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          // Avatar
           CircleAvatar(
             radius: 18,
-            backgroundColor:
-                isLeader ? kDetailBrand.withValues(alpha: 0.25) : kDetailCardHigh,
+            backgroundColor: isLeader
+                ? kDetailBrand.withValues(alpha: 0.18)
+                : kDetailCardHigh,
             backgroundImage: member.avatarUrl != null
                 ? NetworkImage(member.avatarUrl!)
                 : null,
@@ -270,8 +207,6 @@ class _MemberRow extends StatelessWidget {
                 : null,
           ),
           const SizedBox(width: 12),
-
-          // Name + role subtitle
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,17 +233,14 @@ class _MemberRow extends StatelessWidget {
               ],
             ),
           ),
-
-          // Leader badge
           if (isLeader)
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: kDetailBrand.withValues(alpha: 0.15),
+                color: kDetailBrand.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: kDetailBrand.withValues(alpha: 0.4),
+                  color: kDetailBrand.withValues(alpha: 0.35),
                   width: 1,
                 ),
               ),

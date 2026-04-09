@@ -1,34 +1,34 @@
 /// Club Detail Modal — shared design tokens and utilities.
 ///
 /// Extracted from `club_detail_modal.dart` to reduce file size.
-/// All raw Color(0xFF...) values migrated to AppColors.* constants.
+/// Light / Vercel-style theme: white surface, grey borders, dark text.
 library;
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-// ── Design tokens (mapped to AppColors) ──────────────────────────────────────
+// ── Design tokens (light theme) ───────────────────────────────────────────────
 
-/// Dark background matching the admin dashboard.
-const kDetailBg = AppColors.black;
+/// Modal background — light grey so white cards stand out.
+const kDetailBg = AppColors.grey;
 
-/// Slightly elevated card surface.
-const kDetailCard = AppColors.surfaceDark;
+/// Card surface — white (pops against the grey background).
+const kDetailCard = AppColors.white;
 
-/// Elevated card surface (lighter).
-const kDetailCardHigh = AppColors.surfaceDarkHigh;
+/// Slightly elevated surface (search inputs, inner event tile, avatar fallback).
+const kDetailCardHigh = AppColors.grey;
 
-/// Dividers / subtle borders.
-const kDetailDivider = AppColors.dividerDark;
+/// Dividers / card borders.
+const kDetailDivider = AppColors.grey;
 
 /// Primary text.
-const kDetailText = AppColors.white;
+const kDetailText = AppColors.black;
 
 /// Secondary / subtitle text.
-const kDetailSubtext = AppColors.textMutedDark;
+const kDetailSubtext = AppColors.greyDark;
 
-/// Brand green accent.
+/// Brand green accent — used sparingly.
 const kDetailBrand = AppColors.brand;
 const kDetailBrandDark = AppColors.brandDark;
 
@@ -56,20 +56,36 @@ String formatRole(String role) => switch (role.toLowerCase()) {
 
 /// Shared container widget for all cards in the club detail modal.
 class ClubDetailCard extends StatelessWidget {
-  const ClubDetailCard({super.key, required this.child, this.padding});
+  const ClubDetailCard({
+    super.key,
+    required this.child,
+    this.padding,
+    this.expand = false,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+
+  /// When true the container fills its parent's height (use inside Expanded).
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
+      height: expand ? double.infinity : null,
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: kDetailCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kDetailDivider.withValues(alpha: 0.6)),
+        border: Border.all(color: kDetailDivider),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.black.withValues(alpha: 0.05),
+            blurRadius: 6,
+            offset: const Offset(0, 1),
+          ),
+        ],
       ),
       child: child,
     );

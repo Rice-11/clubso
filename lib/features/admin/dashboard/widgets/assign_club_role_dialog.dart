@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/club_model.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import '../providers/user_directory_provider.dart';
 
 /// Dialog for assigning a user a role within a specific club.
@@ -27,8 +27,7 @@ class AssignClubRoleDialog extends ConsumerStatefulWidget {
       _AssignClubRoleDialogState();
 }
 
-class _AssignClubRoleDialogState
-    extends ConsumerState<AssignClubRoleDialog> {
+class _AssignClubRoleDialogState extends ConsumerState<AssignClubRoleDialog> {
   ClubModel? _selectedClub;
   String _selectedRole = 'member';
   bool _isSubmitting = false;
@@ -100,8 +99,9 @@ class _AssignClubRoleDialogState
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.5),
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -136,8 +136,9 @@ class _AssignClubRoleDialogState
                           widget.entry.email,
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.55),
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.55,
+                            ),
                           ),
                         ),
                       ],
@@ -159,10 +160,7 @@ class _AssignClubRoleDialogState
               ),
               error: (e, _) => Text(
                 'Failed to load clubs: $e',
-                style: TextStyle(
-                  color: theme.colorScheme.error,
-                  fontSize: 13,
-                ),
+                style: TextStyle(color: theme.colorScheme.error, fontSize: 13),
               ),
               data: (clubs) {
                 final active = clubs
@@ -183,10 +181,7 @@ class _AssignClubRoleDialogState
                       .map(
                         (c) => DropdownMenuItem(
                           value: c,
-                          child: Text(
-                            c.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          child: Text(c.name, overflow: TextOverflow.ellipsis),
                         ),
                       )
                       .toList(),
@@ -209,12 +204,7 @@ class _AssignClubRoleDialogState
                 isDense: true,
               ),
               items: _clubRoles
-                  .map(
-                    (r) => DropdownMenuItem(
-                      value: r.$1,
-                      child: Text(r.$2),
-                    ),
-                  )
+                  .map((r) => DropdownMenuItem(value: r.$1, child: Text(r.$2)))
                   .toList(),
               onChanged: (v) =>
                   setState(() => _selectedRole = v ?? 'committee'),
@@ -237,8 +227,7 @@ class _AssignClubRoleDialogState
                     'their role will be updated.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.5),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                     ),
                   ),
                 ),
@@ -294,8 +283,9 @@ class _AssignClubRoleDialogState
       );
 
       if (mounted) {
-        final roleMatch =
-            _clubRoles.firstWhereOrNull((r) => r.$1 == _selectedRole);
+        final roleMatch = _clubRoles.firstWhereOrNull(
+          (r) => r.$1 == _selectedRole,
+        );
         final roleLabel = roleMatch?.$2 ?? _selectedRole;
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();

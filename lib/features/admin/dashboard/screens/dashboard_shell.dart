@@ -15,12 +15,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:clubso/core/controllers/navigation_controller.dart';
 import 'package:clubso/core/services/auth_service.dart';
 import 'package:clubso/core/theme/app_colors.dart';
+import 'package:clubso/core/widgets/app_toast.dart';
 import 'package:clubso/features/admin/dashboard/providers/admin_session_provider.dart';
 import 'package:clubso/features/admin/dashboard/widgets/dashboard_header.dart';
 import 'package:clubso/features/admin/dashboard/widgets/dashboard_sidebar.dart';
 import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
 import 'dashboard_overview_screen.dart';
 import 'club_registry_screen.dart';
+import 'transfer_requests_screen.dart';
 import 'safety_center_screen.dart';
 import 'club_health_screen.dart';
 import 'audit_logs_screen.dart';
@@ -43,6 +45,8 @@ class DashboardShell extends ConsumerStatefulWidget {
 
 class _DashboardShellState extends ConsumerState<DashboardShell> {
   static const _kIdleTimeout = Duration(minutes: 15);
+  static const _kAdminContentMaxWidth = 1520.0;
+  static const _kAdminPageMaxWidth = 1200.0;
 
   Timer? _inactivityTimer;
 
@@ -100,9 +104,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
     // Block the shell until the admin's university is resolved.
     // This prevents any downstream provider from firing unscoped queries.
     if (sessionAsync.isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (sessionAsync.hasError) {
@@ -142,66 +144,84 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
         onPointerDown: (_) => _resetTimer(),
         onPointerSignal: (_) => _resetTimer(),
         child: Scaffold(
-          body: Row(
+          body: Stack(
             children: [
-              // Sidebar Navigation
-              const DashboardSidebar(),
-
-              // Main Content Area
-              Expanded(
-                child: Column(
+              Positioned.fill(
+                child: Row(
                   children: [
-                    // Header with Kill-Switch
-                    const DashboardHeader(),
+                    // Reserve only the collapsed rail width so content layout
+                    // stays stable while the sidebar expands over the page.
+                    const SizedBox(width: dashboardSidebarCollapsedWidth),
 
-                    // Page Content
+                    // Main Content Area
                     Expanded(
-                      child: _buildPageContent(
-                        navigationState.currentDestination,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: _kAdminContentMaxWidth,
+                          ),
+                          child: Column(
+                            children: [
+                              // Header with Kill-Switch
+                              const DashboardHeader(),
+
+                              // Page Content
+                              Expanded(
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: _kAdminPageMaxWidth,
+                                    ),
+                                    child: _buildPageContent(
+                                      navigationState.currentDestination,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
+              const Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: DashboardSidebar(),
+              ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () async {
-              final success = await showDialog<bool>(
-                context: context,
-                builder: (_) => const CreateAnnouncementDialog(),
-              );
-              if (success == true && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle_rounded,
-                          color: AppColors.white,
-                        ),
-                        SizedBox(width: 12),
-                        Text('Announcement published successfully.'),
-                      ],
-                    ),
-                    backgroundColor: AppColors.info,
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+          // FAB only on the overview page — it overlaps content on other screens
+          floatingActionButton:
+              navigationState.currentDestination ==
+                  DashboardDestination.overview
+              ? FloatingActionButton.extended(
+                  onPressed: () async {
+                    final success = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => const CreateAnnouncementDialog(),
+                    );
+                    if (success == true && context.mounted) {
+                      AppToast.showSuccess(
+                        context,
+                        'Announcement published successfully.',
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.campaign_rounded),
+                  label: const Text(
+                    'New Announcement',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                );
-              }
-            },
-            icon: const Icon(Icons.campaign_rounded),
-            label: const Text(
-              'New Announcement',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            backgroundColor: AppColors.info,
-            foregroundColor: AppColors.white,
-            elevation: 4,
-          ),
+                  backgroundColor: AppColors.brand,
+                  foregroundColor: AppColors.black,
+                  elevation: 2,
+                )
+              : null,
         ),
       ),
     );
@@ -214,6 +234,8 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
         return const DashboardOverviewScreen();
       case DashboardDestination.clubRegistry:
         return const ClubRegistryScreen();
+      case DashboardDestination.transferRequests:
+        return const TransferRequestsScreen();
       case DashboardDestination.eventQueue:
         return const EventApprovalScreen();
       case DashboardDestination.activeEvents:
@@ -233,9 +255,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
       case DashboardDestination.provisionAdmin:
         return const ProvisionAdminScreen();
       case DashboardDestination.uiCatalogue:
-        return kDebugMode
-            ? const UiCatalogueScreen()
-            : const SizedBox.shrink();
+        return kDebugMode ? const UiCatalogueScreen() : const SizedBox.shrink();
     }
   }
 }

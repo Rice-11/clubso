@@ -84,6 +84,7 @@ flutter:
   assets:
     - assets/ml_models/
     - assets/mascot_waving.png
+    - assets/tarumt_logo.png
     - assets/ui_catalog/
   
   fonts:

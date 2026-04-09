@@ -1,4 +1,4 @@
-/// Club Detail Modal — Events card with carousel pagination.
+/// Club Detail Modal — Events card with scrollable list.
 ///
 /// Extracted from `club_detail_modal.dart` to reduce file size.
 library;
@@ -19,15 +19,11 @@ class ClubDetailEventsCard extends ConsumerWidget {
   const ClubDetailEventsCard({
     super.key,
     required this.clubId,
-    required this.page,
-    required this.onPrev,
-    required this.onNext,
+    required this.onViewAll,
   });
 
   final String clubId;
-  final int page;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
+  final VoidCallback onViewAll;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,30 +34,22 @@ class ClubDetailEventsCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
-            child: Row(
-              children: [
-                const Text(
-                  'Recent Events',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: kDetailText,
-                  ),
-                ),
-                const Spacer(),
-                // Prev / next
-                _NavBtn(icon: Icons.chevron_left, onTap: page > 0 ? onPrev : null),
-                const SizedBox(width: 4),
-                _NavBtn(icon: Icons.chevron_right, onTap: onNext),
-              ],
+          // ── Header ────────────────────────────────────────────────────────
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Text(
+              'Recent Events',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: kDetailText,
+              ),
             ),
           ),
 
           const Divider(height: 1, color: kDetailDivider),
 
+          // ── Scrollable event list ─────────────────────────────────────────
           eventsAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(24),
@@ -92,91 +80,27 @@ class ClubDetailEventsCard extends ConsumerWidget {
                 );
               }
 
-              final idx = page.clamp(0, events.length - 1);
-              final event = events[idx];
-
-              return Padding(
-                padding: const EdgeInsets.all(12),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: kDetailCardHigh,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: kDetailDivider),
-                  ),
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              event.title,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: kDetailText,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.calendar_today_outlined,
-                                  size: 11,
-                                  color: kDetailSubtext.withValues(alpha: 0.7),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  DateFormat('MMM d, yyyy').format(event.startTime),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: kDetailSubtext,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Icon(
-                                  Icons.schedule_outlined,
-                                  size: 11,
-                                  color: kDetailSubtext.withValues(alpha: 0.7),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  DateFormat('hh:mm a').format(event.startTime),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: kDetailSubtext,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _EventStatusBadge(status: event.status),
-                    ],
-                  ),
-                ),
+              return ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: events.length,
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, color: kDetailDivider),
+                itemBuilder: (_, i) => _EventRow(event: events[i]),
               );
             },
           ),
 
-          // View All Events button
+          // ── View All Events button ─────────────────────────────────────────
+          const Divider(height: 1, color: kDetailDivider),
           InkWell(
-            onTap: () {},
+            onTap: onViewAll,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(12),
+            ),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 12),
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              decoration: BoxDecoration(
-                color: kDetailBrandDark.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: kDetailBrand.withValues(alpha: 0.3)),
-              ),
               child: const Center(
                 child: Text(
                   'View All Events',
@@ -196,33 +120,77 @@ class ClubDetailEventsCard extends ConsumerWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Nav button
+// Event row
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _NavBtn extends StatelessWidget {
-  const _NavBtn({required this.icon, this.onTap});
+class _EventRow extends StatelessWidget {
+  const _EventRow({required this.event});
 
-  final IconData icon;
-  final VoidCallback? onTap;
+  final dynamic event;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          color: enabled ? kDetailCardHigh : kDetailCard,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: kDetailDivider),
-        ),
-        child: Icon(
-          icon,
-          size: 18,
-          color: enabled ? kDetailText : kDetailSubtext.withValues(alpha: 0.3),
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  event.title as String,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: kDetailText,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 11,
+                      color: kDetailSubtext.withValues(alpha: 0.7),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      DateFormat('MMM d, yyyy').format(
+                        event.startTime as DateTime,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: kDetailSubtext,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(
+                      Icons.schedule_outlined,
+                      size: 11,
+                      color: kDetailSubtext.withValues(alpha: 0.7),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      DateFormat('hh:mm a').format(
+                        event.startTime as DateTime,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: kDetailSubtext,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _EventStatusBadge(status: event.status as String),
+        ],
       ),
     );
   }

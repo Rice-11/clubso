@@ -10,8 +10,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../analytics/providers/analytics_providers.dart';
 import '../../analytics/providers/club_health_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import '../../club_registry/services/club_management_service.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
 
 class ClubGovernanceModal extends ConsumerStatefulWidget {
   final AtRiskClubData data;
@@ -51,6 +51,7 @@ class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
         // Refresh the providers so the dashboard updates.
         ref.invalidate(atRiskClubsProvider);
         ref.invalidate(adminClubListProvider);
+        ref.invalidate(adminClubRegistryPageProvider);
         ref.invalidate(clubHealthProvider);
         ref.invalidate(analyticsDataProvider);
 

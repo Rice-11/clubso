@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/services/audit_service.dart';
 import 'package:clubso/core/theme/app_colors.dart';
-import 'package:clubso/features/mobile/club/providers/providers.dart';
+import 'package:clubso/features/admin/club_registry/providers/providers.dart';
 
 /// Modal form for registering a new club.
 ///
@@ -136,7 +136,12 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
                     prefixIcon: const Icon(Icons.category_rounded),
                   ),
                   items: ClubCategory.values
-                      .map((c) => DropdownMenuItem(value: c.label, child: Text(c.label)))
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c.label,
+                          child: Text(c.label),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() {
                     _category = v ?? ClubCategory.academic.label;
@@ -200,7 +205,10 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
                     prefixIcon: const Icon(Icons.toggle_on_rounded),
                   ),
                   items: ClubStatus.values.map((s) {
-                    return DropdownMenuItem(value: s.value, child: Text(s.label));
+                    return DropdownMenuItem(
+                      value: s.value,
+                      child: Text(s.label),
+                    );
                   }).toList(),
                   onChanged: (v) => setState(() {
                     _status = v ?? ClubStatus.active.value;
@@ -277,6 +285,7 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
 
       // Refresh the club list
       widget.parentRef.invalidate(adminClubListProvider);
+      widget.parentRef.invalidate(adminClubRegistryPageProvider);
 
       if (mounted) {
         Navigator.of(context).pop();

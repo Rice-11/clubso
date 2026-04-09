@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
 import '../providers/providers.dart';
+import '../../profile/providers/profile_provider.dart';
 
 class ClubDashboardScreen extends ConsumerWidget {
   const ClubDashboardScreen({super.key, required this.clubId});
@@ -17,7 +19,21 @@ class ClubDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final clubAsync = ref.watch(clubDetailProvider(clubId));
+    final profile = ref.watch(profileProvider).profile;
     final theme = Theme.of(context);
+
+    // Live membership fetch (autoDispose — always fresh on screen entry).
+    final membershipAsync = profile != null
+        ? ref.watch(
+            clubMembershipProvider((
+              clubId: clubId,
+              profileId: profile.profileId,
+            )),
+          )
+        : null;
+
+    final currentRole = membershipAsync?.asData?.value?.role;
+    final isPresident = currentRole == MembershipRole.president;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Club Dashboard')),
@@ -109,8 +125,11 @@ class ClubDashboardScreen extends ConsumerWidget {
                   pathParameters: {'id': clubId},
                 ),
               ),
-              const SizedBox(height: 16),
-              if (club.status == ClubStatus.active) ...[
+              // Transfer Leadership — president only.
+              // Hidden once the leadership transfer is approved and role
+              // changes to 'member' in the DB (autoDispose ensures fresh data).
+              if (isPresident && club.status == ClubStatus.active) ...[
+                const SizedBox(height: 16),
                 Text(
                   'Leadership',
                   style: theme.textTheme.titleSmall?.copyWith(

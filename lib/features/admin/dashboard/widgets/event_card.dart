@@ -38,6 +38,13 @@ class EventCard extends StatelessWidget {
     final event = eventWithConflict.event;
     final dateFormat = DateFormat('EEE, d MMM yyyy');
     final timeFormat = DateFormat('hh:mm a');
+    final venueName = event.venueName?.trim();
+    final hasVenueId = event.venueId?.trim().isNotEmpty ?? false;
+    final venueLabel = venueName != null && venueName.isNotEmpty
+        ? venueName
+        : hasVenueId
+        ? 'Venue assigned'
+        : 'No venue assigned';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -166,7 +173,7 @@ class EventCard extends StatelessWidget {
                         ),
                         _DetailItem(
                           icon: Icons.location_on_outlined,
-                          label: event.venueId ?? 'No venue assigned',
+                          label: venueLabel,
                         ),
                       ],
                     ),
@@ -225,8 +232,9 @@ class EventCard extends StatelessWidget {
                           onPressed: isLoading ? null : onReject,
                           icon: const Icon(Icons.close_rounded),
                           style: IconButton.styleFrom(
-                            backgroundColor:
-                                AppColors.danger.withValues(alpha: 0.08),
+                            backgroundColor: AppColors.danger.withValues(
+                              alpha: 0.08,
+                            ),
                             foregroundColor: AppColors.danger,
                             padding: const EdgeInsets.all(16),
                             shape: const StadiumBorder(),
@@ -256,11 +264,7 @@ class _DetailItem extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          icon,
-          size: 16,
-          color: AppColors.black.withValues(alpha: 0.4),
-        ),
+        Icon(icon, size: 16, color: AppColors.black.withValues(alpha: 0.4)),
         const SizedBox(width: 8),
         Text(
           label,

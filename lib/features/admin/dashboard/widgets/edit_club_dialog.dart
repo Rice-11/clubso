@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/admin/club_registry/services/club_management_service.dart';
-import 'package:clubso/features/mobile/club/providers/providers.dart';
+import 'package:clubso/features/admin/club_registry/providers/providers.dart';
 
 /// Modal form for editing an existing club's details.
 ///
@@ -60,11 +60,7 @@ class _EditClubDialogState extends State<EditClubDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
-          Icon(
-            Icons.edit_rounded,
-            color: theme.colorScheme.primary,
-            size: 26,
-          ),
+          Icon(Icons.edit_rounded, color: theme.colorScheme.primary, size: 26),
           const SizedBox(width: 10),
           const Text('Edit Club'),
         ],
@@ -151,8 +147,7 @@ class _EditClubDialogState extends State<EditClubDialog> {
                         ),
                       )
                       .toList(),
-                  onChanged: (v) =>
-                      setState(() => _category = v ?? _category),
+                  onChanged: (v) => setState(() => _category = v ?? _category),
                 ),
 
                 const SizedBox(height: 16),
@@ -222,12 +217,15 @@ class _EditClubDialogState extends State<EditClubDialog> {
       );
 
       widget.parentRef.invalidate(adminClubListProvider);
+      widget.parentRef.invalidate(adminClubRegistryPageProvider);
 
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('"${_nameController.text.trim()}" updated successfully.'),
+            content: Text(
+              '"${_nameController.text.trim()}" updated successfully.',
+            ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(

@@ -20,7 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import '../providers/universities_provider.dart';
 
 // ════════════════════════════════════════════════════════════════
@@ -114,9 +114,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
           if (_selectedRole == 'club_admin')
             'university_id': _selectedUniversityId,
         },
-        headers: {
-          'Authorization': 'Bearer ${session.accessToken}',
-        },
+        headers: {'Authorization': 'Bearer ${session.accessToken}'},
       );
 
       // Success — supabase_flutter 2.x throws FunctionException on non-2xx,
@@ -161,17 +159,12 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     }
   }
 
-  void _showSuccessDialog({
-    required String email,
-    required String password,
-  }) {
+  void _showSuccessDialog({required String email, required String password}) {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _CredentialSuccessDialog(
-        email: email,
-        password: password,
-      ),
+      builder: (_) =>
+          _CredentialSuccessDialog(email: email, password: password),
     );
   }
 
@@ -277,8 +270,9 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
-                    color: theme.colorScheme.outlineVariant
-                        .withValues(alpha: 0.5),
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.5,
+                    ),
                   ),
                 ),
                 child: Padding(
@@ -332,42 +326,44 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                         TextFormField(
                           controller: _passwordController,
                           obscureText: !_passwordVisible,
-                          decoration: _inputDecoration(
-                            hint: 'Auto-generated',
-                            icon: Icons.lock_outline_rounded,
-                          ).copyWith(
-                            // Two action buttons: show/hide + regenerate.
-                            suffixIcon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    _passwordVisible
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                    size: 18,
-                                  ),
-                                  tooltip: _passwordVisible
-                                      ? 'Hide password'
-                                      : 'Show password',
-                                  onPressed: () => setState(
-                                    () => _passwordVisible = !_passwordVisible,
-                                  ),
+                          decoration:
+                              _inputDecoration(
+                                hint: 'Auto-generated',
+                                icon: Icons.lock_outline_rounded,
+                              ).copyWith(
+                                // Two action buttons: show/hide + regenerate.
+                                suffixIcon: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: Icon(
+                                        _passwordVisible
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                        size: 18,
+                                      ),
+                                      tooltip: _passwordVisible
+                                          ? 'Hide password'
+                                          : 'Show password',
+                                      onPressed: () => setState(
+                                        () => _passwordVisible =
+                                            !_passwordVisible,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.refresh_rounded,
+                                        size: 18,
+                                      ),
+                                      tooltip: 'Generate new password',
+                                      onPressed: _isSubmitting
+                                          ? null
+                                          : () => setState(_generatePassword),
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
                                 ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 18,
-                                  ),
-                                  tooltip: 'Generate new password',
-                                  onPressed: _isSubmitting
-                                      ? null
-                                      : () => setState(_generatePassword),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                            ),
-                          ),
+                              ),
                           validator: (v) {
                             if (v == null || v.isEmpty) {
                               return 'Password is required';
@@ -433,9 +429,9 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                           onChanged: _isSubmitting
                               ? null
                               : (v) => setState(() {
-                                    _selectedRole = v!;
-                                    _selectedUniversityId = null;
-                                  }),
+                                  _selectedRole = v!;
+                                  _selectedUniversityId = null;
+                                }),
                         ),
                         const SizedBox(height: 4),
 
@@ -466,35 +462,38 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                                       ),
                                       data: (unis) =>
                                           DropdownButtonFormField<String>(
-                                        key: ValueKey(_selectedUniversityId),
-                                        initialValue: _selectedUniversityId,
-                                        isExpanded: true,
-                                        decoration: _inputDecoration(
-                                          hint: 'Select university',
-                                          icon: Icons.school_outlined,
-                                        ),
-                                        items: unis
-                                            .map(
-                                              (u) => DropdownMenuItem(
-                                                value: u.id,
-                                                child: Text(u.name),
-                                              ),
-                                            )
-                                            .toList(),
-                                        onChanged: _isSubmitting
-                                            ? null
-                                            : (v) => setState(
-                                                  () =>
-                                                      _selectedUniversityId =
-                                                          v,
-                                                ),
-                                        validator: (_) =>
-                                            (_selectedRole == 'club_admin' &&
+                                            key: ValueKey(
+                                              _selectedUniversityId,
+                                            ),
+                                            initialValue: _selectedUniversityId,
+                                            isExpanded: true,
+                                            decoration: _inputDecoration(
+                                              hint: 'Select university',
+                                              icon: Icons.school_outlined,
+                                            ),
+                                            items: unis
+                                                .map(
+                                                  (u) => DropdownMenuItem(
+                                                    value: u.id,
+                                                    child: Text(u.name),
+                                                  ),
+                                                )
+                                                .toList(),
+                                            onChanged: _isSubmitting
+                                                ? null
+                                                : (v) => setState(
+                                                    () =>
+                                                        _selectedUniversityId =
+                                                            v,
+                                                  ),
+                                            validator: (_) =>
+                                                (_selectedRole ==
+                                                        'club_admin' &&
                                                     _selectedUniversityId ==
                                                         null)
                                                 ? 'University is required for this role'
                                                 : null,
-                                      ),
+                                          ),
                                     ),
                                   ],
                                 )
@@ -512,8 +511,8 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.brand,
                               foregroundColor: AppColors.black,
-                              disabledBackgroundColor:
-                                  AppColors.brand.withValues(alpha: 0.45),
+                              disabledBackgroundColor: AppColors.brand
+                                  .withValues(alpha: 0.45),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -527,7 +526,10 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                                       color: AppColors.black,
                                     ),
                                   )
-                                : const Icon(Icons.person_add_rounded, size: 20),
+                                : const Icon(
+                                    Icons.person_add_rounded,
+                                    size: 20,
+                                  ),
                             label: Text(
                               _isSubmitting
                                   ? 'Creating account…'
@@ -636,7 +638,9 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
       prefixIcon: Icon(icon, size: 20),
       isDense: true,
       filled: true,
-      fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      fillColor: theme.colorScheme.surfaceContainerHighest.withValues(
+        alpha: 0.4,
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -697,10 +701,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
 /// only via the explicit "Done" button — `barrierDismissible: false` —
 /// so the super admin cannot accidentally close it before copying.
 class _CredentialSuccessDialog extends StatelessWidget {
-  const _CredentialSuccessDialog({
-    required this.email,
-    required this.password,
-  });
+  const _CredentialSuccessDialog({required this.email, required this.password});
 
   final String email;
   final String password;
@@ -744,8 +745,9 @@ class _CredentialSuccessDialog extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 28),
               decoration: BoxDecoration(
                 color: AppColors.success.withValues(alpha: 0.07),
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
               ),
               child: Column(
                 children: [
@@ -774,10 +776,7 @@ class _CredentialSuccessDialog extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Copy these credentials and share them securely.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.greyDark,
-                    ),
+                    style: TextStyle(fontSize: 13, color: AppColors.greyDark),
                   ),
                 ],
               ),

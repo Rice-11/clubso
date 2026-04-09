@@ -196,8 +196,11 @@ final myApplicationsProvider =
 // Membership for a specific club
 // ─────────────────────────────────────────
 
+// autoDispose so the role is always re-fetched when entering a screen.
+// Without this, a president demoted via leadership transfer would still see
+// president-only UI until the app is restarted.
 final clubMembershipProvider =
-    FutureProvider.family<
+    FutureProvider.autoDispose.family<
       ClubMembershipModel?,
       ({String clubId, String profileId})
     >((ref, args) {

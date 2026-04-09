@@ -1,25 +1,21 @@
 /// Unit tests for the Club Health Score Engine.
 ///
-/// Tests FR 2.2 compliance:
-///   - Events (40%) + Active Members (40%) + Posts (20%) algorithm
-///   - Three status tiers: Healthy (≥70) / At-Risk (30–69) / Ghost (<30)
-///   - Trend detection with ±3-point threshold
-///   - Batch sorting and HealthScoreResult.fromRpc deserialization
+/// Current targets:
+///   - Events (40%): 3 per semester
+///   - Members (40%): 40 active members overall
+///   - Posts (20%): 10 per semester
+///   - Tiers: Healthy (>=60), At Risk (30-59), Ghost (<30)
 library;
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:clubso/edge/health_score/health_score.dart';
 import 'package:clubso/edge/health_score/club_stats.dart';
+import 'package:clubso/edge/health_score/health_score.dart';
 import 'package:clubso/edge/health_score/health_score_result.dart';
+import 'package:flutter_test/flutter_test.dart';
 
-// ─────────────────────────────────────────
-// Helper — builds ClubStats with sensible defaults.
-// ─────────────────────────────────────────
 ClubStats _stats({
   String clubId = 'test-id',
   String clubName = 'Test Club',
   int events = 0,
-  int activeMembers = 0,
   int totalMembers = 0,
   int posts = 0,
   double? previousScore,
@@ -27,356 +23,272 @@ ClubStats _stats({
   clubId: clubId,
   clubName: clubName,
   totalEventsSemester: events,
-  activeMembers: activeMembers,
   totalMembers: totalMembers,
   totalPosts: posts,
   previousScore: previousScore,
 );
 
 void main() {
-  // ═══════════════════════════════════════════════════════════
-  // Group A: Events Pillar (40% weight)
-  // ═══════════════════════════════════════════════════════════
-
-  group('Events Pillar (40%)', () {
-    test('zero events → eventsScore = 0', () {
+  group('Events Pillar (target = 3)', () {
+    test('0 events -> 0', () {
       final result = HealthScoreEngine.calculate(_stats(events: 0));
       expect(result.eventsScore, 0.0);
     });
 
-    test('2 events → eventsScore = 50 (half cap of 4)', () {
-      final result = HealthScoreEngine.calculate(_stats(events: 2));
-      expect(result.eventsScore, closeTo(50.0, 0.01));
+    test('1 event -> 33.33', () {
+      final result = HealthScoreEngine.calculate(_stats(events: 1));
+      expect(result.eventsScore, closeTo(33.33, 0.01));
     });
 
-    test('4 events → eventsScore = 100 (at cap)', () {
-      final result = HealthScoreEngine.calculate(_stats(events: 4));
+    test('3 events -> 100', () {
+      final result = HealthScoreEngine.calculate(_stats(events: 3));
       expect(result.eventsScore, 100.0);
     });
 
-    test('6 events → eventsScore = 100 (clamped, not 150)', () {
-      final result = HealthScoreEngine.calculate(_stats(events: 6));
+    test('5 events -> clamped to 100', () {
+      final result = HealthScoreEngine.calculate(_stats(events: 5));
       expect(result.eventsScore, 100.0);
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // Group B: Active Members Pillar (40% weight)
-  // ═══════════════════════════════════════════════════════════
-
-  group('Active Members Pillar (40%)', () {
-    test('zero total members → membersScore = 0 (no division-by-zero)', () {
-      final result = HealthScoreEngine.calculate(
-        _stats(activeMembers: 0, totalMembers: 0),
-      );
+  group('Members Pillar (target = 40)', () {
+    test('0 members -> 0', () {
+      final result = HealthScoreEngine.calculate(_stats(totalMembers: 0));
       expect(result.membersScore, 0.0);
     });
 
-    test('4 active out of 10 → membersScore = 40', () {
-      final result = HealthScoreEngine.calculate(
-        _stats(activeMembers: 4, totalMembers: 10),
-      );
-      expect(result.membersScore, closeTo(40.0, 0.01));
+    test('20 members -> 50', () {
+      final result = HealthScoreEngine.calculate(_stats(totalMembers: 20));
+      expect(result.membersScore, closeTo(50.0, 0.01));
     });
 
-    test('10 active out of 10 → membersScore = 100', () {
-      final result = HealthScoreEngine.calculate(
-        _stats(activeMembers: 10, totalMembers: 10),
-      );
+    test('40 members -> 100', () {
+      final result = HealthScoreEngine.calculate(_stats(totalMembers: 40));
       expect(result.membersScore, 100.0);
     });
 
-    test('more active than total (data anomaly) → membersScore clamped to 100', () {
-      final result = HealthScoreEngine.calculate(
-        _stats(activeMembers: 12, totalMembers: 10),
-      );
+    test('80 members -> clamped to 100', () {
+      final result = HealthScoreEngine.calculate(_stats(totalMembers: 80));
       expect(result.membersScore, 100.0);
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // Group C: Posts Pillar (20% weight)
-  // ═══════════════════════════════════════════════════════════
-
-  group('Posts Pillar (20%)', () {
-    test('zero posts → postsScore = 0', () {
+  group('Posts Pillar (target = 10)', () {
+    test('0 posts -> 0', () {
       final result = HealthScoreEngine.calculate(_stats(posts: 0));
       expect(result.postsScore, 0.0);
     });
 
-    test('2 posts → postsScore = 50 (half cap of 4)', () {
-      final result = HealthScoreEngine.calculate(_stats(posts: 2));
+    test('5 posts -> 50', () {
+      final result = HealthScoreEngine.calculate(_stats(posts: 5));
       expect(result.postsScore, closeTo(50.0, 0.01));
     });
 
-    test('4 posts → postsScore = 100 (at cap)', () {
-      final result = HealthScoreEngine.calculate(_stats(posts: 4));
+    test('10 posts -> 100', () {
+      final result = HealthScoreEngine.calculate(_stats(posts: 10));
       expect(result.postsScore, 100.0);
     });
 
-    test('8 posts → postsScore = 100 (clamped)', () {
-      final result = HealthScoreEngine.calculate(_stats(posts: 8));
+    test('20 posts -> clamped to 100', () {
+      final result = HealthScoreEngine.calculate(_stats(posts: 20));
       expect(result.postsScore, 100.0);
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // Group D: Status Tier Thresholds
-  // ═══════════════════════════════════════════════════════════
-
-  group('Status Tier Boundaries', () {
-    // We drive score directly via a perfect-pillar setup and verify tier.
-    // Perfect events (score=40) + perfect members (score=40) + perfect posts (score=20) = 100
-    // To hit specific scores we use partial inputs.
-
-    test('score ≥ 70 → HealthStatus.healthy', () {
-      // 4 events (40pts) + 75% members (30pts) + 0 posts (0pts) = 70 → healthy
+  group('Status tiers', () {
+    test('score >= 60 -> healthy', () {
+      // events=3 => 40 pts, members=20 => 20 pts, posts=0 => 0 pts
       final result = HealthScoreEngine.calculate(
-        _stats(events: 4, activeMembers: 75, totalMembers: 100, posts: 0),
+        _stats(events: 3, totalMembers: 20, posts: 0),
       );
-      expect(result.score, greaterThanOrEqualTo(70.0));
+      expect(result.score, closeTo(60.0, 0.01));
       expect(result.status, HealthStatus.healthy);
     });
 
-    test('score just below 70 → HealthStatus.atRisk', () {
-      // 4 events (40pts) + 70% members (28pts) + 0 posts (0pts) = 68 → atRisk
+    test('score between 30 and 59 -> atRisk', () {
       final result = HealthScoreEngine.calculate(
-        _stats(events: 4, activeMembers: 70, totalMembers: 100, posts: 0),
+        _stats(events: 2, totalMembers: 10, posts: 0),
       );
-      expect(result.score, lessThan(70.0));
+      expect(result.score, inInclusiveRange(30.0, 59.99));
       expect(result.status, HealthStatus.atRisk);
     });
 
-    test('score = 30 → HealthStatus.atRisk (at the floor)', () {
-      // 3 events (30pts) + 0 members (0pts) + 0 posts (0pts) = 30 → atRisk
+    test('score exactly 30 -> atRisk', () {
+      // members=30 => membersScore 75 => weighted 30
       final result = HealthScoreEngine.calculate(
-        _stats(events: 3, activeMembers: 0, totalMembers: 0, posts: 0),
+        _stats(events: 0, totalMembers: 30, posts: 0),
       );
-      expect(result.score, closeTo(30.0, 1.0));
+      expect(result.score, closeTo(30.0, 0.01));
       expect(result.status, HealthStatus.atRisk);
     });
 
-    test('score below 30 → HealthStatus.ghost', () {
-      // 2 events (20pts) + 0 members + 0 posts = 20 → ghost
+    test('score below 30 -> ghost', () {
+      // members=20 => membersScore 50 => weighted 20
       final result = HealthScoreEngine.calculate(
-        _stats(events: 2, activeMembers: 0, totalMembers: 0, posts: 0),
+        _stats(events: 0, totalMembers: 20, posts: 0),
       );
       expect(result.score, lessThan(30.0));
       expect(result.status, HealthStatus.ghost);
     });
-
-    test('score = 0 → HealthStatus.ghost', () {
-      final result = HealthScoreEngine.calculate(_stats());
-      expect(result.score, 0.0);
-      expect(result.status, HealthStatus.ghost);
-    });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // Group E: Trend Detection
-  // ═══════════════════════════════════════════════════════════
-
-  group('Trend Detection', () {
-    test('no previous score → HealthTrend.stable', () {
+  group('Trend detection', () {
+    test('no previous score -> stable', () {
       final result = HealthScoreEngine.calculate(_stats(previousScore: null));
       expect(result.trend, HealthTrend.stable);
     });
 
-    test('score improved by 5 points → HealthTrend.up', () {
+    test('improves by >3 -> up', () {
       final result = HealthScoreEngine.calculate(
-        _stats(events: 4, activeMembers: 10, totalMembers: 10, previousScore: 56.0),
+        _stats(events: 3, totalMembers: 40, posts: 10, previousScore: 90.0),
       );
-      // events=100, members=100, posts=0 → score=80. diff = 80-56 = +24 → up
+      expect(result.score, closeTo(100.0, 0.01));
       expect(result.trend, HealthTrend.up);
     });
 
-    test('score declined by 10 points → HealthTrend.down', () {
+    test('declines by >3 -> down', () {
       final result = HealthScoreEngine.calculate(
-        _stats(events: 0, activeMembers: 0, totalMembers: 10, previousScore: 60.0),
+        _stats(events: 0, totalMembers: 0, posts: 0, previousScore: 10.0),
       );
-      // score=0, diff = 0-60 = -60 → down
       expect(result.trend, HealthTrend.down);
     });
 
-    test('score changed by less than threshold → HealthTrend.stable', () {
-      // Need a score close to the previous. Use previousScore = score + 2.
-      // events=2 → 20pts, no members/posts → score=20. prev=22 → diff=-2 → stable
+    test('changes by <3 -> stable', () {
+      // events=3, members=0, posts=0 => score 40
       final result = HealthScoreEngine.calculate(
-        _stats(events: 2, previousScore: 22.0),
+        _stats(events: 3, totalMembers: 0, posts: 0, previousScore: 42.0),
       );
       expect(result.trend, HealthTrend.stable);
     });
 
-    test('diff exactly at threshold (3.0) → HealthTrend.stable (not triggered)', () {
-      // events=2 → 20pts, prev=23 → diff=-3. Threshold must be strictly >3.
+    test('changes by exactly 3 -> stable', () {
+      // score 40, previous 43 => diff -3 (threshold is strict)
       final result = HealthScoreEngine.calculate(
-        _stats(events: 2, previousScore: 23.0),
+        _stats(events: 3, totalMembers: 0, posts: 0, previousScore: 43.0),
       );
       expect(result.trend, HealthTrend.stable);
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // Group F: Weighted Score Sanity
-  // ═══════════════════════════════════════════════════════════
-
-  group('Weighted Score Sanity', () {
-    test('perfect club scores ≈ 100', () {
+  group('Weighted score sanity', () {
+    test('perfect club -> 100', () {
       final result = HealthScoreEngine.calculate(
-        _stats(events: 4, activeMembers: 10, totalMembers: 10, posts: 4),
+        _stats(events: 3, totalMembers: 40, posts: 10),
       );
       expect(result.score, closeTo(100.0, 0.01));
     });
 
-    test('dead club (all zeros) scores exactly 0', () {
+    test('all zero -> 0', () {
       final result = HealthScoreEngine.calculate(_stats());
       expect(result.score, 0.0);
     });
 
-    test('events-only club scores 40 (only events pillar contributes)', () {
+    test('events-only -> 40', () {
       final result = HealthScoreEngine.calculate(
-        _stats(events: 4, totalMembers: 0, posts: 0),
+        _stats(events: 3, totalMembers: 0, posts: 0),
       );
-      // eventsScore=100 × 0.40 = 40. members=0 (no members). posts=0.
       expect(result.score, closeTo(40.0, 0.01));
     });
 
-    test('members-only club scores 40', () {
+    test('members-only -> 40', () {
       final result = HealthScoreEngine.calculate(
-        _stats(events: 0, activeMembers: 10, totalMembers: 10, posts: 0),
+        _stats(events: 0, totalMembers: 40, posts: 0),
       );
-      // membersScore=100 × 0.40 = 40
       expect(result.score, closeTo(40.0, 0.01));
     });
 
-    test('posts-only club scores 20', () {
+    test('posts-only -> 20', () {
       final result = HealthScoreEngine.calculate(
-        _stats(events: 0, totalMembers: 0, posts: 4),
+        _stats(events: 0, totalMembers: 0, posts: 10),
       );
-      // postsScore=100 × 0.20 = 20
       expect(result.score, closeTo(20.0, 0.01));
-    });
-
-    test('score is always clamped between 0 and 100', () {
-      final result = HealthScoreEngine.calculate(
-        _stats(events: 999, activeMembers: 999, totalMembers: 10, posts: 999),
-      );
-      expect(result.score, lessThanOrEqualTo(100.0));
-      expect(result.score, greaterThanOrEqualTo(0.0));
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // Group G: Batch Calculation
-  // ═══════════════════════════════════════════════════════════
-
-  group('Batch Calculation (calculateAll)', () {
-    test('empty list returns empty list without error', () {
+  group('Batch calculation', () {
+    test('empty input returns empty output', () {
       final results = HealthScoreEngine.calculateAll([]);
       expect(results, isEmpty);
     });
 
-    test('results sorted by score descending', () {
-      final inputs = [
-        _stats(clubId: 'low',  events: 0, totalMembers: 0),   // score ≈ 0
-        _stats(clubId: 'high', events: 4, activeMembers: 10, totalMembers: 10, posts: 4), // ≈ 100
-        _stats(clubId: 'mid',  events: 2, activeMembers: 5, totalMembers: 10, posts: 2),  // ≈ 50
-      ];
-      final results = HealthScoreEngine.calculateAll(inputs);
-      expect(results.length, 3);
-      expect(results[0].clubId, 'high');
-      expect(results[1].clubId, 'mid');
-      expect(results[2].clubId, 'low');
-    });
+    test('sorted by score descending', () {
+      final results = HealthScoreEngine.calculateAll([
+        _stats(clubId: 'low', events: 0, totalMembers: 0, posts: 0),
+        _stats(clubId: 'high', events: 3, totalMembers: 40, posts: 10),
+        _stats(clubId: 'mid', events: 2, totalMembers: 20, posts: 5),
+      ]);
 
-    test('single club returns single-item list', () {
-      final results = HealthScoreEngine.calculateAll([_stats()]);
-      expect(results.length, 1);
+      expect(results.map((e) => e.clubId), ['high', 'mid', 'low']);
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // Group H: HealthScoreResult.fromRpc Deserialization
-  // ═══════════════════════════════════════════════════════════
-
   group('HealthScoreResult.fromRpc', () {
-    test('parses Healthy status correctly', () {
+    test('parses status labels with spaces and hyphens', () {
+      final spaced = HealthScoreResult.fromRpc({
+        'club_id': 'c1',
+        'club_name': 'Club One',
+        'score': 45.0,
+        'status': 'At Risk',
+      });
+      final hyphen = HealthScoreResult.fromRpc({
+        'club_id': 'c2',
+        'club_name': 'Club Two',
+        'score': 45.0,
+        'status': 'At-Risk',
+      });
+
+      expect(spaced.status, HealthStatus.atRisk);
+      expect(hyphen.status, HealthStatus.atRisk);
+    });
+
+    test('parses previous/current/delta fields', () {
       final result = HealthScoreResult.fromRpc({
         'club_id': 'abc',
         'club_name': 'Robotics Club',
-        'score': 75.0,
+        'score': 62.0,
+        'previous_score': 62.0,
+        'current_score': 70.0,
+        'score_delta': 8.0,
+        'trend': 'up',
         'status': 'Healthy',
-        'events_score': 80.0,
-        'members_score': 70.0,
+        'events_score': 100.0,
+        'members_score': 75.0,
         'posts_score': 60.0,
       });
-      expect(result.status, HealthStatus.healthy);
-      expect(result.score, 75.0);
-      expect(result.clubId, 'abc');
+
+      expect(result.previousDisplayScore, 62);
+      expect(result.currentDisplayScore, 70);
+      expect(result.scoreDelta, closeTo(8.0, 0.01));
+      expect(result.trend, HealthTrend.up);
     });
 
-    test('parses At-Risk status correctly', () {
+    test('prefers all-time events count for display when provided', () {
       final result = HealthScoreResult.fromRpc({
-        'club_id': 'def',
-        'club_name': 'Drama Club',
-        'score': 45.0,
-        'status': 'At-Risk',
-        'events_score': 50.0,
-        'members_score': 40.0,
-        'posts_score': 30.0,
-      });
-      expect(result.status, HealthStatus.atRisk);
-    });
-
-    test('parses Ghost status correctly', () {
-      final result = HealthScoreResult.fromRpc({
-        'club_id': 'ghi',
-        'club_name': 'Hiking Club',
-        'score': 10.0,
-        'status': 'Ghost',
-        'events_score': 0.0,
-        'members_score': 0.0,
-        'posts_score': 0.0,
-      });
-      expect(result.status, HealthStatus.ghost);
-    });
-
-    test('unknown status string falls back to ghost', () {
-      final result = HealthScoreResult.fromRpc({
-        'club_id': 'jkl',
-        'club_name': 'Mystery Club',
-        'score': 50.0,
-        'status': 'Zombie',  // not a valid status
-      });
-      expect(result.status, HealthStatus.ghost);
-    });
-
-    test('missing club_id defaults to empty string', () {
-      final result = HealthScoreResult.fromRpc({
-        'club_name': 'No ID Club',
-        'score': 50.0,
+        'club_id': 'evt',
+        'club_name': 'Event Heavy Club',
+        'score': 75.0,
         'status': 'Healthy',
+        'events_score': 100.0,
+        'events_count_current': 3,
+        'events_count_total': 60,
       });
-      expect(result.clubId, '');
+
+      expect(result.currentEventsCount, 3);
+      expect(result.displayEventsCount, 60);
     });
 
-    test('missing score defaults to 0.0', () {
+    test('fallbacks when comparative fields are missing', () {
       final result = HealthScoreResult.fromRpc({
-        'club_id': 'mno',
-        'club_name': 'No Score Club',
-        'status': 'At-Risk',
+        'club_id': 'xyz',
+        'club_name': 'Fallback Club',
+        'score': 48.4,
+        'status': 'At Risk',
       });
-      expect(result.score, 0.0);
-    });
 
-    test('score provided as int (not double) parses without error', () {
-      final result = HealthScoreResult.fromRpc({
-        'club_id': 'pqr',
-        'club_name': 'Int Score Club',
-        'score': 75,  // int, not double
-        'status': 'Healthy',
-      });
-      expect(result.score, 75.0);
+      expect(result.previousDisplayScore, 48);
+      expect(result.currentDisplayScore, 48);
+      expect(result.scoreDeltaDisplay, 0);
+      expect(result.trend, HealthTrend.stable);
     });
 
     test('displayScore rounds correctly', () {

@@ -10,6 +10,7 @@ import 'package:clubso/core/constants/supabase_constants.dart';
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/models/membership_model.dart';
 import 'package:clubso/core/services/supabase_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Service for club registry data operations.
 ///
@@ -20,6 +21,11 @@ import 'package:clubso/core/services/supabase_service.dart';
 /// final detail = await service.fetchClubDetail('club-uuid');
 /// ```
 class ClubRegistryService {
+  static const String _adminListSelectColumnsWithFaculty =
+      'id, name, category, faculty_id, status, member_count, created_at, university_id';
+  static const String _adminListSelectColumnsWithoutFaculty =
+      'id, name, category, status, member_count, created_at, university_id';
+
   // ============================================================
   // Club Fetching
   // ============================================================
@@ -265,4 +271,150 @@ class ClubRegistryService {
         .map((json) => ClubModel.fromJson(json as Map<String, dynamic>))
         .toList();
   }
+
+  /// Fetch all clubs for one university (admin-scoped, lightweight projection).
+  Future<List<ClubModel>> fetchAllClubsForUniversity({
+    required String universityId,
+  }) async {
+    try {
+      return await _fetchAllClubsForUniversityInternal(
+        universityId: universityId,
+        includeFacultyColumn: true,
+      );
+    } on PostgrestException catch (e) {
+      if (!_isMissingFacultyColumnError(e)) rethrow;
+      return await _fetchAllClubsForUniversityInternal(
+        universityId: universityId,
+        includeFacultyColumn: false,
+      );
+    }
+  }
+
+  /// Fetch one page of clubs for registry rendering.
+  ///
+  /// Uses server-side filtering, sorting, and range windowing to avoid loading
+  /// the full club table when the registry is opened.
+  Future<PaginatedClubResult> fetchAdminClubsPage({
+    required String universityId,
+    required int pageIndex,
+    required int pageSize,
+    required String sortBy,
+    required bool ascending,
+    String searchQuery = '',
+  }) async {
+    if (pageIndex < 0) {
+      throw ArgumentError.value(pageIndex, 'pageIndex', 'Must be >= 0');
+    }
+    if (pageSize <= 0) {
+      throw ArgumentError.value(pageSize, 'pageSize', 'Must be > 0');
+    }
+
+    try {
+      return await _fetchAdminClubsPageInternal(
+        universityId: universityId,
+        pageIndex: pageIndex,
+        pageSize: pageSize,
+        searchQuery: searchQuery,
+        sortBy: sortBy,
+        ascending: ascending,
+        includeFacultyColumn: true,
+      );
+    } on PostgrestException catch (e) {
+      if (!_isMissingFacultyColumnError(e)) rethrow;
+      return await _fetchAdminClubsPageInternal(
+        universityId: universityId,
+        pageIndex: pageIndex,
+        pageSize: pageSize,
+        searchQuery: searchQuery,
+        sortBy: sortBy,
+        ascending: ascending,
+        includeFacultyColumn: false,
+      );
+    }
+  }
+
+  Future<List<ClubModel>> _fetchAllClubsForUniversityInternal({
+    required String universityId,
+    required bool includeFacultyColumn,
+  }) async {
+    final response = await SupabaseService.from(Tables.club)
+        .select(_adminSelectColumns(includeFacultyColumn))
+        .eq('university_id', universityId)
+        .order('name');
+
+    return _mapClubRows(response);
+  }
+
+  Future<PaginatedClubResult> _fetchAdminClubsPageInternal({
+    required String universityId,
+    required int pageIndex,
+    required int pageSize,
+    required String sortBy,
+    required bool ascending,
+    required String searchQuery,
+    required bool includeFacultyColumn,
+  }) async {
+    final normalizedQuery = searchQuery.trim();
+    final offset = pageIndex * pageSize;
+    final upperBound = offset + pageSize - 1;
+
+    var countQuery = SupabaseService.from(
+      Tables.club,
+    ).select('id').eq('university_id', universityId);
+
+    var dataQuery = SupabaseService.from(Tables.club)
+        .select(_adminSelectColumns(includeFacultyColumn))
+        .eq('university_id', universityId);
+
+    if (normalizedQuery.isNotEmpty) {
+      final escaped = _escapeOrFilterValue(normalizedQuery);
+      final searchFilter = includeFacultyColumn
+          ? 'name.ilike.%$escaped%,category.ilike.%$escaped%,faculty_id.ilike.%$escaped%'
+          : 'name.ilike.%$escaped%,category.ilike.%$escaped%';
+      countQuery = countQuery.or(searchFilter);
+      dataQuery = dataQuery.or(searchFilter);
+    }
+
+    final totalCount = (await countQuery.count(CountOption.exact)).count;
+    final response = await dataQuery
+        .order(sortBy, ascending: ascending)
+        .range(offset, upperBound);
+
+    return PaginatedClubResult(
+      clubs: _mapClubRows(response),
+      totalCount: totalCount,
+    );
+  }
+
+  String _adminSelectColumns(bool includeFacultyColumn) {
+    return includeFacultyColumn
+        ? _adminListSelectColumnsWithFaculty
+        : _adminListSelectColumnsWithoutFaculty;
+  }
+
+  List<ClubModel> _mapClubRows(dynamic response) {
+    return (response as List)
+        .map((json) => ClubModel.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  bool _isMissingFacultyColumnError(PostgrestException error) {
+    final errorCode = error.code?.toString() ?? '';
+    final message = error.message.toLowerCase();
+    final isUndefinedColumn =
+        errorCode == '42703' || message.contains('does not exist');
+    return isUndefinedColumn && message.contains('faculty_id');
+  }
+
+  String _escapeOrFilterValue(String value) {
+    return value.replaceAll(',', r'\,');
+  }
+}
+
+/// Result model for paginated club listing.
+class PaginatedClubResult {
+  final List<ClubModel> clubs;
+  final int totalCount;
+
+  const PaginatedClubResult({required this.clubs, required this.totalCount});
 }

@@ -11,7 +11,7 @@ import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/models/club_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../edge/health_score/health_score_result.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import 'analytics_providers.dart';
 
 /// Fetches all club health results by reusing [analyticsDataProvider].
@@ -46,8 +46,10 @@ final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
   // action via the governance modal. At Risk clubs can be proactively marked
   // as Ghost; Ghost clubs may need Deactivation or Restoration (FR 2.3).
   final lowScoreIds = healthResults
-      .where((r) =>
-          r.status == HealthStatus.ghost || r.status == HealthStatus.atRisk)
+      .where(
+        (r) =>
+            r.status == HealthStatus.ghost || r.status == HealthStatus.atRisk,
+      )
       .map((r) => r.clubId)
       .toSet();
 

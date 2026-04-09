@@ -865,10 +865,10 @@ class ClubRepository {
     required String toProfileId,
   }) async {
     try {
-      await _client.from(Tables.leadershipTransfer).insert({
+      await _client.from(Tables.leadershipTransferRequest).insert({
         'club_id': clubId,
-        'from_profile_id': fromProfileId,
-        'to_profile_id': toProfileId,
+        'requested_by_id': fromProfileId,
+        'transfer_to_id': toProfileId,
         'status': 'pending',
       });
     } on PostgrestException catch (e) {
@@ -919,7 +919,9 @@ class ClubRepository {
           .eq('submitted_by', profileId)
           .eq('status', 'pending')
           .maybeSingle();
-      return data != null ? ClubAppealModel.fromJson(data as Map<String, dynamic>) : null;
+      return data != null
+          ? ClubAppealModel.fromJson(data as Map<String, dynamic>)
+          : null;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

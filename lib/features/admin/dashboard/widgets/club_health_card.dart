@@ -7,7 +7,7 @@
 /// Layout (top row, four columns):
 ///   Left   — Circular score ring, colour-coded to health status
 ///   Middle — Club name + status badge + last active date
-///   Right  — Explicit 40/40/20 breakdown with labelled progress bars
+///   Right  — Current semester progress against targets (3/40/10)
 ///   Edge   — Static chevron hint (non-interactive)
 library;
 
@@ -20,8 +20,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../edge/health_score/health_score_result.dart';
 import '../../analytics/providers/analytics_providers.dart';
 import '../../analytics/providers/club_health_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import '../../club_registry/services/club_management_service.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
 
 /// Fully interactive club health card.
 ///
@@ -61,14 +61,13 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
         // Refresh all downstream providers so the list updates.
         ref.invalidate(atRiskClubsProvider);
         ref.invalidate(adminClubListProvider);
+        ref.invalidate(adminClubRegistryPageProvider);
         ref.invalidate(clubHealthProvider);
         ref.invalidate(analyticsDataProvider);
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '✅ ${widget.club.club.name} updated successfully.',
-            ),
+            content: Text('✅ ${widget.club.club.name} updated successfully.'),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -99,13 +98,20 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
   Widget build(BuildContext context) {
     final hr = widget.club.healthResult;
     final statusColor = _colorForStatus(hr.status);
+    final delta = hr.scoreDelta;
+    final deltaText = '${delta > 0 ? '+' : ''}${delta.round()}';
+    final deltaColor = switch (delta) {
+      > 0 => AppColors.success,
+      < 0 => AppColors.danger,
+      _ => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+    };
     final lastActive = widget.club.lastEventDate != null
         ? _formatDate(widget.club.lastEventDate!)
         : 'Unknown';
 
-    final eventsWeighted = (hr.eventsScore * 0.4).round();
-    final membersWeighted = (hr.membersScore * 0.4).round();
-    final postsWeighted = (hr.postsScore * 0.2).round();
+    final eventsCount = hr.displayEventsCount;
+    final membersCount = hr.currentMembersCount;
+    final postsCount = hr.currentPostsCount;
 
     return Card(
       elevation: 0,
@@ -150,9 +156,7 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
                       children: [
                         Text(
                           hr.clubName,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
+                          style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 fontWeight: FontWeight.w700,
                                 height: 1.2,
@@ -167,7 +171,9 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: statusColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(20),
@@ -185,13 +191,22 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
                               'Last active: $lastActive',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: 0.45),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.45),
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Prev ${hr.previousDisplayScore} · '
+                          'Current ${hr.currentDisplayScore} · Δ $deltaText',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: deltaColor,
+                          ),
                         ),
                       ],
                     ),
@@ -199,7 +214,7 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
 
                   const SizedBox(width: 14),
 
-                  // ── 40/40/20 breakdown with bars ───────
+                  // ── Current semester target breakdown ───
                   Expanded(
                     flex: 4,
                     child: Column(
@@ -208,24 +223,24 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
                         _HealthFactor(
                           icon: Icons.event_rounded,
                           label: 'Events',
-                          weighted: eventsWeighted,
-                          maxPoints: 40,
+                          current: eventsCount,
+                          target: HealthScoreResult.eventsTarget,
                           color: statusColor,
                         ),
                         const SizedBox(height: 5),
                         _HealthFactor(
                           icon: Icons.people_rounded,
                           label: 'Members',
-                          weighted: membersWeighted,
-                          maxPoints: 40,
+                          current: membersCount,
+                          target: HealthScoreResult.membersTarget,
                           color: statusColor,
                         ),
                         const SizedBox(height: 5),
                         _HealthFactor(
                           icon: Icons.article_rounded,
                           label: 'Posts',
-                          weighted: postsWeighted,
-                          maxPoints: 20,
+                          current: postsCount,
+                          target: HealthScoreResult.postsTarget,
                           color: statusColor,
                         ),
                       ],
@@ -238,10 +253,9 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.25),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.25),
                   ),
                 ],
               ),
@@ -254,14 +268,11 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
           Divider(
             height: 1,
             thickness: 1,
-            color:
-                statusColor.withValues(alpha: 0.12),
+            color: statusColor.withValues(alpha: 0.12),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: Row(
-              children: _buildContextualActions(hr.status),
-            ),
+            child: Row(children: _buildContextualActions(hr.status)),
           ),
         ],
       ),
@@ -272,13 +283,16 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
   /// Only relevant actions are shown — e.g. a ghost club cannot be
   /// marked ghost again, a healthy club does not need a Restore button.
   List<Widget> _buildContextualActions(HealthStatus status) {
-    final actions = <({
-      IconData icon,
-      String label,
-      String description,
-      Color color,
-      String actionKey,
-    })>[];
+    final actions =
+        <
+          ({
+            IconData icon,
+            String label,
+            String description,
+            Color color,
+            String actionKey,
+          })
+        >[];
 
     switch (status) {
       case HealthStatus.healthy:
@@ -353,15 +367,25 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
   }
 
   static Color _colorForStatus(HealthStatus status) => switch (status) {
-        HealthStatus.healthy => AppColors.success,
-        HealthStatus.atRisk => AppColors.warning,
-        HealthStatus.ghost => AppColors.danger,
-      };
+    HealthStatus.healthy => AppColors.success,
+    HealthStatus.atRisk => AppColors.warning,
+    HealthStatus.ghost => AppColors.danger,
+  };
 
   static String _formatDate(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
@@ -409,26 +433,26 @@ class _ScoreRing extends StatelessWidget {
   }
 }
 
-// ── Health factor row (icon + label + bar + score/max) ────────────────────────
+// ── Health factor row (icon + label + bar + current/target) ───────────────────
 
 class _HealthFactor extends StatelessWidget {
   final IconData icon;
   final String label;
-  final int weighted;
-  final int maxPoints;
+  final int current;
+  final int target;
   final Color color;
 
   const _HealthFactor({
     required this.icon,
     required this.label,
-    required this.weighted,
-    required this.maxPoints,
+    required this.current,
+    required this.target,
     required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fraction = (weighted / maxPoints).clamp(0.0, 1.0);
+    final fraction = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
 
     return Row(
       children: [
@@ -441,10 +465,9 @@ class _HealthFactor extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w500,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.5),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
         ),
@@ -463,9 +486,9 @@ class _HealthFactor extends StatelessWidget {
         ),
         const SizedBox(width: 5),
         SizedBox(
-          width: 30,
+          width: 36,
           child: Text(
-            '$weighted/$maxPoints',
+            '$current/$target',
             textAlign: TextAlign.right,
             style: TextStyle(
               fontSize: 10,
@@ -510,8 +533,9 @@ class _ActionButton extends StatelessWidget {
         onTap: disabled ? null : onTap,
         borderRadius: BorderRadius.circular(10),
         hoverColor: color.withValues(alpha: 0.06),
-        mouseCursor:
-            disabled ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
+        mouseCursor: disabled
+            ? SystemMouseCursors.forbidden
+            : SystemMouseCursors.click,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
@@ -554,10 +578,9 @@ class _ActionButton extends StatelessWidget {
                 description,
                 style: TextStyle(
                   fontSize: 10,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.45),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.45),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

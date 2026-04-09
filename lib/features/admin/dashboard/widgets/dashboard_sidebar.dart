@@ -44,6 +44,12 @@ const _kPrimaryGroup = [
     label: 'Club Registry',
   ),
   _NavDestData(
+    dest: DashboardDestination.transferRequests,
+    icon: Icons.swap_horiz_outlined,
+    selectedIcon: Icons.swap_horiz,
+    label: 'Transfer Requests',
+  ),
+  _NavDestData(
     dest: DashboardDestination.eventQueue,
     icon: Icons.event_outlined,
     selectedIcon: Icons.event,
@@ -110,8 +116,8 @@ const _kSecondaryGroup = [
 
 // ── Layout constants ───────────────────────────────────────────────────────
 
-const double _kCollapsedWidth = 68.0;
-const double _kExpandedWidth = 200.0;
+const double dashboardSidebarCollapsedWidth = 68.0;
+const double dashboardSidebarExpandedWidth = 200.0;
 const Duration _kAnimDuration = Duration(milliseconds: 220);
 
 // ── Sidebar widget ─────────────────────────────────────────────────────────
@@ -130,19 +136,18 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
   @override
   Widget build(BuildContext context) {
     final navigationState = ref.watch(dashboardNavigationProvider);
-    final navigationController =
-        ref.read(dashboardNavigationProvider.notifier);
+    final navigationController = ref.read(dashboardNavigationProvider.notifier);
     final colorScheme = Theme.of(context).colorScheme;
     final themeMode = ref.watch(themeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
     final selectedDest = navigationState.currentDestination;
 
     Widget buildItem(_NavDestData data) => _SidebarItem(
-          data: data,
-          isSelected: selectedDest == data.dest,
-          isExpanded: _isExpanded,
-          onTap: () => navigationController.navigateTo(data.dest),
-        );
+      data: data,
+      isSelected: selectedDest == data.dest,
+      isExpanded: _isExpanded,
+      onTap: () => navigationController.navigateTo(data.dest),
+    );
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isExpanded = true),
@@ -151,13 +156,15 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
         child: AnimatedContainer(
           duration: _kAnimDuration,
           curve: Curves.easeInOut,
-          width: _isExpanded ? _kExpandedWidth : _kCollapsedWidth,
+          width: _isExpanded
+              ? dashboardSidebarExpandedWidth
+              : dashboardSidebarCollapsedWidth,
           color: colorScheme.surfaceContainer,
           child: OverflowBox(
             alignment: Alignment.centerLeft,
-            maxWidth: _kExpandedWidth,
+            maxWidth: dashboardSidebarExpandedWidth,
             child: SizedBox(
-              width: _kExpandedWidth,
+              width: dashboardSidebarExpandedWidth,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -212,14 +219,18 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
 
                   // ── Secondary group (Audit Logs → UI Kit) ────────────────
                   for (final data in _kSecondaryGroup)
-                    if (kDebugMode || data.dest != DashboardDestination.uiCatalogue)
+                    if (kDebugMode ||
+                        data.dest != DashboardDestination.uiCatalogue)
                       buildItem(data),
 
                   // ── Bottom spacer + theme toggle ─────────────────────────
                   const Spacer(),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: _ThemeToggleItem(isDark: isDark, isExpanded: _isExpanded),
+                    child: _ThemeToggleItem(
+                      isDark: isDark,
+                      isExpanded: _isExpanded,
+                    ),
                   ),
                 ],
               ),
@@ -348,8 +359,7 @@ class _SidebarItem extends StatelessWidget {
                   data.label,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                     color: isSelected
                         ? colorScheme.onSurface
                         : colorScheme.onSurfaceVariant,

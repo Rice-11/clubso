@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 enum DashboardDestination {
   overview('Overview', 'Dashboard Overview'),
   clubRegistry('Club Registry', 'Club Registry'),
+  transferRequests('Transfer Requests', 'Leadership Transfer Requests'),
   eventQueue('Event Queue', 'Event Approvals'),
   activeEvents('Active Events', 'Active Events'),
   safetyCenter('Safety Center', 'Safety Center'),

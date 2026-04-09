@@ -23,6 +23,9 @@ class EventModel {
   /// Venue ID for conflict detection (nullable if no venue assigned).
   final String? venueId;
 
+  /// Human-readable venue name (from event.venue_name or joined venues table).
+  final String? venueName;
+
   /// Club ID for club-event association.
   final String? clubId;
 
@@ -46,6 +49,7 @@ class EventModel {
     required this.id,
     required this.title,
     this.venueId,
+    this.venueName,
     this.clubId,
     this.clubName,
     this.description,
@@ -71,10 +75,25 @@ class EventModel {
       clubName = clubData['name'] as String?;
     }
 
+    // Prefer event.venue_name when present; otherwise use joined venues data.
+    String? venueName = (json['venue_name'] as String?)?.trim();
+    final venueData = json['venue'];
+    if ((venueName == null || venueName.isEmpty) &&
+        venueData is Map<String, dynamic>) {
+      final name = (venueData['name'] as String?)?.trim();
+      final building = (venueData['building'] as String?)?.trim();
+      if (name != null && name.isNotEmpty) {
+        venueName = (building != null && building.isNotEmpty)
+            ? '$name ($building)'
+            : name;
+      }
+    }
+
     return EventModel(
       id: json['id'] as String,
       title: (json['title'] as String?) ?? 'Untitled Event',
       venueId: json['venue_id'] as String?,
+      venueName: venueName,
       clubId: json['club_id'] as String?,
       clubName: clubName,
       description: json['description'] as String?,
@@ -94,11 +113,38 @@ class EventModel {
       'id': id,
       'title': title,
       'venue_id': venueId,
+      'venue_name': venueName,
       'club_id': clubId,
       'start_time': startTime.toIso8601String(),
       'end_time': endTime.toIso8601String(),
       'status': status,
     };
+  }
+
+  EventModel copyWith({
+    String? id,
+    String? title,
+    String? venueId,
+    String? venueName,
+    String? clubId,
+    String? clubName,
+    String? description,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? status,
+  }) {
+    return EventModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      venueId: venueId ?? this.venueId,
+      venueName: venueName ?? this.venueName,
+      clubId: clubId ?? this.clubId,
+      clubName: clubName ?? this.clubName,
+      description: description ?? this.description,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      status: status ?? this.status,
+    );
   }
 
   /// Check if event should be considered for conflict checking.

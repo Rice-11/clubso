@@ -1,7 +1,7 @@
 /// Monthly Engagement Spline Chart.
 ///
-/// Smooth curved line chart visualizing student attendance trends over
-/// the semester, with a semi-transparent gradient fill below the line.
+/// Smooth curved line chart visualizing monthly engagement trends with
+/// a semi-transparent gradient fill below the line.
 library;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -9,12 +9,19 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Smooth spline line chart showing monthly attendance counts.
+/// Smooth spline line chart showing monthly registration counts.
 class EngagementBarChart extends StatelessWidget {
-  /// Map of month name → attendance count.
+  /// Map of month name → registration count.
   final Map<String, int> monthlyAttendance;
 
-  const EngagementBarChart({super.key, required this.monthlyAttendance});
+  /// Rolling analytics window in months.
+  final int reportingWindowMonths;
+
+  const EngagementBarChart({
+    super.key,
+    required this.monthlyAttendance,
+    this.reportingWindowMonths = 6,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +56,7 @@ class EngagementBarChart extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Student attendance trends over the semester',
+            'Student registrations over the last $reportingWindowMonths months',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(
                 context,
@@ -125,10 +132,7 @@ class EngagementBarChart extends StatelessWidget {
                 lineBarsData: [
                   LineChartBarData(
                     spots: entries.asMap().entries.map((e) {
-                      return FlSpot(
-                        e.key.toDouble(),
-                        e.value.value.toDouble(),
-                      );
+                      return FlSpot(e.key.toDouble(), e.value.value.toDouble());
                     }).toList(),
                     isCurved: true,
                     curveSmoothness: 0.4,
@@ -139,11 +143,11 @@ class EngagementBarChart extends StatelessWidget {
                       show: true,
                       getDotPainter: (spot, pct, bar, idx) =>
                           FlDotCirclePainter(
-                        radius: 3.5,
-                        color: AppColors.brand,
-                        strokeWidth: 2,
-                        strokeColor: Theme.of(context).colorScheme.surface,
-                      ),
+                            radius: 3.5,
+                            color: AppColors.brand,
+                            strokeWidth: 2,
+                            strokeColor: Theme.of(context).colorScheme.surface,
+                          ),
                     ),
                     belowBarData: BarAreaData(
                       show: true,
@@ -163,12 +167,11 @@ class EngagementBarChart extends StatelessWidget {
                     getTooltipItems: (touchedSpots) {
                       return touchedSpots.map((spot) {
                         final idx = spot.x.toInt();
-                        final label =
-                            (idx >= 0 && idx < entries.length)
-                                ? entries[idx].key
-                                : '';
+                        final label = (idx >= 0 && idx < entries.length)
+                            ? entries[idx].key
+                            : '';
                         return LineTooltipItem(
-                          '$label\n${spot.y.toInt()} attendees',
+                          '$label\n${spot.y.toInt()} registrations',
                           const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -209,7 +212,7 @@ class EngagementBarChart extends StatelessWidget {
           Icon(Icons.show_chart_rounded, size: 48, color: AppColors.greyDark),
           const SizedBox(height: 8),
           Text(
-            'No attendance data yet',
+            'No engagement data yet',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

@@ -16,7 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import '../providers/user_directory_provider.dart';
 import '../widgets/assign_club_role_dialog.dart';
 import '../widgets/role_change_dialog.dart';
@@ -140,11 +140,7 @@ class _UserRoleManagementScreenState
       SnackBar(
         content: Row(
           children: [
-            const Icon(
-              Icons.error_rounded,
-              color: AppColors.white,
-              size: 18,
-            ),
+            const Icon(Icons.error_rounded, color: AppColors.white, size: 18),
             const SizedBox(width: 10),
             Expanded(child: Text(message)),
           ],
@@ -218,8 +214,7 @@ class _UserRoleManagementScreenState
           // ── Table ─────────────────────────────────────────
           Expanded(
             child: usersAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => _buildError(theme, err),
               data: (users) {
                 final displayed = _applyFilter(users);
@@ -324,9 +319,7 @@ class _UserRoleManagementScreenState
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(
-                  color: theme.colorScheme.outlineVariant,
-                ),
+                borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
               ),
             ),
           ),
@@ -432,8 +425,7 @@ class _UserRoleManagementScreenState
                   isSelf: users[i].userId == currentUserId,
                   onRoleSelected: (newRole) =>
                       _confirmAndChangeRole(users[i], newRole),
-                  onAssignClubRole: () =>
-                      _showAssignClubRoleDialog(users[i]),
+                  onAssignClubRole: () => _showAssignClubRoleDialog(users[i]),
                 ),
               ),
             ),
@@ -455,20 +447,24 @@ class _UserRoleManagementScreenState
           const SizedBox(width: 44 + 12),
           Expanded(
             flex: 4,
-            child: _sortableHeader(
-              'User', SortColumn.name, sortState, theme,
-            ),
+            child: _sortableHeader('User', SortColumn.name, sortState, theme),
           ),
           Expanded(
             flex: 3,
             child: _sortableHeader(
-              'Current Role', SortColumn.role, sortState, theme,
+              'Current Role',
+              SortColumn.role,
+              sortState,
+              theme,
             ),
           ),
           SizedBox(
             width: 120,
             child: _sortableHeader(
-              'Joined', SortColumn.joinedAt, sortState, theme,
+              'Joined',
+              SortColumn.joinedAt,
+              sortState,
+              theme,
             ),
           ),
           // Actions header — hidden at rest, matches hover-reveal column width
@@ -513,8 +509,8 @@ class _UserRoleManagementScreenState
           Icon(
             isActive
                 ? (sortState.ascending
-                    ? Icons.arrow_upward_rounded
-                    : Icons.arrow_downward_rounded)
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 14,
             color: isActive ? activeColor : inactiveColor,
@@ -578,10 +574,7 @@ class _UserRoleManagementScreenState
         children: [
           Icon(Icons.error_outline_rounded, size: 48, color: AppColors.danger),
           const SizedBox(height: 12),
-          Text(
-            'Failed to load users',
-            style: theme.textTheme.titleMedium,
-          ),
+          Text('Failed to load users', style: theme.textTheme.titleMedium),
           const SizedBox(height: 6),
           Text(
             err.toString(),

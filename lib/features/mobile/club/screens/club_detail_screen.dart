@@ -300,7 +300,11 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 
     // expandedHeight must subtract the status bar height so that the
     // FlexibleSpaceBar background always fills exactly _kDesignHeight total.
-    final expandedHeight = _kDesignHeight - MediaQuery.paddingOf(context).top;
+    // Also subtract the collapsed portion of the segment bar so the hero
+    // section never overflows its bounds when the segment bar fades out.
+    final expandedHeight = _kDesignHeight
+        - MediaQuery.paddingOf(context).top
+        - (_kSegmentHeight - segmentHeight);
 
     // Events data
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));

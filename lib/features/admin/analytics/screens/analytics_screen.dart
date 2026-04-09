@@ -57,87 +57,97 @@ class AnalyticsScreen extends ConsumerWidget {
   ) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header Row ────────────────────────────────
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Analytics & Reports',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Data-driven insights · FR 5.3',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.55),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Refresh
-              IconButton(
-                onPressed: () => ref.invalidate(analyticsDataProvider),
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: 'Refresh data',
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          // ── Export Toolbar ────────────────────────────
-          _ExportToolbar(ref: ref),
-
-          const SizedBox(height: 24),
-
-          // ── Impact Tiles ──────────────────────────────
-          ImpactTiles(
-            totalStudentHours: data.totalStudentHours,
-            avgSuccessRate: data.avgSuccessRate,
-            topClubName: data.topClubName,
-            topClubScore: data.topClubScore,
-          ),
-
-          const SizedBox(height: 20),
-
-          // ── Charts Row ────────────────────────────────
-          Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Donut Chart
-              Expanded(
-                child: ParticipationPieChart(
-                  distribution: data.eventTypeDistribution,
-                ),
+              // ── Header Row ────────────────────────────────
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Analytics & Reports',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Data-driven insights · FR 5.3',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.55),
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Refresh
+                  IconButton(
+                    onPressed: () => ref.invalidate(analyticsDataProvider),
+                    icon: const Icon(Icons.refresh_rounded),
+                    tooltip: 'Refresh data',
+                  ),
+                ],
               ),
-              const SizedBox(width: 20),
-              // Spline Line Chart
-              Expanded(
-                child: EngagementBarChart(
-                  monthlyAttendance: data.monthlyAttendance,
-                ),
+
+              const SizedBox(height: 20),
+
+              // ── Export Toolbar ────────────────────────────
+              _ExportToolbar(ref: ref),
+
+              const SizedBox(height: 24),
+
+              // ── Impact Tiles ──────────────────────────────
+              ImpactTiles(
+                totalStudentHours: data.totalStudentHours,
+                avgSuccessRate: data.avgSuccessRate,
+                topClubName: data.topClubName,
+                topClubScore: data.topClubScore,
               ),
+
+              const SizedBox(height: 20),
+
+              // ── Charts Row ────────────────────────────────
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Donut Chart
+                  Expanded(
+                    child: ParticipationPieChart(
+                      distribution: data.eventTypeDistribution,
+                      allTimeTotal: data.totalEventsAllTime,
+                      includedEventStatuses: data.includedEventStatuses,
+                      reportingWindowMonths: data.reportingWindowMonths,
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  // Spline Line Chart
+                  Expanded(
+                    child: EngagementBarChart(
+                      monthlyAttendance: data.monthlyAttendance,
+                      reportingWindowMonths: data.reportingWindowMonths,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              // ── At-Risk Clubs Summary (max 5) ─────────────
+              if (data.atRiskClubs.isNotEmpty) ...[
+                _buildAtRiskSection(context, data),
+              ],
             ],
           ),
-
-          const SizedBox(height: 20),
-
-          // ── At-Risk Clubs Summary (max 5) ─────────────
-          if (data.atRiskClubs.isNotEmpty) ...[
-            _buildAtRiskSection(context, data),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -204,7 +214,6 @@ class AnalyticsScreen extends ConsumerWidget {
       ),
     );
   }
-
 }
 
 // ── Export Toolbar ────────────────────────────────────────────────────────────
@@ -226,9 +235,7 @@ class _ExportToolbar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.grey.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: AppColors.grey.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,9 +245,9 @@ class _ExportToolbar extends ConsumerWidget {
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
-              color: Theme.of(context).colorScheme.onSurface.withValues(
-                alpha: 0.7,
-              ),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
           const SizedBox(height: 12),
@@ -249,10 +256,7 @@ class _ExportToolbar extends ConsumerWidget {
             runSpacing: 12,
             children: [
               for (final template in ReportTemplate.values)
-                _ExportButton(
-                  template: template,
-                  ref: ref,
-                ),
+                _ExportButton(template: template, ref: ref),
             ],
           ),
         ],
@@ -263,10 +267,7 @@ class _ExportToolbar extends ConsumerWidget {
 
 /// Individual export button for a report template.
 class _ExportButton extends ConsumerStatefulWidget {
-  const _ExportButton({
-    required this.template,
-    required this.ref,
-  });
+  const _ExportButton({required this.template, required this.ref});
 
   final ReportTemplate template;
   final WidgetRef ref;
@@ -298,10 +299,7 @@ class _ExportButtonState extends ConsumerState<_ExportButton> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.white,
-                ),
+                const Icon(Icons.check_circle_rounded, color: AppColors.white),
                 const SizedBox(width: 12),
                 Text('${widget.template.displayName} generated.'),
               ],
@@ -349,26 +347,15 @@ class _ExportButtonState extends ConsumerState<_ExportButton> {
                 ),
               ),
             )
-          : Text(
-              widget.template.icon,
-              style: const TextStyle(fontSize: 18),
-            ),
+          : Text(widget.template.icon, style: const TextStyle(fontSize: 18)),
       label: Text(widget.template.displayName),
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.brand,
         foregroundColor: AppColors.white,
         disabledBackgroundColor: AppColors.brand.withValues(alpha: 0.4),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -418,20 +405,15 @@ class _AtRiskClubsTable extends ConsumerWidget {
 
     // Sort worst-first (lowest score at top)
     final sorted = [...clubs]
-      ..sort(
-        (a, b) => a.healthResult.score.compareTo(b.healthResult.score),
-      );
-    final displayed =
-        limit != null ? sorted.take(limit!).toList() : sorted;
+      ..sort((a, b) => a.healthResult.score.compareTo(b.healthResult.score));
+    final displayed = limit != null ? sorted.take(limit!).toList() : sorted;
     final hiddenCount = sorted.length - displayed.length;
 
     final headerStyle = TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.5,
-      color: Theme.of(
-        context,
-      ).colorScheme.onSurface.withValues(alpha: 0.45),
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
     );
 
     return Column(
@@ -441,14 +423,8 @@ class _AtRiskClubsTable extends ConsumerWidget {
           padding: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
           child: Row(
             children: [
-              Expanded(
-                flex: 3,
-                child: Text('CLUB NAME', style: headerStyle),
-              ),
-              Expanded(
-                flex: 2,
-                child: Text('LAST ACTIVE', style: headerStyle),
-              ),
+              Expanded(flex: 3, child: Text('CLUB NAME', style: headerStyle)),
+              Expanded(flex: 2, child: Text('LAST ACTIVE', style: headerStyle)),
               Expanded(
                 flex: 2,
                 child: Text('HEALTH SCORE', style: headerStyle),
@@ -467,10 +443,7 @@ class _AtRiskClubsTable extends ConsumerWidget {
         // Footer note when rows are truncated
         if (hiddenCount > 0) ...[
           const SizedBox(height: 8),
-          Divider(
-            color: AppColors.danger.withValues(alpha: 0.1),
-            height: 1,
-          ),
+          Divider(color: AppColors.danger.withValues(alpha: 0.1), height: 1),
           const SizedBox(height: 8),
           Text(
             '+ $hiddenCount more club${hiddenCount == 1 ? '' : 's'} — tap "View All" for the full list.',
@@ -573,8 +546,18 @@ class _AtRiskClubsTable extends ConsumerWidget {
 
   String _formatDate(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }

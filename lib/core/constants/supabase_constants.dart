@@ -66,7 +66,11 @@ abstract final class Tables {
   static const String clubDocuments = 'club_documents';
 
   /// Leadership transfer requests.
-  static const String leadershipTransfer = 'leadership_transfer';
+  static const String leadershipTransferRequest = 'leadership_transfer';
+
+  /// @deprecated Use [leadershipTransferRequest].
+  @Deprecated('Use leadershipTransferRequest')
+  static const String leadershipTransfer = leadershipTransferRequest;
 
   /// Club category lookup table.
   static const String clubCategories = 'club_categories';

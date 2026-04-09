@@ -15,8 +15,8 @@ import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../edge/health_score/health_score_result.dart';
 import '../../analytics/providers/analytics_providers.dart';
+import '../../club_registry/providers/providers.dart';
 import '../../club_registry/services/club_management_service.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
 import '../providers/club_health_providers.dart';
 
 /// Full-page action screen for a flagged club.
@@ -105,21 +105,19 @@ class AdminClubActionScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             Text(
               'Club no longer flagged',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
               'This club may have been restored to healthy status\nor deactivated since you last viewed the list.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.5),
-                  ),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -147,19 +145,17 @@ class _AppBarTitle extends StatelessWidget {
       children: [
         Text(
           'Club Action',
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontWeight: FontWeight.w800),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
         Text(
           'Governance & health breakdown',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.5),
-              ),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.5),
+          ),
         ),
       ],
     );
@@ -200,12 +196,15 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
       if (mounted) {
         ref.invalidate(atRiskClubsProvider);
         ref.invalidate(adminClubListProvider);
+        ref.invalidate(adminClubRegistryPageProvider);
         ref.invalidate(clubHealthProvider);
         ref.invalidate(analyticsDataProvider);
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✅ ${widget.clubData.club.name} updated successfully.'),
+            content: Text(
+              '✅ ${widget.clubData.club.name} updated successfully.',
+            ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -236,10 +235,17 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
   Widget build(BuildContext context) {
     final hr = widget.clubData.healthResult;
     final scoreColor = _scoreColor(hr.status);
+    final delta = hr.scoreDelta;
+    final deltaText = '${delta > 0 ? '+' : ''}${delta.round()}';
+    final deltaColor = switch (delta) {
+      > 0 => AppColors.success,
+      < 0 => AppColors.danger,
+      _ => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+    };
 
-    final eventsWeighted = (hr.eventsScore * 0.4).round();
-    final membersWeighted = (hr.membersScore * 0.4).round();
-    final postsWeighted = (hr.postsScore * 0.2).round();
+    final eventsCount = hr.displayEventsCount;
+    final membersCount = hr.currentMembersCount;
+    final postsCount = hr.currentPostsCount;
 
     final lastActive = widget.clubData.lastEventDate != null
         ? _formatDate(widget.clubData.lastEventDate!)
@@ -310,18 +316,18 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
                     children: [
                       Text(
                         hr.clubName,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
+                        style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          height: 1.2,
-                        ),
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
                       ),
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: scoreColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
@@ -340,10 +346,19 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
                         'Last active: $lastActive',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.5),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Previous ${hr.previousDisplayScore} · '
+                        'Current ${hr.currentDisplayScore} · Δ $deltaText',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: deltaColor,
                         ),
                       ),
                     ],
@@ -356,7 +371,7 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
           const SizedBox(height: 24),
 
           // ── Health breakdown section ──────────────────
-          _SectionLabel('HEALTH SCORE BREAKDOWN'),
+          _SectionLabel('CURRENT SEMESTER BREAKDOWN'),
           const SizedBox(height: 10),
 
           Container(
@@ -364,10 +379,9 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: Theme.of(context)
-                    .colorScheme
-                    .outline
-                    .withValues(alpha: 0.12),
+                color: Theme.of(
+                  context,
+                ).colorScheme.outline.withValues(alpha: 0.12),
               ),
             ),
             child: Column(
@@ -375,24 +389,24 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
                 _BreakdownRow(
                   icon: Icons.event_rounded,
                   label: 'Events',
-                  weighted: eventsWeighted,
-                  maxPoints: 40,
+                  current: eventsCount,
+                  target: HealthScoreResult.eventsTarget,
                   color: scoreColor,
                 ),
                 _RowDivider(),
                 _BreakdownRow(
                   icon: Icons.people_rounded,
                   label: 'Members',
-                  weighted: membersWeighted,
-                  maxPoints: 40,
+                  current: membersCount,
+                  target: HealthScoreResult.membersTarget,
                   color: scoreColor,
                 ),
                 _RowDivider(),
                 _BreakdownRow(
                   icon: Icons.article_rounded,
                   label: 'Posts',
-                  weighted: postsWeighted,
-                  maxPoints: 20,
+                  current: postsCount,
+                  target: HealthScoreResult.postsTarget,
                   color: scoreColor,
                 ),
               ],
@@ -405,13 +419,13 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
           _SectionLabel('GOVERNANCE ACTIONS'),
           const SizedBox(height: 4),
           Text(
-            'Select an action based on this club\'s prolonged inactivity.',
+            'Select an action based on the official tier '
+            '(previous semester score).',
             style: TextStyle(
               fontSize: 12,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.5),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
           const SizedBox(height: 14),
@@ -454,15 +468,25 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
   }
 
   static Color _scoreColor(HealthStatus status) => switch (status) {
-        HealthStatus.healthy => AppColors.success,
-        HealthStatus.atRisk => AppColors.warning,
-        HealthStatus.ghost => AppColors.danger,
-      };
+    HealthStatus.healthy => AppColors.success,
+    HealthStatus.atRisk => AppColors.warning,
+    HealthStatus.ghost => AppColors.danger,
+  };
 
   static String _formatDate(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
@@ -488,26 +512,26 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-// ── Breakdown row (icon + label + bar + score/max) ────────────────────────────
+// ── Breakdown row (icon + label + bar + current/target) ───────────────────────
 
 class _BreakdownRow extends StatelessWidget {
   final IconData icon;
   final String label;
-  final int weighted;
-  final int maxPoints;
+  final int current;
+  final int target;
   final Color color;
 
   const _BreakdownRow({
     required this.icon,
     required this.label,
-    required this.weighted,
-    required this.maxPoints,
+    required this.current,
+    required this.target,
     required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fraction = (weighted / maxPoints).clamp(0.0, 1.0);
+    final fraction = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
 
     return Row(
       children: [
@@ -520,10 +544,9 @@ class _BreakdownRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.7),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
         ),
@@ -542,9 +565,9 @@ class _BreakdownRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         SizedBox(
-          width: 42,
+          width: 46,
           child: Text(
-            '$weighted/$maxPoints',
+            '$current/$target',
             textAlign: TextAlign.right,
             style: TextStyle(
               fontSize: 12,
@@ -605,8 +628,9 @@ class _GovernanceActionTile extends StatelessWidget {
         onTap: disabled ? null : onTap,
         borderRadius: BorderRadius.circular(12),
         hoverColor: color.withValues(alpha: 0.06),
-        mouseCursor:
-            disabled ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
+        mouseCursor: disabled
+            ? SystemMouseCursors.forbidden
+            : SystemMouseCursors.click,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -656,10 +680,9 @@ class _GovernanceActionTile extends StatelessWidget {
                       description,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.55),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.55),
                         height: 1.4,
                       ),
                     ),

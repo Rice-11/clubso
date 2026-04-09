@@ -6,16 +6,15 @@ library;
 
 /// Raw club statistics used to calculate a health score (FR 2.2).
 ///
-/// Three pillars — Events (40%), Active Members (40%), Posts (20%):
+/// Three pillars — Events (40%), Members (40%), Posts (20%):
 ///
 /// ```dart
 /// final stats = ClubStats(
 ///   clubId: 'abc',
 ///   clubName: 'Robotics Club',
-///   totalEventsSemester: 8,
-///   activeMembers: 30,
-///   totalMembers: 50,
-///   totalPosts: 12,
+///   totalEventsSemester: 3,
+///   totalMembers: 40,
+///   totalPosts: 10,
 /// );
 /// final result = HealthScoreEngine.calculate(stats);
 /// ```
@@ -29,10 +28,7 @@ class ClubStats {
   /// Pillar 1 — Total approved/completed events hosted this semester.
   final int totalEventsSemester;
 
-  /// Pillar 2 — Members who attended at least one event this semester.
-  final int activeMembers;
-
-  /// Pillar 2 — Total current club members (denominator for active-member ratio).
+  /// Pillar 2 — Total current active club members.
   final int totalMembers;
 
   /// Pillar 3 — Total posts published by the club this semester.
@@ -45,7 +41,6 @@ class ClubStats {
     required this.clubId,
     required this.clubName,
     required this.totalEventsSemester,
-    required this.activeMembers,
     required this.totalMembers,
     required this.totalPosts,
     this.previousScore,

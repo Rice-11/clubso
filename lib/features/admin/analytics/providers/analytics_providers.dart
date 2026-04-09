@@ -47,8 +47,14 @@ class AnalyticsData {
   /// Event type distribution: { 'Workshop': 12, 'Sports': 8, ... }
   final Map<String, int> eventTypeDistribution;
 
-  /// Monthly attendance: { 'Jan': 45, 'Feb': 62, ... }
+  /// Monthly engagement counts (registrations): { 'Jan': 45, 'Feb': 62, ... }
   final Map<String, int> monthlyAttendance;
+
+  /// Reporting window in months used by the analytics summary RPC.
+  final int reportingWindowMonths;
+
+  /// Event statuses included in analytics aggregations.
+  final List<String> includedEventStatuses;
 
   /// Total student hours clocked (events × avg duration in hours).
   final double totalStudentHours;
@@ -71,6 +77,9 @@ class AnalyticsData {
   /// Total events count.
   final int totalEvents;
 
+  /// Total events count for all-time (same status scope, no date window).
+  final int totalEventsAllTime;
+
   /// Total registrations count.
   final int totalRegistrations;
 
@@ -86,6 +95,8 @@ class AnalyticsData {
   const AnalyticsData({
     required this.eventTypeDistribution,
     required this.monthlyAttendance,
+    required this.reportingWindowMonths,
+    required this.includedEventStatuses,
     required this.totalStudentHours,
     required this.avgSuccessRate,
     required this.topClubName,
@@ -93,6 +104,7 @@ class AnalyticsData {
     required this.atRiskClubs,
     required this.allClubResults,
     required this.totalEvents,
+    required this.totalEventsAllTime,
     required this.totalRegistrations,
     required this.totalAttendances,
     required this.venueUtilization,
@@ -134,11 +146,20 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
     );
   }
 
-  final rpcData      = results[0] as Map<String, dynamic>;
-  final healthRaw    = results[1] as List<dynamic>;
+  final rpcData = results[0] as Map<String, dynamic>;
+  final healthRaw = results[1] as List<dynamic>;
 
   // ── Parse RPC 1: analytics summary ──────────────────────────────────────
+  final reportingWindowMonths =
+      (rpcData['reporting_window_months'] as num?)?.toInt() ?? 6;
+  final includedStatusesRaw = rpcData['included_event_statuses'];
+  final includedEventStatuses = includedStatusesRaw is List
+      ? includedStatusesRaw.map((e) => e.toString()).toList()
+      : const ['approved', 'published', 'completed'];
+
   final totalEvents = (rpcData['total_events'] as num?)?.toInt() ?? 0;
+  final totalEventsAllTime =
+      (rpcData['total_events_all_time'] as num?)?.toInt() ?? totalEvents;
   final totalRegistrations =
       (rpcData['total_registrations'] as num?)?.toInt() ?? 0;
   final totalStudentHours =
@@ -153,9 +174,9 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
     );
   }
 
-  // Monthly events
+  // Monthly engagement (prefer registrations if the RPC returns it).
   final monthlyEvents = <String, int>{};
-  final monthlyRaw = rpcData['monthly_events'];
+  final monthlyRaw = rpcData['monthly_engagement'] ?? rpcData['monthly_events'];
   if (monthlyRaw is List) {
     for (final item in monthlyRaw) {
       final map = item as Map<String, dynamic>;
@@ -192,10 +213,15 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
     }
   }
 
-  final totalAttendances =
-      (rpcData['total_attendances'] as num?)?.toInt() ?? 0;
-  final avgSuccess = totalRegistrations > 0
-      ? (totalAttendances / totalRegistrations) * 100
+  final totalAttendances = (rpcData['total_attendances'] as num?)?.toInt() ?? 0;
+  final successRateRegistrations =
+      (rpcData['success_rate_registrations'] as num?)?.toInt() ??
+      totalRegistrations;
+  final successRateAttendances =
+      (rpcData['success_rate_attendances'] as num?)?.toInt() ??
+      totalAttendances;
+  final avgSuccess = successRateRegistrations > 0
+      ? (successRateAttendances / successRateRegistrations) * 100
       : 0.0;
 
   // ── Parse RPC 2: server-computed health scores ──────────────────────────
@@ -208,13 +234,17 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
   final topClub = healthResults.isNotEmpty ? healthResults.first : null;
   // Include both At Risk and Ghost clubs — both require admin attention (FR 2.3).
   final atRiskClubs = healthResults
-      .where((r) =>
-          r.status == HealthStatus.atRisk || r.status == HealthStatus.ghost)
+      .where(
+        (r) =>
+            r.status == HealthStatus.atRisk || r.status == HealthStatus.ghost,
+      )
       .toList();
 
   return AnalyticsData(
     eventTypeDistribution: typeDistribution,
     monthlyAttendance: monthlyEvents,
+    reportingWindowMonths: reportingWindowMonths,
+    includedEventStatuses: includedEventStatuses,
     totalStudentHours: totalStudentHours,
     avgSuccessRate: avgSuccess,
     topClubName: topClub?.clubName ?? 'N/A',
@@ -222,6 +252,7 @@ final analyticsDataProvider = FutureProvider<AnalyticsData>((ref) async {
     atRiskClubs: atRiskClubs,
     allClubResults: healthResults,
     totalEvents: totalEvents,
+    totalEventsAllTime: totalEventsAllTime,
     totalRegistrations: totalRegistrations,
     totalAttendances: totalAttendances,
     venueUtilization: venueUtil,

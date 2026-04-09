@@ -15,7 +15,22 @@ class ParticipationPieChart extends StatefulWidget {
   /// Map of category name → event count.
   final Map<String, int> distribution;
 
-  const ParticipationPieChart({super.key, required this.distribution});
+  /// Optional all-time total used to clarify scoped counting.
+  final int? allTimeTotal;
+
+  /// Included event statuses for this aggregation.
+  final List<String>? includedEventStatuses;
+
+  /// Rolling analytics window in months.
+  final int reportingWindowMonths;
+
+  const ParticipationPieChart({
+    super.key,
+    required this.distribution,
+    this.allTimeTotal,
+    this.includedEventStatuses,
+    this.reportingWindowMonths = 6,
+  });
 
   @override
   State<ParticipationPieChart> createState() => _ParticipationPieChartState();
@@ -38,13 +53,12 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
   // Group entries beyond 4 into "Other" to reduce chart noise.
   static const _maxSlices = 4;
 
-  List<MapEntry<String, int>> _consolidate(
-    List<MapEntry<String, int>> sorted,
-  ) {
+  List<MapEntry<String, int>> _consolidate(List<MapEntry<String, int>> sorted) {
     if (sorted.length <= _maxSlices) return sorted;
     final top = sorted.take(_maxSlices).toList();
-    final otherTotal =
-        sorted.skip(_maxSlices).fold<int>(0, (sum, e) => sum + e.value);
+    final otherTotal = sorted
+        .skip(_maxSlices)
+        .fold<int>(0, (sum, e) => sum + e.value);
     return [...top, MapEntry('Other', otherTotal)];
   }
 
@@ -55,6 +69,11 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
     }
 
     final total = widget.distribution.values.fold<int>(0, (a, b) => a + b);
+    final statusScope =
+        widget.includedEventStatuses == null ||
+            widget.includedEventStatuses!.isEmpty
+        ? 'approved/published/completed'
+        : widget.includedEventStatuses!.join('/');
     final sorted = widget.distribution.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final entries = _consolidate(sorted);
@@ -79,13 +98,26 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
           ),
           const SizedBox(height: 4),
           Text(
-            '$total total events',
+            '$total $statusScope events',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(
                 context,
               ).colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
+          if (widget.allTimeTotal != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              widget.allTimeTotal! > total
+                  ? '$total in last ${widget.reportingWindowMonths} months · ${widget.allTimeTotal} all-time'
+                  : '$total in last ${widget.reportingWindowMonths} months',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.45),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
 
           // Donut + Legend row
@@ -111,8 +143,8 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
                                 _touchedIndex = null;
                                 return;
                               }
-                              _touchedIndex = response!
-                                  .touchedSection!.touchedSectionIndex;
+                              _touchedIndex =
+                                  response!.touchedSection!.touchedSectionIndex;
                             });
                           },
                         ),

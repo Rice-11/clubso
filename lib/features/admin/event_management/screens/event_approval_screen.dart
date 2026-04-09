@@ -68,9 +68,7 @@ class EventApprovalScreen extends StatelessWidget {
                 // Segmented tab bar aligned to the right
                 Container(
                   decoration: BoxDecoration(
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant,
-                    ),
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: TabBar(
@@ -82,8 +80,8 @@ class EventApprovalScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(9),
                     ),
                     labelColor: theme.colorScheme.primary,
-                    unselectedLabelColor:
-                        theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                    unselectedLabelColor: theme.colorScheme.onSurface
+                        .withValues(alpha: 0.55),
                     labelStyle: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -102,10 +100,7 @@ class EventApprovalScreen extends StatelessWidget {
             // ── Tab content ───────────────────────────
             const Expanded(
               child: TabBarView(
-                children: [
-                  _PendingQueueTab(),
-                  _ApprovedEventsTab(),
-                ],
+                children: [_PendingQueueTab(), _ApprovedEventsTab()],
               ),
             ),
           ],
@@ -137,10 +132,7 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
   Future<void> _handleApprove(String eventId, String? eventTitle) async {
     setState(() => _processingIds.add(eventId));
     try {
-      await ref.read(approveEventProvider)(
-        eventId,
-        eventTitle: eventTitle,
-      );
+      await ref.read(approveEventProvider)(eventId, eventTitle: eventTitle);
       _showSnack('Event approved successfully.', isSuccess: true);
     } catch (e) {
       _showSnack('Failed to approve: $e', isSuccess: false);
@@ -289,9 +281,7 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
         content: Text(message),
         backgroundColor: isSuccess ? AppColors.success : AppColors.danger,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
@@ -310,27 +300,28 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
         Row(
           children: [
             asyncEvents.whenOrNull(
-              data: (events) => events.isEmpty
-                  ? const SizedBox.shrink()
-                  : Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${events.length} pending',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.warning,
+                  data: (events) => events.isEmpty
+                      ? const SizedBox.shrink()
+                      : Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.warning.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${events.length} pending',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.warning,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-            ) ?? const SizedBox.shrink(),
+                ) ??
+                const SizedBox.shrink(),
             const Spacer(),
             FilledButton.tonalIcon(
               onPressed: () =>
@@ -345,33 +336,35 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
 
         // Subtitle / conflict signal
         asyncEvents.whenOrNull(
-          data: (events) {
-            if (events.isEmpty) return const SizedBox.shrink();
-            final riskIds = ref.watch(pendingConflictRiskIdsProvider);
-            final approvedConflictCount =
-                events.where((e) => e.hasConflict).length;
-            final riskCount =
-                events.where((e) => riskIds.contains(e.event.id)).length;
-            return Text(
-              approvedConflictCount > 0
-                  ? '$approvedConflictCount venue conflict${approvedConflictCount == 1 ? '' : 's'} with approved events'
-                  : riskCount > 0
+              data: (events) {
+                if (events.isEmpty) return const SizedBox.shrink();
+                final riskIds = ref.watch(pendingConflictRiskIdsProvider);
+                final approvedConflictCount = events
+                    .where((e) => e.hasConflict)
+                    .length;
+                final riskCount = events
+                    .where((e) => riskIds.contains(e.event.id))
+                    .length;
+                return Text(
+                  approvedConflictCount > 0
+                      ? '$approvedConflictCount venue conflict${approvedConflictCount == 1 ? '' : 's'} with approved events'
+                      : riskCount > 0
                       ? '$riskCount event${riskCount == 1 ? '' : 's'} competing for the same venue slot'
                       : 'All events are conflict-free',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: approvedConflictCount > 0
-                    ? AppColors.danger
-                    : riskCount > 0
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: approvedConflictCount > 0
+                        ? AppColors.danger
+                        : riskCount > 0
                         ? AppColors.warning
                         : AppColors.greyDark,
-                fontWeight:
-                    (approvedConflictCount > 0 || riskCount > 0)
+                    fontWeight: (approvedConflictCount > 0 || riskCount > 0)
                         ? FontWeight.w600
                         : FontWeight.w400,
-              ),
-            );
-          },
-        ) ?? const SizedBox.shrink(),
+                  ),
+                );
+              },
+            ) ??
+            const SizedBox.shrink(),
 
         const SizedBox(height: 10),
 
@@ -447,12 +440,7 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
                 if (v != null) setState(() => _sortOrder = v);
               },
               items: _EventSortOrder.values
-                  .map(
-                    (s) => DropdownMenuItem(
-                      value: s,
-                      child: Text(s.label),
-                    ),
-                  )
+                  .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
                   .toList(),
             ),
           ),
@@ -467,8 +455,7 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
 
   // ── Loading state ──────────────────────────────────────────────
 
-  Widget _buildLoading() =>
-      const Center(child: CircularProgressIndicator());
+  Widget _buildLoading() => const Center(child: CircularProgressIndicator());
 
   // ── Error state ────────────────────────────────────────────────
 
@@ -487,17 +474,17 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
             const SizedBox(height: 16),
             Text(
               'Failed to load events',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.greyDark,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
@@ -527,12 +514,18 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
 
     events.sort((a, b) {
       return switch (_sortOrder) {
-        _EventSortOrder.oldestFirst => (a.event.startTime as DateTime)
-            .compareTo(b.event.startTime as DateTime),
-        _EventSortOrder.newestFirst => (b.event.startTime as DateTime)
-            .compareTo(a.event.startTime as DateTime),
-        _EventSortOrder.conflictsFirst => (b.hasConflict as bool ? 1 : 0)
-            .compareTo(a.hasConflict as bool ? 1 : 0),
+        _EventSortOrder.oldestFirst =>
+          (a.event.startTime as DateTime).compareTo(
+            b.event.startTime as DateTime,
+          ),
+        _EventSortOrder.newestFirst =>
+          (b.event.startTime as DateTime).compareTo(
+            a.event.startTime as DateTime,
+          ),
+        _EventSortOrder.conflictsFirst =>
+          (b.hasConflict as bool ? 1 : 0).compareTo(
+            a.hasConflict as bool ? 1 : 0,
+          ),
       };
     });
 
@@ -557,17 +550,16 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
             const SizedBox(height: 20),
             Text(
               'Queue Clear',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
               'No pending events require review.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.greyDark,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.greyDark),
             ),
           ],
         ),
@@ -593,10 +585,9 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
                     Icon(
                       Icons.filter_list_off_rounded,
                       size: 48,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.3),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.3),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -665,8 +656,7 @@ class _ApprovedEventsTabState extends ConsumerState<_ApprovedEventsTab> {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             Container(
@@ -698,9 +688,7 @@ class _ApprovedEventsTabState extends ConsumerState<_ApprovedEventsTab> {
               height: 1.5,
             ),
             children: [
-              const TextSpan(
-                text: 'You are about to cancel ',
-              ),
+              const TextSpan(text: 'You are about to cancel '),
               TextSpan(
                 text: '"$eventTitle"',
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -767,24 +755,25 @@ class _ApprovedEventsTabState extends ConsumerState<_ApprovedEventsTab> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_rounded,
-                size: 52, color: AppColors.danger.withValues(alpha: 0.4)),
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 52,
+              color: AppColors.danger.withValues(alpha: 0.4),
+            ),
             const SizedBox(height: 16),
             Text(
               'Failed to load approved events',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: AppColors.greyDark),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
@@ -820,18 +809,16 @@ class _ApprovedEventsTabState extends ConsumerState<_ApprovedEventsTab> {
             const SizedBox(height: 20),
             Text(
               'No Approved Events',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
               'Events you approve will appear here.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: AppColors.greyDark),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.greyDark),
             ),
           ],
         ),
@@ -887,12 +874,18 @@ class _ApprovedEventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final dateStr =
-        DateFormat('EEE, d MMM yyyy').format(event.startTime);
+    final dateStr = DateFormat('EEE, d MMM yyyy').format(event.startTime);
     final timeStr =
         '${DateFormat('hh:mm a').format(event.startTime)}'
         ' – '
         '${DateFormat('hh:mm a').format(event.endTime)}';
+    final venueName = event.venueName?.trim();
+    final hasVenueId = event.venueId?.trim().isNotEmpty ?? false;
+    final venueLabel = venueName != null && venueName.isNotEmpty
+        ? venueName
+        : hasVenueId
+        ? 'Venue assigned'
+        : null;
 
     return Container(
       decoration: BoxDecoration(
@@ -969,7 +962,9 @@ class _ApprovedEventCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: _kApprovedChipBg,
                         borderRadius: BorderRadius.circular(20),
@@ -992,8 +987,11 @@ class _ApprovedEventCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.account_balance_outlined,
-                          size: 12, color: colorScheme.primary),
+                      Icon(
+                        Icons.account_balance_outlined,
+                        size: 12,
+                        color: colorScheme.primary,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         event.clubName!,
@@ -1015,13 +1013,15 @@ class _ApprovedEventCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     _MetaItem(
-                        icon: Icons.calendar_today_rounded, label: dateStr),
-                    _MetaItem(
-                        icon: Icons.schedule_rounded, label: timeStr),
-                    if (event.venueId != null)
-                      const _MetaItem(
-                          icon: Icons.location_on_outlined,
-                          label: 'Venue assigned'),
+                      icon: Icons.calendar_today_rounded,
+                      label: dateStr,
+                    ),
+                    _MetaItem(icon: Icons.schedule_rounded, label: timeStr),
+                    if (venueLabel != null)
+                      _MetaItem(
+                        icon: Icons.location_on_outlined,
+                        label: venueLabel,
+                      ),
                   ],
                 ),
               ],
@@ -1051,8 +1051,7 @@ class _ApprovedEventCard extends StatelessWidget {
                     ? AppColors.danger.withValues(alpha: 0.25)
                     : AppColors.danger.withValues(alpha: 0.5),
               ),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -1075,8 +1074,9 @@ class _MetaItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final metaColor =
-        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
+    final metaColor = Theme.of(
+      context,
+    ).colorScheme.onSurface.withValues(alpha: 0.5);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

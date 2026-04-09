@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';
-import '../../../mobile/club/providers/club_registry_providers.dart';
+import '../providers/providers.dart';
 
 /// Singleton provider for [ClubManagementService].
 final clubManagementServiceProvider = Provider<ClubManagementService>((ref) {
@@ -30,9 +30,9 @@ class ClubManagementService {
     required String actionLabel,
   }) async {
     // 1. Update in Supabase
-    await SupabaseService.from(Tables.club)
-        .update({'status': newStatus})
-        .eq('id', clubId);
+    await SupabaseService.from(
+      Tables.club,
+    ).update({'status': newStatus}).eq('id', clubId);
 
     // 2. Audit Trail
     final adminProfile = ref.read(adminProfileProvider).value;
@@ -103,11 +103,9 @@ class ClubManagementService {
   }) async {
     // Duplicate name guard — only check if the name actually changed.
     if (newName.toLowerCase() != oldName.toLowerCase()) {
-      final existing = await SupabaseService.from(Tables.club)
-          .select('id')
-          .ilike('name', newName)
-          .neq('id', clubId)
-          .maybeSingle();
+      final existing = await SupabaseService.from(
+        Tables.club,
+      ).select('id').ilike('name', newName).neq('id', clubId).maybeSingle();
       if (existing != null) {
         throw Exception(
           'A club named "$newName" already exists. Choose a different name.',
@@ -115,11 +113,9 @@ class ClubManagementService {
       }
     }
 
-    await SupabaseService.from(Tables.club).update({
-      'name': newName,
-      'category': newCategory,
-      'status': newStatus,
-    }).eq('id', clubId);
+    await SupabaseService.from(Tables.club)
+        .update({'name': newName, 'category': newCategory, 'status': newStatus})
+        .eq('id', clubId);
 
     final adminProfile = ref.read(adminProfileProvider).value;
     AuditService.instance.logAction(
