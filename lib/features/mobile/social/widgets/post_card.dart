@@ -394,15 +394,22 @@ class _PostCardState extends ConsumerState<PostCard> {
       ],
     );
 
-    // University announcements get a blue left accent border.
-    if (!isAnnouncement) return cardContent;
+    // Every card gets an explicit surface background so it renders correctly in
+    // both light and dark mode regardless of what the parent scaffold provides.
+    if (!isAnnouncement) {
+      return ColoredBox(color: theme.colorScheme.surface, child: cardContent);
+    }
 
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: AppColors.info, width: 3.5)),
-        color: AppColors.info.withValues(alpha: 0.03),
+    // University announcements get a blue left accent border on surface.
+    return ColoredBox(
+      color: theme.colorScheme.surface,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: AppColors.info, width: 3.5)),
+          color: AppColors.info.withValues(alpha: 0.03),
+        ),
+        child: cardContent,
       ),
-      child: cardContent,
     );
   }
 

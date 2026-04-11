@@ -21,11 +21,11 @@ import 'package:clubso/core/constants/supabase_constants.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 
 // ── Design tokens ──────────────────────────────────────────────────────────────
-const _kPageBg   = AppColors.backgroundDark;
-const _kHeaderBg = AppColors.backgroundDark;
-const _kHeaderBorder = AppColors.dividerDark;
-const _kBodyText = AppColors.textPrimaryDark;
-const _kSubText  = AppColors.textSecondaryDark;
+const _kPageBg       = AppColors.backgroundLight;
+const _kHeaderBg     = AppColors.backgroundLight;
+const _kHeaderBorder = AppColors.dividerLight;
+const _kBodyText     = AppColors.textPrimaryLight;
+const _kSubText      = AppColors.textSecondaryLight;
 // ──────────────────────────────────────────────────────────────────────────────
 
 /// System-wide post moderation screen.
@@ -495,10 +495,10 @@ class _TakeDownConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: const Color(0xFF1C2128),
+      backgroundColor: AppColors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFF30363D)),
+        side: const BorderSide(color: AppColors.grey),
       ),
       icon: Icon(Icons.gpp_bad_rounded, color: AppColors.danger, size: 36),
       title: const Text(
@@ -507,7 +507,7 @@ class _TakeDownConfirmDialog extends StatelessWidget {
         style: TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 17,
-          color: Color(0xFFE6EDF3),
+          color: AppColors.black,
         ),
       ),
       content: Column(
@@ -516,15 +516,15 @@ class _TakeDownConfirmDialog extends StatelessWidget {
           const Text(
             'This will immediately hide the post from all students and flag it as removed.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Color(0xFF8B949E)),
+            style: TextStyle(fontSize: 13, color: AppColors.greyDark),
           ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF21262D),
+              color: AppColors.grey,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF30363D)),
+              border: Border.all(color: AppColors.grey),
             ),
             child: Text(
               '"$postTitle"',
@@ -533,7 +533,7 @@ class _TakeDownConfirmDialog extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 fontStyle: FontStyle.italic,
-                color: Color(0xFFE6EDF3),
+                color: AppColors.black,
               ),
             ),
           ),
@@ -543,7 +543,7 @@ class _TakeDownConfirmDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          style: TextButton.styleFrom(foregroundColor: const Color(0xFF8B949E)),
+          style: TextButton.styleFrom(foregroundColor: AppColors.greyDark),
           child: const Text('Cancel'),
         ),
         const SizedBox(width: 8),
@@ -553,7 +553,7 @@ class _TakeDownConfirmDialog extends StatelessWidget {
           label: const Text('Take Down'),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.danger,
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -573,10 +573,10 @@ class _UnpinConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: const Color(0xFF1C2128),
+      backgroundColor: AppColors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFF30363D)),
+        side: const BorderSide(color: AppColors.grey),
       ),
       icon: const Icon(
         Icons.push_pin_outlined,
@@ -589,7 +589,7 @@ class _UnpinConfirmDialog extends StatelessWidget {
         style: TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 17,
-          color: Color(0xFFE6EDF3),
+          color: AppColors.black,
         ),
       ),
       content: Column(
@@ -598,15 +598,15 @@ class _UnpinConfirmDialog extends StatelessWidget {
           const Text(
             'This post will no longer appear pinned at the top of the feed. Students can still see it in chronological order.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Color(0xFF8B949E)),
+            style: TextStyle(fontSize: 13, color: AppColors.greyDark),
           ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF21262D),
+              color: AppColors.grey,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF30363D)),
+              border: Border.all(color: AppColors.grey),
             ),
             child: Text(
               '"$postTitle"',
@@ -615,7 +615,7 @@ class _UnpinConfirmDialog extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 fontStyle: FontStyle.italic,
-                color: Color(0xFFE6EDF3),
+                color: AppColors.black,
               ),
             ),
           ),
@@ -625,7 +625,7 @@ class _UnpinConfirmDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          style: TextButton.styleFrom(foregroundColor: const Color(0xFF8B949E)),
+          style: TextButton.styleFrom(foregroundColor: AppColors.greyDark),
           child: const Text('Cancel'),
         ),
         const SizedBox(width: 8),
@@ -635,7 +635,7 @@ class _UnpinConfirmDialog extends StatelessWidget {
           label: const Text('Unpin'),
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFFF59E0B),
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -655,14 +655,14 @@ class _RetireConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: const Color(0xFF1C2128),
+      backgroundColor: AppColors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFF30363D)),
+        side: const BorderSide(color: AppColors.grey),
       ),
-      icon: const Icon(
+      icon: Icon(
         Icons.archive_outlined,
-        color: Color(0xFFDA3633),
+        color: AppColors.danger,
         size: 36,
       ),
       title: const Text(
@@ -671,7 +671,7 @@ class _RetireConfirmDialog extends StatelessWidget {
         style: TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 17,
-          color: Color(0xFFE6EDF3),
+          color: AppColors.black,
         ),
       ),
       content: Column(
@@ -680,15 +680,15 @@ class _RetireConfirmDialog extends StatelessWidget {
           const Text(
             'This announcement has served its purpose and will be hidden from the student feed. The record is preserved for audit purposes.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Color(0xFF8B949E)),
+            style: TextStyle(fontSize: 13, color: AppColors.greyDark),
           ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF21262D),
+              color: AppColors.grey,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF30363D)),
+              border: Border.all(color: AppColors.grey),
             ),
             child: Text(
               '"$postTitle"',
@@ -697,7 +697,7 @@ class _RetireConfirmDialog extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 fontStyle: FontStyle.italic,
-                color: Color(0xFFE6EDF3),
+                color: AppColors.black,
               ),
             ),
           ),
@@ -705,26 +705,26 @@ class _RetireConfirmDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF238636).withValues(alpha: 0.1),
+              color: AppColors.success.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: const Color(0xFF238636).withValues(alpha: 0.3),
+                color: AppColors.success.withValues(alpha: 0.25),
               ),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.verified_user_rounded,
                   size: 13,
-                  color: Color(0xFF3FB950),
+                  color: AppColors.success,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Soft delete — record preserved in audit trail.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF3FB950),
+                      color: AppColors.success,
                     ),
                   ),
                 ),
@@ -737,7 +737,7 @@ class _RetireConfirmDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          style: TextButton.styleFrom(foregroundColor: const Color(0xFF8B949E)),
+          style: TextButton.styleFrom(foregroundColor: AppColors.greyDark),
           child: const Text('Cancel'),
         ),
         const SizedBox(width: 8),
@@ -746,8 +746,8 @@ class _RetireConfirmDialog extends StatelessWidget {
           icon: const Icon(Icons.archive_rounded, size: 16),
           label: const Text('Retire'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFDA3633),
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.danger,
+            foregroundColor: AppColors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -771,12 +771,12 @@ class _IdentityRevealDialog extends StatelessWidget {
       child: Container(
         width: 480,
         decoration: BoxDecoration(
-          color: AppColors.backgroundDark,
+          color: AppColors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.dividerDark, width: 1.5),
+          border: Border.all(color: AppColors.grey, width: 1.5),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.6),
+              color: AppColors.black.withValues(alpha: 0.12),
               blurRadius: 32,
               offset: const Offset(0, 8),
             ),
@@ -788,11 +788,11 @@ class _IdentityRevealDialog extends StatelessWidget {
             // ── Classified Header ────────────────────────────────────────
             Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceDark,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-                border: Border(
-                  bottom: BorderSide(color: Color(0xFFDA3633), width: 2),
+              decoration: BoxDecoration(
+                color: AppColors.danger.withValues(alpha: 0.06),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                border: const Border(
+                  bottom: BorderSide(color: AppColors.danger, width: 2),
                 ),
               ),
               child: Row(
@@ -828,7 +828,7 @@ class _IdentityRevealDialog extends StatelessWidget {
                           'God Mode — Administrative Trace Result',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: AppColors.greyDark,
                           ),
                         ),
                       ],
@@ -882,18 +882,18 @@ class _IdentityRevealDialog extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF238636).withValues(alpha: 0.12),
+                color: AppColors.success.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: const Color(0xFF238636).withValues(alpha: 0.35),
+                  color: AppColors.success.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.verified_user_rounded,
                     size: 14,
-                    color: Color(0xFF3FB950),
+                    color: AppColors.success,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -901,7 +901,7 @@ class _IdentityRevealDialog extends StatelessWidget {
                       'This action has been permanently recorded in the audit trail.',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.7),
+                        color: AppColors.success,
                       ),
                     ),
                   ),
@@ -920,9 +920,9 @@ class _IdentityRevealDialog extends StatelessWidget {
                   icon: const Icon(Icons.lock_rounded, size: 15),
                   label: const Text('Acknowledge & Close'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF21262D),
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFF30363D)),
+                    backgroundColor: AppColors.black,
+                    foregroundColor: AppColors.white,
+                    side: const BorderSide(color: AppColors.grey),
                     textStyle: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -963,26 +963,26 @@ class _IdentityRow extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: highlight
-            ? const Color(0xFFDA3633).withValues(alpha: 0.08)
-            : const Color(0xFF161B22),
+            ? AppColors.danger.withValues(alpha: 0.06)
+            : AppColors.grey,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: highlight
-              ? const Color(0xFFDA3633).withValues(alpha: 0.25)
-              : const Color(0xFF30363D),
+              ? AppColors.danger.withValues(alpha: 0.2)
+              : AppColors.grey,
         ),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF8B949E)),
+          Icon(icon, size: 14, color: AppColors.greyDark),
           const SizedBox(width: 10),
           SizedBox(
             width: 90,
             child: Text(
               label,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
-                color: Colors.white.withValues(alpha: 0.45),
+                color: AppColors.greyDark,
                 letterSpacing: 0.2,
               ),
             ),
@@ -993,9 +993,7 @@ class _IdentityRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: monospace ? 11 : 13,
                 fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
-                color: highlight
-                    ? const Color(0xFFF0F6FC)
-                    : Colors.white.withValues(alpha: 0.85),
+                color: highlight ? AppColors.danger : AppColors.black,
                 fontFamily: monospace ? 'monospace' : null,
               ),
               overflow: TextOverflow.ellipsis,

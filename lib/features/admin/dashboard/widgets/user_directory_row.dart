@@ -169,11 +169,8 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
                     ),
                   ),
 
-                  // ── Actions (revealed on hover) ────────────
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 150),
-                    opacity: _hovered ? 1.0 : 0.0,
-                    child: SizedBox(
+                  // ── Actions ────────────────────────────────
+                  SizedBox(
                       width: 192,
                       child: widget.isSelf
                           ? Tooltip(
@@ -202,7 +199,7 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
                                       if (canAssignClubRole)
                                         const SizedBox(width: 6),
                                     ],
-                                    if (canAssignClubRole)
+                                     if (canAssignClubRole)
                                       Tooltip(
                                         message: 'Assign club role',
                                         child: OutlinedButton(
@@ -211,13 +208,14 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
                                             padding: const EdgeInsets.all(7),
                                             minimumSize:
                                                 const Size(34, 34),
+                                            foregroundColor: AppColors.brand,
                                             shape: RoundedRectangleBorder(
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
-                                            side: BorderSide(
-                                              color: theme
-                                                  .colorScheme.outlineVariant,
+                                            side: const BorderSide(
+                                              color: AppColors.brand,
+                                              width: 1.2,
                                             ),
                                           ),
                                           child: const Icon(
@@ -230,7 +228,6 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
                                 )
                               : const SizedBox.shrink(),
                     ),
-                  ),
                 ],
               ),
             ),

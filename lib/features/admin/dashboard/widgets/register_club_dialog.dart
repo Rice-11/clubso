@@ -10,6 +10,7 @@ import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/services/audit_service.dart';
 import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/admin/club_registry/providers/providers.dart';
+import 'package:clubso/features/admin/dashboard/providers/admin_session_provider.dart';
 
 /// Modal form for registering a new club.
 ///
@@ -251,6 +252,9 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
     setState(() => _isSubmitting = true);
 
     try {
+      // Resolve the admin's university and profile IDs before calling the
+      // service — ensures the club is scoped to the correct university.
+      final session = await widget.parentRef.read(adminSessionProvider.future);
       final service = widget.parentRef.read(clubRegistryServiceProvider);
       final name = _nameController.text.trim();
 
@@ -263,6 +267,8 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
             ? _facultyController.text.trim().toUpperCase()
             : null,
         status: _status,
+        universityId: session.universityId,
+        adminProfileId: session.profileId,
       );
 
       // ── Audit Trail ──────────────────────────

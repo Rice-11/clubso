@@ -179,13 +179,16 @@ class ChangeRoleButton extends StatelessWidget {
           .toList(),
       child: OutlinedButton.icon(
         onPressed: null, // tap handled by PopupMenuButton
-        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-        label: const Text('Change Role', style: TextStyle(fontSize: 13)),
+        icon: const Icon(Icons.swap_horiz_rounded, size: 16,
+            color: AppColors.info),
+        label: const Text(
+          'Change Role',
+          style: TextStyle(fontSize: 13, color: AppColors.info),
+        ),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          side: BorderSide(
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
+          disabledForegroundColor: AppColors.info,
+          side: const BorderSide(color: AppColors.info, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           ),

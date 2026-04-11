@@ -48,24 +48,26 @@ final unreadNotificationCountProvider = StreamProvider<int>((ref) {
 ///
 /// Scoped by university_id and admin_id from the admin session.
 /// Includes both broadcast (admin_id = null) and personal notifications.
-final adminNotificationsProvider = FutureProvider.autoDispose<List<AdminNotificationModel>>((ref) async {
-  final session = await ref.watch(adminSessionProvider.future);
+final adminNotificationsProvider = FutureProvider<List<AdminNotificationModel>>(
+  (ref) async {
+    final session = await ref.watch(adminSessionProvider.future);
 
-  return AdminNotificationRepository.getNotifications(
-    univerityId: session.universityId,
-    adminId: session.profileId,
-  );
-});
+    return AdminNotificationRepository.getNotifications(
+      univerityId: session.universityId,
+      adminId: session.profileId,
+    );
+  },
+);
 
-/// Provider for the unread notification count specific to this admin.
+/// Derived unread count from [adminNotificationsProvider].
 ///
-/// Scoped by university_id and admin_id.
-final adminUnreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
-  final session = await ref.watch(adminSessionProvider.future);
+/// This keeps the notification bell and dropdown in sync with a single query.
+final adminUnreadCountProvider = Provider<int>((ref) {
+  final notificationsAsync = ref.watch(adminNotificationsProvider);
 
-  return AdminNotificationRepository.getUnreadCount(
-    univerityId: session.universityId,
-    adminId: session.profileId,
+  return notificationsAsync.maybeWhen(
+    data: (notifications) => notifications.where((n) => !n.isRead).length,
+    orElse: () => 0,
   );
 });
 
@@ -88,7 +90,6 @@ class NotificationController {
 
     // Refresh the notifications list
     ref.invalidate(adminNotificationsProvider);
-    ref.invalidate(adminUnreadCountProvider);
   }
 
   /// Mark all notifications as read for this admin.
@@ -102,7 +103,6 @@ class NotificationController {
 
     // Refresh the notifications list
     ref.invalidate(adminNotificationsProvider);
-    ref.invalidate(adminUnreadCountProvider);
   }
 
   /// Delete a notification.
@@ -113,6 +113,5 @@ class NotificationController {
 
     // Refresh the notifications list
     ref.invalidate(adminNotificationsProvider);
-    ref.invalidate(adminUnreadCountProvider);
   }
 }

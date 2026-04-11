@@ -10,14 +10,17 @@
 /// visible, but the form is gated here in the screen.
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthException, FunctionException;
 
+import '../../../../core/services/auth_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../club_registry/providers/providers.dart';
@@ -81,8 +84,45 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
 
   // ── Submit ───────────────────────────────────────────────────
 
+  String? _resolveAccessToken() => SupabaseService.client.auth.currentSession?.accessToken;
+
+  Future<void> _handleSessionExpired() async {
+    if (!mounted) return;
+    _showError('Session expired. Please sign in again.');
+    await AuthService().signOut();
+  }
+
+  Future<Map<dynamic, dynamic>> _invokeProvision({
+    required String accessToken,
+    required String email,
+    required String password,
+  }) async {
+    final response = await SupabaseService.client.functions
+        .invoke(
+          'provision-admin',
+          body: <String, dynamic>{
+            'access_token': accessToken,
+            'email': email,
+            'password': password,
+            'full_name': _nameController.text.trim(),
+            'role': _selectedRole,
+            if (_selectedRole == 'club_admin')
+              'university_id': _selectedUniversityId,
+          },
+          headers: {'Authorization': 'Bearer $accessToken'},
+        )
+        .timeout(const Duration(seconds: 20));
+
+    final data = response.data;
+    if (data is Map) return data;
+    throw Exception('Unexpected response from provisioning service.');
+  }
+
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      _showError('Please complete all required fields before submitting.');
+      return;
+    }
     if (_selectedRole == 'club_admin' && _selectedUniversityId == null) {
       _showError('Please select a university for this University Admin.');
       return;
@@ -95,27 +135,44 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     final createdPassword = _passwordController.text;
 
     try {
-      // Explicitly attach the session token — do not rely on auto-auth.
-      // functions.invoke() on Flutter Web may drop the Authorization header;
-      // injecting it manually guarantees the Edge Function receives a valid JWT.
-      final session = SupabaseService.client.auth.currentSession;
-      if (session == null) {
-        _showError('No active session. Please sign in again.');
+      final accessToken = _resolveAccessToken();
+      if (accessToken == null) {
+        await _handleSessionExpired();
         return;
       }
 
-      await SupabaseService.client.functions.invoke(
-        'provision-admin',
-        body: <String, dynamic>{
-          'email': createdEmail,
-          'password': createdPassword,
-          'full_name': _nameController.text.trim(),
-          'role': _selectedRole,
-          if (_selectedRole == 'club_admin')
-            'university_id': _selectedUniversityId,
-        },
-        headers: {'Authorization': 'Bearer ${session.accessToken}'},
-      );
+      Map<dynamic, dynamic> data;
+      try {
+        data = await _invokeProvision(
+          accessToken: accessToken,
+          email: createdEmail,
+          password: createdPassword,
+        );
+      } on FunctionException catch (e) {
+        if (e.status != 401) rethrow;
+        final refreshed = await SupabaseService.client.auth
+            .refreshSession()
+            .timeout(const Duration(seconds: 10));
+        final retryToken =
+            refreshed.session?.accessToken ??
+            SupabaseService.client.auth.currentSession?.accessToken;
+        if (retryToken == null) {
+          await _handleSessionExpired();
+          return;
+        }
+        data = await _invokeProvision(
+          accessToken: retryToken,
+          email: createdEmail,
+          password: createdPassword,
+        );
+      }
+
+      if (data['success'] != true) {
+        final message = data['error'] is String
+            ? data['error'] as String
+            : 'Provisioning failed. Please try again.';
+        throw Exception(message);
+      }
 
       // Success — supabase_flutter 2.x throws FunctionException on non-2xx,
       // so reaching this line means the function returned 2xx.
@@ -134,10 +191,24 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
       // supabase_flutter 2.x — e.details is the parsed JSON body from the function.
       if (!mounted) return;
       final details = e.details;
-      final msg = (details is Map<String, dynamic>)
-          ? (details['error'] as String? ?? e.toString())
-          : e.toString();
+      var msg = e.toString();
+      if (details is Map) {
+        final error = details['error'] ?? details['message'];
+        if (error is String && error.trim().isNotEmpty) {
+          msg = error;
+        }
+      }
+      if (e.status == 401) {
+        await _handleSessionExpired();
+        return;
+      }
       _showError(msg);
+    } on AuthException {
+      await _handleSessionExpired();
+    } on TimeoutException {
+      if (mounted) {
+        _showError('Provision request timed out. Please try again.');
+      }
     } on SocketException catch (e) {
       if (mounted) _showError('Network error: ${e.message}');
     } on HttpException catch (e) {
@@ -169,18 +240,24 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Row(
           children: [
-            const Icon(Icons.error_rounded, color: AppColors.white, size: 18),
-            const SizedBox(width: 10),
-            Expanded(child: Text(message)),
+            Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 20),
+            SizedBox(width: 8),
+            Text('Provisioning Failed'),
           ],
         ),
-        backgroundColor: AppColors.danger,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
       ),
     );
   }

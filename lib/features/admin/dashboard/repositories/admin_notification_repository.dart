@@ -3,7 +3,10 @@
 /// Handles all notification queries scoped by university_id and admin_id.
 library;
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../../core/constants/supabase_constants.dart';
+import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../models/admin_notification_model.dart';
 
@@ -17,16 +20,18 @@ class AdminNotificationRepository {
     required String adminId,
   }) async {
     try {
-      final response = await SupabaseService.from(Tables.notification)
+      final response = await SupabaseService.from(Tables.adminNotifications)
           .select('id')
           .eq('university_id', univerityId)
           .eq('is_read', false)
           .or('admin_id.is.null,admin_id.eq.$adminId')
-          .count();
+          .count(CountOption.exact);
 
       return response.count;
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
     } catch (e) {
-      throw Exception('Failed to fetch unread notification count: $e');
+      throw NetworkException.serverError(e.toString());
     }
   }
 
@@ -43,7 +48,7 @@ class AdminNotificationRepository {
     int limit = 50,
   }) async {
     try {
-      final response = await SupabaseService.from(Tables.notification)
+      final response = await SupabaseService.from(Tables.adminNotifications)
           .select()
           .eq('university_id', univerityId)
           .or('admin_id.is.null,admin_id.eq.$adminId')
@@ -51,28 +56,32 @@ class AdminNotificationRepository {
           .limit(limit);
 
       return (response as List)
-          .map((e) => AdminNotificationModel.fromJson(e as Map<String, dynamic>))
+          .map(
+            (e) => AdminNotificationModel.fromJson(e as Map<String, dynamic>),
+          )
           .toList();
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
     } catch (e) {
-      throw Exception('Failed to fetch notifications: $e');
+      throw NetworkException.serverError(e.toString());
     }
   }
 
   /// Mark a notification as read for this admin.
   ///
   /// Updates the `is_read` and `read_at` fields atomically.
-  static Future<void> markAsRead({
-    required String notificationId,
-  }) async {
+  static Future<void> markAsRead({required String notificationId}) async {
     try {
-      await SupabaseService.from(Tables.notification)
+      await SupabaseService.from(Tables.adminNotifications)
           .update({
             'is_read': true,
             'read_at': DateTime.now().toIso8601String(),
           })
           .eq('id', notificationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
     } catch (e) {
-      throw Exception('Failed to mark notification as read: $e');
+      throw NetworkException.serverError(e.toString());
     }
   }
 
@@ -84,7 +93,7 @@ class AdminNotificationRepository {
     required String adminId,
   }) async {
     try {
-      await SupabaseService.from(Tables.notification)
+      await SupabaseService.from(Tables.adminNotifications)
           .update({
             'is_read': true,
             'read_at': DateTime.now().toIso8601String(),
@@ -92,8 +101,10 @@ class AdminNotificationRepository {
           .eq('university_id', univerityId)
           .eq('is_read', false)
           .or('admin_id.is.null,admin_id.eq.$adminId');
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
     } catch (e) {
-      throw Exception('Failed to mark all notifications as read: $e');
+      throw NetworkException.serverError(e.toString());
     }
   }
 
@@ -104,11 +115,13 @@ class AdminNotificationRepository {
     required String notificationId,
   }) async {
     try {
-      await SupabaseService.from(Tables.notification)
-          .delete()
-          .eq('id', notificationId);
+      await SupabaseService.from(
+        Tables.adminNotifications,
+      ).delete().eq('id', notificationId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
     } catch (e) {
-      throw Exception('Failed to delete notification: $e');
+      throw NetworkException.serverError(e.toString());
     }
   }
 }

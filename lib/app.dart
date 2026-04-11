@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/constants.dart';
 import 'core/router/router.dart';
+import 'core/services/app_messenger_service.dart';
 import 'core/theme/theme.dart';
 
 /// Root application widget.
@@ -28,6 +29,7 @@ class ClubsoApp extends ConsumerWidget {
       // App identity
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: AppMessengerService.scaffoldMessengerKey,
 
       // Theme configuration
       theme: AppTheme.light(),

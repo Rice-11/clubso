@@ -139,8 +139,11 @@ abstract final class Tables {
   /// Admin-to-university association (multi-tenancy).
   static const String adminUser = 'admin_user';
 
-  /// System notifications.
+  /// System notifications (student-facing).
   static const String notification = 'notification';
+
+  /// Admin-facing notifications (conflict alerts, health warnings, etc.).
+  static const String adminNotifications = 'admin_notifications';
 
   /// Notification recipients.
   static const String notificationRecipient = 'notification_recipient';

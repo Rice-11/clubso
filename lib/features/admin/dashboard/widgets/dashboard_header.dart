@@ -147,15 +147,17 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
                       ),
                     ],
                   ),
-                  backgroundColor:
-                      currentState ? AppColors.success : AppColors.danger,
+                  backgroundColor: currentState
+                      ? AppColors.success
+                      : AppColors.danger,
                   behavior: SnackBarBehavior.floating,
                 ),
               );
             },
             style: FilledButton.styleFrom(
-              backgroundColor:
-                  currentState ? colorScheme.primary : colorScheme.error,
+              backgroundColor: currentState
+                  ? colorScheme.primary
+                  : colorScheme.error,
             ),
             child: Text(currentState ? 'Deactivate' : 'Activate'),
           ),
@@ -218,14 +220,8 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
   // ── Notification Bell ─────────────────────────────────────────────
 
   Widget _buildNotificationBell() {
-    final asyncCount = ref.watch(adminUnreadCountProvider);
     final isOpen = _notificationOverlay != null;
-
-    final count = asyncCount.when(
-      data: (c) => c,
-      loading: () => 0,
-      error: (_, _) => 0,
-    );
+    final count = ref.watch(adminUnreadCountProvider);
 
     return CompositedTransformTarget(
       link: _layerLink,
@@ -234,8 +230,7 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
         tooltip: 'Notifications',
         style: isOpen
             ? IconButton.styleFrom(
-                backgroundColor:
-                    AppColors.brand.withValues(alpha: 0.1),
+                backgroundColor: AppColors.brand.withValues(alpha: 0.1),
               )
             : null,
         icon: Badge(
@@ -252,8 +247,8 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
             color: isOpen
                 ? AppColors.brand
                 : count > 0
-                    ? AppColors.danger
-                    : AppColors.greyDark,
+                ? AppColors.danger
+                : AppColors.greyDark,
             size: 24,
           ),
         ),
@@ -282,9 +277,9 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
           // Page Title
           Text(
             navigationState.currentDestination.title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
 
           const Spacer(),
@@ -325,10 +320,7 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
 /// Uses fixed [AppColors.danger] / [AppColors.white] so it renders
 /// correctly in both light and dark themes without relying on [ColorScheme].
 class _EmergencyLockdownButton extends StatelessWidget {
-  const _EmergencyLockdownButton({
-    required this.isActive,
-    required this.onTap,
-  });
+  const _EmergencyLockdownButton({required this.isActive, required this.onTap});
 
   final bool isActive;
   final VoidCallback onTap;
@@ -391,8 +383,9 @@ class _EmergencyLockdownButton extends StatelessWidget {
               child: AnimatedAlign(
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeInOut,
-                alignment:
-                    isActive ? Alignment.centerRight : Alignment.centerLeft,
+                alignment: isActive
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
                 child: Container(
                   margin: const EdgeInsets.all(3),
                   width: 18,
@@ -448,9 +441,10 @@ class _NotificationOverlayState extends State<_NotificationOverlay>
       duration: const Duration(milliseconds: 160),
     );
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _scale = Tween<double>(begin: 0.95, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
+    _scale = Tween<double>(
+      begin: 0.95,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
     _controller.forward();
   }
 
@@ -568,8 +562,8 @@ class _NotificationDropdownPanel extends ConsumerWidget {
                     Text(
                       'Notifications',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const Spacer(),
                     TextButton(
@@ -617,14 +611,40 @@ class _NotificationDropdownPanel extends ConsumerWidget {
                     ),
                   ),
                   error: (err, _) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 28,
+                      horizontal: 20,
+                    ),
                     child: Center(
-                      child: Text(
-                        'Failed to load notifications',
-                        style: TextStyle(
-                          color: colorScheme.error,
-                          fontSize: 13,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Failed to load notifications',
+                            style: TextStyle(
+                              color: colorScheme.error,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '$err',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextButton(
+                            onPressed: () =>
+                                ref.invalidate(adminNotificationsProvider),
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -642,9 +662,7 @@ class _NotificationDropdownPanel extends ConsumerWidget {
                               const SizedBox(height: 12),
                               Text(
                                 'No notifications',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       color: colorScheme.onSurface,
                                       fontWeight: FontWeight.w500,
@@ -653,9 +671,7 @@ class _NotificationDropdownPanel extends ConsumerWidget {
                               const SizedBox(height: 4),
                               Text(
                                 "You're all caught up!",
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
                                     ),
@@ -670,13 +686,14 @@ class _NotificationDropdownPanel extends ConsumerWidget {
                           separatorBuilder: (context, index) => Divider(
                             height: 1,
                             thickness: 1,
-                            color: colorScheme.outlineVariant
-                                .withValues(alpha: 0.5),
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: 0.5,
+                            ),
                           ),
                           itemBuilder: (context, index) =>
                               _NotificationItemTile(
-                            notification: notifications[index],
-                          ),
+                                notification: notifications[index],
+                              ),
                         ),
                 ),
               ),
@@ -763,10 +780,7 @@ class _NotificationItemTile extends ConsumerWidget {
                   const SizedBox(height: 5),
                   Text(
                     _formatTime(notification.createdAt),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: colorScheme.outline,
-                    ),
+                    style: TextStyle(fontSize: 11, color: colorScheme.outline),
                   ),
                 ],
               ),
@@ -799,8 +813,7 @@ class _NotificationItemTile extends ConsumerWidget {
                   ),
                 ),
                 PopupMenuItem(
-                  onTap: () =>
-                      controller.deleteNotification(notification.id),
+                  onTap: () => controller.deleteNotification(notification.id),
                   child: const Row(
                     children: [
                       Icon(
@@ -811,10 +824,7 @@ class _NotificationItemTile extends ConsumerWidget {
                       SizedBox(width: 8),
                       Text(
                         'Delete',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.danger,
-                        ),
+                        style: TextStyle(fontSize: 13, color: AppColors.danger),
                       ),
                     ],
                   ),
@@ -831,28 +841,25 @@ class _NotificationItemTile extends ConsumerWidget {
     final (iconData, color) = switch (type) {
       AdminNotificationType.conflictAlert => (
         Icons.warning_rounded,
-        AppColors.danger
+        AppColors.danger,
       ),
       AdminNotificationType.healthWarning => (
         Icons.health_and_safety_rounded,
-        AppColors.warning
+        AppColors.warning,
       ),
       AdminNotificationType.eventPending => (
         Icons.event_rounded,
-        AppColors.brand
+        AppColors.brand,
       ),
       AdminNotificationType.clubPending => (
         Icons.groups_rounded,
-        AppColors.brand
+        AppColors.brand,
       ),
       AdminNotificationType.contentModeration => (
         Icons.flag_rounded,
-        AppColors.danger
+        AppColors.danger,
       ),
-      AdminNotificationType.info => (
-        Icons.info_rounded,
-        AppColors.greyDark
-      ),
+      AdminNotificationType.info => (Icons.info_rounded, AppColors.greyDark),
     };
 
     return Container(

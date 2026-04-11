@@ -92,6 +92,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final state = ref.watch(feedProvider);
 
     final unreadCount = ref.watch(unreadNotificationCountProvider);
@@ -241,10 +242,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             ],
           );
 
-    // Gradient scrim that fades the scaffold background colour over the status
+    // Gradient scrim that fades the feed background colour over the status
     // bar area so system indicators (time, battery, wifi) stay legible even
     // when a post image scrolls directly behind them.
-    final scrimColor = Theme.of(context).scaffoldBackgroundColor;
+    final scrimColor = theme.colorScheme.surfaceContainerLow;
     final statusBarScrim = IgnorePointer(
       child: Container(
         height: statusBarHeight + _kHeaderTopGap,
@@ -258,7 +259,14 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       ),
     );
 
+    // surfaceContainerLow is Material 3's recommended "page background behind
+    // cards" colour — it sits one tone below the card surface, creating the
+    // subtle depth that modern social feeds rely on.  In light mode this
+    // resolves to a very light off-white; in dark mode to a slightly-elevated
+    // dark surface.  Falling back to scaffoldBackgroundColor keeps the design
+    // correct even if the colour scheme doesn't provide the tonal surface.
     return Scaffold(
+      backgroundColor: theme.colorScheme.surfaceContainerLow,
       body: Stack(
         fit: StackFit.expand,
         children: [

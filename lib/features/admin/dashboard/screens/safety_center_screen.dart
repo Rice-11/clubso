@@ -11,10 +11,10 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/controllers/governance_providers.dart';
 import '../../../../core/services/governance_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../mobile/event/models/venue_model.dart';
+import '../providers/governance_providers.dart';
 import '../providers/venue_lockdown_providers.dart';
 
 /// Safety center with emergency lockdown toggle and granular venue control.
@@ -62,7 +62,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      final service = ref.read(governanceServiceProvider);
+      final service = await ref.read(adminGovernanceServiceProvider.future);
       await service.activateEmergency(reason);
 
       if (!mounted) return;
@@ -100,7 +100,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      final service = ref.read(governanceServiceProvider);
+      final service = await ref.read(adminGovernanceServiceProvider.future);
       await service.deactivateEmergency();
 
       if (!mounted) return;
@@ -253,7 +253,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final asyncStatus = ref.watch(systemStatusProvider);
+    final asyncStatus = ref.watch(adminSystemStatusProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     final status = asyncStatus.when(

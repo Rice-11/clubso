@@ -179,7 +179,7 @@ class NotificationDispatcher {
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
-          table: Tables.notification,
+          table: Tables.adminNotifications,
           callback: (_) {
             // Refresh unread count on any notification table change
             refreshUnreadCount();
@@ -200,7 +200,7 @@ class NotificationDispatcher {
   Future<void> refreshUnreadCount() async {
     try {
       final response = await SupabaseService.from(
-        Tables.notification,
+        Tables.adminNotifications,
       ).select().eq('is_read', false).count(CountOption.exact);
 
       _unreadCountController.add(response.count);
@@ -228,8 +228,8 @@ class NotificationDispatcher {
     String? adminId,
   }) async {
     try {
-      await SupabaseService.from(Tables.notification).insert({
-        'type': type.name,
+      await SupabaseService.from(Tables.adminNotifications).insert({
+        'type': _typeToString(type),
         'title': title,
         'body': body,
         'priority': priority.name,
@@ -244,6 +244,17 @@ class NotificationDispatcher {
     } catch (_) {
       // Log error but don't crash — notifications are non-critical
     }
+  }
+
+  /// Map [NotificationType] to the snake_case string stored in DB.
+  ///
+  /// Must match the values expected by [AdminNotificationModel._parseType].
+  String _typeToString(NotificationType type) {
+    return switch (type) {
+      NotificationType.conflictAlert => 'conflict_alert',
+      NotificationType.healthWarning => 'health_warning',
+      NotificationType.approvalBroadcast => 'info',
+    };
   }
 
   /// Insert an activity log entry via [AuditService] for audit trail.

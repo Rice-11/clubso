@@ -12,10 +12,14 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/controllers/navigation_controller.dart';
 import '../../../../core/models/audit_log_model.dart';
+import '../../../../core/services/app_messenger_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../admin/analytics/providers/club_health_providers.dart';
+import '../../club_registry/providers/providers.dart';
+import '../../club_registry/services/club_management_service.dart';
 import '../providers/dashboard_providers.dart';
 import '../widgets/club_governance_modal.dart';
+import '../widgets/governance_action_dialog.dart';
 
 /// Overview dashboard with live KPI cards and engagement chart.
 class DashboardOverviewScreen extends ConsumerWidget {
@@ -410,12 +414,69 @@ class DashboardOverviewScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _restoreSanctionedClub(
+    BuildContext context,
+    WidgetRef ref,
+    SanctionedClubData data,
+  ) async {
+    final actionInput = await showGovernanceReasonDeadlineDialog(
+      context: context,
+      clubName: data.club.name,
+      title: 'Restore Club',
+      subtitle:
+          'Provide governance justification and a recovery deadline before reactivating this sanctioned club.',
+      reasonLabel: 'Restore reason',
+      deadlineLabel: 'Expected recovery deadline',
+      confirmLabel: 'Restore Club',
+      confirmColor: AppColors.success,
+    );
+
+    if (actionInput == null) return;
+
+    try {
+      await ref
+          .read(clubManagementServiceProvider)
+          .restoreClub(
+            clubId: data.club.id,
+            clubName: data.club.name,
+            restoreReason: actionInput.reason,
+            recoveryDeadline: actionInput.recoveryDeadline,
+          );
+      _refreshGovernanceData(ref);
+      if (!context.mounted) return;
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text('${data.club.name} restored successfully'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text('Failed to restore ${data.club.name}: $e'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  void _refreshGovernanceData(WidgetRef ref) {
+    ref.invalidate(adminClubListProvider);
+    ref.invalidate(clubHealthProvider);
+    ref.invalidate(atRiskClubsProvider);
+    ref.invalidate(sanctionedClubsProvider);
+    ref.invalidate(clubRestoreFollowUpsProvider);
+  }
+
   // ════════════════════════════════════════════════════════════
   // At-Risk Clubs Panel
   // ════════════════════════════════════════════════════════════
 
   Widget _buildAtRiskClubs(BuildContext context, WidgetRef ref) {
     final asyncAtRisk = ref.watch(atRiskClubsProvider);
+    final asyncSanctioned = ref.watch(sanctionedClubsProvider);
+    final asyncFollowUps = ref.watch(clubRestoreFollowUpsProvider);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -439,7 +500,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Action Required: Inactive Clubs',
+                  'Action Required: At-Risk Clubs',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -458,6 +519,15 @@ class DashboardOverviewScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 4),
+          Text(
+            'Health risk and governance sanctions are tracked separately.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.65),
+            ),
+          ),
           const SizedBox(height: 12),
           asyncAtRisk.when(
             loading: () =>
@@ -475,9 +545,9 @@ class DashboardOverviewScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Text(
                     'Failed to load at-risk clubs',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.danger,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: AppColors.danger),
                   ),
                   const SizedBox(height: 6),
                   TextButton.icon(
@@ -522,140 +592,305 @@ class DashboardOverviewScreen extends ConsumerWidget {
                 );
               }
               return Column(
-                children: atRisk
-                    .take(5)
-                    .map((data) {
-                      final statusColor = data.healthResult.status.name == 'ghost'
-                          ? AppColors.danger
-                          : AppColors.warning;
-                      final daysInactive = data.lastEventDate != null
-                          ? DateTime.now()
-                              .difference(data.lastEventDate!)
-                              .inDays
-                          : null;
-                      final daysLabel = daysInactive != null
-                          ? '$daysInactive days inactive'
-                          : 'No events on record';
+                children: atRisk.take(5).map((data) {
+                  final statusColor = data.healthResult.status.name == 'ghost'
+                      ? AppColors.danger
+                      : AppColors.warning;
+                  final daysInactive = data.lastEventDate != null
+                      ? DateTime.now().difference(data.lastEventDate!).inDays
+                      : null;
+                  final daysLabel = daysInactive != null
+                      ? '$daysInactive days inactive'
+                      : 'No events on record';
 
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: InkWell(
-                          onTap: () {
-                            showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: Colors.transparent,
-                              builder: (ctx) =>
-                                  ClubGovernanceModal(data: data),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(8),
-                          hoverColor: statusColor.withValues(alpha: 0.05),
-                          mouseCursor: SystemMouseCursors.click,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 7,
-                              horizontal: 6,
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: InkWell(
+                      onTap: () {
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (ctx) => ClubGovernanceModal(data: data),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      hoverColor: statusColor.withValues(alpha: 0.05),
+                      mouseCursor: SystemMouseCursors.click,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 7,
+                          horizontal: 6,
+                        ),
+                        child: Row(
+                          children: [
+                            // Status pulse dot
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: statusColor,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                            child: Row(
+                            const SizedBox(width: 10),
+
+                            // Club name + inactive days
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    data.club.name,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    daysLabel,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color:
+                                          daysInactive != null &&
+                                              daysInactive > 60
+                                          ? AppColors.danger
+                                          : AppColors.greyDark,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // Score badge + progress bar
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                // Status pulse dot
                                 Container(
-                                  width: 8,
-                                  height: 8,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: statusColor,
-                                    shape: BoxShape.circle,
+                                    color: statusColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${data.healthResult.displayScore}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: statusColor,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-
-                                // Club name + inactive days
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        data.club.name,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
+                                const SizedBox(height: 4),
+                                SizedBox(
+                                  width: 56,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: LinearProgressIndicator(
+                                      value: (data.healthResult.score / 100)
+                                          .clamp(0.0, 1.0),
+                                      minHeight: 4,
+                                      backgroundColor: statusColor.withValues(
+                                        alpha: 0.12,
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        daysLabel,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: daysInactive != null &&
-                                                  daysInactive > 60
-                                              ? AppColors.danger
-                                              : AppColors.greyDark,
-                                          fontWeight: FontWeight.w500,
-                                        ),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        statusColor.withValues(alpha: 0.7),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          Divider(
+            height: 1,
+            color: Theme.of(
+              context,
+            ).colorScheme.outline.withValues(alpha: 0.12),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.gavel_rounded, size: 18, color: AppColors.info),
+              const SizedBox(width: 8),
+              Text(
+                'Sanctioned Clubs Queue',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          asyncSanctioned.when(
+            loading: () =>
+                const _SkeletonLine(width: double.infinity, height: 72),
+            error: (_, _) => TextButton.icon(
+              onPressed: () => ref.invalidate(sanctionedClubsProvider),
+              icon: const Icon(Icons.refresh_rounded, size: 14),
+              label: const Text('Retry sanctioned queue'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            ),
+            data: (sanctioned) {
+              if (sanctioned.isEmpty) {
+                return Text(
+                  'No sanctioned clubs pending restoration.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                );
+              }
 
-                                // Score badge + progress bar
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withValues(
-                                          alpha: 0.12,
-                                        ),
-                                        borderRadius:
-                                            BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '${data.healthResult.displayScore}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: statusColor,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    SizedBox(
-                                      width: 56,
-                                      child: ClipRRect(
-                                        borderRadius:
-                                            BorderRadius.circular(3),
-                                        child: LinearProgressIndicator(
-                                          value: (data.healthResult.score /
-                                                  100)
-                                              .clamp(0.0, 1.0),
-                                          minHeight: 4,
-                                          backgroundColor:
-                                              statusColor.withValues(
-                                                  alpha: 0.12),
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                            statusColor.withValues(
-                                                alpha: 0.7),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+              return Column(
+                children: sanctioned.take(4).map((entry) {
+                  final status = entry.club.status.toLowerCase();
+                  final statusColor = switch (status) {
+                    'suspended' => AppColors.warning,
+                    'ghost' => AppColors.danger,
+                    _ => AppColors.info,
+                  };
+                  final healthLabel = entry.healthResult == null
+                      ? 'Health unavailable'
+                      : 'Health ${entry.healthResult!.displayScore}';
+                  final lastEventLabel = entry.lastEventDate == null
+                      ? 'No events recorded'
+                      : 'Last event ${DateFormat('dd MMM yyyy').format(entry.lastEventDate!)}';
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color: statusColor.withValues(alpha: 0.06),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              entry.club.status.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: statusColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  entry.club.name,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$healthLabel · $lastEventLabel',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.7),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                      );
-                    })
-                    .toList(),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _restoreSanctionedClub(context, ref, entry),
+                            icon: const Icon(Icons.restore_rounded, size: 14),
+                            label: const Text('Restore'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.success,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          asyncFollowUps.when(
+            loading: () => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (followUps) {
+              if (followUps.isEmpty) {
+                return Text(
+                  'No pending governance follow-up reviews.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                );
+              }
+
+              final overdueCount = followUps
+                  .where((item) => item.isOverdue)
+                  .length;
+              final nextFollowUp = followUps.first;
+
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: overdueCount > 0
+                      ? AppColors.warning.withValues(alpha: 0.08)
+                      : AppColors.info.withValues(alpha: 0.08),
+                ),
+                child: Text(
+                  overdueCount > 0
+                      ? '$overdueCount governance follow-up review(s) overdue.'
+                      : 'Next governance review: ${nextFollowUp.clubName} (${nextFollowUp.actionLabel}) on ${DateFormat('dd MMM yyyy').format(nextFollowUp.followUpReviewAt)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: overdueCount > 0
+                        ? AppColors.warning
+                        : AppColors.info,
+                  ),
+                ),
               );
             },
           ),
@@ -722,9 +957,9 @@ class DashboardOverviewScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Text(
                     'Failed to load recent activity',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.danger,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: AppColors.danger),
                   ),
                   const SizedBox(height: 6),
                   TextButton.icon(
@@ -848,7 +1083,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
     if (diff.inDays < 7) return '${diff.inDays}d ago';
     return DateFormat('MMM d').format(dt);
   }
-
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -1078,4 +1312,3 @@ class _SkeletonBarState extends State<_SkeletonBar>
     );
   }
 }
-

@@ -195,10 +195,16 @@ class ClubRegistryService {
   /// 2. Inserts a new row into the `club` table.
   /// 3. Returns the created [ClubModel].
   ///
+  /// [universityId] and [adminProfileId] must be resolved by the caller
+  /// (from [adminSessionProvider]) to ensure the club is scoped to the
+  /// correct university.
+  ///
   /// Throws if the club name is already taken.
   Future<ClubModel> registerNewClub({
     required String name,
     required String category,
+    required String universityId,
+    required String adminProfileId,
     String? description,
     String? facultyId,
     required String status,
@@ -210,33 +216,6 @@ class ClubRegistryService {
         'A club named "$name" already exists. Please choose a different name.',
       );
     }
-
-    // Auto-resolve university_id (required NOT NULL column)
-    final uniRow = await SupabaseService.from(
-      Tables.universities,
-    ).select('id').limit(1).maybeSingle();
-
-    if (uniRow == null) {
-      throw Exception(
-        'No university found. Please configure a university first.',
-      );
-    }
-    final universityId = uniRow['id'] as String;
-
-    // Auto-resolve owner_id and created_by_id from the current admin
-    final userId = SupabaseService.currentUser?.id;
-    if (userId == null) {
-      throw Exception('Not authenticated. Please sign in first.');
-    }
-
-    final profileRow = await SupabaseService.from(
-      Tables.profile,
-    ).select('id').eq('user_id', userId).maybeSingle();
-
-    if (profileRow == null) {
-      throw Exception('Admin profile not found.');
-    }
-    final adminProfileId = profileRow['id'] as String;
 
     final payload = <String, dynamic>{
       'name': name,

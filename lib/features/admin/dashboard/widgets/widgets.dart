@@ -8,6 +8,7 @@ export 'dashboard_header.dart';
 export 'dashboard_sidebar.dart';
 export 'edit_club_dialog.dart';
 export 'event_card.dart';
+export 'governance_action_dialog.dart';
 export 'register_club_dialog.dart';
 export 'role_change_dialog.dart';
 export 'role_widgets.dart';

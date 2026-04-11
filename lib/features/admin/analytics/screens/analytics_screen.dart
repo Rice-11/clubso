@@ -176,7 +176,7 @@ class AnalyticsScreen extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'Action Required: Inactive Clubs ($total)',
+                'Action Required: At-Risk Clubs ($total)',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: AppColors.danger,

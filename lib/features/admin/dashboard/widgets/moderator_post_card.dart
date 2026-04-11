@@ -16,20 +16,20 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/mobile/social/models/models.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-const _kCardBg      = AppColors.surfaceDark; // greyish surface
-const _kCardBorder  = AppColors.dividerDark; // consistent border
-const _kBodyText    = AppColors.textPrimaryDark;
-const _kSubText     = AppColors.textSecondaryDark;
-const _kMeta        = AppColors.greyDark;
-const _kAdminBg     = AppColors.backgroundDark; // deeper inset background for actions
-const _kAdminBorder = AppColors.dividerDark;
-const _kAdminLabel  = Color(0xFFD97706);  // amber-600
-const _kTraceBtn    = AppColors.info;     // info blue
-const _kLikeColor   = Color(0xFFE11D48);  // rose-600
-const _kCommentColor = AppColors.info; // info blue
-const _kEngageBorder = AppColors.dividerDark;
-const _kUnpinColor  = Color(0xFFF59E0B);  // amber-500
-const _kDeleteColor = Color(0xFFDA3633);  // github-dark-danger
+const _kCardBg       = AppColors.white;            // clean surface
+const _kCardBorder   = AppColors.grey;             // light border
+const _kBodyText     = AppColors.black;
+const _kSubText      = AppColors.greyDark;
+const _kMeta         = AppColors.greyDark;
+const _kAdminBg      = AppColors.backgroundLight;  // inset background for actions
+const _kAdminBorder  = AppColors.grey;
+const _kAdminLabel   = Color(0xFFD97706);           // amber-600
+const _kTraceBtn     = AppColors.info;              // info blue
+const _kLikeColor    = Color(0xFFE11D48);           // rose-600
+const _kCommentColor = AppColors.info;              // info blue
+const _kEngageBorder = AppColors.grey;
+const _kUnpinColor   = Color(0xFFF59E0B);           // amber-500
+const _kDeleteColor  = AppColors.danger;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// A social-style post card with an admin action strip at the bottom.
@@ -75,7 +75,7 @@ class ModeratorPostCard extends StatelessWidget {
         border: Border.all(color: _kCardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
+            color: AppColors.black.withValues(alpha: 0.06),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -470,7 +470,7 @@ class _ClubAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     return CircleAvatar(
       radius: 20,
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: AppColors.grey,
       backgroundImage: logoUrl != null ? NetworkImage(logoUrl!) : null,
       child: logoUrl == null
           ? Text(
@@ -693,10 +693,10 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
   showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.surfaceDark,
+      backgroundColor: AppColors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.dividerDark),
+        side: const BorderSide(color: AppColors.grey),
       ),
       contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -717,7 +717,7 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
               // Avatar
               CircleAvatar(
                 radius: 26,
-                backgroundColor: AppColors.backgroundDark,
+                backgroundColor: AppColors.grey,
                 backgroundImage: post.posterAvatarUrl != null
                     ? NetworkImage(post.posterAvatarUrl!)
                     : null,
@@ -764,7 +764,7 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.backgroundDark,
+              color: AppColors.grey,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _kAdminLabel.withValues(alpha: 0.35)),
             ),

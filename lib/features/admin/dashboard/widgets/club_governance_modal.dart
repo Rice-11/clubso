@@ -12,6 +12,7 @@ import '../../analytics/providers/analytics_providers.dart';
 import '../../analytics/providers/club_health_providers.dart';
 import '../../club_registry/providers/providers.dart';
 import '../../club_registry/services/club_management_service.dart';
+import 'governance_action_dialog.dart';
 
 class ClubGovernanceModal extends ConsumerStatefulWidget {
   final AtRiskClubData data;
@@ -24,47 +25,107 @@ class ClubGovernanceModal extends ConsumerStatefulWidget {
 }
 
 class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
+  static const Set<String> _sanctionedStatuses = {
+    'inactive',
+    'ghost',
+    'suspended',
+  };
+
   bool _isSubmitting = false;
 
-  Future<void> _handleStatusUpdate(String action) async {
+  Future<void> _handleAction(String action) async {
+    var shouldResetSubmitting = true;
     setState(() => _isSubmitting = true);
+
+    // Capture navigator & messenger BEFORE any async gap so we never
+    // access BuildContext after the widget might be unmounted.
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
 
     try {
       final service = ref.read(clubManagementServiceProvider);
+      final club = widget.data.club;
 
       switch (action) {
-        case 'ghost':
-          await service.markAsGhost(widget.data.club.id, widget.data.club.name);
+        case 'recovery_plan':
+          final input = await showGovernanceReasonDeadlineDialog(
+            context: context,
+            clubName: club.name,
+            title: 'Create recovery plan',
+            subtitle:
+                'Capture a practical plan and deadline for this active low-health club.',
+            confirmLabel: 'Save Plan',
+            confirmColor: AppColors.brand,
+          );
+          if (input == null || !mounted) return;
+          await service.createRecoveryPlan(
+            clubId: club.id,
+            clubName: club.name,
+            reason: input.reason,
+            recoveryDeadline: input.recoveryDeadline,
+          );
           break;
-        case 'inactive':
-          await service.deactivateClub(
-            widget.data.club.id,
-            widget.data.club.name,
+        case 'monitor':
+          await service.acknowledgeAndMonitor(
+            clubId: club.id,
+            clubName: club.name,
           );
           break;
         case 'active':
-          await service.restoreClub(widget.data.club.id, widget.data.club.name);
+          final input = await showGovernanceReasonDeadlineDialog(
+            context: context,
+            clubName: club.name,
+            title: 'Restore club',
+            subtitle:
+                'Restore is only valid for sanctioned clubs. '
+                'Provide reason and deadline for accountability.',
+            confirmLabel: 'Restore',
+            confirmColor: AppColors.success,
+            reasonLabel: 'Restore reason',
+          );
+          if (input == null || !mounted) return;
+          await service.restoreClub(
+            clubId: club.id,
+            clubName: club.name,
+            restoreReason: input.reason,
+            recoveryDeadline: input.recoveryDeadline,
+          );
           break;
       }
 
-      if (mounted) {
-        // Refresh the providers so the dashboard updates.
-        ref.invalidate(atRiskClubsProvider);
-        ref.invalidate(adminClubListProvider);
-        ref.invalidate(adminClubRegistryPageProvider);
-        ref.invalidate(clubHealthProvider);
-        ref.invalidate(analyticsDataProvider);
+      if (!mounted) return;
 
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
+      final container = ProviderScope.containerOf(context, listen: false);
+      final message = switch (action) {
+        'recovery_plan' => 'Recovery plan saved for ${club.name}.',
+        'monitor'       => 'Monitoring acknowledged for ${club.name}.',
+        'active'        => '${club.name} restored to active status.',
+        _               => 'Status for ${club.name} updated.',
+      };
+
+      shouldResetSubmitting = false;
+
+      // Pop the modal first so its widget tree is fully removed before
+      // Riverpod invalidations fire — prevents _dependents.isEmpty assertion.
+      navigator.pop();
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        container.invalidate(atRiskClubsProvider);
+        container.invalidate(sanctionedClubsProvider);
+        container.invalidate(clubRestoreFollowUpsProvider);
+        container.invalidate(adminClubListProvider);
+        container.invalidate(adminClubRegistryPageProvider);
+        container.invalidate(clubHealthProvider);
+        container.invalidate(analyticsDataProvider);
+
+        // Show snackbar after the frame so the messenger belongs to a live route.
+        messenger.showSnackBar(
           SnackBar(
-            content: Text(
-              '✅ Status for ${widget.data.club.name} updated successfully.',
-            ),
+            content: Text('✅ $message'),
             backgroundColor: AppColors.success,
           ),
         );
-      }
+      });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -75,7 +136,7 @@ class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && shouldResetSubmitting) {
         setState(() => _isSubmitting = false);
       }
     }
@@ -178,42 +239,50 @@ class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
 
             const SizedBox(height: 24),
             Text(
-              'Select an appropriate sanction or action for this club based on its prolonged inactivity:',
+              _sanctionedStatuses.contains(
+                    widget.data.club.status.toLowerCase(),
+                  )
+                  ? 'This club is currently sanctioned. Restore requires reason and deadline.'
+                  : 'This club is active but at-risk. Create a recovery workflow instead of restoring.',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 20),
 
-            // Action Buttons
-            _buildActionButton(
-              context: context,
-              icon: Icons.visibility_off_rounded,
-              label: 'Mark as Ghost',
-              description:
-                  'Club is being monitored for 30 days due to inactivity.',
-              color: AppColors.warning,
-              onTap: _isSubmitting ? null : () => _handleStatusUpdate('ghost'),
-            ),
-            const SizedBox(height: 12),
-            _buildActionButton(
-              context: context,
-              icon: Icons.block_rounded,
-              label: 'Deactivate',
-              description: 'Club is temporarily suspended from booking venues.',
-              color: AppColors.danger,
-              onTap: _isSubmitting
-                  ? null
-                  : () => _handleStatusUpdate('inactive'),
-            ),
-            const SizedBox(height: 12),
-            _buildActionButton(
-              context: context,
-              icon: Icons.settings_backup_restore_rounded,
-              label: 'Restore',
-              description:
-                  'Reset the club to active if they provide valid justification.',
-              color: AppColors.success,
-              onTap: _isSubmitting ? null : () => _handleStatusUpdate('active'),
-            ),
+            if (_sanctionedStatuses.contains(
+              widget.data.club.status.toLowerCase(),
+            ))
+              _buildActionButton(
+                context: context,
+                icon: Icons.settings_backup_restore_rounded,
+                label: 'Restore to Active',
+                description:
+                    'Restore sanctioned club with a required reason and recovery deadline.',
+                color: AppColors.success,
+                onTap: _isSubmitting ? null : () => _handleAction('active'),
+              )
+            else ...[
+              _buildActionButton(
+                context: context,
+                icon: Icons.assignment_turned_in_rounded,
+                label: 'Create Recovery Plan',
+                description:
+                    'Set concrete remediation steps and a recovery deadline.',
+                color: AppColors.brand,
+                onTap: _isSubmitting
+                    ? null
+                    : () => _handleAction('recovery_plan'),
+              ),
+              const SizedBox(height: 12),
+              _buildActionButton(
+                context: context,
+                icon: Icons.visibility_rounded,
+                label: 'Acknowledge & Monitor',
+                description:
+                    'Keep status unchanged and track the club for follow-up.',
+                color: AppColors.info,
+                onTap: _isSubmitting ? null : () => _handleAction('monitor'),
+              ),
+            ],
           ],
         ),
       ),

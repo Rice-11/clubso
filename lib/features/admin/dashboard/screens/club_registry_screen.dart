@@ -13,14 +13,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import 'package:clubso/core/models/club_model.dart';
+import 'package:clubso/core/services/app_messenger_service.dart';
 import 'package:clubso/core/theme/app_colors.dart';
-import 'package:clubso/core/widgets/app_toast.dart';
 import 'package:clubso/features/admin/club_registry/providers/providers.dart';
 import 'package:clubso/features/admin/club_registry/screens/club_detail_modal.dart';
 import 'package:clubso/features/admin/club_registry/services/club_management_service.dart';
 import '../widgets/club_status_change_dialog.dart';
 import '../widgets/club_table_chips.dart';
 import '../widgets/edit_club_dialog.dart';
+import '../widgets/governance_action_dialog.dart';
 import '../widgets/register_club_dialog.dart';
 
 /// Sort options for the Club Registry table.
@@ -52,6 +53,11 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
   static const _kDefaultPageSize = 20;
   static const List<int> _kPageSizeOptions = [10, 20, 50];
   static const double _kMaxContentWidth = 1360;
+  static const Set<String> _restorableStatuses = {
+    'inactive',
+    'ghost',
+    'suspended',
+  };
 
   final _searchController = TextEditingController();
   _SortOption _sortOption = _SortOption.nameAsc;
@@ -327,10 +333,7 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                           child: DropdownButton<_SortOption>(
                             value: _sortOption,
                             isDense: true,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: cs.onSurface,
-                            ),
+                            style: TextStyle(fontSize: 13, color: cs.onSurface),
                             items: _SortOption.values
                                 .map(
                                   (o) => DropdownMenuItem(
@@ -429,13 +432,11 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                       return const Center(child: CircularProgressIndicator());
                     }
 
-                    final showingStart =
-                        page.pageIndex * page.pageSize + 1;
+                    final showingStart = page.pageIndex * page.pageSize + 1;
                     final showingEnd = showingStart + displayed.length - 1;
                     final canGoPrevious = page.pageIndex > 0;
                     final canGoNext =
-                        (page.pageIndex + 1) * page.pageSize <
-                        page.totalCount;
+                        (page.pageIndex + 1) * page.pageSize < page.totalCount;
                     final totalPages = max(
                       1,
                       (page.totalCount + _pageSize - 1) ~/ _pageSize,
@@ -466,42 +467,42 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                                       child: SizedBox(
                                         width: minTableWidth,
                                         child: DataTable(
-                                        headingRowColor:
-                                            WidgetStateProperty.all(
-                                              AppColors.brand.withValues(
-                                                alpha: 0.05,
+                                          headingRowColor:
+                                              WidgetStateProperty.all(
+                                                AppColors.brand.withValues(
+                                                  alpha: 0.05,
+                                                ),
                                               ),
-                                            ),
-                                        headingTextStyle: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: cs.onSurfaceVariant,
-                                          letterSpacing: 0.3,
+                                          headingTextStyle: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: cs.onSurfaceVariant,
+                                            letterSpacing: 0.3,
+                                          ),
+                                          columnSpacing: 24,
+                                          dividerThickness: 1,
+                                          columns: const [
+                                            DataColumn(label: Text('NAME')),
+                                            DataColumn(label: Text('CATEGORY')),
+                                            DataColumn(label: Text('FACULTY')),
+                                            DataColumn(label: Text('STATUS')),
+                                            DataColumn(label: Text('MEMBERS')),
+                                            DataColumn(label: Text('CREATED')),
+                                            DataColumn(label: Text('ACTIONS')),
+                                          ],
+                                          rows: displayed
+                                              .map(
+                                                (club) => _buildRow(
+                                                  club,
+                                                  cs,
+                                                  isSuperAdmin,
+                                                ),
+                                              )
+                                              .toList(),
                                         ),
-                                        columnSpacing: 24,
-                                        dividerThickness: 1,
-                                        columns: const [
-                                          DataColumn(label: Text('NAME')),
-                                          DataColumn(label: Text('CATEGORY')),
-                                          DataColumn(label: Text('FACULTY')),
-                                          DataColumn(label: Text('STATUS')),
-                                          DataColumn(label: Text('MEMBERS')),
-                                          DataColumn(label: Text('CREATED')),
-                                          DataColumn(label: Text('ACTIONS')),
-                                        ],
-                                        rows: displayed
-                                            .map(
-                                              (club) => _buildRow(
-                                                club,
-                                                cs,
-                                                isSuperAdmin,
-                                              ),
-                                            )
-                                            .toList(),
                                       ),
                                     ),
                                   ),
-                                ),
                                 );
                               },
                             ),
@@ -653,11 +654,11 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                   cs: cs,
                   onPressed: () => _showEditDialog(context, club),
                 ),
-                if (club.status == ClubStatus.inactive.value) ...[
+                if (_restorableStatuses.contains(club.status)) ...[
                   const SizedBox(width: 6),
                   _IconRowButton(
                     icon: Icons.play_circle_outline_rounded,
-                    tooltip: 'Reactivate',
+                    tooltip: 'Restore',
                     color: AppColors.success,
                     onPressed: () => _confirmReactivate(context, club),
                   ),
@@ -712,38 +713,62 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
           .deactivateClub(club.id, club.name);
       _refreshVisibleData();
       if (!mounted) return;
-      AppToast.showInfo(context, '"${club.name}" deactivated.');
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text('"${club.name}" deactivated.'),
+          backgroundColor: AppColors.info,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      AppToast.showError(context, e.toString().replaceFirst('Exception: ', ''));
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     }
   }
 
   Future<void> _confirmReactivate(BuildContext context, ClubModel club) async {
-    final confirmed = await showDialog<bool>(
+    final input = await showGovernanceReasonDeadlineDialog(
       context: context,
-      builder: (ctx) => ClubStatusChangeDialog(
-        clubName: club.name,
-        action: 'Reactivate',
-        description:
-            'The club will be restored to active status, allowing venue '
-            'bookings and new applications again.',
-        confirmColor: AppColors.success,
-        confirmIcon: Icons.play_circle_outline_rounded,
-        isDangerous: false,
-      ),
+      clubName: club.name,
+      title: 'Restore club',
+      subtitle:
+          'Provide a clear reason and a recovery deadline before restoring '
+          'this club to active status.',
+      confirmLabel: 'Restore',
+      confirmColor: AppColors.success,
+      reasonLabel: 'Restore reason',
+      deadlineLabel: 'Recovery deadline',
     );
-    if (confirmed != true || !mounted) return;
+    if (input == null || !mounted) return;
     try {
       await ref
           .read(clubManagementServiceProvider)
-          .restoreClub(club.id, club.name);
+          .restoreClub(
+            clubId: club.id,
+            clubName: club.name,
+            restoreReason: input.reason,
+            recoveryDeadline: input.recoveryDeadline,
+          );
       _refreshVisibleData();
       if (!mounted) return;
-      AppToast.showSuccess(context, '"${club.name}" reactivated.');
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text('"${club.name}" restored to active.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      AppToast.showError(context, e.toString().replaceFirst('Exception: ', ''));
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     }
   }
 
@@ -768,10 +793,20 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
           .dissolveClub(club.id, club.name);
       _refreshVisibleData();
       if (!mounted) return;
-      AppToast.showInfo(context, '"${club.name}" dissolved.');
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text('"${club.name}" dissolved.'),
+          backgroundColor: AppColors.info,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      AppToast.showError(context, e.toString().replaceFirst('Exception: ', ''));
+      AppMessengerService.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     }
   }
 
@@ -930,10 +965,7 @@ class _PaginationBar extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: cs.onSurface),
               items: pageSizeOptions
                   .map(
-                    (s) => DropdownMenuItem<int>(
-                      value: s,
-                      child: Text('$s'),
-                    ),
+                    (s) => DropdownMenuItem<int>(value: s, child: Text('$s')),
                   )
                   .toList(),
               onChanged: (v) {
@@ -970,10 +1002,7 @@ class _PaginationBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
                   '…',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
                 ),
               );
             }
@@ -1026,10 +1055,8 @@ class _PageButton extends StatelessWidget {
       child: TextButton(
         onPressed: onTap,
         style: TextButton.styleFrom(
-          backgroundColor:
-              isActive ? AppColors.brand : Colors.transparent,
-          foregroundColor:
-              isActive ? AppColors.black : cs.onSurface,
+          backgroundColor: isActive ? AppColors.brand : Colors.transparent,
+          foregroundColor: isActive ? AppColors.black : cs.onSurface,
           padding: EdgeInsets.zero,
           minimumSize: const Size(32, 32),
           shape: RoundedRectangleBorder(

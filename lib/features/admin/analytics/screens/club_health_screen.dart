@@ -116,7 +116,7 @@ class _ScreenTitle extends StatelessWidget {
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
         Text(
-          'At-risk & inactive clubs requiring action',
+          'At-risk active clubs requiring recovery action',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Theme.of(
               context,

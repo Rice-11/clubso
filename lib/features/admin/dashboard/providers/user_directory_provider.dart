@@ -228,9 +228,26 @@ class UserDirectoryService {
     required String role,
   }) async {
     try {
+      // club_memberships.student_id references student.id, not profile.id.
+      // Look up the student row for this profile first.
+      final studentRow = await SupabaseService.from(Tables.student)
+          .select('id')
+          .eq('profile_id', profileId)
+          .maybeSingle();
+
+      if (studentRow == null) {
+        throw Exception(
+          'No student record found for this user. '
+          'Only users with a student profile can be assigned a club role.',
+        );
+      }
+
+      final studentId = studentRow['id'] as String;
+
       await SupabaseService.from(Tables.clubMemberships).upsert(
         {
-          'student_id': profileId,
+          'student_id': studentId,
+          'profile_id': profileId,
           'club_id': clubId,
           'role': role,
           'status': 'active',
