@@ -10,6 +10,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../club/models/club_model.dart';
+import '../../club/providers/providers.dart';
 import '../models/post_model.dart';
 import '../providers/social_providers.dart';
 import '../widgets/pin_confirmation_sheet.dart';
@@ -75,8 +77,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     if (caption.isEmpty) return false;
     if (_postType == PostType.gallery && _galleryImages.isEmpty) return false;
     if (_postType == PostType.poll) {
-      final filled =
-          _pollControllers.where((c) => c.text.trim().isNotEmpty).length;
+      final filled = _pollControllers
+          .where((c) => c.text.trim().isNotEmpty)
+          .length;
       if (filled < 2) return false;
     }
     return true;
@@ -126,10 +129,29 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     });
   }
 
+  String _clubRestrictionMessage(ClubStatus status) => switch (status) {
+    ClubStatus.inactive =>
+      'This club has been deactivated. Posting is suspended.',
+    ClubStatus.suspended =>
+      'This club is suspended. Posting is currently unavailable.',
+    ClubStatus.dissolved =>
+      'This club has been dissolved. Posting is permanently disabled.',
+    ClubStatus.pending =>
+      'This club is pending approval. Posting is currently unavailable.',
+    ClubStatus.active => '',
+  };
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(createPostProvider);
     final busy = state.isLoading;
+    final clubAsync = ref.watch(clubDetailProvider(widget.clubId));
+    final club = clubAsync.asData?.value;
+    final isClubLoading = clubAsync.isLoading && club == null;
+    final isClubActive = club?.status == ClubStatus.active;
+    final restrictionMessage = club != null && !isClubActive
+        ? _clubRestrictionMessage(club.status)
+        : null;
 
     ref.listen(createPostProvider, (prev, next) {
       if (next.errorMessage != null &&
@@ -139,7 +161,51 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     });
 
     final theme = Theme.of(context);
-    final bg = theme.colorScheme.onSurface.withValues(alpha: 0.06);
+    final bg = theme.scaffoldBackgroundColor;
+
+    if (isClubLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator(color: AppColors.brand)),
+      );
+    }
+
+    if (restrictionMessage != null) {
+      return Scaffold(
+        backgroundColor: bg,
+        appBar: AppBar(
+          backgroundColor: bg,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Create Post'),
+          leading: IconButton(
+            icon: const Icon(Icons.close_rounded, size: 20),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.pause_circle_outline,
+                  size: 56,
+                  color: AppColors.warning,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  restrictionMessage,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: bg,
@@ -158,7 +224,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: AppFilledButton(
-            onPressed: _isValid && !busy ? _submit : null,
+            onPressed: _isValid && !busy && isClubActive ? _submit : null,
             child: busy
                 ? const SizedBox(
                     width: 18,
@@ -202,9 +268,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             if (_postType != PostType.poll) ...[
               _RatioPickerRow(
                 selected: _aspectRatio,
-                onSelect: (r) => setState(
-                  () => _aspectRatio = _aspectRatio == r ? null : r,
-                ),
+                onSelect: (r) =>
+                    setState(() => _aspectRatio = _aspectRatio == r ? null : r),
               ),
               const SizedBox(height: 14),
             ],
@@ -228,27 +293,29 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     focusedBorder: InputBorder.none,
                     filled: false,
                     counterText: '',
-                    contentPadding:
-                        const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                    contentPadding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                   ),
-                  buildCounter: (context,
-                      {required currentLength,
-                      required isFocused,
-                      maxLength}) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 16, bottom: 8),
-                      child: Text(
-                        '$currentLength / ${maxLength ?? 255}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: currentLength >= 230
-                              ? AppColors.warning
-                              : AppColors.greyDark,
-                        ),
-                        textAlign: TextAlign.right,
-                      ),
-                    );
-                  },
+                  buildCounter:
+                      (
+                        context, {
+                        required currentLength,
+                        required isFocused,
+                        maxLength,
+                      }) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 16, bottom: 8),
+                          child: Text(
+                            '$currentLength / ${maxLength ?? 255}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: currentLength >= 230
+                                  ? AppColors.warning
+                                  : AppColors.greyDark,
+                            ),
+                            textAlign: TextAlign.right,
+                          ),
+                        );
+                      },
                 ),
 
                 // ── Type-specific media sections ───────────────────────────
@@ -259,8 +326,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     max: _maxGalleryImages,
                     aspectRatio: _aspectRatio,
                     onPick: _pickGalleryImages,
-                    onRemove: (i) =>
-                        setState(() => _galleryImages.removeAt(i)),
+                    onRemove: (i) => setState(() => _galleryImages.removeAt(i)),
                   ),
                 ] else if (_postType == PostType.poll) ...[
                   const Divider(height: 1, indent: 16, endIndent: 16),
@@ -296,14 +362,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       ),
                     ),
                     TextButton.icon(
-                      onPressed: () =>
-                          setState(() => _selectedImage = null),
+                      onPressed: () => setState(() => _selectedImage = null),
                       icon: const Icon(Icons.close, size: 14),
                       label: const Text('Remove image'),
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.danger,
-                        padding:
-                            const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       ),
                     ),
                   ] else ...[
@@ -384,9 +448,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                   child: Row(
                     children: [
                       Icon(
-                        _isPinned
-                            ? Icons.push_pin
-                            : Icons.push_pin_outlined,
+                        _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                         size: 18,
                         color: _isPinned
                             ? AppColors.brandDark
@@ -418,8 +480,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         value: _isPinned,
                         onChanged: (v) => setState(() => _isPinned = v),
                         activeColor: AppColors.brand,
-                        materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                     ],
                   ),
@@ -435,6 +496,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   // ── Submit ──────────────────────────────────────────────────────────────────
 
   Future<void> _submit() async {
+    final club = ref.read(clubDetailProvider(widget.clubId)).asData?.value;
+    if (club != null && club.status != ClubStatus.active) {
+      AppToast.showError(context, _clubRestrictionMessage(club.status));
+      return;
+    }
+
     final caption = _captionController.text.trim();
     if (caption.isEmpty) {
       AppToast.showInfo(context, 'Please write something');
@@ -472,12 +539,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     }
   }
 
-  Future<void> _doCreate({
-    required bool isPinned,
-    String? contentJson,
-  }) async {
+  Future<void> _doCreate({required bool isPinned, String? contentJson}) async {
     final caption = _captionController.text.trim();
-    final post = await ref.read(createPostProvider.notifier).create(
+    final post = await ref
+        .read(createPostProvider.notifier)
+        .create(
           clubId: widget.clubId,
           postedById: widget.profileId,
           universityId: widget.universityId,
@@ -501,10 +567,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
 // Tap a chip to select; tap again to deselect (revert to original free height).
 
 class _RatioPickerRow extends StatelessWidget {
-  const _RatioPickerRow({
-    required this.selected,
-    required this.onSelect,
-  });
+  const _RatioPickerRow({required this.selected, required this.onSelect});
 
   final PostAspectRatio? selected;
   final void Function(PostAspectRatio) onSelect;
@@ -565,10 +628,12 @@ class _FChip extends StatelessWidget {
         tween: Tween(end: selected ? 1.0 : 0.0),
         duration: _kChipDuration,
         builder: (context, t, _) {
-          final borderColor =
-              Color.lerp(AppColors.grey, AppColors.brand, t)!;
-          final textColor =
-              Color.lerp(theme.colorScheme.onSurface, AppColors.brandDark, t)!;
+          final borderColor = Color.lerp(AppColors.grey, AppColors.brand, t)!;
+          final textColor = Color.lerp(
+            theme.colorScheme.onSurface,
+            AppColors.brandDark,
+            t,
+          )!;
           final weight = 400.0 + 200.0 * t;
 
           return Container(
@@ -633,10 +698,12 @@ class _VisibilityChip extends StatelessWidget {
         tween: Tween(end: selected ? 1.0 : 0.0),
         duration: _kChipDuration,
         builder: (context, t, _) {
-          final borderColor =
-              Color.lerp(AppColors.grey, AppColors.brand, t)!;
-          final contentColor =
-              Color.lerp(AppColors.greyDark, AppColors.brandDark, t)!;
+          final borderColor = Color.lerp(AppColors.grey, AppColors.brand, t)!;
+          final contentColor = Color.lerp(
+            AppColors.greyDark,
+            AppColors.brandDark,
+            t,
+          )!;
           final bgColor = Color.lerp(
             Theme.of(context).colorScheme.surface,
             AppColors.brandLight.withValues(alpha: 0.4),
@@ -645,8 +712,7 @@ class _VisibilityChip extends StatelessWidget {
           final weight = 400.0 + 200.0 * t;
 
           return Container(
-            padding:
-                const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: BorderRadius.circular(10),
@@ -822,10 +888,7 @@ class _GallerySectionState extends State<_GallerySection> {
                 itemBuilder: (_, i) => Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.file(
-                      widget.images[i],
-                      fit: BoxFit.cover,
-                    ),
+                    Image.file(widget.images[i], fit: BoxFit.cover),
                     // Per-slide remove button
                     Positioned(
                       top: 10,
@@ -855,10 +918,7 @@ class _GallerySectionState extends State<_GallerySection> {
               top: 10,
               left: 10,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(20),
@@ -965,8 +1025,7 @@ class _PollSection extends StatelessWidget {
         ...List.generate(controllers.length, (i) {
           return Column(
             children: [
-              if (i > 0)
-                const Divider(height: 1, indent: 16, endIndent: 16),
+              if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
                 child: Row(
@@ -1002,8 +1061,9 @@ class _PollSection extends StatelessWidget {
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           filled: false,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ),
                         ),
                         style: const TextStyle(fontSize: 13),
                       ),
@@ -1033,8 +1093,7 @@ class _PollSection extends StatelessWidget {
             label: const Text('Add option'),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.brandDark,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
           ),
         ],

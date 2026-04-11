@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_filled_button.dart';
+import '../../event/models/models.dart';
+import '../../event/providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 import '../models/timetable_entry_model.dart';
 import '../providers/timetable_providers.dart';
@@ -122,10 +124,18 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     }
   }
 
-  bool _dayHasClasses(DateTime day, List<TimetableEntry> all) {
-    final repo =
-        ref.read(timetableProvider.notifier).entriesForDate(day);
-    return repo.isNotEmpty;
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// True when the day has any classes OR any active event registrations.
+  bool _dayHasItems(DateTime day, List<EventRegistrationModel> regs) {
+    final hasClass =
+        ref.read(timetableProvider.notifier).entriesForDate(day).isNotEmpty;
+    final hasEvent = regs.any((r) {
+      final start = r.eventStartTime;
+      return start != null && _isSameDay(start, day);
+    });
+    return hasClass || hasEvent;
   }
 
   void _prevDay() {
@@ -157,6 +167,27 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(timetableProvider);
+    final profile = ref.watch(profileProvider).profile;
+
+    // Fetch all event registrations for this user.
+    final registrationsAsync = profile != null
+        ? ref.watch(myEventsProvider(profile.profileId))
+        : null;
+    final allRegistrations =
+        registrationsAsync?.asData?.value ?? const <EventRegistrationModel>[];
+
+    // Active: registered/waitlisted/attended on non-cancelled published events.
+    final activeRegistrations = allRegistrations.where((r) {
+      if (r.status == RegistrationStatus.cancelled ||
+          r.status == RegistrationStatus.missing) {
+        return false;
+      }
+      final es = r.eventStatus;
+      if (es == null) return true;
+      return es == EventStatus.published ||
+          es == EventStatus.delayed ||
+          es == EventStatus.completed;
+    }).toList();
 
     // One-time setup once timetable data is available.
     ref.listen<TimetableState>(timetableProvider, (prev, next) {
@@ -200,11 +231,12 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
       ),
       body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : !state.hasData
-              ? _EmptyState(onSync: () =>
-                    context.pushNamed(RouteNames.timetableImport))
+          : (!state.hasData && activeRegistrations.isEmpty)
+              ? _EmptyState(
+                  onSync: () => context.pushNamed(RouteNames.timetableImport))
               : _TimetableBody(
                   state: state,
+                  registrations: activeRegistrations,
                   weekStart: _weekStart,
                   weekDays: _weekDays,
                   weekRangeLabel: _weekRangeLabel,
@@ -212,7 +244,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                   selectedDayIndex: _selectedDayIndex,
                   dayLabels: _dayLabels,
                   selectedDay: _selectedDay,
-                  hasClasses: (d) => _dayHasClasses(d, state.entries),
+                  hasItems: (d) => _dayHasItems(d, activeRegistrations),
                   canGoPrev: canGoPrev,
                   canGoNext: canGoNext,
                   onPrevWeek: () => setState(() {
@@ -236,6 +268,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
 class _TimetableBody extends ConsumerWidget {
   const _TimetableBody({
     required this.state,
+    required this.registrations,
     required this.weekStart,
     required this.weekDays,
     required this.weekRangeLabel,
@@ -243,7 +276,7 @@ class _TimetableBody extends ConsumerWidget {
     required this.selectedDayIndex,
     required this.dayLabels,
     required this.selectedDay,
-    required this.hasClasses,
+    required this.hasItems,
     required this.canGoPrev,
     required this.canGoNext,
     required this.onPrevWeek,
@@ -254,6 +287,7 @@ class _TimetableBody extends ConsumerWidget {
   });
 
   final TimetableState state;
+  final List<EventRegistrationModel> registrations;
   final DateTime weekStart;
   final List<DateTime> weekDays;
   final String weekRangeLabel;
@@ -261,7 +295,7 @@ class _TimetableBody extends ConsumerWidget {
   final int selectedDayIndex;
   final List<String> dayLabels;
   final DateTime selectedDay;
-  final bool Function(DateTime) hasClasses;
+  final bool Function(DateTime) hasItems;
   final bool canGoPrev;
   final bool canGoNext;
   final VoidCallback onPrevWeek;
@@ -280,6 +314,27 @@ class _TimetableBody extends ConsumerWidget {
         ref.watch(timetableDateTickerProvider).asData?.value ?? DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
+    // Events for the selected day.
+    final eventsForDay = registrations.where((r) {
+      final start = r.eventStartTime;
+      return start != null && _isSameDay(start, selectedDay);
+    }).toList();
+
+    // Merge classes and events into a single time-sorted list.
+    final allItems = <({bool isEvent, TimetableEntry? c, EventRegistrationModel? e})>[
+      ...classes.map((c) => (isEvent: false, c: c, e: null as EventRegistrationModel?)),
+      ...eventsForDay.map((e) => (isEvent: true, c: null as TimetableEntry?, e: e)),
+    ];
+    allItems.sort((a, b) {
+      final aMin = a.isEvent
+          ? a.e!.eventStartTime!.hour * 60 + a.e!.eventStartTime!.minute
+          : a.c!.startMinutes;
+      final bMin = b.isEvent
+          ? b.e!.eventStartTime!.hour * 60 + b.e!.eventStartTime!.minute
+          : b.c!.startMinutes;
+      return aMin.compareTo(bMin);
+    });
+
     // Week number for the viewed week — regex parse with index fallback.
     final viewedWeekNum = state.weekNumberFor(weekStart) ??
         state.weekIndexFor(weekStart);
@@ -290,8 +345,9 @@ class _TimetableBody extends ConsumerWidget {
 
     return Column(
       children: [
-        // ── Header: text row + progress pill ────────────────────────
-        _TimetableHeader(state: state, todayWeekNum: todayWeekNum),
+        // ── Header: semester progress (only when class data is synced) ─
+        if (state.hasData)
+          _TimetableHeader(state: state, todayWeekNum: todayWeekNum),
 
         // ── Week navigator pill ──────────────────────────────────────
         Padding(
@@ -370,7 +426,7 @@ class _TimetableBody extends ConsumerWidget {
                 final day = weekDays[i];
                 final isSelected = i == selectedDayIndex;
                 final isToday = _isSameDay(day, today);
-                final hasCls = hasClasses(day);
+                final hasActivity = hasItems(day);
 
                 return Expanded(
                   child: Padding(
@@ -414,7 +470,7 @@ class _TimetableBody extends ConsumerWidget {
                             ),
                             const SizedBox(height: 2),
                             AnimatedOpacity(
-                              opacity: hasCls ? 1 : 0,
+                              opacity: hasActivity ? 1 : 0,
                               duration: const Duration(milliseconds: 200),
                               child: Container(
                                 width: 4,
@@ -439,7 +495,7 @@ class _TimetableBody extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
 
-        // ── Class list ───────────────────────────────────────────────
+        // ── Combined class + event list ───────────────────────────────
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -451,7 +507,7 @@ class _TimetableBody extends ConsumerWidget {
                 onPrevDay();
               }
             },
-            child: classes.isEmpty
+            child: allItems.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -463,7 +519,7 @@ class _TimetableBody extends ConsumerWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'No classes',
+                          'No classes or events',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.greyDark,
                           ),
@@ -473,9 +529,14 @@ class _TimetableBody extends ConsumerWidget {
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                    itemCount: classes.length,
+                    itemCount: allItems.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 16),
-                    itemBuilder: (context, i) => _ClassCard(entry: classes[i]),
+                    itemBuilder: (context, i) {
+                      final item = allItems[i];
+                      return item.isEvent
+                          ? _EventCard(registration: item.e!)
+                          : _ClassCard(entry: item.c!);
+                    },
                   ),
           ),
         ),
@@ -483,9 +544,8 @@ class _TimetableBody extends ConsumerWidget {
     );
   }
 
-  bool _isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
 // ── Timetable header: label row + large progress pill ─────────────────────
@@ -766,6 +826,191 @@ class _ClassCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ── Event Card ─────────────────────────────────────────────────────────────
+
+class _EventCard extends StatelessWidget {
+  const _EventCard({required this.registration});
+
+  final EventRegistrationModel registration;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = registration;
+
+    // Status tag config.
+    final Color tagColor;
+    final String tagLabel;
+    switch (r.status) {
+      case RegistrationStatus.waitlisted:
+        tagColor = AppColors.warning;
+        tagLabel = 'Waitlisted';
+      case RegistrationStatus.attended:
+        tagColor = AppColors.success;
+        tagLabel = 'Attended';
+      default:
+        tagColor = AppColors.brand;
+        tagLabel = 'Event';
+    }
+
+    // Time strings.
+    final timeFmt = DateFormat('h:mm a');
+    final startStr = r.eventStartTime != null ? timeFmt.format(r.eventStartTime!) : '';
+    final endStr = r.eventEndTime != null ? timeFmt.format(r.eventEndTime!) : '';
+    final timeStr = [startStr, endStr].where((s) => s.isNotEmpty).join(' – ');
+
+    // Venue string.
+    final venueStr = (r.eventIsOnline == true)
+        ? 'Online'
+        : (r.eventVenueName ?? '');
+
+    return GestureDetector(
+      onTap: () => context.pushNamed(
+        RouteNames.eventDetail,
+        pathParameters: {'id': r.eventId},
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.grey),
+        ),
+        child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ── Header row ───────────────────────────
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    r.eventTitle ?? 'Event',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (r.clubName != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      r.clubName!,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: AppColors.greyDark,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tagColor.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(50),
+                                border: Border.all(color: tagColor, width: 1),
+                              ),
+                              child: Text(
+                                tagLabel,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: tagColor,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // ── Time ─────────────────────────────────
+                        if (timeStr.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.access_time_rounded,
+                                size: 14,
+                                color: AppColors.greyDark,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                timeStr,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppColors.greyDark,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+
+                        // ── Venue ─────────────────────────────────
+                        if (venueStr.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                r.eventIsOnline == true
+                                    ? Icons.videocam_outlined
+                                    : Icons.location_on_outlined,
+                                size: 14,
+                                color: AppColors.greyDark,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  venueStr,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.greyDark,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+
+                        // ── Delayed chip ──────────────────────────
+                        if (r.eventStatus == EventStatus.delayed) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.warning.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(50),
+                              border: Border.all(
+                                color: AppColors.warning,
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              'Delayed',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.warning,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+        ),
     );
   }
 }

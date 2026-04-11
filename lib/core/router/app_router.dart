@@ -16,7 +16,7 @@ import 'package:go_router/go_router.dart';
 
 import 'route_names.dart';
 import 'login_transition_provider.dart';
-import 'package:clubso/core/services/governance_service.dart';
+import 'package:clubso/core/controllers/governance_providers.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 import 'package:clubso/core/constants/supabase_constants.dart';
 // Deferred import for the entire admin dashboard module.
@@ -193,6 +193,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     if (wasLoaded != isLoaded) notifier.notify();
   });
 
+  // Keep governance Realtime active for both mobile and web so emergency
+  // redirects react immediately without requiring app restart/navigation.
+  ref.watch(governanceServiceProvider);
+  ref.listen(systemStatusProvider, (previous, next) => notifier.notify());
+
   return GoRouter(
     initialLocation: RoutePaths.splash,
     // PERF: Disabled — was generating thousands of log lines per session.
@@ -218,7 +223,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == RoutePaths.uiCatalog;
 
       // Emergency kill-switch — admins are immune
-      final systemStatus = GovernanceService.instance.currentStatus;
+      final systemStatus = ref.read(governanceServiceProvider).currentStatus;
       if (systemStatus.isEmergency && !isAdminRoute && !isMaintenancePath) {
         return RoutePaths.maintenance;
       }
@@ -357,8 +362,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.maintenance,
         name: RouteNames.maintenance,
         builder: (context, state) {
-          final reason = GovernanceService.instance.currentStatus.reason;
-          return MaintenanceScreen(reason: reason);
+          final systemStatus = ref
+              .read(governanceServiceProvider)
+              .currentStatus;
+          return MaintenanceScreen(
+            reason: systemStatus.reason,
+            emergencyType: systemStatus.emergencyType,
+          );
         },
       ),
 

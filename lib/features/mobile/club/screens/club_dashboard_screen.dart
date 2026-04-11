@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../edge/health_score/health_score_result.dart';
 import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
 import '../providers/providers.dart';
@@ -45,16 +46,67 @@ class ClubDashboardScreen extends ConsumerWidget {
           child: Text('Failed to load club', style: theme.textTheme.bodyLarge),
         ),
         data: (club) {
-          final liveScoreAsync = ref.watch(clubLiveHealthScoreProvider(clubId));
-          final displayScore = liveScoreAsync.maybeWhen(
-            data: (score) => score,
-            orElse: () => club.healthScore,
-          );
+          final liveAsync = ref.watch(clubLiveHealthScoreProvider(clubId));
+          final liveResult = liveAsync.asData?.value;
+          final isClubActive = club.status == ClubStatus.active;
+
+          if (!isClubActive) {
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _HealthCard(
+                  result: liveResult,
+                  fallbackScore: club.healthScore,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.warning.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.pause_circle_outline,
+                            color: AppColors.warning,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Club Activities Suspended',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.warning,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This club is currently ${club.status.value}. Management actions are disabled until the club is active again.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.greyDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
 
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _HealthCard(score: displayScore),
+              _HealthCard(result: liveResult, fallbackScore: club.healthScore),
               const SizedBox(height: 16),
               Text(
                 'Management',
@@ -156,75 +208,263 @@ class ClubDashboardScreen extends ConsumerWidget {
 }
 
 class _HealthCard extends StatelessWidget {
-  const _HealthCard({required this.score});
+  const _HealthCard({this.result, required this.fallbackScore});
 
-  final int score;
+  /// Full result from the live RPC — null while loading or on error.
+  final HealthScoreResult? result;
+
+  /// Persisted score from the club row, used as fallback.
+  final int fallbackScore;
 
   @override
   Widget build(BuildContext context) {
-    final normalizedScore = score.clamp(0, 100);
-    final color = score >= 70
+    final score = result?.score.round() ?? fallbackScore;
+    final accentColor = score >= 70
         ? AppColors.success
         : score >= 40
         ? AppColors.warning
         : AppColors.danger;
+    final scheme = Theme.of(context).colorScheme;
+    final onSurface = scheme.onSurface;
+    final dividerColor = scheme.outline.withValues(alpha: 0.1);
+    final statusLabel =
+        result?.status.label ??
+        (score >= 70
+            ? 'Healthy'
+            : score >= 40
+            ? 'At Risk'
+            : 'Ghost');
 
-    return Container(
-      padding: const EdgeInsets.all(16),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outline.withValues(alpha: 0.12)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 56,
-            height: 56,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                CircularProgressIndicator(
-                  value: normalizedScore / 100,
-                  strokeWidth: 6,
-                  backgroundColor: color.withValues(alpha: 0.2),
-                  valueColor: AlwaysStoppedAnimation(color),
-                ),
-                Text(
-                  '$normalizedScore',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // ── Header row ─────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+            child: Row(
               children: [
                 Text(
                   'Club Health Score',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: onSurface,
+                  ),
                 ),
-                Text(
-                  score >= 70
-                      ? 'Excellent — Keep it up!'
-                      : score >= 40
-                      ? 'Moderate — Host more events'
-                      : 'Low — Needs attention',
-                  style: TextStyle(fontSize: 12, color: color),
+                const Spacer(),
+                // Status pill
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+                if (result != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(
+                    switch (result!.trend) {
+                      HealthTrend.up => Icons.trending_up_rounded,
+                      HealthTrend.down => Icons.trending_down_rounded,
+                      HealthTrend.stable => Icons.trending_flat_rounded,
+                    },
+                    size: 16,
+                    color: switch (result!.trend) {
+                      HealthTrend.up => AppColors.success,
+                      HealthTrend.down => AppColors.danger,
+                      HealthTrend.stable => onSurface.withValues(alpha: 0.3),
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          Divider(height: 1, thickness: 1, color: dividerColor),
+
+          // ── Score row ──────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CircularProgressIndicator(
+                        value: score / 100,
+                        strokeWidth: 5,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: scheme.outline.withValues(alpha: 0.1),
+                        valueColor: AlwaysStoppedAnimation(accentColor),
+                      ),
+                      Text(
+                        '$score',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: accentColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Official: $score / 100',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: onSurface,
+                      ),
+                    ),
+                    if (result?.currentScore != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        'This semester: ${result!.currentDisplayScore}'
+                        '  (${result!.scoreDeltaDisplay >= 0 ? '+' : ''}${result!.scoreDeltaDisplay})',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: onSurface.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        score >= 70
+                            ? 'Excellent — Keep it up!'
+                            : score >= 40
+                            ? 'Moderate — Host more events'
+                            : 'Low — Needs attention',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: onSurface.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
           ),
+
+          // ── Pillar breakdown ───────────────────────────────────
+          if (result != null) ...[
+            Divider(height: 1, thickness: 1, color: dividerColor),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Column(
+                children: [
+                  _PillarRow(
+                    icon: Icons.event_rounded,
+                    label: 'Events',
+                    current: result!.currentEventsCount,
+                    target: HealthScoreResult.eventsTarget,
+                    accentColor: accentColor,
+                  ),
+                  const SizedBox(height: 8),
+                  _PillarRow(
+                    icon: Icons.people_rounded,
+                    label: 'Members',
+                    current: result!.currentMembersCount,
+                    target: HealthScoreResult.membersTarget,
+                    accentColor: accentColor,
+                  ),
+                  const SizedBox(height: 8),
+                  _PillarRow(
+                    icon: Icons.article_rounded,
+                    label: 'Posts',
+                    current: result!.currentPostsCount,
+                    target: HealthScoreResult.postsTarget,
+                    accentColor: accentColor,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _PillarRow extends StatelessWidget {
+  const _PillarRow({
+    required this.icon,
+    required this.label,
+    required this.current,
+    required this.target,
+    required this.accentColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final int current;
+  final int target;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final outline = Theme.of(context).colorScheme.outline;
+    return Row(
+      children: [
+        Icon(icon, size: 12, color: onSurface.withValues(alpha: 0.35)),
+        const SizedBox(width: 5),
+        SizedBox(
+          width: 52,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: onSurface.withValues(alpha: 0.5),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 4,
+              backgroundColor: outline.withValues(alpha: 0.1),
+              valueColor: AlwaysStoppedAnimation(accentColor),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '$current/$target',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: onSurface.withValues(alpha: 0.6),
+          ),
+        ),
+      ],
     );
   }
 }

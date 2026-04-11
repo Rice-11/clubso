@@ -10,6 +10,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
+import '../../../../edge/health_score/health_score_result.dart';
 import '../../badges/services/services.dart';
 import '../models/club_appeal_model.dart';
 import '../models/club_application_model.dart';
@@ -83,11 +84,12 @@ class ClubRepository {
     }
   }
 
-  /// Returns the latest computed health score for [clubId].
+  /// Returns the latest computed health result for [clubId].
   ///
   /// Uses the server-side `calculate_all_club_health` RPC so the dashboard
-  /// reflects live analytics instead of relying only on the persisted column.
-  Future<int> getLiveHealthScore(String clubId) async {
+  /// reflects live analytics (both official and current-semester scores)
+  /// instead of relying only on the persisted column.
+  Future<HealthScoreResult> getLiveClubHealth(String clubId) async {
     try {
       final raw = await _client.rpc('calculate_all_club_health');
 
@@ -111,14 +113,7 @@ class ClubRepository {
         throw NotFoundException.resource('Club health score', clubId);
       }
 
-      final score = (clubRow['score'] as num?)?.toDouble();
-      if (score == null) {
-        throw NetworkException.serverError(
-          'Missing score value from health RPC for club $clubId',
-        );
-      }
-
-      return score.round().clamp(0, 100);
+      return HealthScoreResult.fromRpc(clubRow);
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }

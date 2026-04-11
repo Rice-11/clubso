@@ -4,12 +4,14 @@ enum ClubStatus {
   active,
   pending,
   suspended,
+  inactive,
   dissolved;
 
   static ClubStatus fromString(String value) => switch (value) {
     'active' => active,
     'pending' => pending,
     'suspended' => suspended,
+    'inactive' => inactive,
     'dissolved' => dissolved,
     _ => pending,
   };
@@ -18,6 +20,7 @@ enum ClubStatus {
     active => 'active',
     pending => 'pending',
     suspended => 'suspended',
+    inactive => 'inactive',
     dissolved => 'dissolved',
   };
 }

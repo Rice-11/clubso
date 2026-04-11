@@ -91,7 +91,8 @@ class _NotificationCenterScreenState
         }
         break;
       case NotificationType.emergencyAlert:
-        break; // Handled at router level
+        context.pushNamed(RouteNames.maintenance);
+        break;
     }
   }
 

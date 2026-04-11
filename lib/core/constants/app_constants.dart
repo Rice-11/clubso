@@ -62,12 +62,12 @@ abstract final class AppConstants {
   /// Check-in buffer time after event (minutes).
   static const int checkInBufferAfter = 30;
 
-  /// Fixed room-booking window start hour (24h format).
-  /// Physical venue bookings always begin at 10:00.
+  /// Physical venue operating start hour (24h format).
+  /// Room bookings must not start before 10:00.
   static const int roomBookingStartHour = 10;
 
-  /// Fixed room-booking window end hour (24h format).
-  /// Physical venue bookings always end at 18:00.
+  /// Physical venue operating end hour (24h format).
+  /// Room bookings must not end after 18:00.
   static const int roomBookingEndHour = 18;
 
   /// Minimum lead time required when scheduling a new event (days).

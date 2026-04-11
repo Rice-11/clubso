@@ -44,6 +44,53 @@ class EventRepository {
     return start.add(Duration(minutes: delayMinutes));
   }
 
+  Future<void> _ensureClubIsActiveForActions(String clubId) async {
+    try {
+      final clubRow = await _client
+          .from(Tables.club)
+          .select('status')
+          .eq('id', clubId)
+          .maybeSingle();
+      if (clubRow == null) {
+        throw NotFoundException.club(clubId);
+      }
+
+      final clubStatus = (clubRow['status'] as String?)?.toLowerCase() ?? '';
+      if (clubStatus == 'suspended') {
+        throw BusinessRuleException.clubSuspended();
+      }
+      if (clubStatus == 'inactive') {
+        throw const BusinessRuleException(
+          'This club has been deactivated. All club activities are suspended.',
+        );
+      }
+      if (clubStatus != 'active') {
+        throw BusinessRuleException.clubNotActive();
+      }
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
+  Future<void> _ensureEventClubIsActiveForActions(String eventId) async {
+    try {
+      final row = await _client
+          .from(Tables.event)
+          .select('club_id')
+          .eq('id', eventId)
+          .maybeSingle();
+      if (row == null) {
+        throw NotFoundException.event(eventId);
+      }
+
+      final clubId = row['club_id'] as String?;
+      if (clubId == null || clubId.trim().isEmpty) return;
+      await _ensureClubIsActiveForActions(clubId);
+    } on PostgrestException catch (e) {
+      throw NetworkException.serverError(e.message);
+    }
+  }
+
   // ─────────────────────────────────────────
   // Discovery
   // ─────────────────────────────────────────
@@ -693,7 +740,11 @@ class EventRepository {
   }
 
   /// Returns the titles of events that conflict with [venueId] during
-  /// [startTime]–[endTime] (with a 15-minute buffer on each side).
+  /// [startTime]–[endTime].
+  ///
+  /// Conflict semantics:
+  /// - Real interval overlap only (no extra buffer).
+  /// - Back-to-back slots are allowed (`end == next start` is not a conflict).
   Future<List<String>> getVenueConflictTitles({
     required String venueId,
     required DateTime startTime,
@@ -707,15 +758,12 @@ class EventRepository {
       'published',
       'delayed',
     ];
-    const bufferMins = 15;
     final normalizedExcludeEventId =
         (excludeEventId != null && excludeEventId.trim().isNotEmpty)
         ? excludeEventId.trim()
         : null;
-    final bufStart = startTime.toUtc().subtract(
-      const Duration(minutes: bufferMins),
-    );
-    final bufEnd = endTime.toUtc().add(const Duration(minutes: bufferMins));
+    final overlapStart = startTime.toUtc();
+    final overlapEnd = endTime.toUtc();
     try {
       final titles = <String>{};
 
@@ -726,8 +774,8 @@ class EventRepository {
           .eq('venue_id', venueId)
           .inFilter('status', activeStatuses)
           .eq('is_online', false)
-          .lt('start_time', bufEnd.toIso8601String())
-          .gt('end_time', bufStart.toIso8601String());
+          .lt('start_time', overlapEnd.toIso8601String())
+          .gt('end_time', overlapStart.toIso8601String());
       if (normalizedExcludeEventId != null) {
         byIdQuery = byIdQuery.neq('id', normalizedExcludeEventId);
       }
@@ -754,8 +802,8 @@ class EventRepository {
               .ilike('venue_name', pattern)
               .inFilter('status', activeStatuses)
               .eq('is_online', false)
-              .lt('start_time', bufEnd.toIso8601String())
-              .gt('end_time', bufStart.toIso8601String());
+              .lt('start_time', overlapEnd.toIso8601String())
+              .gt('end_time', overlapStart.toIso8601String());
           if (normalizedExcludeEventId != null) {
             byNameQuery = byNameQuery.neq('id', normalizedExcludeEventId);
           }
@@ -783,15 +831,12 @@ class EventRepository {
       'published',
       'delayed',
     ];
-    const bufferMins = 15;
     final normalizedExcludeEventId =
         (excludeEventId != null && excludeEventId.trim().isNotEmpty)
         ? excludeEventId.trim()
         : null;
-    final bufStart = startTime.toUtc().subtract(
-      const Duration(minutes: bufferMins),
-    );
-    final bufEnd = endTime.toUtc().add(const Duration(minutes: bufferMins));
+    final overlapStart = startTime.toUtc();
+    final overlapEnd = endTime.toUtc();
 
     try {
       final candidates = _buildVenueNameCandidatesFromRaw(venueName);
@@ -806,8 +851,8 @@ class EventRepository {
             .ilike('venue_name', pattern)
             .inFilter('status', activeStatuses)
             .eq('is_online', false)
-            .lt('start_time', bufEnd.toIso8601String())
-            .gt('end_time', bufStart.toIso8601String());
+            .lt('start_time', overlapEnd.toIso8601String())
+            .gt('end_time', overlapStart.toIso8601String());
         if (normalizedExcludeEventId != null) {
           query = query.neq('id', normalizedExcludeEventId);
         }
@@ -999,22 +1044,32 @@ class EventRepository {
   }
 
   /// Enforces physical room booking rules:
-  /// - Time window must be exactly 10:00–18:00.
-  /// - Multi-day bookings are allowed, but each booking window is fixed to
-  ///   10:00 start and 18:00 end.
+  /// - The event must have a positive duration.
+  /// - Start must be within/after 10:00 local time.
+  /// - End must be within/before 18:00 local time.
   void validatePhysicalVenueBookingWindow({
     required DateTime startTime,
     required DateTime endTime,
   }) {
-    final startsAtFixedWindow =
-        startTime.hour == AppConstants.roomBookingStartHour &&
-        startTime.minute == 0;
-    final endsAtFixedWindow =
-        endTime.hour == AppConstants.roomBookingEndHour && endTime.minute == 0;
+    if (!endTime.isAfter(startTime)) {
+      throw const ValidationException(
+        'Event end time must be after start time.',
+      );
+    }
 
-    if (!startsAtFixedWindow || !endsAtFixedWindow) {
+    final startLocal = startTime.toLocal();
+    final endLocal = endTime.toLocal();
+    final startsBeforeOpen =
+        startLocal.hour < AppConstants.roomBookingStartHour;
+    final endsAfterClose =
+        endLocal.hour > AppConstants.roomBookingEndHour ||
+        (endLocal.hour == AppConstants.roomBookingEndHour &&
+            endLocal.minute > 0);
+
+    if (startsBeforeOpen || endsAfterClose) {
       throw ValidationException(
-        'Room bookings must use ${AppConstants.roomBookingStartHour.toString().padLeft(2, '0')}:00'
+        'Room bookings must stay within '
+        '${AppConstants.roomBookingStartHour.toString().padLeft(2, '0')}:00'
         '–${AppConstants.roomBookingEndHour.toString().padLeft(2, '0')}:00.',
       );
     }
@@ -1044,6 +1099,7 @@ class EventRepository {
     String? categoryName,
     String? agenda,
   }) async {
+    await _ensureClubIsActiveForActions(clubId);
     _validateEventScheduleWindow(startTime);
     if (!isOnline && venueId != null) {
       validatePhysicalVenueBookingWindow(
@@ -1089,6 +1145,7 @@ class EventRepository {
 
   /// Submits a draft event for admin approval (sets status to pendingApproval).
   Future<void> submitForApproval(String eventId) async {
+    await _ensureEventClubIsActiveForActions(eventId);
     try {
       await _client
           .from(Tables.event)
@@ -1104,6 +1161,7 @@ class EventRepository {
 
   /// Publishes an approved event (sets status to published).
   Future<void> publishEvent(String eventId) async {
+    await _ensureEventClubIsActiveForActions(eventId);
     try {
       final row = await _client
           .from(Tables.event)
@@ -1168,6 +1226,7 @@ class EventRepository {
     String? agenda,
     bool clearAgenda = false,
   }) async {
+    await _ensureEventClubIsActiveForActions(eventId);
     if (startTime != null) {
       _validateEventScheduleWindow(startTime);
     }

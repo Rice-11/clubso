@@ -16,7 +16,10 @@ class MaintenanceScreen extends StatelessWidget {
   /// The reason for the emergency shutdown.
   final String reason;
 
-  const MaintenanceScreen({super.key, this.reason = ''});
+  /// Optional emergency type (e.g. security, fire, pandemic).
+  final String? emergencyType;
+
+  const MaintenanceScreen({super.key, this.reason = '', this.emergencyType});
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +52,7 @@ class MaintenanceScreen extends StatelessWidget {
 
                 // Title
                 const Text(
-                  'System Temporarily Suspended',
+                  'Emergency Lockdown Active',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 22,
@@ -63,8 +66,8 @@ class MaintenanceScreen extends StatelessWidget {
 
                 // Subtitle
                 Text(
-                  'The CLUBSO platform has been placed in emergency lockdown '
-                  'by a system administrator.',
+                  'Campus lockdown has been activated by university management. '
+                  'Please move to the nearest safe gathering zone immediately.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -72,6 +75,33 @@ class MaintenanceScreen extends StatelessWidget {
                     height: 1.5,
                   ),
                 ),
+
+                if (emergencyType != null &&
+                    emergencyType!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Text(
+                      emergencyType!.trim().toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.danger.withValues(alpha: 0.95),
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                ],
 
                 // Reason (if provided)
                 if (reason.isNotEmpty) ...[
@@ -90,7 +120,7 @@ class MaintenanceScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'REASON',
+                          'OFFICIAL MESSAGE',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
@@ -112,12 +142,45 @@ class MaintenanceScreen extends StatelessWidget {
                   ),
                 ],
 
-                const SizedBox(height: 32),
+                const SizedBox(height: 20),
+
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.white.withValues(alpha: 0.15),
+                    ),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _InstructionRow(
+                        icon: Icons.location_on_outlined,
+                        text: 'Proceed to a designated safe gathering zone.',
+                      ),
+                      SizedBox(height: 8),
+                      _InstructionRow(
+                        icon: Icons.record_voice_over_outlined,
+                        text:
+                            'Follow instructions from university emergency staff.',
+                      ),
+                      SizedBox(height: 8),
+                      _InstructionRow(
+                        icon: Icons.event_busy_outlined,
+                        text: 'All events scheduled for today are cancelled.',
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 26),
 
                 // Footer
                 Text(
-                  'Services will resume once the situation is resolved.\n'
-                  'Please check back later.',
+                  'Access will resume once the emergency is cleared.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
@@ -130,6 +193,34 @@ class MaintenanceScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _InstructionRow extends StatelessWidget {
+  const _InstructionRow({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: AppColors.white.withValues(alpha: 0.9)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.white.withValues(alpha: 0.92),
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

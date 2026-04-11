@@ -13,7 +13,7 @@ void main() {
       DateTime(2026, 4, day, hour, minute);
 
   group('EventRepository room booking window', () {
-    test('accepts same-day fixed window 10:00-18:00', () {
+    test('accepts same-day booking that uses full operating window', () {
       expect(
         () => repository.validatePhysicalVenueBookingWindow(
           startTime: date(10, 10),
@@ -23,11 +23,21 @@ void main() {
       );
     });
 
-    test('rejects non-fixed start time', () {
+    test('accepts partial slot inside operating window', () {
       expect(
         () => repository.validatePhysicalVenueBookingWindow(
           startTime: date(10, 11),
-          endTime: date(10, 18),
+          endTime: date(10, 13),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('rejects start time before operating window', () {
+      expect(
+        () => repository.validatePhysicalVenueBookingWindow(
+          startTime: date(10, 9, 30),
+          endTime: date(10, 12),
         ),
         throwsA(
           isA<ValidationException>().having(
@@ -39,11 +49,11 @@ void main() {
       );
     });
 
-    test('rejects non-fixed end time', () {
+    test('rejects end time after operating window', () {
       expect(
         () => repository.validatePhysicalVenueBookingWindow(
-          startTime: date(10, 10),
-          endTime: date(10, 17, 30),
+          startTime: date(10, 15),
+          endTime: date(10, 18, 30),
         ),
         throwsA(
           isA<ValidationException>().having(
@@ -55,11 +65,27 @@ void main() {
       );
     });
 
-    test('accepts multi-day booking with fixed daily window', () {
+    test('rejects non-positive booking duration', () {
       expect(
         () => repository.validatePhysicalVenueBookingWindow(
-          startTime: date(10, 10),
-          endTime: date(11, 18),
+          startTime: date(10, 13),
+          endTime: date(10, 13),
+        ),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => e.message,
+            'message',
+            contains('after start'),
+          ),
+        ),
+      );
+    });
+
+    test('accepts multi-day booking when times stay within daily bounds', () {
+      expect(
+        () => repository.validatePhysicalVenueBookingWindow(
+          startTime: date(10, 13),
+          endTime: date(11, 17),
         ),
         returnsNormally,
       );

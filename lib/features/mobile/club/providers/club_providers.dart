@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/errors.dart';
+import '../../../../edge/health_score/health_score_result.dart';
 import '../../../../edge/tflite_moderator/moderator.dart';
 import '../models/club_appeal_model.dart';
 import '../models/club_application_model.dart';
@@ -108,15 +109,16 @@ final clubDetailProvider = FutureProvider.family<ClubModel, String>((
   return ClubRepository.instance.getClub(clubId);
 });
 
-/// Returns live health score from analytics RPC for a specific club.
+/// Returns live health result from analytics RPC for a specific club.
 ///
-/// Used by the mobile club dashboard so the progress ring reflects the
-/// latest calculated score instead of stale persisted data.
-final clubLiveHealthScoreProvider = FutureProvider.family<int, String>((
+/// Returns a full [HealthScoreResult] so the mobile dashboard can display
+/// both the official (previous-semester) score and the current provisional
+/// score alongside the pillar breakdown.
+final clubLiveHealthScoreProvider = FutureProvider.family<HealthScoreResult, String>((
   ref,
   clubId,
 ) {
-  return ClubRepository.instance.getLiveHealthScore(clubId);
+  return ClubRepository.instance.getLiveClubHealth(clubId);
 });
 
 // ─────────────────────────────────────────

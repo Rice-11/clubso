@@ -292,19 +292,24 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     final club = widget.club;
     final isMember = widget.isMember;
     final isManager = widget.isManager;
-    final postsScrollT =
-        (_postsScrollOffset / _kPostsSegmentEaseDistance).clamp(0.0, 1.0);
-    final postsSegmentVisibility = 1 - Curves.easeOutCubic.transform(postsScrollT);
-    final segmentVisibility = _activeTabIndex == 1 ? postsSegmentVisibility : 1.0;
+    final canManageClub = isManager && club.status == ClubStatus.active;
+    final postsScrollT = (_postsScrollOffset / _kPostsSegmentEaseDistance)
+        .clamp(0.0, 1.0);
+    final postsSegmentVisibility =
+        1 - Curves.easeOutCubic.transform(postsScrollT);
+    final segmentVisibility = _activeTabIndex == 1
+        ? postsSegmentVisibility
+        : 1.0;
     final segmentHeight = _kSegmentHeight * segmentVisibility;
 
     // expandedHeight must subtract the status bar height so that the
     // FlexibleSpaceBar background always fills exactly _kDesignHeight total.
     // Also subtract the collapsed portion of the segment bar so the hero
     // section never overflows its bounds when the segment bar fades out.
-    final expandedHeight = _kDesignHeight
-        - MediaQuery.paddingOf(context).top
-        - (_kSegmentHeight - segmentHeight);
+    final expandedHeight =
+        _kDesignHeight -
+        MediaQuery.paddingOf(context).top -
+        (_kSegmentHeight - segmentHeight);
 
     // Events data
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));
@@ -323,7 +328,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     final isBanned = anyMs?.status == MembershipStatus.banned;
 
     Widget? bottomBar;
-    if (isManager) {
+    if (canManageClub) {
       bottomBar = SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -339,6 +344,33 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                 Icon(Icons.dashboard_outlined),
                 SizedBox(width: 8),
                 Text('Club Dashboard'),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else if (isManager && club.status != ClubStatus.active) {
+      final restrictedMessage = switch (club.status) {
+        ClubStatus.inactive => 'Club is deactivated',
+        ClubStatus.suspended => 'Club is suspended',
+        ClubStatus.dissolved => 'Club is dissolved',
+        ClubStatus.pending => 'Club is pending approval',
+        ClubStatus.active => 'Club access is restricted',
+      };
+      bottomBar = SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: AppFilledButton(
+            onPressed: null,
+            backgroundColor: AppColors.warning.withValues(alpha: 0.15),
+            foregroundColor: AppColors.warning,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.pause_circle_outline),
+                const SizedBox(width: 8),
+                Text(restrictedMessage),
               ],
             ),
           ),
@@ -419,85 +451,91 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
             SliverOverlapAbsorber(
               handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
               sliver: SliverAppBar(
-              backgroundColor: _kPageBg,
-              surfaceTintColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-              expandedHeight: expandedHeight,
-              pinned: true,
-              titleSpacing: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => context.pop(),
-              ),
-              title: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Text(
-                  club.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
+                backgroundColor: _kPageBg,
+                surfaceTintColor: Colors.transparent,
+                scrolledUnderElevation: 0,
+                expandedHeight: expandedHeight,
+                pinned: true,
+                titleSpacing: 0,
+                leading: IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => context.pop(),
                 ),
-              ),
-              actions: [
-                if (widget.isMember)
-                  IconButton(
-                    icon: const Icon(Icons.group_outlined),
-                    onPressed: () => context.pushNamed(
-                      RouteNames.clubMembers,
-                      pathParameters: {'id': widget.clubId},
+                title: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    club.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
                     ),
                   ),
-                if (ref.watch(devToolsEnabledProvider))
-                  IconButton(
-                    icon: const Icon(Icons.build_outlined, size: 20),
-                    tooltip: 'DEV: Set role',
-                    onPressed: () => _showDevSheet(
-                      context,
-                      widget.clubId,
-                      widget.profileId,
-                    ),
-                  ),
-              ],
-              flexibleSpace: FlexibleSpaceBar(
-                collapseMode: CollapseMode.none,
-                background: _HeroSection(
-                  club: club,
-                  isManager: widget.isManager,
-                  uploadingBanner: _uploadingBanner,
-                  uploadingLogo: _uploadingLogo,
-                  onEditBanner: () => _pickAndUpload(isBanner: true),
-                  onEditLogo: () => _pickAndUpload(isBanner: false),
                 ),
-              ),
-              bottom: PreferredSize(
-                preferredSize: Size.fromHeight(segmentHeight),
-                child: SizedBox(
-                  height: segmentHeight,
-                  child: IgnorePointer(
-                    ignoring: segmentVisibility <= 0.01,
-                    child: Opacity(
-                      opacity: segmentVisibility,
-                      child: Transform.translate(
-                        offset: Offset(0, -10 * (1 - segmentVisibility)),
-                        child: Container(
-                          color: _kPageBg,
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                          child: Builder(
-                            builder: (context) {
-                              final tabCtrl = DefaultTabController.of(context);
-                              _bindTabController(tabCtrl);
-                              return AnimatedBuilder(
-                                animation: tabCtrl,
-                                builder: (_, _) => AppSegmentedControl<int>(
-                                  segments: const {0: 'Details', 1: 'Posts'},
-                                  selectedValue: (tabCtrl.animation?.value ?? tabCtrl.index.toDouble()).round(),
-                                  onChanged: (i) => tabCtrl.animateTo(i),
-                                ),
-                              );
-                            },
+                actions: [
+                  if (widget.isMember)
+                    IconButton(
+                      icon: const Icon(Icons.group_outlined),
+                      onPressed: () => context.pushNamed(
+                        RouteNames.clubMembers,
+                        pathParameters: {'id': widget.clubId},
+                      ),
+                    ),
+                  if (ref.watch(devToolsEnabledProvider))
+                    IconButton(
+                      icon: const Icon(Icons.build_outlined, size: 20),
+                      tooltip: 'DEV: Set role',
+                      onPressed: () => _showDevSheet(
+                        context,
+                        widget.clubId,
+                        widget.profileId,
+                      ),
+                    ),
+                ],
+                flexibleSpace: FlexibleSpaceBar(
+                  collapseMode: CollapseMode.none,
+                  background: _HeroSection(
+                    club: club,
+                    isManager: canManageClub,
+                    uploadingBanner: _uploadingBanner,
+                    uploadingLogo: _uploadingLogo,
+                    onEditBanner: () => _pickAndUpload(isBanner: true),
+                    onEditLogo: () => _pickAndUpload(isBanner: false),
+                  ),
+                ),
+                bottom: PreferredSize(
+                  preferredSize: Size.fromHeight(segmentHeight),
+                  child: SizedBox(
+                    height: segmentHeight,
+                    child: IgnorePointer(
+                      ignoring: segmentVisibility <= 0.01,
+                      child: Opacity(
+                        opacity: segmentVisibility,
+                        child: Transform.translate(
+                          offset: Offset(0, -10 * (1 - segmentVisibility)),
+                          child: Container(
+                            color: _kPageBg,
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                            child: Builder(
+                              builder: (context) {
+                                final tabCtrl = DefaultTabController.of(
+                                  context,
+                                );
+                                _bindTabController(tabCtrl);
+                                return AnimatedBuilder(
+                                  animation: tabCtrl,
+                                  builder: (_, _) => AppSegmentedControl<int>(
+                                    segments: const {0: 'Details', 1: 'Posts'},
+                                    selectedValue:
+                                        (tabCtrl.animation?.value ??
+                                                tabCtrl.index.toDouble())
+                                            .round(),
+                                    onChanged: (i) => tabCtrl.animateTo(i),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),
@@ -505,8 +543,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   ),
                 ),
               ),
-            ),
-            ),  // SliverOverlapAbsorber
+            ), // SliverOverlapAbsorber
           ],
           body: TabBarView(
             children: [
@@ -524,209 +561,239 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
-                  // ── Club Details card (stats) ──────────────────────────
-                  _SectionCard(
-                    title: 'Club Details',
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _StatItem(
-                              label: 'Members',
-                              value: '${club.memberCount}',
-                              icon: Icons.people_outline,
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: AppColors.grey,
-                          ),
-                          Expanded(
-                            child: _StatItem(
-                              label: 'Events',
-                              value: '$totalEvents',
-                              icon: Icons.event_outlined,
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: AppColors.grey,
-                          ),
-                          Expanded(
-                            child: _StatItem(
-                              label: 'Since',
-                              value: '${club.createdAt.year}',
-                              icon: Icons.calendar_today_outlined,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // ── Suspension banner ────────────────────────────────
-                  if (club.status == ClubStatus.suspended)
-                    _SuspensionBanner(club: club, profileId: widget.profileId),
-                  if (club.status == ClubStatus.suspended)
-                    const SizedBox(height: 12),
-
-                  // ── About card ─────────────────────────────────────────
-                  _SectionCard(
-                    title: 'About',
-                    trailing: isManager
-                        ? GestureDetector(
-                            onTap: _editDescription,
-                            child: const Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: AppColors.greyDark,
-                            ),
-                          )
-                        : null,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        club.description.isEmpty
-                            ? 'No description provided yet.'
-                            : club.description,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: club.description.isEmpty
-                              ? AppColors.greyDark
-                              : null,
-                          height: 1.55,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // ── Suspended/Banned membership banner ────────────────
-                  if (isSuspended && anyMs != null) ...[
-                    _MemberSuspensionBanner(
-                      membership: anyMs,
-                      clubId: widget.clubId,
-                      profileId: widget.profileId,
-                    ),
-                    const SizedBox(height: 12),
-                  ] else if (isBanned && anyMs != null) ...[
-                    _MemberBanBanner(membership: anyMs),
-                    const SizedBox(height: 12),
-                  ],
-
-                  // ── Membership section ─────────────────────────────────
-                  if (isMember && widget.membership != null) ...[
-                    _SectionCard(
-                      title: 'Membership',
-                      child: Column(
-                        children: [
-                          const SizedBox(height: 12),
-                          // Role row
-                          Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: AppColors.brand.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(
-                                  Icons.badge_outlined,
-                                  color: AppColors.brandDark,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          // ── Club Details card (stats) ──────────────────────────
+                          _SectionCard(
+                            title: 'Club Details',
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    widget.membership!.role.displayName,
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.brandDark,
+                                  Expanded(
+                                    child: _StatItem(
+                                      label: 'Members',
+                                      value: '${club.memberCount}',
+                                      icon: Icons.people_outline,
                                     ),
                                   ),
-                                  Text(
-                                    'Since ${DateFormat('MMM yyyy').format(widget.membership!.joinedAt)}',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppColors.greyDark,
+                                  Container(
+                                    width: 1,
+                                    height: 40,
+                                    color: AppColors.grey,
+                                  ),
+                                  Expanded(
+                                    child: _StatItem(
+                                      label: 'Events',
+                                      value: '$totalEvents',
+                                      icon: Icons.event_outlined,
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 40,
+                                    color: AppColors.grey,
+                                  ),
+                                  Expanded(
+                                    child: _StatItem(
+                                      label: 'Since',
+                                      value: '${club.createdAt.year}',
+                                      icon: Icons.calendar_today_outlined,
                                     ),
                                   ),
                                 ],
                               ),
-                              const Spacer(),
-                              const Icon(
-                                Icons.check_circle_outline,
-                                size: 18,
-                                color: AppColors.brandDark,
-                              ),
-                            ],
+                            ),
                           ),
-                          const SizedBox(height: 14),
-                          // Quick links
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _QuickLinkTile(
-                                  icon: Icons.people_outlined,
-                                  label: 'Members',
-                                  onTap: () => context.pushNamed(
-                                    RouteNames.clubMembers,
-                                    pathParameters: {'id': widget.clubId},
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _QuickLinkTile(
-                                  icon: Icons.event_outlined,
-                                  label: 'Events',
-                                  onTap: () => context.pushNamed(
-                                    RouteNames.clubEvents,
-                                    pathParameters: {'id': widget.clubId},
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _QuickLinkTile(
-                                  icon: Icons.folder_outlined,
-                                  label: 'Documents',
-                                  onTap: () => context.pushNamed(
-                                    RouteNames.clubDocuments,
-                                    pathParameters: {'id': widget.clubId},
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (!widget.membership!.role.isLeadership) ...[
-                            const SizedBox(height: 6),
-                            SizedBox(
-                              width: double.infinity,
-                              child: TextButton.icon(
-                                onPressed: () =>
-                                    _confirmLeaveClub(context, ref),
-                                icon: const Icon(Icons.exit_to_app, size: 18),
-                                label: const Text('Leave Club'),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.danger,
+                          const SizedBox(height: 12),
+
+                          // ── Suspension banner ────────────────────────────────
+                          if (club.status == ClubStatus.suspended)
+                            _SuspensionBanner(
+                              club: club,
+                              profileId: widget.profileId,
+                            ),
+                          if (club.status == ClubStatus.suspended)
+                            const SizedBox(height: 12),
+                          if (club.status == ClubStatus.inactive)
+                            const _DeactivatedBanner(),
+                          if (club.status == ClubStatus.inactive)
+                            const SizedBox(height: 12),
+                          if (club.status == ClubStatus.dissolved)
+                            const _DissolvedBanner(),
+                          if (club.status == ClubStatus.dissolved)
+                            const SizedBox(height: 12),
+
+                          // ── About card ─────────────────────────────────────────
+                          _SectionCard(
+                            title: 'About',
+                            trailing: canManageClub
+                                ? GestureDetector(
+                                    onTap: _editDescription,
+                                    child: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                      color: AppColors.greyDark,
+                                    ),
+                                  )
+                                : null,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(
+                                club.description.isEmpty
+                                    ? 'No description provided yet.'
+                                    : club.description,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: club.description.isEmpty
+                                      ? AppColors.greyDark
+                                      : null,
+                                  height: 1.55,
                                 ),
                               ),
                             ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // ── Suspended/Banned membership banner ────────────────
+                          if (isSuspended && anyMs != null) ...[
+                            _MemberSuspensionBanner(
+                              membership: anyMs,
+                              clubId: widget.clubId,
+                              profileId: widget.profileId,
+                            ),
+                            const SizedBox(height: 12),
+                          ] else if (isBanned && anyMs != null) ...[
+                            _MemberBanBanner(membership: anyMs),
+                            const SizedBox(height: 12),
                           ],
-                        ],
-                      ),
-                    ),
-                  ] else if (widget.pendingApp != null)
-                    _PendingApplicationBanner(
-                      status: widget.pendingApp!.effectiveStatus,
-                    ),
+
+                          // ── Membership section ─────────────────────────────────
+                          if (isMember && widget.membership != null) ...[
+                            _SectionCard(
+                              title: 'Membership',
+                              child: Column(
+                                children: [
+                                  const SizedBox(height: 12),
+                                  // Role row
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.brand.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.badge_outlined,
+                                          color: AppColors.brandDark,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            widget.membership!.role.displayName,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppColors.brandDark,
+                                                ),
+                                          ),
+                                          Text(
+                                            'Since ${DateFormat('MMM yyyy').format(widget.membership!.joinedAt)}',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: AppColors.greyDark,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                      const Spacer(),
+                                      const Icon(
+                                        Icons.check_circle_outline,
+                                        size: 18,
+                                        color: AppColors.brandDark,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 14),
+                                  // Quick links
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _QuickLinkTile(
+                                          icon: Icons.people_outlined,
+                                          label: 'Members',
+                                          onTap: () => context.pushNamed(
+                                            RouteNames.clubMembers,
+                                            pathParameters: {
+                                              'id': widget.clubId,
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: _QuickLinkTile(
+                                          icon: Icons.event_outlined,
+                                          label: 'Events',
+                                          onTap: () => context.pushNamed(
+                                            RouteNames.clubEvents,
+                                            pathParameters: {
+                                              'id': widget.clubId,
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: _QuickLinkTile(
+                                          icon: Icons.folder_outlined,
+                                          label: 'Documents',
+                                          onTap: () => context.pushNamed(
+                                            RouteNames.clubDocuments,
+                                            pathParameters: {
+                                              'id': widget.clubId,
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (!widget
+                                      .membership!
+                                      .role
+                                      .isLeadership) ...[
+                                    const SizedBox(height: 6),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: TextButton.icon(
+                                        onPressed: () =>
+                                            _confirmLeaveClub(context, ref),
+                                        icon: const Icon(
+                                          Icons.exit_to_app,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Leave Club'),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppColors.danger,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ] else if (widget.pendingApp != null)
+                            _PendingApplicationBanner(
+                              status: widget.pendingApp!.effectiveStatus,
+                            ),
                         ]),
                       ),
                     ),
@@ -741,6 +808,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   clubId: widget.clubId,
                   isMember: isMember,
                   isManager: isManager,
+                  clubStatus: club.status,
                   profileId: widget.profileId,
                   onScrollOffsetChanged: _handlePostsScrollOffset,
                 ),
@@ -878,7 +946,10 @@ class _HeroSection extends StatelessWidget {
                                   gradient: LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
-                                    colors: [Color(0xFF5E8E73), AppColors.brandDark],
+                                    colors: [
+                                      Color(0xFF5E8E73),
+                                      AppColors.brandDark,
+                                    ],
                                   ),
                                 ),
                               ),
@@ -1348,6 +1419,8 @@ class _StatusChip extends StatelessWidget {
         color = AppColors.warning;
       case ClubStatus.suspended:
         color = AppColors.danger;
+      case ClubStatus.inactive:
+        color = AppColors.warning;
       case ClubStatus.dissolved:
         color = AppColors.greyDark;
     }
@@ -1364,6 +1437,110 @@ class _StatusChip extends StatelessWidget {
           fontWeight: FontWeight.bold,
           color: color,
         ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Deactivated banner
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DeactivatedBanner extends StatelessWidget {
+  const _DeactivatedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.pause_circle_outline,
+                color: AppColors.warning,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Club Deactivated',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.warning,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'This club has been deactivated by admin. Club activities are suspended, including new posts and applications.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Dissolved banner
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DissolvedBanner extends StatelessWidget {
+  const _DissolvedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.danger.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.danger.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.gpp_bad_outlined,
+                color: AppColors.danger,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Club Dissolved',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.danger,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'This club has been dissolved. Club activities are permanently disabled.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.greyDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1519,6 +1696,7 @@ class _ClubPostsTab extends ConsumerWidget {
     required this.clubId,
     required this.isMember,
     required this.isManager,
+    required this.clubStatus,
     required this.onScrollOffsetChanged,
     this.profileId,
   });
@@ -1527,6 +1705,7 @@ class _ClubPostsTab extends ConsumerWidget {
   final String clubId;
   final bool isMember;
   final bool isManager;
+  final ClubStatus clubStatus;
   final ValueChanged<double> onScrollOffsetChanged;
   final String? profileId;
 
@@ -1534,8 +1713,11 @@ class _ClubPostsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final postsAsync = ref.watch(clubFeedProvider((clubId, isMember)));
     final theme = Theme.of(context);
+    final canCreatePosts = isManager && clubStatus == ClubStatus.active;
 
-    final handle = NestedScrollView.sliverOverlapAbsorberHandleFor(outerContext);
+    final handle = NestedScrollView.sliverOverlapAbsorberHandleFor(
+      outerContext,
+    );
     Widget withScrollListener(Widget child) {
       return NotificationListener<ScrollNotification>(
         onNotification: (notification) {
@@ -1550,109 +1732,142 @@ class _ClubPostsTab extends ConsumerWidget {
     }
 
     return postsAsync.when(
-      loading: () => withScrollListener(CustomScrollView(
-        slivers: [
-          SliverOverlapInjector(handle: handle),
-          const SliverFillRemaining(
-            child: Center(
-              child: CircularProgressIndicator(color: AppColors.brand),
+      loading: () => withScrollListener(
+        CustomScrollView(
+          slivers: [
+            SliverOverlapInjector(handle: handle),
+            const SliverFillRemaining(
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
             ),
-          ),
-        ],
-      )),
-      error: (e, _) => withScrollListener(CustomScrollView(
-        slivers: [
-          SliverOverlapInjector(handle: handle),
-          SliverFillRemaining(
-            child: Center(
-              child: Text(
-                'Failed to load posts',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: AppColors.greyDark,
+          ],
+        ),
+      ),
+      error: (e, _) => withScrollListener(
+        CustomScrollView(
+          slivers: [
+            SliverOverlapInjector(handle: handle),
+            SliverFillRemaining(
+              child: Center(
+                child: Text(
+                  'Failed to load posts',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: AppColors.greyDark,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      )),
-      data: (posts) => withScrollListener(RefreshIndicator(
-        color: AppColors.brand,
-        onRefresh: () =>
-            ref.refresh(clubFeedProvider((clubId, isMember)).future),
-        child: CustomScrollView(
-          cacheExtent: 3000.0,
-          slivers: [
-            SliverOverlapInjector(handle: handle),
-            if (isManager)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => context.pushNamed(
-                        RouteNames.createPost,
-                        queryParameters: {'clubId': clubId},
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.brand,
-                        side: const BorderSide(color: AppColors.brand),
-                        textStyle: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+          ],
+        ),
+      ),
+      data: (posts) => withScrollListener(
+        RefreshIndicator(
+          color: AppColors.brand,
+          onRefresh: () =>
+              ref.refresh(clubFeedProvider((clubId, isMember)).future),
+          child: CustomScrollView(
+            cacheExtent: 3000.0,
+            slivers: [
+              SliverOverlapInjector(handle: handle),
+              if (canCreatePosts)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.pushNamed(
+                          RouteNames.createPost,
+                          queryParameters: {'clubId': clubId},
                         ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.brand,
+                          side: const BorderSide(color: AppColors.brand),
+                          textStyle: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: const Text('New Post'),
                       ),
-                      icon: const Icon(Icons.add),
-                      label: const Text('New Post'),
                     ),
                   ),
                 ),
-              ),
-            if (posts.isEmpty)
-              SliverFillRemaining(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.article_outlined,
-                        size: 64,
-                        color: AppColors.grey,
+              if (isManager && clubStatus != ClubStatus.active)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No posts yet',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: AppColors.greyDark,
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.warning.withValues(alpha: 0.3),
                         ),
                       ),
-                    ],
+                      child: Text(
+                        'Posting is unavailable while this club is ${clubStatus.value}.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.warning,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              )
-            else
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => PostCard(
-                    post: posts[index],
-                    canPin: isManager,
-                    onPinToggle: isManager
-                        ? (pin) async {
-                            await SocialRepository.instance.togglePinPost(
-                              postId: posts[index].id,
-                              pin: pin,
-                            );
-                            ref.invalidate(
-                              clubFeedProvider((clubId, isMember)),
-                            );
-                          }
-                        : null,
+              if (posts.isEmpty)
+                SliverFillRemaining(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.article_outlined,
+                          size: 64,
+                          color: AppColors.grey,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No posts yet',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  childCount: posts.length,
+                )
+              else
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => PostCard(
+                      post: posts[index],
+                      canPin: canCreatePosts,
+                      onPinToggle: canCreatePosts
+                          ? (pin) async {
+                              await SocialRepository.instance.togglePinPost(
+                                postId: posts[index].id,
+                                pin: pin,
+                              );
+                              ref.invalidate(
+                                clubFeedProvider((clubId, isMember)),
+                              );
+                            }
+                          : null,
+                    ),
+                    childCount: posts.length,
+                  ),
                 ),
-              ),
             ],
           ),
-        )),
+        ),
+      ),
     );
   }
 }

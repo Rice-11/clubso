@@ -13,6 +13,7 @@ import '../../../../core/errors/errors.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_filled_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../club/models/club_model.dart';
 import '../../club/providers/providers.dart';
 import '../models/event_model.dart';
 import '../models/venue_model.dart';
@@ -195,40 +196,26 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       return null;
     }
 
-    final startsAtFixedWindow =
-        _startTime!.hour == AppConstants.roomBookingStartHour &&
-        _startTime!.minute == 0;
-    final endsAtFixedWindow =
-        _endTime!.hour == AppConstants.roomBookingEndHour &&
-        _endTime!.minute == 0;
+    if (!_endTime!.isAfter(_startTime!)) {
+      return 'Event end time must be after start time.';
+    }
 
-    if (!startsAtFixedWindow || !endsAtFixedWindow) {
-      return 'Room bookings must use '
+    final startLocal = _startTime!.toLocal();
+    final endLocal = _endTime!.toLocal();
+    final startsBeforeOpen =
+        startLocal.hour < AppConstants.roomBookingStartHour;
+    final endsAfterClose =
+        endLocal.hour > AppConstants.roomBookingEndHour ||
+        (endLocal.hour == AppConstants.roomBookingEndHour &&
+            endLocal.minute > 0);
+
+    if (startsBeforeOpen || endsAfterClose) {
+      return 'Room bookings must be within '
           '${AppConstants.roomBookingStartHour.toString().padLeft(2, '0')}:00'
           '–${AppConstants.roomBookingEndHour.toString().padLeft(2, '0')}:00.';
     }
 
     return null;
-  }
-
-  void _normalizeRoomWindowTimes() {
-    if (_startTime != null) {
-      _startTime = DateTime(
-        _startTime!.year,
-        _startTime!.month,
-        _startTime!.day,
-        AppConstants.roomBookingStartHour,
-      );
-    }
-
-    if (_endTime != null) {
-      _endTime = DateTime(
-        _endTime!.year,
-        _endTime!.month,
-        _endTime!.day,
-        AppConstants.roomBookingEndHour,
-      );
-    }
   }
 
   String? get _effectiveVenueName {
@@ -431,26 +418,29 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     );
     if (date == null || !mounted) return;
 
-    TimeOfDay? time;
-    if (_isPhysicalVenueBooking) {
-      time = TimeOfDay(
-        hour: isStart
-            ? AppConstants.roomBookingStartHour
-            : AppConstants.roomBookingEndHour,
-        minute: 0,
-      );
-    } else {
-      final defaultTime = isStart
-          ? TimeOfDay.now()
-          : (_startTime != null
-                ? TimeOfDay.fromDateTime(
-                    _startTime!.add(const Duration(hours: 1)),
-                  )
-                : TimeOfDay.now());
+    final defaultTime = isStart
+        ? (_startTime != null
+              ? TimeOfDay.fromDateTime(_startTime!)
+              : const TimeOfDay(
+                  hour: AppConstants.roomBookingStartHour,
+                  minute: 0,
+                ))
+        : (_endTime != null
+              ? TimeOfDay.fromDateTime(_endTime!)
+              : (_startTime != null
+                    ? TimeOfDay.fromDateTime(
+                        _startTime!.add(const Duration(hours: 1)),
+                      )
+                    : const TimeOfDay(
+                        hour: AppConstants.roomBookingStartHour + 1,
+                        minute: 0,
+                      )));
 
-      time = await showTimePicker(context: context, initialTime: defaultTime);
-      if (time == null || !mounted) return;
-    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: defaultTime,
+    );
+    if (time == null || !mounted) return;
 
     final dt = DateTime(
       date.year,
@@ -466,10 +456,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         if (_deadline != null && _deadline!.isAfter(dt)) _deadline = null;
       } else {
         _endTime = dt;
-      }
-
-      if (_isPhysicalVenueBooking) {
-        _normalizeRoomWindowTimes();
       }
     });
 
@@ -517,7 +503,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         _isOnline = false;
         _useCustomVenue = false;
         _selectedVenue = result.venue;
-        _normalizeRoomWindowTimes();
       }
       _conflictTitles = [];
       _conflictErrorMessage = null;
@@ -564,6 +549,12 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
 
   Future<void> _submit() async {
     if (!_isValid || _isBusy) return;
+    final club = ref.read(clubDetailProvider(widget.clubId)).asData?.value;
+    if (club != null && club.status != ClubStatus.active) {
+      AppToast.showError(context, _clubRestrictionMessage(club.status));
+      return;
+    }
+
     final profile = ref.read(profileProvider).profile;
     if (profile == null) {
       AppToast.showError(context, 'Profile not loaded. Please try again.');
@@ -663,12 +654,31 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     }
   }
 
+  String _clubRestrictionMessage(ClubStatus status) => switch (status) {
+    ClubStatus.inactive =>
+      'This club has been deactivated. Event actions are suspended.',
+    ClubStatus.suspended =>
+      'This club is suspended. Event actions are currently unavailable.',
+    ClubStatus.dissolved =>
+      'This club has been dissolved. Event actions are permanently disabled.',
+    ClubStatus.pending =>
+      'This club is pending approval. Event actions are currently unavailable.',
+    ClubStatus.active => '',
+  };
+
   // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(createEventProvider);
     final busy = state.isLoading || _isSubmitting;
+    final clubAsync = ref.watch(clubDetailProvider(widget.clubId));
+    final club = clubAsync.asData?.value;
+    final isClubStatusLoading = clubAsync.isLoading && club == null;
+    final isClubActive = club?.status == ClubStatus.active;
+    final restrictionMessage = club != null && !isClubActive
+        ? _clubRestrictionMessage(club.status)
+        : null;
 
     final profile = ref.watch(profileProvider).profile;
     if (!_didAttemptTemplateVenueResolution &&
@@ -691,7 +701,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     final membership = membershipAsync?.asData?.value;
     final isLoading =
         membershipAsync == null ||
-        (membershipAsync.isLoading && membership == null);
+        (membershipAsync.isLoading && membership == null) ||
+        isClubStatusLoading;
     final canCreate = membership?.role.canManageClub ?? false;
 
     if (isLoading) {
@@ -727,6 +738,34 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         ),
       );
     }
+    if (restrictionMessage != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Create Event')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.pause_circle_outline,
+                  size: 56,
+                  color: AppColors.warning,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  restrictionMessage,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(color: AppColors.greyDark),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     ref.listen(createEventProvider, (prev, next) {
       if (next.errorMessage != null &&
@@ -736,7 +775,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     });
 
     final theme = Theme.of(context);
-    final bg = theme.colorScheme.onSurface.withValues(alpha: 0.06);
+    final bg = theme.scaffoldBackgroundColor;
 
     return Scaffold(
       backgroundColor: bg,
@@ -873,7 +912,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.brand : theme.colorScheme.surface,
+                      color: selected
+                          ? AppColors.brand
+                          : theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: selected ? AppColors.brand : AppColors.grey,
@@ -1112,7 +1153,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                   const Padding(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: Text(
-                      'Room bookings use a fixed window: 10:00–18:00.',
+                      'Room bookings must be within 10:00–18:00.',
                       style: TextStyle(fontSize: 11, color: AppColors.greyDark),
                     ),
                   ),
@@ -1455,7 +1496,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             const SizedBox(height: 28),
 
             AppFilledButton(
-              onPressed: _isValid && !busy ? _submit : null,
+              onPressed: _isValid && !busy && isClubActive ? _submit : null,
               child: busy
                   ? const SizedBox(
                       width: 18,
@@ -1503,7 +1544,9 @@ class _TypeCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.brandLight : Theme.of(context).colorScheme.surface,
+          color: selected
+              ? AppColors.brandLight
+              : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? AppColors.brand : AppColors.grey,
@@ -1528,7 +1571,9 @@ class _TypeCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.brandDark : Theme.of(context).colorScheme.onSurface,
+                      color: selected
+                          ? AppColors.brandDark
+                          : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1891,7 +1936,9 @@ class _InlineVenueTile extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 14,
-                      color: hasValue ? Theme.of(context).colorScheme.onSurface : AppColors.greyDark,
+                      color: hasValue
+                          ? Theme.of(context).colorScheme.onSurface
+                          : AppColors.greyDark,
                     ),
                   ),
                   if (sublabel != null && sublabel.isNotEmpty)
@@ -1999,7 +2046,9 @@ class _VenuePickerSheetState extends ConsumerState<_VenuePickerSheet> {
                   hintText: 'Search venues…',
                   prefixIcon: const Icon(Icons.search, size: 20),
                   filled: true,
-                  fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                  fillColor: theme.colorScheme.onSurface.withValues(
+                    alpha: 0.06,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(50)),
                     borderSide: BorderSide.none,

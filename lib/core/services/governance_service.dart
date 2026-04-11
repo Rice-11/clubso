@@ -8,6 +8,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -26,6 +27,9 @@ class SystemStatus {
   /// The type of emergency (e.g. 'pandemic', 'security', 'fire').
   final String? emergencyType;
 
+  /// University scope for this system status row.
+  final String? universityId;
+
   /// Timestamp of the last status change.
   final DateTime? updatedAt;
 
@@ -33,6 +37,7 @@ class SystemStatus {
     required this.isEmergency,
     required this.reason,
     this.emergencyType,
+    this.universityId,
     this.updatedAt,
   });
 
@@ -44,6 +49,7 @@ class SystemStatus {
       isEmergency: json['is_emergency'] as bool? ?? false,
       reason: json['reason'] as String? ?? '',
       emergencyType: json['emergency_type'] as String?,
+      universityId: json['university_id'] as String?,
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'] as String)
           : null,
@@ -99,6 +105,131 @@ class GovernanceService {
 
   /// Guard against duplicate subscriptions.
   bool _isListening = false;
+
+  static const int _maxNotificationContentLength = 255;
+  static const List<String> _cancellableEventStatuses = <String>[
+    'pending_approval',
+    'approved',
+    'published',
+    'delayed',
+  ];
+
+  String _normalizeNotificationContent(String body) {
+    if (body.length <= _maxNotificationContentLength) return body;
+    return '${body.substring(0, _maxNotificationContentLength - 3)}...';
+  }
+
+  Future<void> _cancelTodaysEventsForUniversity({
+    required String universityId,
+    required String reason,
+  }) async {
+    final now = DateTime.now();
+    final dayStartLocal = DateTime(now.year, now.month, now.day);
+    final dayEndLocal = dayStartLocal.add(const Duration(days: 1));
+    final dayStartUtc = dayStartLocal.toUtc();
+    final dayEndUtc = dayEndLocal.toUtc();
+
+    final rows = await SupabaseService.from(Tables.event)
+        .select('id, title')
+        .eq('university_id', universityId)
+        .inFilter('status', _cancellableEventStatuses)
+        .gte('start_time', dayStartUtc.toIso8601String())
+        .lt('start_time', dayEndUtc.toIso8601String());
+
+    final events = (rows as List)
+        .map(
+          (row) => (
+            id: row['id'] as String?,
+            title: row['title'] as String? ?? 'Event',
+          ),
+        )
+        .where((row) => row.id != null)
+        .map((row) => (id: row.id!, title: row.title))
+        .toList(growable: false);
+
+    if (events.isEmpty) return;
+
+    for (final event in events) {
+      await SupabaseService.from(Tables.notification).insert({
+        'type': 'event_cancelled',
+        'title': 'Event Cancelled',
+        'content': _normalizeNotificationContent(
+          '"${event.title}" has been cancelled due to a campus emergency lockdown.',
+        ),
+        'reference_id': event.id,
+        'reference_type': 'event',
+      });
+    }
+
+    final eventIds = events.map((e) => e.id).toList(growable: false);
+    final cancelReason = reason.trim().isEmpty
+        ? 'Cancelled due to campus emergency lockdown.'
+        : 'Cancelled due to campus emergency lockdown: ${reason.trim()}';
+
+    await SupabaseService.from(Tables.event)
+        .update({'status': 'cancelled', 'cancel_reason': cancelReason})
+        .inFilter('id', eventIds);
+
+    await SupabaseService.from(Tables.eventRegistrations)
+        .update({'status': 'cancelled'})
+        .inFilter('event_id', eventIds)
+        .inFilter('status', ['registered', 'waitlisted']);
+  }
+
+  Future<void> _broadcastEmergencyAlertToStudents({
+    required String universityId,
+    required String reason,
+    String? emergencyType,
+  }) async {
+    final typeLabel = emergencyType?.trim();
+    final message = _normalizeNotificationContent(
+      '${typeLabel != null && typeLabel.isNotEmpty ? '$typeLabel emergency. ' : ''}'
+      'Campus lockdown is active. Move to your nearest safe gathering zone immediately. '
+      '${reason.trim()}',
+    );
+
+    final notification = await SupabaseService.from(Tables.notification)
+        .insert({
+          'type': 'emergency_alert',
+          'title': 'Emergency Lockdown Activated',
+          'content': message,
+        })
+        .select('id')
+        .single();
+
+    final notificationId = notification['id'] as String?;
+    if (notificationId == null || notificationId.isEmpty) return;
+
+    final students = await SupabaseService.from(
+      Tables.student,
+    ).select('profile_id').eq('university_id', universityId);
+
+    final profileIds = (students as List)
+        .map((row) => row['profile_id'] as String?)
+        .whereType<String>()
+        .toSet()
+        .toList(growable: false);
+
+    if (profileIds.isEmpty) return;
+
+    const chunkSize = 500;
+    for (var i = 0; i < profileIds.length; i += chunkSize) {
+      final end = math.min(i + chunkSize, profileIds.length);
+      final chunk = profileIds.sublist(i, end);
+
+      await SupabaseService.from(Tables.notificationRecipient).insert(
+        chunk
+            .map(
+              (profileId) => {
+                'notification_id': notificationId,
+                'profile_id': profileId,
+                'is_read': false,
+              },
+            )
+            .toList(growable: false),
+      );
+    }
+  }
 
   // ============================================================
   // Initialization & Realtime
@@ -284,10 +415,24 @@ class GovernanceService {
         })
         .eq('id', id);
 
+    final resolvedUniversityId = _activeUniversityId;
+    if (resolvedUniversityId != null && resolvedUniversityId.isNotEmpty) {
+      await _cancelTodaysEventsForUniversity(
+        universityId: resolvedUniversityId,
+        reason: reason,
+      );
+      await _broadcastEmergencyAlertToStudents(
+        universityId: resolvedUniversityId,
+        reason: reason,
+        emergencyType: emergencyType,
+      );
+    }
+
     _lastStatus = SystemStatus(
       isEmergency: true,
       reason: reason,
       emergencyType: emergencyType,
+      universityId: _activeUniversityId,
       updatedAt: DateTime.tryParse(nowIso),
     );
     _statusController.add(_lastStatus);
@@ -334,6 +479,7 @@ class GovernanceService {
       isEmergency: false,
       reason: '',
       emergencyType: null,
+      universityId: _activeUniversityId,
       updatedAt: DateTime.tryParse(nowIso),
     );
     _statusController.add(_lastStatus);

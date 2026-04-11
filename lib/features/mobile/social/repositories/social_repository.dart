@@ -124,7 +124,9 @@ class SocialRepository {
     try {
       final data = await _client
           .from(Tables.posts)
-          .select('id, title, post_type, is_pinned, created_at, club_id, posts_by_id')
+          .select(
+            'id, title, post_type, is_pinned, created_at, club_id, posts_by_id',
+          )
           .eq('club_id', clubId)
           .eq('is_pinned', true)
           .order('created_at', ascending: false);
@@ -179,6 +181,26 @@ class SocialRepository {
     String? eventId,
   }) async {
     try {
+      final clubRow = await SupabaseService.from(
+        Tables.club,
+      ).select('status').eq('id', clubId).maybeSingle();
+      if (clubRow == null) {
+        throw NotFoundException.club(clubId);
+      }
+
+      final clubStatus = (clubRow['status'] as String?)?.toLowerCase() ?? '';
+      if (clubStatus == 'suspended') {
+        throw BusinessRuleException.clubSuspended();
+      }
+      if (clubStatus == 'inactive') {
+        throw const BusinessRuleException(
+          'This club has been deactivated. All club activities are suspended.',
+        );
+      }
+      if (clubStatus != 'active') {
+        throw BusinessRuleException.clubNotActive();
+      }
+
       final data = await _client
           .from(Tables.posts)
           .insert({
@@ -264,11 +286,14 @@ class SocialRepository {
     required String voterProfileId,
   }) async {
     try {
-      final result = await _client.rpc('cast_poll_vote', params: {
-        'p_post_id': postId,
-        'p_option_index': optionIndex,
-        'p_voter_profile_id': voterProfileId,
-      });
+      final result = await _client.rpc(
+        'cast_poll_vote',
+        params: {
+          'p_post_id': postId,
+          'p_option_index': optionIndex,
+          'p_voter_profile_id': voterProfileId,
+        },
+      );
       final list = result as List;
       return list
           .map((e) => PollOption.fromJson(e as Map<String, dynamic>))
@@ -284,10 +309,10 @@ class SocialRepository {
     required String voterProfileId,
   }) async {
     try {
-      final result = await _client.rpc('get_poll_vote', params: {
-        'p_post_id': postId,
-        'p_voter_profile_id': voterProfileId,
-      });
+      final result = await _client.rpc(
+        'get_poll_vote',
+        params: {'p_post_id': postId, 'p_voter_profile_id': voterProfileId},
+      );
       return result as int?;
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
@@ -471,11 +496,11 @@ class SocialRepository {
 }
 
 String _imageMimeType(String ext) => switch (ext) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      'heic' => 'image/heic',
-      'heif' => 'image/heif',
-      'gif' => 'image/gif',
-      _ => 'image/jpeg',
-    };
+  'jpg' || 'jpeg' => 'image/jpeg',
+  'png' => 'image/png',
+  'webp' => 'image/webp',
+  'heic' => 'image/heic',
+  'heif' => 'image/heif',
+  'gif' => 'image/gif',
+  _ => 'image/jpeg',
+};

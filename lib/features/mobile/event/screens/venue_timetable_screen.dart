@@ -174,7 +174,7 @@ class _DateWindowCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Window: $window',
+                  'Operating hours: $window',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: AppColors.greyDark,
                   ),
