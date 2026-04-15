@@ -53,3 +53,7 @@ node_modules/
 # Agent / tooling configs (developer-specific)
 .mcp.json
 .claude/
+.gemini/
+
+# Supabase CLI local cache/state
+supabase/.temp/
