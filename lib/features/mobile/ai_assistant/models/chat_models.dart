@@ -23,12 +23,14 @@ class ChatMessage {
     required this.id,
     required this.role,
     required this.content,
+    this.thinkingContent,
     required this.timestamp,
   });
 
   final String id;
   final ChatRole role;
   final String content;
+  final String? thinkingContent;
   final DateTime timestamp;
 
   bool get isUser => role == ChatRole.user;
@@ -38,6 +40,7 @@ class ChatMessage {
     'id': id,
     'role': role.value,
     'content': content,
+    'thinking_content': thinkingContent,
     'timestamp': timestamp.toIso8601String(),
   };
 
@@ -46,6 +49,7 @@ class ChatMessage {
       id: json['id'] as String,
       role: ChatRole.fromString(json['role'] as String),
       content: json['content'] as String,
+      thinkingContent: json['thinking_content'] as String?,
       timestamp: DateTime.parse(json['timestamp'] as String),
     );
   }

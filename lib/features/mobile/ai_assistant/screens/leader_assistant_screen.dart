@@ -515,6 +515,8 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
           (m) => m.group(1)!,
         )
         .replaceAll(RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true), '')
+        // Strip any unclosed marker at the tail (safety net for partial streaming)
+        .replaceAll(RegExp(r'\[[A-Z][A-Z_]*:[^\]]*$'), '')
         .trim();
   }
 

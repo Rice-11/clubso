@@ -35,6 +35,10 @@ class ChatBubble extends StatelessWidget {
     final isUser = message.isUser;
     final theme = Theme.of(context);
     final displayText = _displayText(message.content);
+    final thinkingTextRaw = message.thinkingContent;
+    final thinkingText = thinkingTextRaw == null
+        ? null
+        : _displayText(thinkingTextRaw);
     final timestamp = DateFormat('HH:mm').format(message.timestamp);
 
     if (isUser) {
@@ -127,18 +131,112 @@ class ChatBubble extends StatelessWidget {
                   shrinkWrap: true,
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  timestamp,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: AppColors.greyDark,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      timestamp,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                    if (thinkingText != null &&
+                        thinkingText.trim().isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      _ThinkingChip(content: thinkingText),
+                    ],
+                  ],
                 ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ThinkingChip extends StatelessWidget {
+  const _ThinkingChip({required this.content});
+
+  final String content;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ActionChip(
+      onPressed: () => _openThinkingSheet(context, content),
+      label: Text(
+        'Thinking',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: AppColors.greyDark,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      avatar: const Icon(
+        Icons.psychology_outlined,
+        size: 14,
+        color: AppColors.greyDark,
+      ),
+      backgroundColor: AppColors.grey.withValues(alpha: 0.6),
+      side: BorderSide.none,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+    );
+  }
+
+  void _openThinkingSheet(BuildContext context, String content) {
+    final theme = Theme.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.white,
+      builder: (context) {
+        final maxHeight = MediaQuery.of(context).size.height * 0.65;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Thinking', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: SingleChildScrollView(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: MarkdownBody(
+                        data: content,
+                        styleSheet: MarkdownStyleSheet(
+                          p: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                            height: 1.45,
+                          ),
+                          strong: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          listBullet: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.greyDark,
+                          ),
+                          blockSpacing: 4,
+                          listIndent: 14,
+                          pPadding: EdgeInsets.zero,
+                        ),
+                        shrinkWrap: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

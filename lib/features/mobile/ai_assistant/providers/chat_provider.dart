@@ -259,8 +259,10 @@ class ChatNotifier extends Notifier<ChatState> {
     );
 
     try {
-      final rawReply = await _callGemini(withUser.messages);
-      final collapsed = rawReply.replaceAll(RegExp(r'\n{2,}'), '\n').trim();
+      final geminiReply = await _callGemini(withUser.messages);
+      final collapsed = geminiReply.response
+          .replaceAll(RegExp(r'\n{2,}'), '\n')
+          .trim();
       final reply = _validateRecommendations(collapsed);
 
       // Switch from 3-dot indicator to the animated streaming bubble.
@@ -278,6 +280,7 @@ class ChatNotifier extends Notifier<ChatState> {
         id: const Uuid().v4(),
         role: ChatRole.assistant,
         content: reply,
+        thinkingContent: geminiReply.thinking,
         timestamp: DateTime.now(),
       );
       final withReply = await _repo.appendMessage(assistantMsg);
@@ -296,17 +299,18 @@ class ChatNotifier extends Notifier<ChatState> {
     }
   }
 
-  /// Reveals [fullText] in small chunks with a short delay between each,
-  /// creating a typewriter effect in the streaming bubble.
+  /// Reveals [fullText] word-by-word so the streaming bubble can render
+  /// markdown safely (partial words can break the markdown parser).
   Future<void> _animateText(String fullText) async {
-    const charsPerStep = 1;
-    const stepDelay = Duration(milliseconds: 20);
-
-    for (var i = charsPerStep; i < fullText.length; i += charsPerStep) {
+    const stepDelay = Duration(milliseconds: 45);
+    final words = fullText.split(' ');
+    final buf = StringBuffer();
+    for (var i = 0; i < words.length; i++) {
+      if (i > 0) buf.write(' ');
+      buf.write(words[i]);
       await Future.delayed(stepDelay);
-      state = state.copyWith(streamingContent: fullText.substring(0, i));
+      state = state.copyWith(streamingContent: buf.toString());
     }
-    // Ensure the full text is shown at the end.
     state = state.copyWith(streamingContent: fullText);
   }
 
@@ -314,9 +318,11 @@ class ChatNotifier extends Notifier<ChatState> {
   // Gemini HTTP call
   // ─────────────────────────────────────
 
-  Future<String> _callGemini(List<ChatMessage> history) async {
+  Future<_GeminiReply> _callGemini(List<ChatMessage> history) async {
     if (AiConfig.apiKey.isEmpty) {
-      return 'AI assistant is not configured. Please add an API key.';
+      return const _GeminiReply(
+        response: 'AI assistant is not configured. Please add an API key.',
+      );
     }
 
     final url = Uri.parse(
@@ -337,6 +343,12 @@ class ChatNotifier extends Notifier<ChatState> {
       'generationConfig': {
         'maxOutputTokens': AiConfig.maxTokens,
         'temperature': 0.35,
+        if (_supportsThinking())
+          'thinkingConfig': {
+            'includeThoughts': true,
+            if (_supportsThinkingBudget())
+              'thinkingBudget': AiConfig.thinkingBudget,
+          },
       },
       'systemInstruction': {
         'parts': [
@@ -365,7 +377,40 @@ class ChatNotifier extends Notifier<ChatState> {
       throw Exception('Empty response from AI');
     }
 
-    return (parts.first as Map<String, dynamic>)['text'] as String? ?? '';
+    final thoughtSegments = <String>[];
+    final responseSegments = <String>[];
+    for (final part in parts) {
+      if (part is! Map) continue;
+      final text = (part['text'] as String?)?.trim();
+      if (text == null || text.isEmpty) continue;
+      final isThought = part['thought'] == true;
+      if (isThought) {
+        thoughtSegments.add(text);
+      } else {
+        responseSegments.add(text);
+      }
+    }
+
+    if (responseSegments.isEmpty && thoughtSegments.isEmpty) {
+      throw Exception('Empty text response from AI');
+    }
+
+    return _GeminiReply(
+      response: responseSegments.join('').trim(),
+      thinking: thoughtSegments.isEmpty ? null : thoughtSegments.join('\n\n'),
+    );
+  }
+
+  bool _supportsThinking() {
+    final model = AiConfig.model.toLowerCase();
+    return model.contains('gemma-4') ||
+        model.contains('gemini-3') ||
+        model.contains('gemini-2.5');
+  }
+
+  bool _supportsThinkingBudget() {
+    final model = AiConfig.model.toLowerCase();
+    return model.contains('gemini-3') || model.contains('gemini-2.5');
   }
 
   // ─────────────────────────────────────
@@ -543,7 +588,16 @@ class ChatNotifier extends Notifier<ChatState> {
         ? '\nEarned badges (activity signal, never mention by name): ${badgeCategoryCounts.entries.map((e) => '${e.key} ×${e.value}').join(', ')}'
         : '';
 
+    final nowDate = DateFormat('yyyy-MM-dd').format(now);
+    final nowTime = DateFormat('HH:mm').format(now);
+    final nowWeekday = DateFormat('EEEE').format(now);
+
     return '''You are a chill student at $university who knows everything about clubs and events there. Text like a real person — not a bot, not customer support, not a salesman.
+
+Current local date/time context:
+- Today is $nowWeekday, $nowDate.
+- Current local time is $nowTime.
+- Treat this as the source of truth for "today", "tomorrow", and time-relative language.
 
 Talking to: $name, $programme $year. Their interests: $interests. Already in: $joinedClubs.$registeredLine$attendedLine$badgeLine
 
@@ -646,4 +700,11 @@ $eventCatalog''';
   void clearError() {
     state = state.copyWith(clearError: true);
   }
+}
+
+class _GeminiReply {
+  const _GeminiReply({required this.response, this.thinking});
+
+  final String response;
+  final String? thinking;
 }

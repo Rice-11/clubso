@@ -6,10 +6,19 @@ library;
 
 abstract final class AiConfig {
   /// Google Gemini API key.
-  static const String apiKey = 'AIzaSyCGeRge9XcD7PW6uFUMmDlIReEDSsrO6_8';
+  ///
+  /// Provide via runtime define:
+  /// flutter run --dart-define=GEMINI_API_KEY=your_key
+  static const String apiKey = String.fromEnvironment(
+    'GEMINI_API_KEY',
+    defaultValue: '',
+  );
 
-  /// Gemini 3.1 Flash Lite Preview — fast, multimodal, target < 3s (AI7).
-  static const String model = 'gemini-3.1-flash-lite-preview';
+  /// Gemma 4 31B instruction model.
+  static const String model = 'gemma-4-31b-it';
+
+  /// Thinking budget tuned to medium level.
+  static const int thinkingBudget = 2048;
 
   /// Gemini generateContent endpoint (model + key appended at call time).
   static const String apiBaseUrl =

@@ -130,8 +130,10 @@ class LeaderChatNotifier extends Notifier<LeaderChatState> {
         await _loadVenueCatalog();
       }
 
-      final rawReply = await _callGemini(withUser.messages);
-      final collapsed = rawReply.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+      final geminiReply = await _callGemini(withUser.messages);
+      final collapsed = geminiReply.response
+          .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+          .trim();
       final validated = _validateCreateEventMarkers(collapsed);
 
       state = state.copyWith(
@@ -146,6 +148,7 @@ class LeaderChatNotifier extends Notifier<LeaderChatState> {
         id: const Uuid().v4(),
         role: ChatRole.assistant,
         content: validated,
+        thinkingContent: geminiReply.thinking,
         timestamp: DateTime.now(),
       );
       final withReply = await _repo.appendMessage(_clubId, assistantMsg);
@@ -167,22 +170,26 @@ class LeaderChatNotifier extends Notifier<LeaderChatState> {
   }
 
   Future<void> _animateText(String fullText) async {
-    const charsPerStep = 1;
-    const stepDelay = Duration(milliseconds: 20);
-
-    for (var i = charsPerStep; i < fullText.length; i += charsPerStep) {
+    const stepDelay = Duration(milliseconds: 45);
+    final words = fullText.split(' ');
+    final buf = StringBuffer();
+    for (var i = 0; i < words.length; i++) {
+      if (!ref.mounted || !state.isStreaming) return;
+      if (i > 0) buf.write(' ');
+      buf.write(words[i]);
       await Future.delayed(stepDelay);
       if (!ref.mounted || !state.isStreaming) return;
-      state = state.copyWith(streamingContent: fullText.substring(0, i));
+      state = state.copyWith(streamingContent: buf.toString());
     }
-
     if (!ref.mounted) return;
     state = state.copyWith(streamingContent: fullText);
   }
 
-  Future<String> _callGemini(List<ChatMessage> history) async {
+  Future<_GeminiReply> _callGemini(List<ChatMessage> history) async {
     if (AiConfig.apiKey.isEmpty) {
-      return 'AI assistant is not configured. Please add an API key.';
+      return const _GeminiReply(
+        response: 'AI assistant is not configured. Please add an API key.',
+      );
     }
 
     final url = Uri.parse(
@@ -200,7 +207,16 @@ class LeaderChatNotifier extends Notifier<LeaderChatState> {
 
     final body = jsonEncode({
       'contents': contents,
-      'generationConfig': {'maxOutputTokens': 700, 'temperature': 0.35},
+      'generationConfig': {
+        'maxOutputTokens': 700,
+        'temperature': 0.35,
+        if (_supportsThinking())
+          'thinkingConfig': {
+            'includeThoughts': true,
+            if (_supportsThinkingBudget())
+              'thinkingBudget': AiConfig.thinkingBudget,
+          },
+      },
       'systemInstruction': {
         'parts': [
           {'text': _buildSystemPrompt()},
@@ -228,12 +244,49 @@ class LeaderChatNotifier extends Notifier<LeaderChatState> {
       throw Exception('Empty response from AI');
     }
 
-    return (parts.first as Map<String, dynamic>)['text'] as String? ?? '';
+    final thoughtSegments = <String>[];
+    final responseSegments = <String>[];
+    for (final part in parts) {
+      if (part is! Map) continue;
+      final text = (part['text'] as String?)?.trim();
+      if (text == null || text.isEmpty) continue;
+      final isThought = part['thought'] == true;
+      if (isThought) {
+        thoughtSegments.add(text);
+      } else {
+        responseSegments.add(text);
+      }
+    }
+
+    if (responseSegments.isEmpty && thoughtSegments.isEmpty) {
+      throw Exception('Empty text response from AI');
+    }
+
+    return _GeminiReply(
+      response: responseSegments.join('').trim(),
+      thinking: thoughtSegments.isEmpty ? null : thoughtSegments.join('\n\n'),
+    );
+  }
+
+  bool _supportsThinking() {
+    final model = AiConfig.model.toLowerCase();
+    return model.contains('gemma-4') ||
+        model.contains('gemini-3') ||
+        model.contains('gemini-2.5');
+  }
+
+  bool _supportsThinkingBudget() {
+    final model = AiConfig.model.toLowerCase();
+    return model.contains('gemini-3') || model.contains('gemini-2.5');
   }
 
   String _buildSystemPrompt() {
     final clubAsync = ref.read(clubDetailProvider(_clubId));
     final clubName = clubAsync.asData?.value.name ?? 'your club';
+    final now = DateTime.now();
+    final nowDate = _yyyyMmDd(now);
+    final nowTime = _hhMm(now);
+    final weekday = _weekdayName(now.weekday);
     final roomStart = AppConstants.roomBookingStartHour.toString().padLeft(
       2,
       '0',
@@ -244,6 +297,12 @@ class LeaderChatNotifier extends Notifier<LeaderChatState> {
     return '''
 You are CLUBSO's event planning assistant for the President/Vice President of "$clubName".
 Your only job is to help them draft event details that can be autofilled into CLUBSO's create-event form.
+
+Current local date/time context:
+- Today is $weekday, $nowDate.
+- Current local time is $nowTime.
+- Treat this as the source of truth for "today", "tomorrow", and all scheduling checks.
+- Never suggest dates/times in the past relative to this timestamp.
 
 Interaction style:
 - Work like a collaborative back-and-forth co-writer.
@@ -534,6 +593,39 @@ Tone:
     return capacity;
   }
 
+  String _yyyyMmDd(DateTime dt) {
+    final month = dt.month.toString().padLeft(2, '0');
+    final day = dt.day.toString().padLeft(2, '0');
+    return '${dt.year}-$month-$day';
+  }
+
+  String _hhMm(DateTime dt) {
+    final hour = dt.hour.toString().padLeft(2, '0');
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  String _weekdayName(int weekday) {
+    switch (weekday) {
+      case DateTime.monday:
+        return 'Monday';
+      case DateTime.tuesday:
+        return 'Tuesday';
+      case DateTime.wednesday:
+        return 'Wednesday';
+      case DateTime.thursday:
+        return 'Thursday';
+      case DateTime.friday:
+        return 'Friday';
+      case DateTime.saturday:
+        return 'Saturday';
+      case DateTime.sunday:
+        return 'Sunday';
+      default:
+        return 'Unknown day';
+    }
+  }
+
   Future<void> clearSession() async {
     await _repo.clearSession(_clubId);
     state = const LeaderChatState(isInitialized: true);
@@ -542,4 +634,11 @@ Tone:
   void clearError() {
     state = state.copyWith(clearError: true);
   }
+}
+
+class _GeminiReply {
+  const _GeminiReply({required this.response, this.thinking});
+
+  final String response;
+  final String? thinking;
 }
