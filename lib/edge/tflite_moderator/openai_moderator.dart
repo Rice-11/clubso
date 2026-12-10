@@ -49,6 +49,11 @@ class OpenAiModerator {
   /// Fails gracefully — API errors return approved so users are never
   /// blocked by network issues or API downtime.
   static Future<ModerationResult> check(String input) async {
+    if (ModerationConfig.openAiApiKey.isEmpty) {
+      debugPrint('[Moderation] OpenAI API key not configured (fail-open)');
+      return ModerationResult.approved(confidenceScore: 0.5);
+    }
+
     try {
       final response = await http
           .post(

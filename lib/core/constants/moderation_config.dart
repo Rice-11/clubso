@@ -6,8 +6,13 @@ library;
 
 abstract final class ModerationConfig {
   /// OpenAI API key for the Moderation endpoint.
-  static const String openAiApiKey =
-      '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';
+  ///
+  /// Provide via runtime define:
+  /// flutter run --dart-define=OPENAI_API_KEY=your_key
+  static const String openAiApiKey = String.fromEnvironment(
+    'OPENAI_API_KEY',
+    defaultValue: '',
+  );
 
   /// OpenAI Moderation endpoint (omni-moderation-latest model).
   static const String endpoint = 'https://api.openai.com/v1/moderations';
