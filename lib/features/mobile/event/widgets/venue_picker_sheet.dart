@@ -5,11 +5,33 @@ import '../../../../core/theme/theme.dart';
 import '../models/venue_model.dart';
 import '../providers/providers.dart';
 
+/// Outcome of picking a venue when online/custom options are enabled.
+class VenuePickResult {
+  const VenuePickResult.venue(this.venue) : isOnline = false, isCustom = false;
+  const VenuePickResult.online()
+    : venue = null,
+      isOnline = true,
+      isCustom = false;
+  const VenuePickResult.custom()
+    : venue = null,
+      isOnline = false,
+      isCustom = true;
+
+  final VenueModel? venue;
+  final bool isOnline;
+  final bool isCustom;
+}
+
 /// Bottom sheet for choosing a physical venue; returns the selected VenueModel or null.
 class VenuePickerSheet extends ConsumerStatefulWidget {
-  const VenuePickerSheet({super.key, required this.universityId});
+  const VenuePickerSheet({
+    super.key,
+    required this.universityId,
+    this.includeSpecialOptions = false,
+  });
 
   final String universityId;
+  final bool includeSpecialOptions;
 
   static Future<VenueModel?> show(
     BuildContext context, {
@@ -20,6 +42,21 @@ class VenuePickerSheet extends ConsumerStatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => VenuePickerSheet(universityId: universityId),
+    );
+  }
+
+  static Future<VenuePickResult?> showWithOptions(
+    BuildContext context, {
+    required String universityId,
+  }) {
+    return showModalBottomSheet<VenuePickResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => VenuePickerSheet(
+        universityId: universityId,
+        includeSpecialOptions: true,
+      ),
     );
   }
 
@@ -131,6 +168,26 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
                     controller: scrollController,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     children: [
+                      if (widget.includeSpecialOptions) ...[
+                        _SpecialVenueTile(
+                          icon: Icons.videocam_outlined,
+                          label: 'Online / Remote',
+                          subtitle: 'Virtual meeting link',
+                          onTap: () => Navigator.pop(
+                            context,
+                            const VenuePickResult.online(),
+                          ),
+                        ),
+                        _SpecialVenueTile(
+                          icon: Icons.edit_location_alt_outlined,
+                          label: 'Custom / Outdoor',
+                          subtitle: 'Enter venue name manually',
+                          onTap: () => Navigator.pop(
+                            context,
+                            const VenuePickResult.custom(),
+                          ),
+                        ),
+                      ],
                       if (filtered.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(24),
@@ -144,6 +201,8 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
                           ),
                         )
                       else ...[
+                        if (widget.includeSpecialOptions)
+                          const Divider(height: 16),
                         ..._buildGroupedVenues(context, filtered),
                       ],
                       const SizedBox(height: 16),
@@ -214,11 +273,54 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
-            onTap: () => Navigator.of(context).pop(venue),
+            onTap: () => Navigator.of(context).pop(
+              widget.includeSpecialOptions
+                  ? VenuePickResult.venue(venue)
+                  : venue,
+            ),
           ),
         );
       }
     }
     return widgets;
+  }
+}
+
+class _SpecialVenueTile extends StatelessWidget {
+  const _SpecialVenueTile({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: AppColors.brandLight,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: AppColors.brandDark, size: 20),
+      ),
+      title: Text(
+        label,
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(fontSize: 12, color: AppColors.greyDark),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      onTap: onTap,
+    );
   }
 }
