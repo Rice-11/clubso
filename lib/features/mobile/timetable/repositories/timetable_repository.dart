@@ -60,17 +60,13 @@ class TimetableRepository {
     ]);
   }
 
-  // ── Semester-advance tracking ────────────────────────────────────────────
-
   static const _advancePrefix = 'timetable_advance_v1_';
 
-  /// Returns true if the semester-advance has already been applied for [semester].
   Future<bool> hasSemesterBeenAdvanced(String semester) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool('$_advancePrefix${semester.hashCode}') ?? false;
   }
 
-  /// Records that the semester-advance has been applied for [semester].
   Future<void> markSemesterAdvanced(String semester) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('$_advancePrefix${semester.hashCode}', true);

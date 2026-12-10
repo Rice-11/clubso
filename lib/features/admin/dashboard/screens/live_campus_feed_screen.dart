@@ -1,12 +1,3 @@
-/// Live Campus Feed Screen — Admin System-Wide Moderation View.
-///
-/// Mirrors the student social feed but adds elevated admin controls on every
-/// post card: Trace Identity (God Mode), Take Down, plus for university
-/// announcements: Unpin and Retire (soft-delete).
-///
-/// Dark theme to match the admin website aesthetic.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,24 +11,12 @@ import 'package:clubso/features/mobile/social/repositories/repositories.dart';
 import 'package:clubso/core/constants/supabase_constants.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 
-// ── Design tokens ──────────────────────────────────────────────────────────────
 const _kPageBg       = AppColors.backgroundLight;
 const _kHeaderBg     = AppColors.backgroundLight;
 const _kHeaderBorder = AppColors.dividerLight;
 const _kBodyText     = AppColors.textPrimaryLight;
 const _kSubText      = AppColors.textSecondaryLight;
-// ──────────────────────────────────────────────────────────────────────────────
 
-/// System-wide post moderation screen.
-///
-/// State management:
-///   [_tracingIds]    — IDs of posts currently being traced (loading state).
-///   [_takingDownIds] — IDs of posts currently being removed (loading state).
-///   [_unpinningIds]  — IDs of posts being unpinned.
-///   [_deletingIds]   — IDs of university announcements being retired.
-///
-/// After any moderation action, [liveFeedProvider] is invalidated so the list
-/// reflects the current state without a full screen rebuild.
 class LiveCampusFeedScreen extends ConsumerStatefulWidget {
   const LiveCampusFeedScreen({super.key});
 
@@ -51,8 +30,6 @@ class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
   final Set<String> _takingDownIds = {};
   final Set<String> _unpinningIds  = {};
   final Set<String> _deletingIds   = {};
-
-  // ── Trace Identity ──────────────────────────────────────────────────────────
 
   Future<void> _traceIdentity(PostModel post) async {
     setState(() => _tracingIds.add(post.id));
@@ -73,8 +50,6 @@ class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
       if (mounted) setState(() => _tracingIds.remove(post.id));
     }
   }
-
-  // ── Take Down ───────────────────────────────────────────────────────────────
 
   Future<void> _takeDown(PostModel post) async {
     final confirmed = await showDialog<bool>(
@@ -100,8 +75,6 @@ class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
     }
   }
 
-  // ── Unpin ───────────────────────────────────────────────────────────────────
-
   Future<void> _unpinPost(PostModel post) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -124,8 +97,6 @@ class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
       if (mounted) setState(() => _unpinningIds.remove(post.id));
     }
   }
-
-  // ── Retire (soft-delete university announcement) ────────────────────────────
 
   Future<void> _retirePost(PostModel post) async {
     final confirmed = await showDialog<bool>(
@@ -150,8 +121,6 @@ class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
       if (mounted) setState(() => _deletingIds.remove(post.id));
     }
   }
-
-  // ── Snackbars ───────────────────────────────────────────────────────────────
 
   void _showSuccess(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -186,8 +155,6 @@ class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
       ),
     );
   }
-
-  // ── Build ───────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -228,8 +195,6 @@ class _LiveCampusFeedScreenState extends ConsumerState<LiveCampusFeedScreen> {
     );
   }
 }
-
-// ── Feed Header ───────────────────────────────────────────────────────────────
 
 class _FeedHeader extends StatelessWidget {
   const _FeedHeader({required this.onRefresh});
@@ -288,7 +253,6 @@ class _FeedHeader extends StatelessWidget {
               ],
             ),
           ),
-          // Elevated privileges badge
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
@@ -334,8 +298,6 @@ class _FeedHeader extends StatelessWidget {
   }
 }
 
-// ── Feed List ─────────────────────────────────────────────────────────────────
-
 class _FeedList extends StatelessWidget {
   const _FeedList({
     required this.posts,
@@ -377,9 +339,7 @@ class _FeedList extends StatelessWidget {
             isDeleting: deletingIds.contains(post.id),
             onTrace: () => onTrace(post),
             onTakeDown: () => onTakeDown(post),
-            // Unpin: only offered for pinned posts
             onUnpin: post.isPinned ? () => onUnpin(post) : null,
-            // Retire: only offered for university announcements
             onDelete: post.isUniversityAnnouncement
                 ? () => onRetire(post)
                 : null,
@@ -389,8 +349,6 @@ class _FeedList extends StatelessWidget {
     );
   }
 }
-
-// ── Loading / Error / Empty States ────────────────────────────────────────────
 
 class _LoadingState extends StatelessWidget {
   const _LoadingState();
@@ -486,8 +444,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-// ── Take Down Confirmation Dialog ─────────────────────────────────────────────
-
 class _TakeDownConfirmDialog extends StatelessWidget {
   const _TakeDownConfirmDialog({required this.postTitle});
   final String postTitle;
@@ -563,8 +519,6 @@ class _TakeDownConfirmDialog extends StatelessWidget {
     );
   }
 }
-
-// ── Unpin Confirmation Dialog ──────────────────────────────────────────────────
 
 class _UnpinConfirmDialog extends StatelessWidget {
   const _UnpinConfirmDialog({required this.postTitle});
@@ -645,8 +599,6 @@ class _UnpinConfirmDialog extends StatelessWidget {
     );
   }
 }
-
-// ── Retire Confirmation Dialog ─────────────────────────────────────────────────
 
 class _RetireConfirmDialog extends StatelessWidget {
   const _RetireConfirmDialog({required this.postTitle});
@@ -758,8 +710,6 @@ class _RetireConfirmDialog extends StatelessWidget {
   }
 }
 
-// ── Identity Reveal Dialog ("Classified" UI) ──────────────────────────────────
-
 class _IdentityRevealDialog extends StatelessWidget {
   const _IdentityRevealDialog({required this.identity});
   final RevealedIdentity identity;
@@ -785,7 +735,6 @@ class _IdentityRevealDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ── Classified Header ────────────────────────────────────────
             Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
               decoration: BoxDecoration(
@@ -838,7 +787,6 @@ class _IdentityRevealDialog extends StatelessWidget {
               ),
             ),
 
-            // ── Identity Fields ──────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -877,7 +825,6 @@ class _IdentityRevealDialog extends StatelessWidget {
               ),
             ),
 
-            // ── Audit Notice ─────────────────────────────────────────────
             Container(
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -909,7 +856,6 @@ class _IdentityRevealDialog extends StatelessWidget {
               ),
             ),
 
-            // ── Actions ──────────────────────────────────────────────────
             Container(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: SizedBox(

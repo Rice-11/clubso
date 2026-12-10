@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 import 'ds_helpers.dart';
 
-// Annotation fill: neutral gray — marks "where the space is" without adding color
-// Vercel principle: chrome and annotations are always monochromatic
+// Neutral gray highlights spacing blocks without distracting from the layout.
 const _kGapColor = Color(0xFFEBEDF0);
 
 class PreviewSpacing extends StatelessWidget {
@@ -27,56 +26,48 @@ class PreviewSpacing extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 4 — inline gap
           const _SpacingToken(
             value: 4,
             usage: 'Inline gap · icon next to text',
             demo: _Demo4(),
           ),
 
-          // 8 — small gap
           const _SpacingToken(
             value: 8,
             usage: 'Small gap · related text lines',
             demo: _Demo8(),
           ),
 
-          // 12 — stacked items / card gap
           const _SpacingToken(
             value: 12,
             usage: 'Stacked cards · list row gap',
             demo: _Demo12(),
           ),
 
-          // 16 — page pad / card pad / form gap
           const _SpacingToken(
             value: 16,
             usage: 'Page padding · Card padding · Form gap',
             demo: _Demo16(),
           ),
 
-          // 20 — section header margin
           const _SpacingToken(
             value: 20,
             usage: 'Section header top margin',
             demo: _Demo20(),
           ),
 
-          // 24 — sub-section spacing
           const _SpacingToken(
             value: 24,
             usage: 'Sub-section spacing · group gap',
             demo: _Demo24(),
           ),
 
-          // 32 — scroll bottom padding
           const _SpacingToken(
             value: 32,
             usage: 'Scroll bottom padding',
             demo: _Demo32(),
           ),
 
-          // 52 — bottom CTA bar height
           const _SpacingToken(
             value: 52,
             usage: 'Bottom CTA bar height',
@@ -87,10 +78,6 @@ class PreviewSpacing extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Token card
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _SpacingToken extends StatelessWidget {
   const _SpacingToken({
@@ -116,7 +103,6 @@ class _SpacingToken extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header row
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
@@ -145,7 +131,6 @@ class _SpacingToken extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            // Live demo
             demo,
           ],
         ),
@@ -154,11 +139,6 @@ class _SpacingToken extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Shared mini widgets
-// ─────────────────────────────────────────────────────────────────────────────
-
-// A thin horizontal gap highlighted in brand tint
 class _HGap extends StatelessWidget {
   const _HGap(this.width);
   final double width;
@@ -171,7 +151,6 @@ class _HGap extends StatelessWidget {
       );
 }
 
-// A full-width vertical gap highlighted in brand tint
 class _VGap extends StatelessWidget {
   const _VGap(this.height);
   final double height;
@@ -183,7 +162,6 @@ class _VGap extends StatelessWidget {
       );
 }
 
-// A minimal content row — represents a list item / card row
 class _MiniRow extends StatelessWidget {
   const _MiniRow({this.label = 'List item'});
   final String label;
@@ -221,7 +199,6 @@ class _MiniRow extends StatelessWidget {
   }
 }
 
-// A skeleton text line
 class _SkeletonLine extends StatelessWidget {
   const _SkeletonLine({required this.width});
   final double width;
@@ -254,11 +231,6 @@ class _SkeletonLineLight extends StatelessWidget {
       );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Individual demos
-// ─────────────────────────────────────────────────────────────────────────────
-
-// 4px — icon sitting next to text inline
 class _Demo4 extends StatelessWidget {
   const _Demo4();
 
@@ -294,7 +266,6 @@ class _Demo4 extends StatelessWidget {
   }
 }
 
-// 8px — two related text lines stacked
 class _Demo8 extends StatelessWidget {
   const _Demo8();
 
@@ -326,7 +297,6 @@ class _Demo8 extends StatelessWidget {
   }
 }
 
-// 12px — two stacked list rows with visible gap
 class _Demo12 extends StatelessWidget {
   const _Demo12();
 
@@ -342,7 +312,6 @@ class _Demo12 extends StatelessWidget {
   }
 }
 
-// 16px — card with visible left + top padding, and form field gap
 class _Demo16 extends StatelessWidget {
   const _Demo16();
 
@@ -350,7 +319,6 @@ class _Demo16 extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Card with visible inner padding
         Container(
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.grey),
@@ -377,7 +345,6 @@ class _Demo16 extends StatelessWidget {
           ),
         ),
         const _VGap(16),
-        // Second form field — gap between them is the same 16px
         Container(
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.grey),
@@ -408,7 +375,6 @@ class _Demo16 extends StatelessWidget {
   }
 }
 
-// 20px — breathing room above a section header
 class _Demo20 extends StatelessWidget {
   const _Demo20();
 
@@ -417,7 +383,6 @@ class _Demo20 extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Context: content from previous section
         const _MiniRow(),
         const _VGap(20),
         Text(
@@ -437,7 +402,6 @@ class _Demo20 extends StatelessWidget {
   }
 }
 
-// 24px — gap between two content groups
 class _Demo24 extends StatelessWidget {
   const _Demo24();
 
@@ -478,7 +442,6 @@ class _Demo24 extends StatelessWidget {
   }
 }
 
-// 32px — scroll breathing room below last item
 class _Demo32 extends StatelessWidget {
   const _Demo32();
 
@@ -509,7 +472,6 @@ class _Demo32 extends StatelessWidget {
   }
 }
 
-// 52px — bottom CTA bar shown at actual height
 class _Demo52 extends StatelessWidget {
   const _Demo52();
 

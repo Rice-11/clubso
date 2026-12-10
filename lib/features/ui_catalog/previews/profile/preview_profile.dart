@@ -6,12 +6,9 @@ import 'preview_edit_profile.dart';
 import 'preview_participation_summary.dart';
 import 'preview_settings.dart';
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
 const _kName = 'Ahmad Faiz bin Abdullah';
 const _kStudentId = '22WMR08765';
 const _kFaculty = 'Faculty of Computing & Information Technology';
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class PreviewProfile extends StatelessWidget {
   const PreviewProfile({super.key});
@@ -35,11 +32,9 @@ class PreviewProfile extends StatelessWidget {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // ── Profile Header ────────────────────────────────────────────
           const _ProfileHeader(),
           const SizedBox(height: 28),
 
-          // ── Menu Items ────────────────────────────────────────────────
           _MenuItem(
             icon: Icons.emoji_events_outlined,
             iconColor: AppColors.award,
@@ -100,10 +95,6 @@ class PreviewProfile extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════
-// Profile Header — avatar + info + university badge
-// ═══════════════════════════════════════════════════════════════════════
-
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader();
 
@@ -117,7 +108,6 @@ class _ProfileHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // ── Avatar with edit badge ──────────────────────────────────
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -133,7 +123,6 @@ class _ProfileHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              // Edit badge
               Positioned(
                 bottom: 0,
                 right: -2,
@@ -167,7 +156,6 @@ class _ProfileHeader extends StatelessWidget {
           ),
           const SizedBox(width: 18),
 
-          // ── Text info ───────────────────────────────────────────────
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -199,7 +187,6 @@ class _ProfileHeader extends StatelessWidget {
             ),
           ),
 
-          // ── University badge ────────────────────────────────────────
           Container(
             width: 44,
             height: 44,
@@ -218,10 +205,6 @@ class _ProfileHeader extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════
-// Menu Item
-// ═══════════════════════════════════════════════════════════════════════
 
 class _MenuItem extends StatelessWidget {
   const _MenuItem({

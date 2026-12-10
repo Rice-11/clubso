@@ -10,10 +10,7 @@ import '../../../../core/theme/theme.dart';
 import '../providers/providers.dart';
 import '../widgets/widgets.dart';
 
-/// AI assistant chat screen.
-///
-/// Privacy-first: all messages are stored locally on device only,
-/// never synced to the cloud.
+/// Student AI chat screen; messages stay saved on this device only.
 class AiAssistantScreen extends ConsumerStatefulWidget {
   const AiAssistantScreen({super.key});
 
@@ -251,8 +248,6 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   }
 }
 
-// ── Empty state ───────────────────────────────────────────────────────────────
-
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -324,8 +319,6 @@ class _SuggestionChip extends ConsumerWidget {
   }
 }
 
-// ── Input bar ─────────────────────────────────────────────────────────────────
-
 class _InputBar extends StatelessWidget {
   const _InputBar({
     required this.controller,
@@ -393,8 +386,6 @@ class _InputBar extends StatelessWidget {
   }
 }
 
-// ── Streaming bubble ──────────────────────────────────────────────────────────
-
 class _StreamingBubble extends StatefulWidget {
   const _StreamingBubble({required this.content});
   final String content;
@@ -435,7 +426,7 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
           RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true),
           (_) => '',
         )
-        // Strip any unclosed marker at the tail (safety net for partial streaming)
+        // Hide unfinished tags at the end of a message while text is still streaming in.
         .replaceAll(RegExp(r'\[[A-Z][A-Z_]*:[^\]]*$'), '')
         .trim();
   }
@@ -489,8 +480,6 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
     );
   }
 }
-
-// ── Typing indicator ──────────────────────────────────────────────────────────
 
 class _TypingIndicator extends StatelessWidget {
   const _TypingIndicator();

@@ -11,8 +11,7 @@ import '../../badges/providers/badge_providers.dart';
 import '../models/user_profile_model.dart';
 import '../providers/profile_provider.dart';
 
-// ── Design tokens ──────────────────────────────────────────────────────────
-// Single horizontal padding used on EVERY element so nothing is ever off-axis.
+// Shared side padding to keep all sections lined up.
 const double _hPad = 20.0;
 
 class PublicProfileScreen extends ConsumerWidget {
@@ -42,31 +41,23 @@ class PublicProfileScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Identity block (name centred, avatar + handle row)
               _IdentityBlock(profile: profile),
 
-              // Interests strip — only rendered when data exists
               if (profile.interests.isNotEmpty)
                 _InterestsStrip(interests: profile.interests),
 
-              // Academic info table (full-width rows + thin dividers)
               _InfoTable(profile: profile),
 
-              // Active clubs
               _ClubsSection(profileId: profileId),
 
-              // Events attended
               _EventsSection(profileId: profileId),
 
-              // Showcase badges
               if (profile.showcaseBadgeIds.isNotEmpty)
                 _BadgesSection(profileId: profileId),
 
-              // Skills
               if (profile.skillTags.isNotEmpty)
                 _SkillsSection(tags: profile.skillTags),
 
-              // Portfolio link
               if (profile.portfolioUrl != null &&
                   profile.portfolioUrl!.isNotEmpty)
                 _PortfolioSection(url: profile.portfolioUrl!),
@@ -79,8 +70,6 @@ class PublicProfileScreen extends ConsumerWidget {
     );
   }
 }
-
-// ─── Identity block ────────────────────────────────────────────────────────
 
 class _IdentityBlock extends StatelessWidget {
   const _IdentityBlock({required this.profile});
@@ -111,7 +100,6 @@ class _IdentityBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Avatar + handle
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -194,8 +182,6 @@ class _AvatarCircle extends StatelessWidget {
   }
 }
 
-// ─── Interests strip ───────────────────────────────────────────────────────
-
 class _InterestsStrip extends StatelessWidget {
   const _InterestsStrip({required this.interests});
 
@@ -239,10 +225,6 @@ class _InterestsStrip extends StatelessWidget {
     );
   }
 }
-
-// ─── Info table ────────────────────────────────────────────────────────────
-// No card container — plain rows with full-width hairline dividers.
-// Label left (grey) | Value right (bold). Perfectly Vercel.
 
 class _InfoTable extends StatelessWidget {
   const _InfoTable({required this.profile});
@@ -296,7 +278,6 @@ class _LabelValueRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Label — left, muted
           Text(
             label,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -305,7 +286,6 @@ class _LabelValueRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 16),
-          // Value — right, bold
           Expanded(
             child: Text(
               value,
@@ -324,8 +304,6 @@ class _LabelValueRow extends StatelessWidget {
     );
   }
 }
-
-// ─── Section header ────────────────────────────────────────────────────────
 
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({required this.text});
@@ -346,8 +324,6 @@ class _SectionTitle extends StatelessWidget {
     );
   }
 }
-
-// ─── Active clubs ──────────────────────────────────────────────────────────
 
 class _ClubsSection extends ConsumerWidget {
   const _ClubsSection({required this.profileId});
@@ -370,7 +346,6 @@ class _ClubsSection extends ConsumerWidget {
             _Hairline(),
             for (int i = 0; i < memberships.length; i++) ...[
               _ClubRow(data: memberships[i]),
-              // Inset divider aligns with text after avatar
               if (i < memberships.length - 1)
                 _Hairline(indent: _hPad + 36 + 12),
             ],
@@ -445,8 +420,6 @@ class _ClubRow extends StatelessWidget {
     );
   }
 }
-
-// ─── Events attended ───────────────────────────────────────────────────────
 
 class _EventsSection extends ConsumerWidget {
   const _EventsSection({required this.profileId});
@@ -553,8 +526,6 @@ class _EventRow extends StatelessWidget {
   }
 }
 
-// ─── Showcase badges ───────────────────────────────────────────────────────
-
 class _BadgesSection extends ConsumerWidget {
   const _BadgesSection({required this.profileId});
 
@@ -628,8 +599,6 @@ class _BadgesSection extends ConsumerWidget {
   }
 }
 
-// ─── Skills section ────────────────────────────────────────────────────────
-
 class _SkillsSection extends StatelessWidget {
   const _SkillsSection({required this.tags});
 
@@ -676,8 +645,6 @@ class _SkillsSection extends StatelessWidget {
   }
 }
 
-// ─── Portfolio section ─────────────────────────────────────────────────────
-
 class _PortfolioSection extends StatelessWidget {
   const _PortfolioSection({required this.url});
 
@@ -718,9 +685,6 @@ class _PortfolioSection extends StatelessWidget {
   }
 }
 
-// ─── Shared primitives ─────────────────────────────────────────────────────
-
-/// Full-width hairline divider. [indent] shifts the start from the left.
 class _Hairline extends StatelessWidget {
   const _Hairline({this.indent = 0});
 

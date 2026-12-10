@@ -180,7 +180,7 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
   }
 }
 
-/// Full-screen celebratory overlay shown when the student gets scanned.
+/// Full-screen celebration shown when a student's ID QR code is scanned.
 class _CheckedInOverlay extends StatelessWidget {
   const _CheckedInOverlay({required this.animation, this.eventTitle});
 
@@ -241,10 +241,6 @@ class _CheckedInOverlay extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Coin-flip ID card
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _IdCard extends StatefulWidget {
   const _IdCard({required this.profile});
   final UserProfileModel profile;
@@ -255,9 +251,7 @@ class _IdCard extends StatefulWidget {
 
 class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
   double _rotation = 0.0;
-  // Tracks rotation at the moment a drag gesture begins.
   double _dragStartRotation = 0.0;
-  // Accumulated horizontal drag pixels for the current gesture.
   double _cumulativeDragDx = 0.0;
 
   late final AnimationController _snapCtrl;
@@ -265,9 +259,7 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
 
   static const double _kFlickThreshold = 400;
 
-  // Power-law exponent: f(t) = π * t^α  where t = |drag| / screenWidth
-  // Chosen so that:  f(0.5) = 105°  and  f(1.0) = 180°
-  // 0.5^α = 105/180  →  α = log(105/180) / log(0.5) ≈ 0.778
+  // Curve the swipe angle so a half-screen swipe flips 105° and a full-screen swipe flips all 180°.
   static const double _kAlpha = 0.778;
 
   @override
@@ -296,10 +288,9 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
   void _onDragUpdate(DragUpdateDetails d) {
     _cumulativeDragDx += d.delta.dx;
     final screenWidth = MediaQuery.of(context).size.width;
-    // Normalised drag: 0 → 0°, 0.5 → 105°, 1.0 → 180°, >1.0 → capped at 180°
     final double t = _cumulativeDragDx.abs() / screenWidth;
     final double angle = (pi * pow(t, _kAlpha)).clamp(0.0, pi);
-    // Right drag (dx > 0) decreases rotation; left drag increases it.
+    // Dragging right flips backward; dragging left flips forward.
     final double sign = _cumulativeDragDx > 0 ? -1.0 : 1.0;
     setState(() => _rotation = _dragStartRotation + sign * angle);
   }
@@ -341,7 +332,7 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
         : _CardFront(profile: widget.profile, hasQr: hasQr);
 
     return Padding(
-      // Generous horizontal margin so the 3D perspective doesn't clip edges.
+      // Leave extra side padding so the 3D flip doesn't clip at the edges.
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
       child: GestureDetector(
         onHorizontalDragStart: hasQr ? _onDragStart : null,
@@ -353,7 +344,6 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
             ..setEntry(3, 2, 0.001)
             ..rotateY(_rotation),
           child: AspectRatio(
-            // Portrait card — same proportions as the reference design.
             aspectRatio: 0.72,
             child: Container(
               decoration: BoxDecoration(
@@ -382,8 +372,6 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
   }
 }
 
-// ─── Front face ──────────────────────────────────────────────────────────────
-
 class _CardFront extends StatelessWidget {
   const _CardFront({required this.profile, required this.hasQr});
 
@@ -395,10 +383,8 @@ class _CardFront extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // White background
         const ColoredBox(color: Colors.white),
 
-        // Centre content: avatar → name → programme → year
         Positioned(
           top: 0,
           left: 16,
@@ -408,7 +394,6 @@ class _CardFront extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // University name
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -434,7 +419,6 @@ class _CardFront extends StatelessWidget {
               ),
               const SizedBox(height: 20),
 
-              // Avatar
               CircleAvatar(
                 radius: 54,
                 backgroundColor: AppColors.brandLight,
@@ -456,7 +440,6 @@ class _CardFront extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // Student name
               Text(
                 profile.fullName,
                 textAlign: TextAlign.center,
@@ -469,7 +452,6 @@ class _CardFront extends StatelessWidget {
               ),
               const SizedBox(height: 5),
 
-              // Programme
               if (profile.programme != null)
                 Text(
                   profile.programme!,
@@ -481,7 +463,6 @@ class _CardFront extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
 
-              // Year
               if (profile.yearOfStudy != null) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -496,7 +477,6 @@ class _CardFront extends StatelessWidget {
           ),
         ),
 
-        // Bottom info bar
         Positioned(
           bottom: 0,
           left: 0,
@@ -507,8 +487,6 @@ class _CardFront extends StatelessWidget {
     );
   }
 }
-
-// ─── Front glass bar ─────────────────────────────────────────────────────────
 
 class _FrontGlassBar extends StatelessWidget {
   const _FrontGlassBar({required this.profile, required this.hasQr});
@@ -528,7 +506,6 @@ class _FrontGlassBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Small avatar
           CircleAvatar(
             radius: 18,
             backgroundColor: AppColors.brandLight,
@@ -550,7 +527,6 @@ class _FrontGlassBar extends StatelessWidget {
           ),
           const SizedBox(width: 10),
 
-          // Student ID + faculty
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,15 +557,12 @@ class _FrontGlassBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
 
-          // Action pill
           if (hasQr) const _SwipePill() else const _AddIdPill(),
         ],
       ),
     );
   }
 }
-
-// ─── Swipe pill (animated, front face) ───────────────────────────────────────
 
 class _SwipePill extends StatefulWidget {
   const _SwipePill();
@@ -669,8 +642,6 @@ class _SwipePillState extends State<_SwipePill>
   }
 }
 
-// ─── Add-ID pill (shown when no student ID) ───────────────────────────────────
-
 class _AddIdPill extends StatelessWidget {
   const _AddIdPill();
 
@@ -708,8 +679,6 @@ class _AddIdPill extends StatelessWidget {
   }
 }
 
-// ─── Back face ───────────────────────────────────────────────────────────────
-
 class _CardBack extends StatelessWidget {
   const _CardBack({required this.profile});
 
@@ -720,7 +689,6 @@ class _CardBack extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Deep brand-tinted dark gradient background
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -736,7 +704,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // Radial brand glow — top-right corner accent
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -752,7 +719,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // Top label
         Positioned(
           top: 24,
           left: 20,
@@ -778,7 +744,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // QR code on a white card — centred
         Center(
           child: Container(
             padding: const EdgeInsets.all(14),
@@ -802,7 +767,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // Bottom frosted glass bar
         Positioned(
           bottom: 0,
           left: 0,
@@ -813,8 +777,6 @@ class _CardBack extends StatelessWidget {
     );
   }
 }
-
-// ─── Back glass bar ───────────────────────────────────────────────────────────
 
 class _BackGlassBar extends StatelessWidget {
   const _BackGlassBar({required this.profile});
@@ -867,7 +829,6 @@ class _BackGlassBar extends StatelessWidget {
               ),
               const SizedBox(width: 8),
 
-              // Flip-back pill
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -905,12 +866,6 @@ class _BackGlassBar extends StatelessWidget {
   );
   }
 }
-
-
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV: Send test notification sheet (debug builds only)
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _DevNotificationSheet extends StatefulWidget {
   const _DevNotificationSheet({required this.profileId});

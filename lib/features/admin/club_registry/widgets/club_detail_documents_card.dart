@@ -1,18 +1,9 @@
-/// Club Detail Modal — Documents card.
-///
-/// Extracted from `club_detail_modal.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../providers/club_detail_providers.dart';
 import 'club_detail_tokens.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Documents card
-// ─────────────────────────────────────────────────────────────────────────────
 
 class ClubDetailDocumentsCard extends ConsumerWidget {
   const ClubDetailDocumentsCard({super.key, required this.clubId});
@@ -61,12 +52,10 @@ class ClubDetailDocumentsCard extends ConsumerWidget {
             ),
             data: (docs) {
               if (docs.isEmpty) {
-                // Empty state with illustration + upload button
                 return Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      // Folder illustration
                       Container(
                         width: 80,
                         height: 80,

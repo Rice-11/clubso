@@ -1,8 +1,3 @@
-/// Shared governance input dialog for admin actions.
-///
-/// Captures a mandatory reason and a recovery deadline.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -43,14 +38,7 @@ Future<GovernanceReasonDeadlineInput?> showGovernanceReasonDeadlineDialog({
   );
 }
 
-// ── Private StatefulWidget dialog ─────────────────────────────────────────────
-//
-// Using a StatefulWidget (instead of StatefulBuilder + external controller)
-// ensures the TextEditingController is disposed in dispose(), which is called
-// only after the widget is fully unmounted — not the moment Navigator.pop()
-// is called. Disposing a controller while the TextFormField is still
-// animating-out caused the _dependents.isEmpty InheritedElement assertion.
-
+// Use a StatefulWidget so the text controller is only disposed after the closing animation finishes.
 class _GovernanceDialog extends StatefulWidget {
   const _GovernanceDialog({
     required this.clubName,
@@ -90,16 +78,12 @@ class _GovernanceDialogState extends State<_GovernanceDialog> {
 
   @override
   void dispose() {
-    // Disposed here — AFTER the widget is fully unmounted, not when
-    // Navigator.pop() is called (which starts the exit animation).
     _reasonController.dispose();
     super.dispose();
   }
 
   Future<void> _pickDate() async {
-    // Use the navigator overlay's context so InheritedTheme.capture() does
-    // not register the ProviderScope's InheritedElement as a dependent of
-    // the date-picker route.
+    // Use the overlay context so the date picker does not attach to this dialog's scope.
     final overlayContext = Navigator.of(context).overlay!.context;
     final picked = await showDatePicker(
       context: overlayContext,

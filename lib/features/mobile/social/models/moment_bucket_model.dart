@@ -9,7 +9,6 @@ class MomentPhotoModel {
     required this.photoUrl,
     this.isApproved = false,
     required this.uploadedAt,
-    // Joined
     this.uploaderName,
     this.uploaderAvatarUrl,
   });
@@ -21,7 +20,6 @@ class MomentPhotoModel {
   final bool isApproved;
   final DateTime uploadedAt;
 
-  // Joined from profile
   final String? uploaderName;
   final String? uploaderAvatarUrl;
 
@@ -62,10 +60,8 @@ class MomentBucketModel {
     required this.isEnabled,
     required this.createdAt,
     this.photos = const [],
-    // Joined from event
     this.eventTitle,
     this.eventEndTime,
-    // Joined from club (via event)
     this.clubId,
     this.clubName,
   });
@@ -77,15 +73,13 @@ class MomentBucketModel {
   final DateTime createdAt;
   final List<MomentPhotoModel> photos;
 
-  // Joined from event
   final String? eventTitle;
   final DateTime? eventEndTime;
 
-  // Joined from club
   final String? clubId;
   final String? clubName;
 
-  /// Upload window: enabled AND within 1 week of event end (spec S9).
+  /// Uploads stay open for 7 days after the event ends while enabled.
   bool get isActive {
     if (!isEnabled) return false;
     if (eventEndTime == null) return false;

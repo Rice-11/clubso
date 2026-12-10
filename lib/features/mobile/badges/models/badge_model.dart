@@ -1,12 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 enum BadgeCategory {
-  // Original app-defined categories
   eventAttendance,
   committeeService,
   clubAchievement,
   systemMilestone,
-  // Seed-data / DB categories
   leadership,
   membership,
   academic,
@@ -192,15 +190,13 @@ class EarnedBadgeModel {
   final DateTime awardedAt;
   final String? awardedForId;
   final String? awardedForType;
-
-  // Joined from badge table
   final String? badgeName;
   final String? badgeDescription;
   final String? badgeIconUrl;
   final BadgeCategory? badgeCategory;
   final BadgeRarity? badgeRarity;
 
-  /// How many times this badge has been earned (stackable badges only).
+  /// How many times a repeatable badge has been earned.
   final int count;
   final bool isStackable;
 

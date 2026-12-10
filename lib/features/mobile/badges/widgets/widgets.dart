@@ -1,1 +1,1 @@
-// Badge widgets
+library;

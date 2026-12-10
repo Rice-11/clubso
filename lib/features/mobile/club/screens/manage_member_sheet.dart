@@ -29,7 +29,7 @@ class ManageMemberSheet extends ConsumerStatefulWidget {
   final String clubId;
   final String clubName;
 
-  /// The role of the user opening this sheet — used to gate C13/C16.
+  /// Role of the user opening this sheet, used to check which actions they can take.
   final MembershipRole viewerRole;
   final String viewerProfileId;
 
@@ -124,7 +124,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
         actionBy: widget.viewerProfileId,
       );
 
-      // Send notification to the suspended member
       NotificationRepository.instance.sendNotification(
         recipientProfileId: widget.membership.profileId,
         type: NotificationType.memberSuspended,
@@ -169,7 +168,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
         actionBy: widget.viewerProfileId,
       );
 
-      // Send notification to the banned member
       NotificationRepository.instance.sendNotification(
         recipientProfileId: widget.membership.profileId,
         type: NotificationType.memberBanned,
@@ -198,14 +196,14 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
     final current = widget.membership.role;
     final viewer = widget.viewerRole;
 
-    // C13: only president can promote/demote
+    // Only the president can change member roles.
     final canChangeRole = viewer == MembershipRole.president;
-    // C16: cannot remove the president; C13-adjacent: only president/VP can remove
+    // Leaders (president/VP) can manage others, but nobody can remove the president here.
     final canManage =
         viewer.isLeadership &&
         widget.membership.role != MembershipRole.president;
 
-    // Exclude current role and president (president requires transfer flow)
+    // Hide the current role and president (becoming president requires a leadership transfer).
     final promotableRoles = MembershipRole.values
         .where((r) => r != current && r != MembershipRole.president)
         .toList();
@@ -269,7 +267,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             ],
           ),
 
-          // C13: Change Role — President only
           if (canChangeRole) ...[
             const SizedBox(height: 16),
             Text(
@@ -291,7 +288,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             ),
           ],
 
-          // Actions: Suspend, Ban, Remove
           if (canManage) ...[
             const SizedBox(height: 16),
             const Divider(),
@@ -303,7 +299,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            // Suspend
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -317,7 +312,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            // Ban
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -331,7 +325,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            // Kick (remove)
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -345,7 +338,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
             ),
           ],
 
-          // If viewer has no actions available
           if (!canChangeRole && !canManage) ...[
             const SizedBox(height: 16),
             Text(
@@ -360,8 +352,6 @@ class _ManageMemberSheetState extends ConsumerState<ManageMemberSheet> {
     );
   }
 }
-
-// ── Suspend form ──────────────────────────────────────────────────────────────
 
 class _SuspendResult {
   const _SuspendResult({required this.reason, required this.until});
@@ -502,8 +492,6 @@ class _SuspendFormSheetState extends State<_SuspendFormSheet> {
     );
   }
 }
-
-// ── Ban form ──────────────────────────────────────────────────────────────────
 
 class _BanFormSheet extends StatefulWidget {
   const _BanFormSheet({required this.memberName});

@@ -1,28 +1,12 @@
-/// Typography styles for CLUBSO.
-///
-/// Uses the Pretendard font family configured in pubspec.yaml.
+/// Text styles using the Pretendard font.
 library;
 
 import 'package:flutter/material.dart';
 
-/// Typography definitions using Pretendard font.
-///
-/// Usage:
-/// ```dart
-/// Text('Title', style: AppTypography.headlineLarge)
-/// Text('Body', style: context.textTheme.bodyMedium) // preferred in widgets
-/// ```
 abstract final class AppTypography {
-  /// Font family name (matches pubspec.yaml).
   static const String fontFamily = 'Pretendard';
 
-  // ============================================================
-  // Text Theme for MaterialApp
-  // ============================================================
-
-  /// Complete text theme for light mode.
   static TextTheme get textTheme => const TextTheme(
-    // Display styles (rarely used)
     displayLarge: TextStyle(
       fontFamily: fontFamily,
       fontSize: 57,
@@ -40,7 +24,6 @@ abstract final class AppTypography {
       fontWeight: FontWeight.w400,
     ),
 
-    // Headlines (page titles, section headers)
     headlineLarge: TextStyle(
       fontFamily: fontFamily,
       fontSize: 32,
@@ -59,7 +42,6 @@ abstract final class AppTypography {
       fontWeight: FontWeight.w600,
     ),
 
-    // Titles (card headers, list tiles)
     titleLarge: TextStyle(
       fontFamily: fontFamily,
       fontSize: 22,
@@ -78,7 +60,6 @@ abstract final class AppTypography {
       letterSpacing: 0.1,
     ),
 
-    // Body text (main content)
     bodyLarge: TextStyle(
       fontFamily: fontFamily,
       fontSize: 16,
@@ -98,7 +79,6 @@ abstract final class AppTypography {
       letterSpacing: 0.4,
     ),
 
-    // Labels (buttons, chips, captions)
     labelLarge: TextStyle(
       fontFamily: fontFamily,
       fontSize: 14,

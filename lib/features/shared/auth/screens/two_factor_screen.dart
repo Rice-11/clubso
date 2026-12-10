@@ -1,4 +1,4 @@
-/// Two-factor authentication screen — OTP verification after login.
+/// Screen where users enter their 6-digit email verification code.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,9 +13,6 @@ import '../providers/auth_providers.dart';
 import '../providers/two_factor_controller.dart';
 
 class TwoFactorScreen extends ConsumerStatefulWidget {
-  /// When [isVerificationOnly] is true the screen is used as an in-flow
-  /// verification step (e.g. leadership transfer) and pops with a [bool]
-  /// result instead of navigating to home.
   const TwoFactorScreen({
     super.key,
     required this.email,
@@ -24,7 +21,7 @@ class TwoFactorScreen extends ConsumerStatefulWidget {
 
   final String email;
 
-  /// If true, pops with `true` on success instead of going to home.
+  /// When true, returns true/false to the caller instead of going home (used for in-app checks like leadership transfer).
   final bool isVerificationOnly;
 
   @override
@@ -37,7 +34,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
   @override
   void initState() {
     super.initState();
-    // Schedule after first frame so ref is available
+    // Wait until the first frame draws before sending the code.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_initialized) {
         _initialized = true;
@@ -77,7 +74,6 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Icon
                 Icon(
                   Icons.security,
                   size: 64,
@@ -85,7 +81,6 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Title
                 Text(
                   'Verify Your Identity',
                   style: theme.textTheme.headlineSmall?.copyWith(
@@ -95,7 +90,6 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // Subtitle
                 Text(
                   'We sent a 6-digit code to\n${widget.email}',
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -105,7 +99,6 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                 ),
                 const SizedBox(height: 32),
 
-                // OTP Input
                 TextField(
                   onChanged: controller.setOtpCode,
                   keyboardType: TextInputType.number,
@@ -127,18 +120,15 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Verify Button
                 FilledButton(
                   onPressed: state.canVerify
                       ? () async {
                           final success = await controller.verifyOtp();
                           if (success && context.mounted) {
                             if (widget.isVerificationOnly) {
-                              // Return result to caller — do not touch router.
                               Navigator.of(context).pop(true);
                             } else {
-                              // Clear the login 2FA gate so the router allows
-                              // normal navigation again.
+                              // Clear the pending 2FA email so the router lets the user go home.
                               ref
                                   .read(pendingTwoFactorEmailProvider.notifier)
                                   .set(null);
@@ -173,7 +163,6 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Resend
                 Center(
                   child: TextButton(
                     onPressed: state.canResend ? controller.resend : null,

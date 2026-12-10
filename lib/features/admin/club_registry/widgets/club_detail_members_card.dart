@@ -1,18 +1,9 @@
-/// Club Detail Modal — Members card with search and scrollable list.
-///
-/// Extracted from `club_detail_modal.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../providers/club_detail_providers.dart';
 import 'club_detail_tokens.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Members card
-// ─────────────────────────────────────────────────────────────────────────────
 
 class ClubDetailMembersCard extends ConsumerStatefulWidget {
   const ClubDetailMembersCard({super.key, required this.clubId});
@@ -45,7 +36,6 @@ class _ClubDetailMembersCardState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header ────────────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
             child: Row(
@@ -103,7 +93,6 @@ class _ClubDetailMembersCardState
 
           const Divider(height: 1, color: kDetailDivider),
 
-          // ── Scrollable list ───────────────────────────────────────────────
           membersAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(24),
@@ -134,13 +123,11 @@ class _ClubDetailMembersCardState
                 );
               }
 
-              // Sort by role priority
               final sorted = [...rawMembers]
                 ..sort(
                   (a, b) => rolePriority(a.role).compareTo(rolePriority(b.role)),
                 );
 
-              // Apply search filter
               final filtered = _query.isEmpty
                   ? sorted
                   : sorted
@@ -170,10 +157,6 @@ class _ClubDetailMembersCardState
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Member row
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _MemberRow extends StatelessWidget {
   const _MemberRow({required this.member, required this.isLeader});

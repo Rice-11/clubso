@@ -1,9 +1,4 @@
-/// Pending Event Card for the FR 3.2 Event Approval Queue.
-///
-/// Design: Enterprise Light — integrates with the dashboard's light theme.
-///   - Clear typographic hierarchy: title → club → metadata
-///   - Inline conflict warning when the venue is already booked
-///   - Compact Approve / Reject actions aligned to the right
+/// Card for a pending event showing details, venue conflicts, and Approve/Reject buttons.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,40 +7,24 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../edge/venue_engine/event_with_conflict.dart';
 
-// ── Semantic design tokens (conflict & risk — independent of light/dark theme) ─
-const _kChipBg = Color(0x33F59E0B); // amber tint — "PENDING REVIEW" chip bg
-const _kChipFg = Color(0xFFFBBF24); // amber-300 — "PENDING REVIEW" chip label
-const _kConflictBg = Color(0x18EF4444); // red-500@10% — conflict banner bg
-const _kConflictBorder = Color(0x40EF4444); // red-500@25% — conflict border
-const _kConflictFg = Color(
-  0xFFDC2626,
-); // red-600 — conflict text (readable on light)
-const _kConflictIcon = Color(0xFFEF4444); // red-500 — conflict icon
-// Conflict-risk tokens (pending-vs-pending venue competition)
-const _kRiskBorder = Color(0xFFF59E0B); // amber-400 — risk card border
-const _kRiskBg = Color(0x12F59E0B); // amber-500@7% — risk card background
-const _kRiskPillBg = Color(0x33F59E0B); // amber pill background
-const _kRiskPillFg = Color(0xFFFBBF24); // amber-300 — risk pill label
-// ─────────────────────────────────────────────────────────────────────────────
+const _kChipBg = Color(0x33F59E0B);
+const _kChipFg = Color(0xFFFBBF24);
+const _kConflictBg = Color(0x18EF4444);
+const _kConflictBorder = Color(0x40EF4444);
+const _kConflictFg = Color(0xFFDC2626);
+const _kConflictIcon = Color(0xFFEF4444);
+const _kRiskBorder = Color(0xFFF59E0B);
+const _kRiskBg = Color(0x12F59E0B);
+const _kRiskPillBg = Color(0x33F59E0B);
+const _kRiskPillFg = Color(0xFFFBBF24);
 
-/// Card representing a single pending event in the approval queue.
-///
-/// Accepts an [EventWithConflict] so the card simultaneously displays event
-/// metadata and the result of conflict detection — no additional lookups.
 class PendingEventCard extends StatefulWidget {
   final EventWithConflict eventWithConflict;
-
-  /// Called when the admin taps Approve.
   final VoidCallback? onApprove;
-
-  /// Called when the admin taps Reject (the screen owns the reason dialog).
   final VoidCallback? onReject;
-
-  /// Disables both action buttons while an async operation is in flight.
   final bool isLoading;
 
-  /// When true this event competes with another pending event for the same
-  /// venue + time slot. Renders an amber warning border.
+  /// True when another pending event wants the same venue and time slot; draws an amber border.
   final bool isConflictRisk;
 
   const PendingEventCard({
@@ -92,13 +71,11 @@ class _PendingEventCardState extends State<PendingEventCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header: title + chips ────────────────
             _Header(event: event, isConflictRisk: isRisk),
             const SizedBox(height: 10),
             Divider(height: 1, color: colorScheme.outlineVariant),
             const SizedBox(height: 10),
 
-            // ── Metadata + description ───────────────
             _MetaRow(event: event),
             if (event.description != null && event.description!.isNotEmpty) ...[
               const SizedBox(height: 10),
@@ -109,7 +86,6 @@ class _PendingEventCardState extends State<PendingEventCard> {
               ),
             ],
 
-            // ── Conflict banner ──────────────────────
             if (hasConflict) ...[
               const SizedBox(height: 10),
               _ConflictBanner(
@@ -120,7 +96,6 @@ class _PendingEventCardState extends State<PendingEventCard> {
 
             const SizedBox(height: 14),
 
-            // ── Action row ───────────────────────────
             _ActionRow(
               isLoading: widget.isLoading,
               hasConflict: hasConflict,
@@ -134,10 +109,8 @@ class _PendingEventCardState extends State<PendingEventCard> {
   }
 }
 
-// ── Header: title + club name + status chip ───────────────────────────────────
-
 class _Header extends StatelessWidget {
-  final dynamic event; // EventModel
+  final dynamic event;
   final bool isConflictRisk;
 
   const _Header({required this.event, this.isConflictRisk = false});
@@ -164,7 +137,6 @@ class _Header extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            // Conflict-risk pill OR pending chip
             if (isConflictRisk)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -241,10 +213,8 @@ class _Header extends StatelessWidget {
   }
 }
 
-// ── Meta row: date · time range · venue ───────────────────────────────────────
-
 class _MetaRow extends StatelessWidget {
-  final dynamic event; // EventModel
+  final dynamic event;
 
   const _MetaRow({required this.event});
 
@@ -308,8 +278,6 @@ class _MetaChip extends StatelessWidget {
   }
 }
 
-// ── Collapsible description ───────────────────────────────────────────────────
-
 class _Description extends StatelessWidget {
   final String text;
   final bool expanded;
@@ -354,8 +322,6 @@ class _Description extends StatelessWidget {
     );
   }
 }
-
-// ── Conflict warning banner ───────────────────────────────────────────────────
 
 class _ConflictBanner extends StatelessWidget {
   final String message;
@@ -435,8 +401,6 @@ class _ConflictBanner extends StatelessWidget {
   }
 }
 
-// ── Action buttons ────────────────────────────────────────────────────────────
-
 class _ActionRow extends StatelessWidget {
   final bool isLoading;
   final bool hasConflict;
@@ -455,7 +419,6 @@ class _ActionRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        // Reject — outlined, danger colour
         OutlinedButton.icon(
           onPressed: isLoading ? null : onReject,
           style: OutlinedButton.styleFrom(
@@ -478,7 +441,6 @@ class _ActionRow extends StatelessWidget {
           label: const Text('Reject'),
         ),
         const SizedBox(width: 8),
-        // Approve — filled, success colour (primary CTA)
         FilledButton.icon(
           onPressed: isLoading ? null : onApprove,
           style: FilledButton.styleFrom(

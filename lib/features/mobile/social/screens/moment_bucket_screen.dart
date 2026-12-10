@@ -29,17 +29,13 @@ class MomentBucketScreen extends ConsumerStatefulWidget {
   final String eventId;
   final String eventTitle;
   final String profileId;
-
-  /// True if the current user is a club leader / committee member.
   final bool isLeader;
-
-  /// True if the current user has been marked as present (status == attended).
   final bool isAttended;
 
-  /// Effective event start time (delay-adjusted).
+  /// Start time including any delay.
   final DateTime eventStartTime;
 
-  /// Effective event end time (delay-adjusted).
+  /// End time including any delay.
   final DateTime eventEndTime;
 
   @override
@@ -58,14 +54,13 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
     _loadBucket();
   }
 
-  /// True while the event is currently running — the only window for uploads.
+  /// Photos can only be uploaded while the event is happening.
   bool get _isEventOngoing {
     final now = DateTime.now();
     return !now.isBefore(widget.eventStartTime) &&
         now.isBefore(widget.eventEndTime);
   }
 
-  /// True once the event has ended.
   bool get _isEventEnded => !DateTime.now().isBefore(widget.eventEndTime);
 
   Future<void> _loadBucket() async {
@@ -104,7 +99,6 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
   Future<void> _uploadPhoto() async {
     if (_bucket == null || !_isEventOngoing) return;
 
-    // Enforce per-user photo cap.
     final count = await EventRepository.instance.getUserMomentCount(
       momentBucketId: _bucket!.id,
       uploadedById: widget.profileId,
@@ -179,7 +173,6 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Only attended users and leaders can view the bucket.
     if (!widget.isAttended && !widget.isLeader) {
       return Scaffold(
         appBar: AppBar(title: Text('Moments · ${widget.eventTitle}')),
@@ -203,7 +196,7 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
       );
     }
 
-    // Students lose Moments access once the event has finished.
+    // Students can only view Moments while the event is still running.
     if (!widget.isLeader && _isEventEnded) {
       return Scaffold(
         appBar: AppBar(title: Text('Moments · ${widget.eventTitle}')),
@@ -245,7 +238,7 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
     );
   }
 
-  /// FAB is only shown during the event so uploads are possible.
+  /// Only show the add-photo button while the event is live.
   Widget? _buildFab() {
     if (_bucket == null || !_isEventOngoing) return null;
     return FloatingActionButton(
@@ -265,7 +258,6 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
   }
 
   Widget _buildBody(ThemeData theme) {
-    // No bucket created yet.
     if (_bucket == null) {
       if (widget.isLeader) {
         return Center(
@@ -326,7 +318,6 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
       );
     }
 
-    // Bucket exists — show banner + photos.
     final photos = _bucket!.photos;
     return Column(
       children: [
@@ -366,9 +357,7 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
                   itemCount: photos.length,
                   itemBuilder: (context, index) {
                     final photo = photos[index];
-                    // Leaders can delete any photo at any time.
-                    // Regular attendees can only delete their own photo
-                    // while the event is still running.
+                    // Leaders can delete any photo anytime; attendees can only delete their own while the event is live.
                     final canDelete =
                         widget.isLeader ||
                         (_isEventOngoing &&
@@ -436,7 +425,6 @@ class _MomentBucketScreenState extends ConsumerState<MomentBucketScreen> {
       );
     }
 
-    // Before event starts.
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

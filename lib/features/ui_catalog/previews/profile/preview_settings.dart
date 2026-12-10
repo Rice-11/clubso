@@ -64,7 +64,6 @@ class _PreviewSettingsState extends State<PreviewSettings> {
         children: [
           const SizedBox(height: 8),
 
-          // ── Account ──────────────────────────────────────────────────────
           _SectionHeader(label: 'Account'),
           _SettingsTile(
             icon: Icons.person_outline,
@@ -94,7 +93,6 @@ class _PreviewSettingsState extends State<PreviewSettings> {
 
           const Divider(height: 32),
 
-          // ── Security ─────────────────────────────────────────────────────
           _SectionHeader(label: 'Security'),
           SwitchListTile(
             secondary: Icon(

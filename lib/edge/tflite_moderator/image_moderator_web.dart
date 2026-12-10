@@ -1,17 +1,11 @@
-/// Image Moderator — Web Stub.
-///
-/// On web platforms, TFLite (dart:ffi) is not available.
-/// This stub provides graceful fallback behavior.
+/// Web placeholder for image moderation because TFLite cannot run in browsers.
 library;
 
 import 'dart:io';
 
 import 'moderation_result.dart';
 
-/// Web stub for image moderation.
-///
-/// Always returns a cautionary result since TFLite cannot
-/// run in the browser. Text moderation works fully on web.
+/// Always flags images with a warning on web since on-device scanning is unavailable.
 class ImageModeratorPlatform {
   ImageModeratorPlatform._();
 

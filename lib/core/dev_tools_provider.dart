@@ -7,7 +7,6 @@ class DevToolsNotifier extends Notifier<bool> {
   void toggle() => state = !state;
 }
 
-/// Runtime toggle for dev tools. Activate by swiping left on the mascot on
-/// the login screen. Resets to false on app restart — never persisted.
+/// Turns dev tools on or off while the app is open (swipe left on the login mascot to toggle).
 final devToolsEnabledProvider =
     NotifierProvider<DevToolsNotifier, bool>(DevToolsNotifier.new);

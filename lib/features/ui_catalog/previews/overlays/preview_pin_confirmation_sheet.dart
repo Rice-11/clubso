@@ -1,8 +1,3 @@
-/// Preview of the Pin Confirmation sheet shown when a club leader pins a post.
-///
-/// Shows the currently pinned posts with remove buttons, and a Proceed CTA.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -34,7 +29,6 @@ class _PreviewPinConfirmationSheetState
       ),
       body: Stack(
         children: [
-          // Faded feed background
           Opacity(
             opacity: 0.15,
             child: Padding(
@@ -60,7 +54,6 @@ class _PreviewPinConfirmationSheetState
               ),
             ),
           ),
-          // Sheet
           Positioned(
             bottom: 0,
             left: 0,
@@ -87,7 +80,6 @@ class _PreviewPinConfirmationSheetState
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Handle
                   Center(
                     child: Container(
                       width: 40,
@@ -100,7 +92,6 @@ class _PreviewPinConfirmationSheetState
                   ),
                   const SizedBox(height: 16),
 
-                  // Title
                   Row(
                     children: [
                       const Icon(
@@ -127,7 +118,6 @@ class _PreviewPinConfirmationSheetState
                   ),
                   const SizedBox(height: 16),
 
-                  // Pinned posts list
                   if (_pinned.isNotEmpty) ...[
                     Text(
                       'Currently pinned — tap Remove to unpin:',
@@ -177,7 +167,6 @@ class _PreviewPinConfirmationSheetState
                       ),
                     ),
 
-                  // CTA
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(

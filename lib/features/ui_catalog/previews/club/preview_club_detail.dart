@@ -1,6 +1,3 @@
-/// Preview: Club Detail — static replica.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
@@ -8,7 +5,6 @@ import 'preview_club_apply.dart';
 import 'preview_club_events.dart';
 import 'preview_club_members.dart';
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
 const _kClubName = 'Computer Science Society';
 const _kClubCategory = 'Academic';
 const _kClubDesc =
@@ -149,11 +145,9 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
           ],
           body: TabBarView(
             children: [
-              // ── Tab 0: Details ─────────────────────────────────────────
               ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
-                  // Club Details stats card
                   _SectionCard(
                     title: 'Club Details',
                     child: Padding(
@@ -197,7 +191,6 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
                   ),
                   const SizedBox(height: 12),
 
-                  // About card
                   _SectionCard(
                     title: 'About',
                     child: Padding(
@@ -213,7 +206,6 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Membership section
                   _SectionCard(
                     title: 'Membership',
                     child: Column(
@@ -319,7 +311,6 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
                 ],
               ),
 
-              // ── Tab 1: Posts ────────────────────────────────────────────
               ListView(
                 padding: const EdgeInsets.all(16),
                 children: const [
@@ -357,8 +348,6 @@ class _PreviewClubDetailState extends State<PreviewClubDetail> {
   }
 }
 
-// ── Hero section ──────────────────────────────────────────────────────────────
-
 class _HeroSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -366,10 +355,8 @@ class _HeroSection extends StatelessWidget {
 
     return Stack(
       children: [
-        // Page background
         Positioned.fill(child: Container(color: _kPageBg)),
 
-        // Banner gradient placeholder
         Positioned(
           top: 0,
           left: 0,
@@ -386,7 +373,6 @@ class _HeroSection extends StatelessWidget {
           ),
         ),
 
-        // Dark scrim at top
         Positioned(
           top: 0,
           left: 0,
@@ -406,7 +392,6 @@ class _HeroSection extends StatelessWidget {
           ),
         ),
 
-        // Avatar
         Positioned(
           top: _kBannerHeight - _kAvatarRadius * 0.4,
           left: 16,
@@ -437,7 +422,6 @@ class _HeroSection extends StatelessWidget {
           ),
         ),
 
-        // Club name + category
         Positioned(
           top: _kBannerHeight + 8,
           left: 16 + _kAvatarRadius * 2 + 14,
@@ -476,8 +460,6 @@ class _HeroSection extends StatelessWidget {
   }
 }
 
-// ── Section card ──────────────────────────────────────────────────────────────
-
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.title, required this.child});
 
@@ -513,8 +495,6 @@ class _SectionCard extends StatelessWidget {
     );
   }
 }
-
-// ── Stat item ─────────────────────────────────────────────────────────────────
 
 class _StatItem extends StatelessWidget {
   const _StatItem({
@@ -552,8 +532,6 @@ class _StatItem extends StatelessWidget {
     );
   }
 }
-
-// ── Quick link tile ───────────────────────────────────────────────────────────
 
 class _QuickLinkTile extends StatelessWidget {
   const _QuickLinkTile({required this.icon, required this.label, this.onTap});
@@ -618,8 +596,6 @@ class _StatusTag extends StatelessWidget {
     );
   }
 }
-
-// ── Mock post card ────────────────────────────────────────────────────────────
 
 class _MockPostCard extends StatelessWidget {
   const _MockPostCard({

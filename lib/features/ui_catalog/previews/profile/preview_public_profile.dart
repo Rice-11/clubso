@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// ── Design tokens ──────────────────────────────────────────────────────────
 const double _hPad = 20.0;
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 const _kName = 'Ahmad Faiz bin Abdullah';
 const _kStudentId = '22WMR08765';
@@ -69,8 +66,6 @@ const _kEvents = [
 
 const _kBadges = ['First Steps', 'Event Pro', 'Team Player'];
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 class PreviewPublicProfile extends StatelessWidget {
   const PreviewPublicProfile({super.key});
 
@@ -98,30 +93,14 @@ class PreviewPublicProfile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Identity block
             const _IdentityBlock(),
-
-            // Interests strip
             const _InterestsStrip(),
-
-            // Info table
             const _InfoTable(),
-
-            // Active clubs
             const _ClubsSection(),
-
-            // Events attended
             const _EventsSection(),
-
-            // Showcase badges
             const _BadgesSection(),
-
-            // Skills
             const _SkillsSection(),
-
-            // Portfolio link
             const _PortfolioSection(url: 'https://linkedin.com/in/ahmadfahiz'),
-
             const SizedBox(height: 56),
           ],
         ),
@@ -129,8 +108,6 @@ class PreviewPublicProfile extends StatelessWidget {
     );
   }
 }
-
-// ─── Identity block ────────────────────────────────────────────────────────
 
 class _IdentityBlock extends StatelessWidget {
   const _IdentityBlock();
@@ -148,7 +125,6 @@ class _IdentityBlock extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Avatar circle
               CircleAvatar(
                 radius: 36,
                 backgroundColor: const Color(0xFFDADAD4),
@@ -204,8 +180,6 @@ class _IdentityBlock extends StatelessWidget {
   }
 }
 
-// ─── Interests strip ───────────────────────────────────────────────────────
-
 class _InterestsStrip extends StatelessWidget {
   const _InterestsStrip();
 
@@ -247,8 +221,6 @@ class _InterestsStrip extends StatelessWidget {
     );
   }
 }
-
-// ─── Info table ────────────────────────────────────────────────────────────
 
 class _InfoTable extends StatelessWidget {
   const _InfoTable();
@@ -317,8 +289,6 @@ class _LabelValueRow extends StatelessWidget {
   }
 }
 
-// ─── Section title ─────────────────────────────────────────────────────────
-
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({required this.text});
 
@@ -338,8 +308,6 @@ class _SectionTitle extends StatelessWidget {
     );
   }
 }
-
-// ─── Active clubs ──────────────────────────────────────────────────────────
 
 class _ClubsSection extends StatelessWidget {
   const _ClubsSection();
@@ -415,8 +383,6 @@ class _ClubRow extends StatelessWidget {
     );
   }
 }
-
-// ─── Events attended ───────────────────────────────────────────────────────
 
 class _EventsSection extends StatelessWidget {
   const _EventsSection();
@@ -505,8 +471,6 @@ class _EventRow extends StatelessWidget {
   }
 }
 
-// ─── Showcase badges ───────────────────────────────────────────────────────
-
 class _BadgesSection extends StatelessWidget {
   const _BadgesSection();
 
@@ -565,8 +529,6 @@ class _BadgesSection extends StatelessWidget {
   }
 }
 
-// ─── Skills section ────────────────────────────────────────────────────────
-
 class _SkillsSection extends StatelessWidget {
   const _SkillsSection();
 
@@ -611,8 +573,6 @@ class _SkillsSection extends StatelessWidget {
   }
 }
 
-// ─── Portfolio section ─────────────────────────────────────────────────────
-
 class _PortfolioSection extends StatelessWidget {
   const _PortfolioSection({required this.url});
 
@@ -644,8 +604,6 @@ class _PortfolioSection extends StatelessWidget {
     );
   }
 }
-
-// ─── Shared primitives ─────────────────────────────────────────────────────
 
 class _Hairline extends StatelessWidget {
   const _Hairline({this.indent = 0});

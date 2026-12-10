@@ -1,6 +1,3 @@
-/// Admin screen for reviewing leadership transfer requests.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -252,7 +249,6 @@ class _TransferRequestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header ──────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Row(
@@ -294,12 +290,10 @@ class _TransferRequestCard extends StatelessWidget {
 
           Divider(height: 1, color: cs.outlineVariant),
 
-          // ── Transfer info ────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Column(
               children: [
-                // From → To row
                 Row(
                   children: [
                     Expanded(
@@ -329,7 +323,6 @@ class _TransferRequestCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                // Timestamp row
                 Row(
                   children: [
                     Icon(
@@ -353,7 +346,6 @@ class _TransferRequestCard extends StatelessWidget {
 
           Divider(height: 1, color: cs.outlineVariant),
 
-          // ── Actions ──────────────────────────────────────────────
           IntrinsicHeight(
             child: Row(
               children: [
@@ -466,7 +458,6 @@ class _ActionButton extends StatelessWidget {
     );
   }
 }
-
 
 class _TransferEmptyState extends StatelessWidget {
   const _TransferEmptyState();

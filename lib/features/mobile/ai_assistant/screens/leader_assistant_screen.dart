@@ -277,8 +277,6 @@ class _LeaderAssistantScreenState
   }
 }
 
-// ── Access denied ─────────────────────────────────────────────────────────────
-
 class _LeaderAccessDenied extends StatelessWidget {
   const _LeaderAccessDenied();
 
@@ -318,8 +316,6 @@ class _LeaderAccessDenied extends StatelessWidget {
     );
   }
 }
-
-// ── Empty state ───────────────────────────────────────────────────────────────
 
 class _LeaderEmptyState extends ConsumerWidget {
   const _LeaderEmptyState({required this.clubId});
@@ -405,8 +401,6 @@ class _SuggestionChip extends ConsumerWidget {
   }
 }
 
-// ── Input bar ─────────────────────────────────────────────────────────────────
-
 class _InputBar extends StatelessWidget {
   const _InputBar({
     required this.controller,
@@ -476,8 +470,6 @@ class _InputBar extends StatelessWidget {
   }
 }
 
-// ── Streaming bubble ──────────────────────────────────────────────────────────
-
 class _StreamingBubble extends StatefulWidget {
   const _StreamingBubble({required this.content});
   final String content;
@@ -515,7 +507,7 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
           (m) => m.group(1)!,
         )
         .replaceAll(RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true), '')
-        // Strip any unclosed marker at the tail (safety net for partial streaming)
+        // Hide unfinished tags at the end of a message while text is still streaming in.
         .replaceAll(RegExp(r'\[[A-Z][A-Z_]*:[^\]]*$'), '')
         .trim();
   }
@@ -588,8 +580,6 @@ class _StreamingBubbleState extends State<_StreamingBubble> {
     );
   }
 }
-
-// ── Typing indicator ──────────────────────────────────────────────────────────
 
 class _TypingIndicator extends StatelessWidget {
   const _TypingIndicator();

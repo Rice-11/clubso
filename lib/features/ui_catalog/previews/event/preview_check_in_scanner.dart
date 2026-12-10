@@ -1,6 +1,3 @@
-/// Preview: QR Check-In Scanner — static replica.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -57,7 +54,6 @@ class _PreviewCheckInScannerState extends State<PreviewCheckInScanner> {
       ),
       body: Stack(
         children: [
-          // ── Simulated camera viewfinder ───────────────────────────
           Container(
             width: double.infinity,
             height: double.infinity,
@@ -71,7 +67,6 @@ class _PreviewCheckInScannerState extends State<PreviewCheckInScanner> {
             ),
           ),
 
-          // ── Scan frame ────────────────────────────────────────────
           Center(
             child: Container(
               width: 240,
@@ -83,7 +78,6 @@ class _PreviewCheckInScannerState extends State<PreviewCheckInScanner> {
             ),
           ),
 
-          // ── Instruction label ─────────────────────────────────────
           Positioned(
             bottom: 120,
             left: 0,
@@ -103,7 +97,6 @@ class _PreviewCheckInScannerState extends State<PreviewCheckInScanner> {
             ),
           ),
 
-          // ── Demo tap targets ──────────────────────────────────────
           Positioned(
             bottom: 40,
             left: 0,
@@ -126,7 +119,6 @@ class _PreviewCheckInScannerState extends State<PreviewCheckInScanner> {
             ),
           ),
 
-          // ── Result overlay ────────────────────────────────────────
           if (_showSuccess)
             const Center(
               child: _ResultOverlay(success: true, message: 'Checked in!'),
@@ -141,10 +133,6 @@ class _PreviewCheckInScannerState extends State<PreviewCheckInScanner> {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Demo button (overlaid on the scanner)
-// ─────────────────────────────────────────
 
 class _DemoButton extends StatelessWidget {
   const _DemoButton({
@@ -179,10 +167,6 @@ class _DemoButton extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Result overlay
-// ─────────────────────────────────────────
 
 class _ResultOverlay extends StatelessWidget {
   const _ResultOverlay({required this.success, required this.message});

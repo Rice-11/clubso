@@ -1,4 +1,3 @@
-/// Profile repository for CLUBSO mobile app.
 library;
 
 import 'dart:io';
@@ -11,18 +10,13 @@ import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../models/user_profile_model.dart';
 
-/// Repository for student profile operations.
 class ProfileRepository {
   ProfileRepository._();
   static final ProfileRepository instance = ProfileRepository._();
 
   SupabaseClient get _client => SupabaseService.client;
 
-  // ─────────────────────────────────────────
-  // Read
-  // ─────────────────────────────────────────
-
-  // Reusable student join fragment (includes created_at for year/sem calculation).
+  // Shared student query fields (includes created_at as a fallback for year/semester).
   static const _studentSelect = '''
     student:student(
       student_id_number, faculty, program, academic_year, semester,
@@ -31,9 +25,6 @@ class ProfileRepository {
     )
   ''';
 
-  /// Fetches the profile for [profileId].
-  ///
-  /// Joins with [Tables.student] and [Tables.universities] for full data.
   Future<UserProfileModel> getProfile(String profileId) async {
     try {
       final data = await _client
@@ -49,7 +40,6 @@ class ProfileRepository {
     }
   }
 
-  /// Fetches the currently signed-in user's profile.
   Future<UserProfileModel?> getMyProfile() async {
     final userId = SupabaseService.currentUser?.id;
     if (userId == null) return null;
@@ -68,22 +58,12 @@ class ProfileRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Update
-  // ─────────────────────────────────────────
-
-  /// Updates editable profile fields for the current user.
-  ///
-  /// Patches the `profile` table (phone, bio, interests) and the `student`
-  /// table (faculty, program, skill_tags, portfolio_url) in one operation.
-  /// Academic year and semester are auto-recalculated and written back.
   Future<UserProfileModel> updateProfile({
     required String profileId,
     String? username,
     String? phoneNumber,
     String? bio,
     List<String>? interests,
-    // Student fields
     String? studentIdNumber,
     List<String>? skillTags,
     String? portfolioUrl,
@@ -91,7 +71,6 @@ class ProfileRepository {
     int? semester,
   }) async {
     try {
-      // ── profile table ────────────────────────────────────────────────────────
       final profileUpdates = <String, dynamic>{
         if (username != null) 'username': username,
         if (phoneNumber != null) 'phone_number': phoneNumber,
@@ -104,7 +83,6 @@ class ProfileRepository {
           .update(profileUpdates)
           .eq('id', profileId);
 
-      // ── student table ────────────────────────────────────────────────────────
       final studentUpdates = <String, dynamic>{
         if (studentIdNumber != null) 'student_id_number': studentIdNumber,
         if (skillTags != null) 'skill_tags': skillTags,
@@ -119,7 +97,6 @@ class ProfileRepository {
             .eq('profile_id', profileId);
       }
 
-      // ── re-fetch full profile ────────────────────────────────────────────────
       final data = await _client
           .from(Tables.profile)
           .select('*, $_studentSelect')
@@ -132,7 +109,6 @@ class ProfileRepository {
     }
   }
 
-  /// Updates the showcase badge IDs (max [AppConstants.maxShowcaseBadges]).
   Future<void> updateShowcaseBadges({
     required String profileId,
     required List<String> badgeIds,
@@ -153,17 +129,7 @@ class ProfileRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Avatar upload
-  // ─────────────────────────────────────────
-
-  /// Uploads an avatar image for [profileId] and updates the profile row.
-  ///
-  /// Uses a timestamp-based filename so every upload produces a unique URL,
-  /// which forces the CDN and image cache to fetch the new image immediately
-  /// instead of serving the stale cached version.
-  ///
-  /// Returns the public URL of the uploaded image.
+  /// Uploads an avatar image using a timestamped filename so caches refresh right away.
   Future<String> uploadAvatar({
     required String profileId,
     required File file,
@@ -175,12 +141,12 @@ class ProfileRepository {
       );
     }
 
-    // Storage RLS policies use auth.uid() as the top-level folder.
+    // Storage rules expect files under the user's auth ID folder.
     final userId = SupabaseService.currentUser?.id;
     if (userId == null) throw const AuthException('Not authenticated');
 
     try {
-      // Delete all previous avatars for this user so old files don't accumulate.
+      // Remove old avatar files so storage doesn't pile up.
       try {
         final existing = await SupabaseService.storage
             .from(AppConstants.avatarsBucket)
@@ -192,11 +158,9 @@ class ProfileRepository {
               .remove(paths);
         }
       } catch (_) {
-        // Non-fatal — proceed with upload even if cleanup fails.
+        // Keep going with the upload even if deleting old files fails.
       }
 
-      // Timestamp filename guarantees a new URL on every upload, so the CDN
-      // and CachedNetworkImage both see a cache miss and fetch immediately.
       final ext = file.path.split('.').last.toLowerCase();
       final path = '$userId/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
@@ -228,11 +192,6 @@ class ProfileRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // 2FA
-  // ─────────────────────────────────────────
-
-  /// Enables or disables two-factor authentication for [profileId].
   Future<void> set2FAEnabled({
     required String profileId,
     required bool enabled,
@@ -247,11 +206,6 @@ class ProfileRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Public profile data
-  // ─────────────────────────────────────────
-
-  /// Returns the active club memberships for [profileId] (public profile view).
   Future<List<Map<String, dynamic>>> getPublicMemberships(
     String profileId,
   ) async {
@@ -268,7 +222,6 @@ class ProfileRepository {
     }
   }
 
-  /// Returns up to 5 events [profileId] has checked into, newest first.
   Future<List<Map<String, dynamic>>> getPublicEvents(
     String profileId,
   ) async {
@@ -286,15 +239,7 @@ class ProfileRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Change password
-  // ─────────────────────────────────────────
-
-  /// Changes the current user's password.
-  ///
-  /// Verifies [oldPassword] by re-authenticating before updating.
-  /// Throws [AuthException] with a user-facing message if the old password
-  /// is wrong or the update fails.
+  /// Checks the current password by signing in again before setting the new password.
   Future<void> changePassword({
     required String oldPassword,
     required String newPassword,
@@ -308,7 +253,6 @@ class ProfileRepository {
       );
     }
 
-    // Verify old password.
     try {
       await _client.auth.signInWithPassword(
         email: email,
@@ -318,7 +262,6 @@ class ProfileRepository {
       throw const AuthException('Current password is incorrect');
     }
 
-    // Apply new password.
     try {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
     } catch (e) {

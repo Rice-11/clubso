@@ -1,9 +1,4 @@
-/// Active Events Providers for the Admin Dashboard.
-///
-/// Fetches all non-completed events (approved, published, delayed, draft, pending, cancelled, rejected)
-/// scoped to the current admin's university.
-///
-/// Provides search, sort, and filter capabilities.
+/// Loads non-completed events for the admin's university and lets admins cancel or delay them.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +9,6 @@ import '../../../../core/services/supabase_service.dart';
 import '../../dashboard/providers/admin_session_provider.dart';
 import '../services/event_management_service.dart';
 
-/// Wrapper to carry event data + registration count.
 class ActiveEventEntry {
   final EventModel event;
   final int registrationCount;
@@ -25,26 +19,18 @@ class ActiveEventEntry {
   });
 }
 
-/// Fetches all non-completed events for the current university.
-///
-/// Statuses included: draft, pending_approval, approved, published, delayed, cancelled, rejected.
-/// Excludes: completed.
-///
-/// Includes a count of registrations via PostgREST aggregate join.
-/// Ordered by start_time ascending.
 final activeEventsProvider = FutureProvider.autoDispose<List<ActiveEventEntry>>((
   ref,
 ) async {
   final session = await ref.watch(adminSessionProvider.future);
 
   try {
-    // Fetch events with registration count using aggregate join
-    // Limited to first 500 to prevent memory exhaustion with large event counts
+    // Cap at 500 events so huge universities do not run out of memory.
     final response = await SupabaseService.from(Tables.event)
         .select(
           '*, club!club_id(name, university_id), event_registrations(count)',
         )
-        .neq('status', 'completed') // Exclude completed events
+        .neq('status', 'completed')
         .eq('club.university_id', session.universityId)
         .order('start_time', ascending: true)
         .limit(500);
@@ -53,7 +39,6 @@ final activeEventsProvider = FutureProvider.autoDispose<List<ActiveEventEntry>>(
       final row = e as Map<String, dynamic>;
       final event = EventModel.fromJson(row);
 
-      // Extract registration count from the aggregate join
       final registrations = row['event_registrations'] as List?;
       final count = (registrations?.isNotEmpty ?? false)
           ? (registrations!.first['count'] as int?)
@@ -62,7 +47,7 @@ final activeEventsProvider = FutureProvider.autoDispose<List<ActiveEventEntry>>(
       return ActiveEventEntry(event: event, registrationCount: count ?? 0);
     }).toList();
 
-    // Resolve missing venue names for legacy rows with only venue_id.
+    // Look up venue names for older events that only stored a venue ID.
     final unresolvedVenueIds = entries
         .map((entry) => entry.event)
         .where((event) {
@@ -123,25 +108,18 @@ final activeEventsProvider = FutureProvider.autoDispose<List<ActiveEventEntry>>(
   }
 });
 
-/// Mutation provider to cancel an event.
-///
-/// Returns a function that cancels the event and invalidates the main provider.
-/// This pattern avoids FutureProvider.autoDispose disposal issues during async operations.
+/// Returns a function instead of a FutureProvider so the cancel call is not aborted if the screen closes.
 final cancelActiveEventProvider = Provider<Future<void> Function(String)>((
   ref,
 ) {
   return (String eventId) async {
     await EventManagementService.instance.cancelEvent(eventId);
     ref.invalidate(activeEventsProvider);
-    // Note: approvedEventsProvider is in event_providers.dart, but we can't import it here
-    // due to circular dependency. The invalidation happens implicitly on the next refresh.
+    // Cannot import approvedEventsProvider here without a circular import; it updates on next refresh.
   };
 });
 
-/// Mutation provider to delay an event.
-///
-/// Returns a function that delays the event with a reason and invalidates the main provider.
-/// This pattern avoids FutureProvider.autoDispose disposal issues during async operations.
+/// Returns a function instead of a FutureProvider so the delay call is not aborted if the screen closes.
 final delayActiveEventProvider =
     Provider<Future<void> Function(String, String)>((ref) {
       return (String eventId, String reason) async {

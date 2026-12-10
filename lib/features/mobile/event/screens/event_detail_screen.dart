@@ -43,7 +43,6 @@ class EventDetailScreen extends ConsumerWidget {
       }
     });
 
-    // Watch registration at the top level so the bottom bar can react.
     final myRegAsync = profile != null
         ? ref.watch(
             myRegistrationProvider((
@@ -55,12 +54,10 @@ class EventDetailScreen extends ConsumerWidget {
     final myReg = myRegAsync?.asData?.value;
     final hasVerifiedCheckIn = myReg?.hasCheckedIn == true;
 
-    // Pre-fetch all registrations so the schedule engine can check conflicts
-    // without a round-trip at the moment the Register button is tapped.
+    // Load registrations and timetable ahead of time so conflict checks are instant when tapping Register.
     final myRegs = profile != null
         ? (ref.watch(myEventsProvider(profile.profileId)).asData?.value ?? [])
         : <EventRegistrationModel>[];
-    // Pre-load timetable for class-conflict detection.
     final timetableEntries = ref.watch(timetableProvider).entries;
     final event = eventAsync.asData?.value;
     final isRegistered =
@@ -80,7 +77,6 @@ class EventDetailScreen extends ConsumerWidget {
         (membershipAsync?.asData?.value?.role.canManageClub ?? false);
 
     return Scaffold(
-      // ── Fixed bottom action bar ───────────────────────────────────────
       bottomNavigationBar: event != null && profile != null
           ? SafeArea(
               child: Padding(
@@ -175,7 +171,6 @@ class EventDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Hero image — contained card with mixed corner radius
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                       child: ClipRRect(
@@ -202,7 +197,6 @@ class EventDetailScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Title
                           Text(
                             event.title,
                             style: theme.textTheme.headlineSmall?.copyWith(
@@ -213,7 +207,6 @@ class EventDetailScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 10),
 
-                          // Status badges
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
@@ -227,7 +220,6 @@ class EventDetailScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 12),
 
-                          // Time row
                           _InfoRow(
                             icon: Icons.access_time_outlined,
                             text:
@@ -235,7 +227,6 @@ class EventDetailScreen extends ConsumerWidget {
                                 '– ${DateFormat('HH:mm').format(event.endTime.toLocal())}',
                           ),
                           const SizedBox(height: 6),
-                          // Date row — shows range if multi-day
                           _InfoRow(
                             icon: Icons.calendar_today_outlined,
                             text: _formatDateRange(event),
@@ -253,7 +244,6 @@ class EventDetailScreen extends ConsumerWidget {
                               text: event.venueName!,
                             ),
                           ],
-                          // Status banner — green / yellow / red depending on state.
                           if (event.status == EventStatus.published ||
                               event.status == EventStatus.delayed ||
                               event.status == EventStatus.cancelled) ...[
@@ -262,7 +252,6 @@ class EventDetailScreen extends ConsumerWidget {
                           ],
                           const SizedBox(height: 16),
 
-                          // Available seats section
                           Text(
                             'Available Seats',
                             style: theme.textTheme.titleSmall?.copyWith(
@@ -302,7 +291,6 @@ class EventDetailScreen extends ConsumerWidget {
                           ],
                           const SizedBox(height: 16),
 
-                          // Description
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.all(14),
@@ -328,7 +316,6 @@ class EventDetailScreen extends ConsumerWidget {
                             ),
                           ),
 
-                          // Agenda
                           if (event.agenda != null &&
                               event.agenda!.isNotEmpty) ...[
                             const SizedBox(height: 16),
@@ -373,14 +360,12 @@ class EventDetailScreen extends ConsumerWidget {
                                 ),
                           ],
 
-                          // Missed event banner
                           if (!isLeader &&
                               myReg?.status == RegistrationStatus.missing) ...[
                             const SizedBox(height: 8),
                             _MissedEventBanner(event: event),
                           ],
 
-                          // Organiser + Moments — combined card
                           if (event.clubName != null || profile != null) ...[
                             const SizedBox(height: 16),
                             Container(
@@ -425,7 +410,6 @@ class EventDetailScreen extends ConsumerWidget {
                             ),
                           ],
 
-                          // Check-in dispute — attended non-leaders only
                           if (!isLeader &&
                               myReg != null &&
                               myReg.hasCheckedIn) ...[
@@ -451,7 +435,6 @@ class EventDetailScreen extends ConsumerWidget {
     );
   }
 
-  /// Builds the primary action for the fixed bottom bar based on context.
   Widget? _buildBottomAction({
     required BuildContext context,
     required WidgetRef ref,
@@ -472,12 +455,10 @@ class EventDetailScreen extends ConsumerWidget {
     final isFinished = event.runtimePhase == EventRuntimePhase.finished;
     final isWaitlisted = myReg?.status == RegistrationStatus.waitlisted;
 
-    // 1. Approved — creator can publish to make it visible to students
     if (event.status == EventStatus.approved && isCreator) {
       return _PublishEventButton(event: event);
     }
 
-    // 1b. Draft or rejected — creator can update and submit quickly.
     if (event.status == EventStatus.draft && isCreator) {
       return OutlinedButton.icon(
         onPressed: () => context.pushNamed(
@@ -496,7 +477,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 3. Leader + regular event during ongoing phase → scan button
     if (isLeader &&
         event.eventType == EventType.event &&
         isPublishedOrDelayed &&
@@ -518,7 +498,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 4. Leader + volunteer event — show Mark Attendance during the event
     if (isLeader &&
         event.eventType == EventType.volunteer &&
         isPublishedOrDelayed &&
@@ -540,7 +519,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 5. Leader + regular event has ended → keep Moments access in completed.
     if (isLeader &&
         event.eventType == EventType.event &&
         (isPublishedOrDelayed || event.status == EventStatus.completed) &&
@@ -553,8 +531,7 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 6. Leader + volunteer event has ended (published or delayed) → post-event actions.
-    //    Volunteer: Mark Attendance + Complete side by side (E19: can mark after).
+    // Leaders can still mark volunteer attendance after the event ends.
     if (isLeader &&
         event.eventType == EventType.volunteer &&
         isPublishedOrDelayed &&
@@ -583,7 +560,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 6b. Leader + completed volunteer event → Moments + Duplicate side by side
     if (isLeader &&
         event.eventType == EventType.volunteer &&
         event.status == EventStatus.completed) {
@@ -635,7 +611,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 7. Leader — delay / cancel while event is still on-schedule.
     if (isLeader && event.status.canLeaderModify && isOnSchedule) {
       return Row(
         children: [
@@ -683,7 +658,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 8. Student who has not verified check-in yet during ongoing phase → show QR
     if (!isLeader &&
         myReg != null &&
         !myReg.hasCheckedIn &&
@@ -705,7 +679,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 8b. Student with verified check-in during event → open Event Moments
     if (!isLeader &&
         myReg != null &&
         myReg.hasCheckedIn &&
@@ -719,7 +692,6 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 8c. Rejected — creator can update and resubmit.
     if (isCreator && event.status == EventStatus.rejected) {
       return OutlinedButton.icon(
         onPressed: () => context.pushNamed(
@@ -738,10 +710,8 @@ class EventDetailScreen extends ConsumerWidget {
       );
     }
 
-    // 9. Student — register / cancel while event is still on-schedule.
     if (isPublishedOrDelayed && isOnSchedule && !isLeader) {
-      // If the registration deadline has passed and the student isn't already
-      // registered/waitlisted, show a closed pill — no action possible.
+      // Show a disabled closed button if the deadline passed and the user never signed up.
       if (!event.isRegistrationOpen && !isRegistered) {
         return const AppFilledButton(
           onPressed: null,
@@ -786,7 +756,6 @@ class EventDetailScreen extends ConsumerWidget {
                   ? AppColors.warning
                   : AppColors.brand,
               onPressed: () async {
-                // 1. QR check-in requires an official university student ID.
                 if (profile.studentId.isEmpty) {
                   if (!context.mounted) return;
                   await showDialog<void>(
@@ -815,7 +784,6 @@ class EventDetailScreen extends ConsumerWidget {
                   return;
                 }
 
-                // 2. Schedule conflict check — runs on-device, no round-trip.
                 final conflict = ScheduleEngine.checkConflict(
                   event,
                   myRegs,
@@ -823,14 +791,12 @@ class EventDetailScreen extends ConsumerWidget {
                 );
                 if (conflict.hasConflict && context.mounted) {
                   if (conflict.isClassConflict) {
-                    // Class conflict: warn but let the student decide.
                     final proceed = await _showClassConflictSheet(
                       context,
                       conflictingClass: conflict.conflictingClass!,
                     );
                     if (!proceed || !context.mounted) return;
                   } else {
-                    // Event conflict: offer to cancel the other registration.
                     final shouldSwitch = await _showScheduleConflictSheet(
                       context,
                       conflictingReg: conflict.conflictingRegistration!,
@@ -849,7 +815,6 @@ class EventDetailScreen extends ConsumerWidget {
                   }
                 }
 
-                // 3. Register (or join waitlist).
                 final joiningWaitlist = event.isFull;
                 final ok = await ref
                     .read(eventRegisterProvider.notifier)
@@ -1131,8 +1096,7 @@ class _RegistrationDeadlineRow extends StatelessWidget {
     final isOpen = event.isRegistrationOpen;
     final isDefault = event.registrationDeadline == null;
 
-    // Don't show the row for past events or when the default (start time) is
-    // effectively in the past but hasn't been crossed yet — keep UI clean.
+    // Hide the deadline row once the default start-time cutoff has passed.
     if (!isOpen && isDefault) return const SizedBox.shrink();
 
     final formatted = DateFormat('E, d MMM · HH:mm').format(deadline.toLocal());
@@ -1175,7 +1139,6 @@ class _MomentsRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Only attended users and leaders can see the Moments row.
     if (!isAttended && !isLeader) return const SizedBox.shrink();
 
     final bucketAsync = ref.watch(momentBucketProvider(event.id));
@@ -1245,10 +1208,6 @@ class _MomentsRow extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Organiser row
-// ─────────────────────────────────────────
-
 class _OrganizerRow extends StatelessWidget {
   const _OrganizerRow({required this.event});
 
@@ -1302,10 +1261,6 @@ class _OrganizerRow extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Waitlist tile + bottom sheet
-// ─────────────────────────────────────────
 
 class _WaitlistTile extends ConsumerWidget {
   const _WaitlistTile({
@@ -1497,13 +1452,6 @@ class _WaitlistSheet extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Schedule conflict bottom sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Shows a bottom sheet informing the student of a schedule conflict.
-/// Returns true if they want to cancel the conflicting registration and
-/// register for the new event, false if they want to keep the existing one.
 String _formatDateRange(EventModel event) {
   final start = event.startTime.toLocal();
   final end = event.endTime.toLocal();
@@ -1557,7 +1505,6 @@ class _ScheduleConflictSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Handle bar
           Center(
             child: Container(
               width: 40,
@@ -1570,7 +1517,6 @@ class _ScheduleConflictSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Title
           Row(
             children: [
               Container(
@@ -1606,7 +1552,6 @@ class _ScheduleConflictSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Conflicting event card
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -1687,7 +1632,6 @@ class _ScheduleConflictSheet extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Action buttons
           SizedBox(
             width: double.infinity,
             child: FilledButton(
@@ -1721,10 +1665,6 @@ class _ScheduleConflictSheet extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Event status banner
-// ─────────────────────────────────────────
 
 class _EventStatusBanner extends StatelessWidget {
   const _EventStatusBanner({required this.event});
@@ -1824,10 +1764,6 @@ class _EventStatusBanner extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Seats card
-// ─────────────────────────────────────────
 
 class _SeatsCard extends StatelessWidget {
   const _SeatsCard({required this.event});
@@ -1963,15 +1899,6 @@ class _StatBox extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Missed-event info banner
-// ─────────────────────────────────────────
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Check-in dispute
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Shown when the student has NOT yet disputed — lets them tap to report.
 class _DisputeCheckInTile extends ConsumerStatefulWidget {
   const _DisputeCheckInTile({
     required this.registrationId,
@@ -2105,7 +2032,6 @@ class _DisputeCheckInTileState extends ConsumerState<_DisputeCheckInTile> {
         registrationId: widget.registrationId,
         reason: reasonController.text.trim(),
       );
-      // Invalidate so the screen re-renders with the disputed banner.
       ref.invalidate(
         myRegistrationProvider((
           eventId: widget.eventId,
@@ -2165,7 +2091,6 @@ class _DisputeCheckInTileState extends ConsumerState<_DisputeCheckInTile> {
   }
 }
 
-/// Shown after the dispute has been filed — replaces the tile.
 class _DisputedBanner extends StatelessWidget {
   const _DisputedBanner({this.reason});
 
@@ -2216,10 +2141,6 @@ class _DisputedBanner extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Missed-event info banner
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _MissedEventBanner extends StatelessWidget {
   const _MissedEventBanner({required this.event});
 
@@ -2250,12 +2171,6 @@ class _MissedEventBanner extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Class conflict bottom sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Shows a warning when the event overlaps with a class from the student's
-/// timetable. Returns true if they choose to register anyway.
 Future<bool> _showClassConflictSheet(
   BuildContext context, {
   required TimetableEntry conflictingClass,
@@ -2291,7 +2206,6 @@ class _ClassConflictSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Handle bar
           Center(
             child: Container(
               width: 40,
@@ -2304,7 +2218,6 @@ class _ClassConflictSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Title
           Row(
             children: [
               Container(
@@ -2340,7 +2253,6 @@ class _ClassConflictSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Class card
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -2397,7 +2309,6 @@ class _ClassConflictSheet extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Actions
           Row(
             children: [
               Expanded(

@@ -1,6 +1,3 @@
-/// Service for reviewing and resolving leadership transfer requests.
-library;
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/supabase_constants.dart';
@@ -19,7 +16,6 @@ class LeadershipTransferRequestService {
     required String universityId,
   }) async {
     try {
-      // Step 1: fetch pending requests with the club join (club has the FK).
       final response =
           await SupabaseService.from(Tables.leadershipTransferRequest)
               .select('*, club:club_id(name, university_id)')
@@ -27,7 +23,6 @@ class LeadershipTransferRequestService {
 
       final rows = (response as List).cast<Map<String, dynamic>>();
 
-      // Filter to this university's clubs.
       final filtered =
           rows.where((r) {
             final club = r['club'] as Map<String, dynamic>?;
@@ -36,7 +31,6 @@ class LeadershipTransferRequestService {
 
       if (filtered.isEmpty) return [];
 
-      // Step 2: collect all profile IDs needed (from + to).
       final profileIds = <String>{};
       for (final r in filtered) {
         final from = r['requested_by_id'] as String?;
@@ -45,7 +39,6 @@ class LeadershipTransferRequestService {
         if (to != null && to.isNotEmpty) profileIds.add(to);
       }
 
-      // Step 3: batch-fetch profiles in one query.
       final profilesResponse = await SupabaseService.from(Tables.profile)
           .select('id, full_name, email')
           .inFilter('id', profileIds.toList());
@@ -57,7 +50,6 @@ class LeadershipTransferRequestService {
         if (id != null) profiles[id] = p;
       }
 
-      // Step 4: merge profile data and build models.
       final requests =
           filtered.map((r) {
             final fromId = r['requested_by_id'] as String? ?? '';

@@ -1,17 +1,8 @@
-/// Club Detail Modal — Banner / hero header.
-///
-/// Light / Vercel-style: white background with a thin brand accent bar at top.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/club_model.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'club_detail_tokens.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Banner header
-// ─────────────────────────────────────────────────────────────────────────────
 
 class ClubDetailBanner extends StatelessWidget {
   const ClubDetailBanner({super.key, required this.club});
@@ -28,12 +19,10 @@ class ClubDetailBanner extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          // Subtle dot grid
           Positioned.fill(
             child: CustomPaint(painter: _GridPainter()),
           ),
 
-          // 3 px brand accent line at very top
           Positioned(
             top: 0,
             left: 0,
@@ -41,14 +30,12 @@ class ClubDetailBanner extends StatelessWidget {
             child: Container(height: 3, color: AppColors.brand),
           ),
 
-          // Content: logo + name + badges
           Center(
             child: Padding(
               padding: const EdgeInsets.only(top: 3),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Logo
                   Container(
                     width: 64,
                     height: 64,
@@ -88,7 +75,6 @@ class ClubDetailBanner extends StatelessWidget {
 
                   const SizedBox(height: 10),
 
-                  // Club name
                   Text(
                     club.name,
                     style: const TextStyle(
@@ -102,7 +88,6 @@ class ClubDetailBanner extends StatelessWidget {
 
                   const SizedBox(height: 8),
 
-                  // Status + category badges
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -116,7 +101,6 @@ class ClubDetailBanner extends StatelessWidget {
             ),
           ),
 
-          // Close button
           Positioned(
             top: 12,
             right: 12,
@@ -139,7 +123,6 @@ class ClubDetailBanner extends StatelessWidget {
   }
 }
 
-/// Subtle dot-grid background painter for the banner.
 class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -157,10 +140,6 @@ class _GridPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Badge widgets
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({required this.status});

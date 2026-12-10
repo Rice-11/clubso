@@ -11,8 +11,6 @@ import '../../../../core/widgets/pulse_loading_button.dart';
 import '../providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 
-// ─── Commitment level options ──────────────────────────────────────────────
-
 typedef _CommitmentOption = ({String value, String label, String subtitle});
 
 const List<_CommitmentOption> _commitmentOptions = [
@@ -20,8 +18,6 @@ const List<_CommitmentOption> _commitmentOptions = [
   (value: 'moderate', label: 'Moderate', subtitle: '3–5 hrs/week'),
   (value: 'dedicated', label: 'Dedicated', subtitle: '5+ hrs/week'),
 ];
-
-// ─── Desired role options ──────────────────────────────────────────────────
 
 typedef _RoleOption = ({String value, String label, String description});
 
@@ -57,8 +53,6 @@ const List<_RoleOption> _roleOptions = [
     description: 'Lead the club and represent it',
   ),
 ];
-
-// ─── Screen ────────────────────────────────────────────────────────────────
 
 class ClubApplyScreen extends ConsumerStatefulWidget {
   const ClubApplyScreen({super.key, required this.clubId});
@@ -250,13 +244,11 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-            // ── Prefill notice ───────────────────────────────────────────
             if (anyPrefilled && _prefillDone) ...[
               _PrefillBanner(isDark: isDark),
               const SizedBox(height: 20),
             ],
 
-            // ── Motivation ───────────────────────────────────────────────
             _SectionLabel('Motivation', required: true),
             const SizedBox(height: 8),
             _SectionCard(
@@ -278,7 +270,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ── Commitment ───────────────────────────────────────────────
             _SectionLabel('Commitment Level', required: true),
             const SizedBox(height: 4),
             Text(
@@ -295,7 +286,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ── Desired role ─────────────────────────────────────────────
             Row(
               children: [
                 _SectionLabel('Desired Role', required: false),
@@ -328,7 +318,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ── Skills ───────────────────────────────────────────────────
             Row(
               children: [
                 _SectionLabel('Skills & Tags', required: false),
@@ -425,7 +414,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
         ),
       ),
           ),
-          // ── Submit — pinned to bottom ────────────────────────────────
           Container(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -457,8 +445,6 @@ class _ClubApplyScreenState extends ConsumerState<ClubApplyScreen> {
     );
   }
 }
-
-// ─── Section card (same pattern as edit profile) ──────────────────────────
 
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.children, required this.isDark});
@@ -556,8 +542,6 @@ class _CardPickerRow extends StatelessWidget {
   }
 }
 
-// ─── Section label ─────────────────────────────────────────────────────────
-
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text, {this.required = false});
   final String text;
@@ -589,8 +573,6 @@ class _SectionLabel extends StatelessWidget {
     );
   }
 }
-
-// ─── Prefill banner ────────────────────────────────────────────────────────
 
 class _PrefillBanner extends StatelessWidget {
   const _PrefillBanner({required this.isDark});
@@ -627,8 +609,6 @@ class _PrefillBanner extends StatelessWidget {
   }
 }
 
-// ─── From profile badge ─────────────────────────────────────────────────────
-
 class _FromProfileBadge extends StatelessWidget {
   const _FromProfileBadge();
 
@@ -658,8 +638,6 @@ class _FromProfileBadge extends StatelessWidget {
     );
   }
 }
-
-// ─── Commitment picker ─────────────────────────────────────────────────────
 
 class _CommitmentPicker extends StatelessWidget {
   const _CommitmentPicker({

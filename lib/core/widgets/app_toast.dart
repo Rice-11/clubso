@@ -1,14 +1,4 @@
-/// Animated pill toast that slides in from the top of the screen.
-///
-/// Stacking: different messages stack vertically — each new toast pushes
-/// existing ones down; when one dismisses, those below shift back up.
-///
-/// Deduplication: the same message resets the hold timer (capped at 3.5 s)
-/// instead of spawning a second toast.
-///
-/// Usage:
-///   AppToast.showError(context, 'Incorrect email or password');
-///   AppToast.showSuccess(context, 'Profile saved');
+/// Top-of-screen toast banner that stacks new messages and resets the timer for duplicates.
 library;
 
 import 'dart:async';
@@ -17,25 +7,18 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 
-/// Height of one toast slot: content (~46 px) + gap below (10 px).
-/// Two-line messages are slightly taller; 56 px covers most single-line cases
-/// and gives readable breathing room in the stack.
+/// Height of one toast row (about 46 px pill plus 10 px gap).
 const double _kSlotHeight = 56.0;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Internal per-toast state shared between the static manager and the widget.
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _ActiveEntry {
   _ActiveEntry({required this.bumpNotifier, required this.indexNotifier});
-  final ValueNotifier<int> bumpNotifier;  // increment → reset timer
-  final ValueNotifier<int> indexNotifier; // current stack position (0 = top)
+  // Incrementing resets the auto-hide timer.
+  final ValueNotifier<int> bumpNotifier;
+  // Stack position where 0 is the top.
+  final ValueNotifier<int> indexNotifier;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 abstract class AppToast {
-  /// Live entries keyed by message string.
   static final Map<String, _ActiveEntry> _entries = {};
 
   static const Duration _baseDuration = Duration(milliseconds: 3500);
@@ -56,13 +39,13 @@ abstract class AppToast {
     Color color,
     IconData icon,
   ) {
-    // Same message already on screen — reset its timer, don't stack.
+    // Reset the timer if the same message is already showing.
     if (_entries.containsKey(message)) {
       _entries[message]!.bumpNotifier.value++;
       return;
     }
 
-    // New toast goes to the top (index 0); push everything else down.
+    // Push older toasts down so the newest one sits at the top.
     for (final e in _entries.values) {
       e.indexNotifier.value++;
     }
@@ -77,7 +60,7 @@ abstract class AppToast {
       if (overlayEntry.mounted) overlayEntry.remove();
       final removedAt = stackIdx.value;
       _entries.remove(message);
-      // Shift toasts that were below the dismissed one back up.
+      // Move lower toasts up to fill the closed gap.
       for (final e in _entries.values) {
         if (e.indexNotifier.value > removedAt) {
           e.indexNotifier.value--;
@@ -111,8 +94,6 @@ abstract class AppToast {
     overlay.insert(overlayEntry);
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _ToastWidget extends StatefulWidget {
   const _ToastWidget({
@@ -173,7 +154,6 @@ class _ToastWidgetState extends State<_ToastWidget>
     });
   }
 
-  /// Same message triggered again — reset hold timer to max (capped).
   void _onBump() {
     if (!mounted) return;
     _scheduleExit(widget.maxDuration);
@@ -196,8 +176,6 @@ class _ToastWidgetState extends State<_ToastWidget>
 
   @override
   Widget build(BuildContext context) {
-    // Position is handled by AnimatedPositioned in the OverlayEntry builder —
-    // this widget just renders the pill itself with its slide-in animation.
     return FadeTransition(
       opacity: _fade,
       child: SlideTransition(

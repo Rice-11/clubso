@@ -23,7 +23,6 @@ class ClubDashboardScreen extends ConsumerWidget {
     final profile = ref.watch(profileProvider).profile;
     final theme = Theme.of(context);
 
-    // Live membership fetch (autoDispose — always fresh on screen entry).
     final membershipAsync = profile != null
         ? ref.watch(
             clubMembershipProvider((
@@ -177,9 +176,7 @@ class ClubDashboardScreen extends ConsumerWidget {
                   pathParameters: {'id': clubId},
                 ),
               ),
-              // Transfer Leadership — president only.
-              // Hidden once the leadership transfer is approved and role
-              // changes to 'member' in the DB (autoDispose ensures fresh data).
+              // Only the president sees this; it hides once leadership is transferred.
               if (isPresident && club.status == ClubStatus.active) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -210,10 +207,10 @@ class ClubDashboardScreen extends ConsumerWidget {
 class _HealthCard extends StatelessWidget {
   const _HealthCard({this.result, required this.fallbackScore});
 
-  /// Full result from the live RPC — null while loading or on error.
+  /// Live score details (null while loading or on error).
   final HealthScoreResult? result;
 
-  /// Persisted score from the club row, used as fallback.
+  /// Saved club score used until the live one loads.
   final int fallbackScore;
 
   @override
@@ -244,7 +241,6 @@ class _HealthCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header row ─────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
             child: Row(
@@ -258,7 +254,6 @@ class _HealthCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                // Status pill
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -299,7 +294,6 @@ class _HealthCard extends StatelessWidget {
 
           Divider(height: 1, thickness: 1, color: dividerColor),
 
-          // ── Score row ──────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(
@@ -370,7 +364,6 @@ class _HealthCard extends StatelessWidget {
             ),
           ),
 
-          // ── Pillar breakdown ───────────────────────────────────
           if (result != null) ...[
             Divider(height: 1, thickness: 1, color: dividerColor),
             Padding(

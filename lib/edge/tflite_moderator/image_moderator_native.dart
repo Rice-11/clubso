@@ -1,7 +1,4 @@
-/// Image Content Moderator Engine — Native (TFLite).
-///
-/// This file is ONLY imported on native platforms (Android, iOS,
-/// Windows, Linux, macOS) where dart:ffi is available.
+/// On-device image safety checker using TFLite (mobile and desktop only).
 library;
 
 import 'dart:io';
@@ -12,34 +9,19 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 
 import 'moderation_result.dart';
 
-/// Native image moderation engine using TFLite.
 class ImageModeratorPlatform {
   ImageModeratorPlatform._();
-
-  // ──────────────────────────────────────────────────────────────
-  // Configuration
-  // ──────────────────────────────────────────────────────────────
 
   static const String modelAssetPath =
       'assets/ml_models/content_moderator.tflite';
   static const int inputSize = 224;
-
-  /// Probability threshold above which an image is considered unsafe.
   static const double unsafeThreshold = 0.6;
-
-  // ──────────────────────────────────────────────────────────────
-  // Interpreter State
-  // ──────────────────────────────────────────────────────────────
 
   static Interpreter? _interpreter;
   static bool _initAttempted = false;
   static bool _isReady = false;
 
   static bool get isReady => _isReady;
-
-  // ──────────────────────────────────────────────────────────────
-  // Lifecycle
-  // ──────────────────────────────────────────────────────────────
 
   static Future<bool> initialize() async {
     if (_isReady) return true;
@@ -68,18 +50,8 @@ class ImageModeratorPlatform {
     debugPrint('🧹 TFLite interpreter disposed.');
   }
 
-  // ──────────────────────────────────────────────────────────────
-  // Inference
-  // ──────────────────────────────────────────────────────────────
-
-  /// Scans [imageFile] for inappropriate content.
-  ///
-  /// **Fail-open design**: if the model is unavailable, or any error occurs
-  /// during inference, this returns [ModerationResult.approved] — content is
-  /// never blocked due to a missing model or infrastructure failure.
-  /// Only an explicit unsafe score ≥ [unsafeThreshold] causes a rejection.
+  /// Checks an image on-device and lets it pass if the model is missing or fails, so app errors never block users.
   static Future<ModerationResult> scan(File imageFile) async {
-    // Model not loaded — fail open so content is never blocked by infra issues.
     if (!_isReady || _interpreter == null) {
       debugPrint('ℹ️ Image moderation skipped (model unavailable) — approved.');
       return ModerationResult.approved(confidenceScore: 1.0);
@@ -95,12 +67,11 @@ class ImageModeratorPlatform {
       final input = _preprocess(imageBytes);
 
       if (input == null) {
-        // Decode failed — fail open.
         debugPrint('ℹ️ Image decode failed — approved (fail-open).');
         return ModerationResult.approved(confidenceScore: 1.0);
       }
 
-      // Binary classification output: [safe_prob, unsafe_prob]
+      // Model outputs two probabilities: [safe, unsafe].
       final output = List.filled(1 * 2, 0.0).reshape([1, 2]);
       _interpreter!.run(input, output);
 
@@ -116,26 +87,16 @@ class ImageModeratorPlatform {
 
       return ModerationResult.approved(confidenceScore: safeScore);
     } catch (e) {
-      // Any inference error → fail open.
       debugPrint('⚠️ Image moderation inference error: $e — approved (fail-open).');
       return ModerationResult.approved(confidenceScore: 1.0);
     }
   }
 
-  // ──────────────────────────────────────────────────────────────
-  // Pre-processing
-  // ──────────────────────────────────────────────────────────────
-
-  /// Decodes [imageBytes] (JPEG/PNG/etc.) and resizes to [inputSize]×[inputSize],
-  /// returning a normalised [0,1] float tensor shaped [1, H, W, 3].
-  ///
-  /// Returns null if the image cannot be decoded (caller should fail-open).
+  /// Resizes the image to 224x224 and scales pixel colors to 0.0-1.0 for the model.
   static List<List<List<List<double>>>>? _preprocess(Uint8List imageBytes) {
-    // Decode the compressed image (JPEG/PNG/etc.) to raw pixel data.
     final decoded = img.decodeImage(imageBytes);
     if (decoded == null) return null;
 
-    // Resize to the model's expected input dimensions.
     final resized = img.copyResize(
       decoded,
       width: inputSize,
@@ -143,7 +104,6 @@ class ImageModeratorPlatform {
       interpolation: img.Interpolation.linear,
     );
 
-    // Build [1, H, W, 3] float tensor normalised to [0, 1].
     final tensor = List.generate(
       1,
       (_) => List.generate(

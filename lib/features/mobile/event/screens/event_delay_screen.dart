@@ -10,8 +10,6 @@ import '../../../../core/widgets/app_toast.dart';
 import '../providers/providers.dart';
 import '../widgets/venue_picker_sheet.dart';
 
-// ── Delay state ───────────────────────────────────────────────────────────────
-
 class _DelayState {
   const _DelayState({
     this.days = 0,
@@ -23,8 +21,7 @@ class _DelayState {
   final int days;
   final int hours;
   final int minutes;
-  /// True when the most recent step was auto-corrected to fit the 10:00–18:00
-  /// operating window. Used to trigger a one-shot info toast in the UI.
+  /// True when the time was auto-adjusted to stay inside the 10:00-18:00 room hours.
   final bool snapped;
 
   int get totalMinutes => days * 1440 + hours * 60 + minutes;
@@ -54,18 +51,13 @@ class _DelayNotifier extends Notifier<_DelayState> {
   @override
   _DelayState build() => const _DelayState();
 
-  /// Called once when the event detail loads so the notifier knows the
-  /// venue operating window constraints (10:00–18:00).
   void init(DateTime originalStart, int eventDurationMinutes) {
     _originalStart = originalStart;
     _eventDurationMinutes = eventDurationMinutes;
   }
 
-  /// Returns a snapped state if [s] would place the event outside the
-  /// 10:00–18:00 operating window.
-  ///
-  /// - End past 18:00  → snap start to 10:00 AM **next** day
-  /// - Start before 10:00 (overnight crossover) → snap to 10:00 AM **same** day
+  /// Moves the delay to 10:00 AM if it would fall outside 10:00-18:00
+  /// (same day if before 10:00, next day if after 18:00).
   _DelayState _snapIfNeeded(_DelayState s) {
     final orig = _originalStart;
     if (orig == null || _eventDurationMinutes <= 0) {
@@ -79,10 +71,8 @@ class _DelayNotifier extends Notifier<_DelayState> {
     DateTime? snapDate;
 
     if (startMins < 10 * 60) {
-      // Overnight crossover — snap to 10:00 AM same day
       snapDate = DateTime(newStart.year, newStart.month, newStart.day, 10, 0);
     } else if (endMins > 18 * 60) {
-      // Runs past 6 PM — snap to 10:00 AM next day
       snapDate = DateTime(newStart.year, newStart.month, newStart.day, 10, 0)
           .add(const Duration(days: 1));
     }
@@ -94,19 +84,17 @@ class _DelayNotifier extends Notifier<_DelayState> {
 
     final snapDays = snapTotalMins ~/ 1440;
     if (snapDays > 30) {
-      // Snap target exceeds the 30-day ceiling.
-      // Pin to the latest valid slot on day 30 instead of letting an
-      // out-of-window time through.
+      // Clamp to the latest valid slot on day 30 instead of going past the 30-day limit.
       final origMins = orig.hour * 60 + orig.minute;
       final maxDelayMins = 18 * 60 - origMins - _eventDurationMinutes;
       if (maxDelayMins <= 0) {
-        // Event fills the full 10–18 window; only 30d 0h 0m is valid.
+        // Event fills the whole 10:00-18:00 window, so only an exact 30-day jump fits.
         return const _DelayState(days: 30, hours: 0, minutes: 0, snapped: true);
       }
       return _DelayState(
         days: 30,
         hours: maxDelayMins ~/ 60,
-        minutes: (maxDelayMins % 60) ~/ 15 * 15, // floor to nearest 15-min step
+        minutes: (maxDelayMins % 60) ~/ 15 * 15, // Round down to a 15-minute step.
         snapped: true,
       );
     }
@@ -160,15 +148,13 @@ class _DelayNotifier extends Notifier<_DelayState> {
         h = 23;
         d -= 1;
       } else {
-        m = 0; // already at zero total, do nothing
+        m = 0;
       }
     }
 
     state = _snapIfNeeded(state.copyWith(days: d, hours: h, minutes: m));
   }
 }
-
-// ── Stepper widget ────────────────────────────────────────────────────────────
 
 class _Stepper extends StatelessWidget {
   const _Stepper({
@@ -283,8 +269,6 @@ class _StepperDivider extends StatelessWidget {
   }
 }
 
-// ── Delay sheet ───────────────────────────────────────────────────────────────
-
 class EventDelaySheet extends ConsumerStatefulWidget {
   const EventDelaySheet({
     super.key,
@@ -336,7 +320,7 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
     _snapFlashController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
-    )..value = 1.0; // start at end (black) — only animate red→black on snap
+    )..value = 1.0; // Start at black so it only flashes red when auto-adjusted.
     _snapFlashColor = ColorTween(
       begin: AppColors.danger,
       end: AppColors.black,
@@ -426,8 +410,7 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
     final theme = Theme.of(context);
     final event = ref.watch(eventDetailProvider(widget.eventId)).asData?.value;
 
-    // One-time init: give the notifier the original start + duration so it can
-    // enforce the 10:00–18:00 venue operating window via snap logic.
+    // Pass the original start time and length once so delays stay inside 10:00-18:00.
     if (event != null && !_delayInitialized) {
       _delayInitialized = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -453,14 +436,11 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
             proposedStart.month == proposedEnd.month &&
             proposedStart.day == proposedEnd.day);
 
-    // Flash the proposed date red + show a one-shot info toast the first time
-    // a snap fires so users understand why the day counter jumped.
+    // Flash the new time red on every auto-adjust, and show the tip toast only the first time.
     ref.listen<_DelayState>(_delayProvider, (prev, next) {
-      // Flash on every snap so users always see the correction.
       if (next.snapped) {
         _snapFlashController.forward(from: 0.0);
       }
-      // Toast only on the first snap transition to avoid repeating it.
       if (next.snapped && !(prev?.snapped ?? false)) {
         AppToast.showInfo(
           context,
@@ -470,7 +450,7 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
     });
 
     ref.listen(eventActionProvider, (prev, next) {
-      // Fresh conflict: clear any previously chosen venue.
+      // Clear any picked venue when a new conflict appears.
       if (next.hasVenueConflict && !(prev?.hasVenueConflict ?? false)) {
         if (mounted) {
           setState(() {
@@ -479,7 +459,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
           });
         }
       }
-      // Generic errors still surface as a toast.
       if (next.errorMessage != null &&
           next.errorMessage != prev?.errorMessage) {
         AppToast.showError(context, next.errorMessage!);
@@ -506,7 +485,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
           mainAxisSize: hasConflict ? MainAxisSize.max : MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Drag handle
             Center(
               child: Container(
                 width: 36,
@@ -519,7 +497,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
             ),
             const SizedBox(height: 12),
 
-            // Title
             Text(
               'Delay Event',
               style: theme.textTheme.titleMedium
@@ -589,14 +566,12 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
             ],
             const SizedBox(height: 16),
 
-            // Wrap in Flexible only when the conflict card is showing so the
-            // sheet stays compact in the normal state.
+            // Only make the body scrollable when the conflict box is shown so the sheet stays compact otherwise.
             Builder(builder: (context) {
               final scrollView = SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Duration label
                     Text(
                       'Delay Duration',
                       style: theme.textTheme.titleSmall
@@ -604,7 +579,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
                     ),
                     const SizedBox(height: 12),
 
-                    // Duration stepper
                     Container(
                       padding: const EdgeInsets.symmetric(
                           vertical: 16, horizontal: 12),
@@ -649,7 +623,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
                       ),
                     ),
                     const SizedBox(height: 8),
-                    // Operating-window hint
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -675,7 +648,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
                     ),
                     const SizedBox(height: 20),
 
-                    // Reason field
                     Text(
                       'Reason (optional)',
                       style: theme.textTheme.titleSmall
@@ -694,7 +666,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
                     ),
                     const SizedBox(height: 12),
 
-                    // Info banner
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -718,7 +689,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
                     ),
                     const SizedBox(height: 20),
 
-                    // Bottom action: conflict card OR submit/venue badge
                     AnimatedSize(
                       duration: const Duration(milliseconds: 300),
                       curve: Curves.easeInOut,
@@ -828,8 +798,6 @@ class _EventDelaySheetState extends ConsumerState<EventDelaySheet>
     );
   }
 }
-
-// ── Conflict card ─────────────────────────────────────────────────────────────
 
 class _ConflictCard extends StatelessWidget {
   const _ConflictCard({

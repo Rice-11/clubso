@@ -1,14 +1,4 @@
-/// User Directory Provider — FR 3.1 (Admin Role Management).
-///
-/// Fetches the full user directory from the profile table and exposes
-/// a mutation for promoting/revoking roles. Every role change is written
-/// to the immutable audit trail (FR 1.3).
-///
-/// Sort state is managed by [userSortProvider] (a [NotifierProvider]).
-/// [userDirectoryProvider] watches it, so changing sort automatically
-/// triggers a fresh Supabase query — server-side .order() is applied
-/// before .limit(), ensuring Supabase sorts the full dataset, not just
-/// the page.
+/// Loads the university's user list and lets admins update system or club roles.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,14 +9,7 @@ import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import 'admin_session_provider.dart';
 
-// ════════════════════════════════════════════════════════════════
-// Lightweight display model
-// ════════════════════════════════════════════════════════════════
-
-/// Lightweight entry used only for the user-directory table view.
-///
-/// Deliberately separate from [ProfileModel] to avoid pulling in
-/// fields not needed for this screen (avatar, phone, etc.).
+/// Minimal user row for the directory table (avoids loading unused profile fields).
 class UserDirectoryEntry {
   const UserDirectoryEntry({
     required this.id,
@@ -37,16 +20,16 @@ class UserDirectoryEntry {
     this.createdAt,
   });
 
-  /// `profile.id` — used as the PK for Supabase updates.
+  /// Primary key in profile, used for database updates.
   final String id;
 
-  /// `profile.user_id` — auth user ID, used to detect self.
+  /// Auth user ID, used to spot the signed-in admin.
   final String userId;
 
   final String displayName;
   final String email;
 
-  /// Raw role string: 'student' | 'club_admin' | 'super_admin'
+  /// 'student', 'club_admin', or 'super_admin'.
   final String role;
 
   final DateTime? createdAt;
@@ -78,14 +61,8 @@ class UserDirectoryEntry {
   }
 }
 
-// ════════════════════════════════════════════════════════════════
-// Role metadata helpers
-// ════════════════════════════════════════════════════════════════
-
-/// All assignable roles, ordered from least to most privileged.
 const List<String> kAssignableRoles = ['student', 'club_admin', 'super_admin'];
 
-/// Human-readable label for a role string.
 String roleLabel(String role) {
   return switch (role) {
     'super_admin' => 'Super Admin',
@@ -95,43 +72,27 @@ String roleLabel(String role) {
   };
 }
 
-// ════════════════════════════════════════════════════════════════
-// Sort state
-// ════════════════════════════════════════════════════════════════
-
-/// Columns the user directory can be sorted by.
 enum SortColumn {
   name,
   role,
   joinedAt;
 
-  /// The PostgreSQL column name used in the Supabase .order() call.
-  ///
-  /// Role sorting is NOT handled server-side — PostgreSQL would sort the raw
-  /// strings alphabetically ('club_admin' < 'student' < 'super_admin'), which
-  /// splits the two admin tiers with 'student' in the middle. Role sort is
-  /// applied client-side by [_privilegeWeight] after the fetch instead.
-  /// When [role] is active, the server orders by [created_at] as a stable
-  /// fallback so the result set is deterministic.
+  /// Role strings sort wrong alphabetically ('club_admin' < 'student' < 'super_admin'),
+  /// so role sorting is done in Dart while the server falls back to created_at.
   String get serverColumn => switch (this) {
     SortColumn.name     => 'full_name',
-    SortColumn.role     => 'created_at', // stable fallback; re-sorted in provider
+    SortColumn.role     => 'created_at',
     SortColumn.joinedAt => 'created_at',
   };
 }
 
-/// Privilege weight for client-side role sorting.
-///
-/// Returns a comparable integer so admins are always adjacent:
-/// ascending  → student (0) → club_admin (1) → super_admin (2)
-/// descending → super_admin (2) → club_admin (1) → student (0)
+/// Numeric rank so admins stay grouped together when sorting by role.
 int _privilegeWeight(String role) => switch (role) {
   'super_admin' => 2,
   'club_admin'  => 1,
-  _             => 0, // student / unknown
+  _             => 0,
 };
 
-/// Immutable sort configuration passed to [UserDirectoryService.fetchUsers].
 class UserSortState {
   const UserSortState({
     this.column = SortColumn.joinedAt,
@@ -149,14 +110,10 @@ class UserSortState {
   }
 }
 
-/// Notifier that holds and mutates [UserSortState].
 class UserSortNotifier extends Notifier<UserSortState> {
   @override
   UserSortState build() => const UserSortState();
 
-  /// Tap a column header:
-  /// • same column → flip ascending/descending.
-  /// • new column  → switch to it, default ascending.
   void sortBy(SortColumn column) {
     if (state.column == column) {
       state = state.copyWith(ascending: !state.ascending);
@@ -166,33 +123,14 @@ class UserSortNotifier extends Notifier<UserSortState> {
   }
 }
 
-/// Provider for sort preferences. Watched by [userDirectoryProvider]
-/// so any sort change automatically triggers a re-fetch.
 final userSortProvider =
     NotifierProvider<UserSortNotifier, UserSortState>(UserSortNotifier.new);
 
-// ════════════════════════════════════════════════════════════════
-// Service
-// ════════════════════════════════════════════════════════════════
-
-/// Singleton service for user-directory read/write operations.
 class UserDirectoryService {
   UserDirectoryService._();
   static final UserDirectoryService instance = UserDirectoryService._();
 
-  // ── Fetch ──────────────────────────────────────────────────
-
-  /// Fetches profiles belonging to [universityId] via the
-  /// `get_university_users` RPC.
-  ///
-  /// The RPC performs a UNION of two joins:
-  ///   • Students — profile ↔ student.profile_id WHERE university_id matches.
-  ///   • Admins   — profile ↔ admin_user.profile_id WHERE university_id matches.
-  ///
-  /// This correctly handles both user types without relying on RLS (which is
-  /// disabled during development). Sorting is applied client-side in the
-  /// provider after the fetch because the RPC returns unordered rows and
-  /// the dataset is small enough (≤1,000) to sort in Dart.
+  /// Fetches students and admins for [universityId] via an RPC that joins both tables without relying on RLS.
   Future<List<UserDirectoryEntry>> fetchUsers({
     required String universityId,
   }) async {
@@ -212,15 +150,6 @@ class UserDirectoryService {
     }
   }
 
-  // ── Club Role Assignment ────────────────────────────────────
-
-  /// Assigns (or updates) a user's role within a specific club.
-  ///
-  /// Upserts a [club_memberships] row for the given [profileId] + [clubId].
-  /// If a membership already exists for this pair, its role is updated.
-  /// If no membership exists, a new active membership is created.
-  ///
-  /// Writes an immutable audit log entry (FR 1.3) on every change.
   Future<void> assignClubRole({
     required String profileId,
     required String clubId,
@@ -228,8 +157,7 @@ class UserDirectoryService {
     required String role,
   }) async {
     try {
-      // club_memberships.student_id references student.id, not profile.id.
-      // Look up the student row for this profile first.
+      // club_memberships links to student.id rather than profile.id, so look up the student row first.
       final studentRow = await SupabaseService.from(Tables.student)
           .select('id')
           .eq('profile_id', profileId)
@@ -261,7 +189,6 @@ class UserDirectoryService {
       throw Exception(e.toString());
     }
 
-    // Fire-and-forget audit entry (FR 1.3).
     AuditService.instance.logAction(
       action: 'CLUB_ROLE_ASSIGNED',
       entity: 'club_memberships',
@@ -277,11 +204,6 @@ class UserDirectoryService {
     );
   }
 
-  // ── Mutate ─────────────────────────────────────────────────
-
-  /// Promotes or revokes a user's system role.
-  ///
-  /// Writes an immutable audit log entry (FR 1.3) on every change.
   Future<void> updateUserRole({
     required String profileId,
     required String previousRole,
@@ -299,7 +221,6 @@ class UserDirectoryService {
       throw Exception(e.toString());
     }
 
-    // Fire-and-forget audit entry — must never block the role change (FR 1.3).
     AuditService.instance.logAction(
       action: 'ROLE_CHANGE',
       entity: 'profile',
@@ -315,21 +236,7 @@ class UserDirectoryService {
   }
 }
 
-// ════════════════════════════════════════════════════════════════
-// Provider
-// ════════════════════════════════════════════════════════════════
-
-/// Fetches the university-scoped user directory via the
-/// `get_university_users` RPC and applies the active sort client-side.
-///
-/// All three sort columns (name, role, joinedAt) are sorted in Dart because
-/// the RPC returns unordered rows. The dataset is bounded to ≤1,000 rows so
-/// client-side sort has negligible overhead.
-///
-/// Automatically re-fetches whenever [userSortProvider] or
-/// [adminUniversityIdProvider] changes.
-/// Invalidate this provider after a successful role change to reflect
-/// the updated role without a full page reload.
+/// Fetches university users and sorts them in Dart because the RPC returns unsorted rows.
 final userDirectoryProvider =
     FutureProvider<List<UserDirectoryEntry>>((ref) async {
   final sort = ref.watch(userSortProvider);
@@ -339,7 +246,6 @@ final userDirectoryProvider =
     universityId: universityId,
   );
 
-  // All sorting is client-side — RPC returns unordered rows.
   final sorted = List.of(users);
 
   switch (sort.column) {
@@ -351,9 +257,7 @@ final userDirectoryProvider =
         return sort.ascending ? cmp : -cmp;
       });
     case SortColumn.role:
-      // Sort by privilege weight so both admin tiers stay adjacent —
-      // alphabetical order ('club_admin' < 'student' < 'super_admin')
-      // would put 'student' between the two admin tiers.
+      // Rank admins together instead of sorting role strings alphabetically.
       sorted.sort((a, b) {
         final diff =
             _privilegeWeight(a.role).compareTo(_privilegeWeight(b.role));

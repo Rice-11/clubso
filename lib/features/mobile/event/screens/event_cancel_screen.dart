@@ -97,7 +97,6 @@ class _EventCancelSheetState extends ConsumerState<EventCancelSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Drag handle ───────────────────────────────────────────────
             Center(
               child: Container(
                 width: 36,
@@ -110,7 +109,6 @@ class _EventCancelSheetState extends ConsumerState<EventCancelSheet> {
             ),
             const SizedBox(height: 12),
 
-            // ── Title ─────────────────────────────────────────────────────
             Text(
               'Cancel Event',
               style: theme.textTheme.titleMedium
@@ -118,7 +116,6 @@ class _EventCancelSheetState extends ConsumerState<EventCancelSheet> {
             ),
             const SizedBox(height: 16),
 
-            // ── Reason field ──────────────────────────────────────────────
             Text(
               'Cancellation Reason',
               style: theme.textTheme.titleSmall?.copyWith(
@@ -140,7 +137,6 @@ class _EventCancelSheetState extends ConsumerState<EventCancelSheet> {
             ),
             const SizedBox(height: 12),
 
-            // ── Warning banner ────────────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -170,7 +166,6 @@ class _EventCancelSheetState extends ConsumerState<EventCancelSheet> {
             ),
             const SizedBox(height: 24),
 
-            // ── Submit ────────────────────────────────────────────────────
             AppFilledButton(
               onPressed: state.isLoading ? null : _submit,
               backgroundColor: AppColors.danger,

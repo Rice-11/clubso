@@ -1,11 +1,7 @@
-/// Static preview of [ClubApplyScreen].
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
 const _kClubName = 'Computer Science Society';
 
 typedef _CommitmentOption = ({String value, String label, String subtitle});
@@ -109,7 +105,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Prefill notice
             Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: 14,
@@ -147,7 +142,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
             ),
             const SizedBox(height: 20),
 
-            // Motivation
             _SectionLabel('Why do you want to join $_kClubName?', required: true),
             const SizedBox(height: 8),
             TextField(
@@ -163,7 +157,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
             ),
             const SizedBox(height: 24),
 
-            // Commitment level
             _SectionLabel('Commitment Level', required: true),
             const SizedBox(height: 4),
             Text(
@@ -180,7 +173,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
             ),
             const SizedBox(height: 24),
 
-            // Desired role
             Row(
               children: [
                 _SectionLabel('Desired Role', required: false),
@@ -208,7 +200,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
             ),
             const SizedBox(height: 24),
 
-            // Skills & Tags
             Row(
               children: [
                 _SectionLabel('Skills & Tags', required: false),
@@ -297,7 +288,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
             ],
             const SizedBox(height: 24),
 
-            // Portfolio URL
             Row(
               children: [
                 _SectionLabel('Portfolio URL', required: false),
@@ -354,7 +344,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
             ),
             const SizedBox(height: 36),
 
-            // Submit
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -378,8 +367,6 @@ class _PreviewClubApplyState extends State<PreviewClubApply> {
     );
   }
 }
-
-// ── Sub-widgets ───────────────────────────────────────────────────────────────
 
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text, {this.required = false});

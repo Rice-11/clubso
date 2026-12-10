@@ -12,8 +12,7 @@ class PulseLoadingButton extends StatefulWidget {
   });
 
   final String text;
-  /// If the Future completes with `true`, it is treated as a success 
-  /// and the hollow state is kept (animation not reversed).
+  /// Return true on success to keep the button hollow; return false to refill it.
   final Future<bool> Function() onPressed;
   final Color backgroundColor;
   final Color foregroundColor;
@@ -53,8 +52,7 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
     setState(() {
       _isLoading = true;
     });
-    
-    // Start pulse animation
+
     _controller.forward(from: 0.0);
     
     bool isSuccess = false;
@@ -89,7 +87,7 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
               borderColor: widget.backgroundColor,
             ),
             child: Container(
-              height: 52, // Standard height for filled buttons in the catalog
+              height: 52,
               alignment: Alignment.center,
               child: AnimatedOpacity(
                 opacity: isDone ? 0.0 : 1.0,
@@ -129,9 +127,8 @@ class _PulsePainter extends CustomPainter {
     if (size.isEmpty) return;
     
     final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(26)); // Stadium format
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(26));
 
-    // 1. Draw border
     final borderPaint = Paint()
       ..color = borderColor
       ..style = PaintingStyle.stroke
@@ -140,36 +137,25 @@ class _PulsePainter extends CustomPainter {
     canvas.drawRRect(rrect, borderPaint);
 
     if (progress >= 1.0) {
-      // fully erased, just the border remains
       return;
     }
 
-    // 2. Draw the fill with erasing circle
     canvas.saveLayer(rect, Paint());
 
-    // fill background
     final fillStyle = Paint()
       ..color = fillColor
       ..style = PaintingStyle.fill;
-    
-    // Fill the button shape
+
     canvas.drawRRect(rrect, fillStyle);
 
     if (progress > 0) {
-      // Calculate max radius needed to cover the entire button from the tap position.
       final dx = math.max(tapPosition.dx, size.width - tapPosition.dx);
       final dy = math.max(tapPosition.dy, size.height - tapPosition.dy);
-      // Extra factor to ensure it fully escapes the bounds with feathering
       final maxRadius = math.sqrt(dx * dx + dy * dy);
 
-      // Start with a finger-sized radius initially (minimum ~40.0).
-      // At progress = 1.0, ensure currentRadius is large enough that the solid black 
-      // portion (the inner 50%) completely covers maxRadius.
-      // progress goes from 0.0 -> 1.0. 
+      // Start at radius 40 (about a finger's width) and expand by 2.5x maxRadius so
+      // the solid inner half covers the furthest corner and pushes the blurry edge out.
       final curvedProgress = Curves.easeOutCubic.transform(progress);
-      
-      // We want to erase with feathering. 
-      // 40.0 is the minimum starting inner radius.
       final currentRadius = 40.0 + (maxRadius * 2.5) * curvedProgress; 
 
       final erasePaint = Paint()

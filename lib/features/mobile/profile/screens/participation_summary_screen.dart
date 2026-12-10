@@ -73,8 +73,6 @@ class ParticipationSummaryScreen extends ConsumerWidget {
   }
 }
 
-// ─── Body ────────────────────────────────────────────────────────────────────
-
 class _PortfolioBody extends StatelessWidget {
   const _PortfolioBody({
     required this.profile,
@@ -95,22 +93,18 @@ class _PortfolioBody extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        // ── Identity strip ───────────────────────────────────────────────
         _IdentityStrip(profile: profile, border: border),
 
-        // ── Stats grid ──────────────────────────────────────────────────
         _StatsGrid(summary: summary, border: border),
 
         const SizedBox(height: 32),
 
-        // ── Badges ──────────────────────────────────────────────────────
         if (summary.badgesEarned.isNotEmpty) ...[
           _SectionLabel(label: 'Badges', count: summary.badgesEarned.length),
           _BadgesRow(badges: summary.badgesEarned, border: border),
           const SizedBox(height: 32),
         ],
 
-        // ── Activity ────────────────────────────────────────────────────
         _SectionLabel(
           label: 'Activity',
           count: summary.registrations.length,
@@ -134,8 +128,6 @@ class _PortfolioBody extends StatelessWidget {
     );
   }
 }
-
-// ─── Identity strip ──────────────────────────────────────────────────────────
 
 class _IdentityStrip extends StatelessWidget {
   const _IdentityStrip({required this.profile, required this.border});
@@ -187,8 +179,6 @@ class _IdentityStrip extends StatelessWidget {
     );
   }
 }
-
-// ─── Stats grid ──────────────────────────────────────────────────────────────
 
 class _StatsGrid extends StatelessWidget {
   const _StatsGrid({required this.summary, required this.border});
@@ -278,8 +268,6 @@ class _StatCell extends StatelessWidget {
   }
 }
 
-// ─── Section label ───────────────────────────────────────────────────────────
-
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel({required this.label, required this.count});
 
@@ -315,8 +303,6 @@ class _SectionLabel extends StatelessWidget {
     );
   }
 }
-
-// ─── Badges row ──────────────────────────────────────────────────────────────
 
 class _BadgesRow extends StatelessWidget {
   const _BadgesRow({required this.badges, required this.border});
@@ -361,8 +347,6 @@ class _BadgesRow extends StatelessWidget {
   }
 }
 
-// ─── Activity list ───────────────────────────────────────────────────────────
-
 class _ActivityList extends StatelessWidget {
   const _ActivityList({required this.registrations, required this.border});
 
@@ -401,7 +385,6 @@ class _ActivityRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: Row(
         children: [
-          // Date column
           SizedBox(
             width: 48,
             child: Column(
@@ -425,7 +408,6 @@ class _ActivityRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 16),
-          // Title + type
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,7 +435,6 @@ class _ActivityRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          // Type pill
           if (isVolunteer)
             _TypePill(label: 'VOL', color: AppColors.brand, border: border)
           else

@@ -1,9 +1,3 @@
-/// Preview of the Schedule Conflict bottom sheet.
-///
-/// Shown when a student tries to register for an event that overlaps with
-/// an existing event registration. Lets them swap or keep the original.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -23,7 +17,6 @@ class PreviewScheduleConflictSheet extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          // Faded event detail background
           Opacity(
             opacity: 0.15,
             child: Padding(
@@ -41,7 +34,6 @@ class PreviewScheduleConflictSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Sheet
           Positioned(
             bottom: 0,
             left: 0,
@@ -68,7 +60,6 @@ class PreviewScheduleConflictSheet extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Handle
                   Center(
                     child: Container(
                       width: 40,
@@ -81,7 +72,6 @@ class PreviewScheduleConflictSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Title row
                   Row(
                     children: [
                       Container(
@@ -118,7 +108,6 @@ class PreviewScheduleConflictSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Conflicting event card
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -198,7 +187,6 @@ class PreviewScheduleConflictSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
 
-                  // Buttons
                   Row(
                     children: [
                       Expanded(

@@ -1,6 +1,3 @@
-/// Club repository for CLUBSO mobile app.
-library;
-
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -17,20 +14,12 @@ import '../models/club_application_model.dart';
 import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
 
-/// Repository for all club-related Supabase operations.
 class ClubRepository {
   ClubRepository._();
   static final ClubRepository instance = ClubRepository._();
 
   SupabaseClient get _client => SupabaseService.client;
 
-  // ─────────────────────────────────────────
-  // Discovery
-  // ─────────────────────────────────────────
-
-  /// Returns all active clubs for [universityId].
-  ///
-  /// Optionally filter by [category] or [searchQuery].
   Future<List<ClubModel>> getClubs({
     required String universityId,
     String? category,
@@ -68,7 +57,6 @@ class ClubRepository {
     }
   }
 
-  /// Returns a single club by [clubId].
   Future<ClubModel> getClub(String clubId) async {
     try {
       final data = await _client
@@ -84,11 +72,7 @@ class ClubRepository {
     }
   }
 
-  /// Returns the latest computed health result for [clubId].
-  ///
-  /// Uses the server-side `calculate_all_club_health` RPC so the dashboard
-  /// reflects live analytics (both official and current-semester scores)
-  /// instead of relying only on the persisted column.
+  /// Fetches live official and current-semester health scores instead of the stored snapshot.
   Future<HealthScoreResult> getLiveClubHealth(String clubId) async {
     try {
       final raw = await _client.rpc('calculate_all_club_health');
@@ -119,11 +103,6 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Membership
-  // ─────────────────────────────────────────
-
-  /// Returns memberships for [profileId] (the student's clubs).
   Future<List<ClubMembershipModel>> getMyMemberships(String profileId) async {
     try {
       final data = await _client
@@ -144,7 +123,6 @@ class ClubRepository {
     }
   }
 
-  /// Returns membership for [profileId] in [clubId], or null if not a member.
   Future<ClubMembershipModel?> getMembership({
     required String clubId,
     required String profileId,
@@ -165,7 +143,6 @@ class ClubRepository {
     }
   }
 
-  /// Returns all active members for [clubId].
   Future<List<ClubMembershipModel>> getMembers(String clubId) async {
     try {
       final data = await _client
@@ -187,7 +164,6 @@ class ClubRepository {
     }
   }
 
-  /// Promotes or demotes a member's role in a club.
   Future<void> updateMemberRole({
     required String membershipId,
     required MembershipRole newRole,
@@ -210,7 +186,6 @@ class ClubRepository {
     }
   }
 
-  /// Kicks a member from a club (sets status to inactive).
   Future<void> removeMember(String membershipId) async {
     try {
       await _client
@@ -225,7 +200,6 @@ class ClubRepository {
     }
   }
 
-  /// Suspends a member for a specific period with a reason.
   Future<void> suspendMember({
     required String membershipId,
     required String reason,
@@ -248,7 +222,6 @@ class ClubRepository {
     }
   }
 
-  /// Permanently bans a member from the club.
   Future<void> banMember({
     required String membershipId,
     required String reason,
@@ -269,8 +242,7 @@ class ClubRepository {
     }
   }
 
-  /// Returns membership for [profileId] in [clubId] regardless of status.
-  /// Used to check if user is suspended/banned on the club detail page.
+  /// Includes inactive, suspended, and banned records so the club page can show why access is blocked.
   Future<ClubMembershipModel?> getMembershipAnyStatus({
     required String clubId,
     required String profileId,
@@ -290,13 +262,7 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Applications
-  // ─────────────────────────────────────────
-
-  /// Submits an application for [profileId] to join [clubId].
-  ///
-  /// Enforces [AppConstants.maxClubsPerStudent] business rule.
+  /// Enforces the max-clubs-per-student limit before submitting an application.
   Future<ClubApplicationModel> applyToClub({
     required String clubId,
     required String profileId,
@@ -306,7 +272,6 @@ class ClubRepository {
     String? commitmentLevel,
     String? desiredRole,
   }) async {
-    // Check club is active before accepting applications
     final club = await getClub(clubId);
     if (club.status == ClubStatus.suspended) {
       throw BusinessRuleException.clubSuspended();
@@ -315,7 +280,6 @@ class ClubRepository {
       throw BusinessRuleException.clubNotActive();
     }
 
-    // Check existing membership count
     final memberships = await getMyMemberships(profileId);
     if (memberships.length >= AppConstants.maxClubsPerStudent) {
       throw BusinessRuleException.maxClubsReached(
@@ -323,7 +287,6 @@ class ClubRepository {
       );
     }
 
-    // Check for duplicate pending application
     try {
       final existing = await _client
           .from(Tables.clubApplication)
@@ -340,7 +303,6 @@ class ClubRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // Check already a member, suspended, or banned
     final membership = await getMembershipAnyStatus(
       clubId: clubId,
       profileId: profileId,
@@ -366,7 +328,7 @@ class ClubRepository {
         .toIso8601String();
 
     try {
-      // DB requires student_id (FK → student.id); profile_id added for queries
+      // The table requires student_id as a foreign key, while queries filter by profile_id.
       final studentData = await _client
           .from(Tables.student)
           .select('id')
@@ -397,7 +359,6 @@ class ClubRepository {
     }
   }
 
-  /// Returns all applications submitted by [profileId].
   Future<List<ClubApplicationModel>> getMyApplications(String profileId) async {
     try {
       final data = await _client
@@ -417,7 +378,6 @@ class ClubRepository {
     }
   }
 
-  /// Returns pending applications for [clubId] (leader view).
   Future<List<ClubApplicationModel>> getPendingApplications(
     String clubId,
   ) async {
@@ -441,9 +401,6 @@ class ClubRepository {
     }
   }
 
-  /// Leader approves or rejects an application.
-  ///
-  /// On approval, creates a membership row automatically.
   Future<void> reviewApplication({
     required String applicationId,
     required bool approved,
@@ -467,10 +424,8 @@ class ClubRepository {
     }
   }
 
-  /// Student accepts an approved application (creates or reactivates membership).
   Future<void> acceptApplication(String applicationId) async {
     try {
-      // Fetch the application to get club/profile IDs
       final appData = await _client
           .from(Tables.clubApplication)
           .select()
@@ -480,7 +435,7 @@ class ClubRepository {
       final clubId = appData['club_id'] as String;
       final profileId = appData['profile_id'] as String;
 
-      // Check if a membership row already exists (inactive/banned from a previous stint)
+      // Reuse an old inactive or banned row instead of creating a duplicate.
       final existing = await _client
           .from(Tables.clubMemberships)
           .select('id')
@@ -489,7 +444,6 @@ class ClubRepository {
           .maybeSingle();
 
       if (existing != null) {
-        // Reactivate the existing row instead of inserting a duplicate
         await _client
             .from(Tables.clubMemberships)
             .update({
@@ -509,7 +463,7 @@ class ClubRepository {
           debugPrint('[ClubRepository] acceptApplication badge automation: $e');
         }
       } else {
-        // Look up student.id (required FK on club_memberships)
+        // The memberships table requires student_id as a foreign key.
         final studentData = await _client
             .from(Tables.student)
             .select('id')
@@ -533,7 +487,6 @@ class ClubRepository {
         }
       }
 
-      // Update application status
       await _client
           .from(Tables.clubApplication)
           .update({'status': 'accepted'})
@@ -543,7 +496,6 @@ class ClubRepository {
     }
   }
 
-  /// Student declines an approved application.
   Future<void> declineApplication(String applicationId) async {
     try {
       await _client
@@ -555,11 +507,6 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Documents
-  // ─────────────────────────────────────────
-
-  /// Returns all documents for [clubId].
   Future<List<Map<String, dynamic>>> getDocuments(String clubId) async {
     try {
       final data = await _client
@@ -574,7 +521,6 @@ class ClubRepository {
     }
   }
 
-  /// Uploads a club document and records it in the DB.
   Future<void> uploadDocument({
     required String clubId,
     required String uploadedById,
@@ -610,8 +556,8 @@ class ClubRepository {
             fileOptions: FileOptions(upsert: true, contentType: docMime),
           );
 
-      // Store the storage path (not a public URL) — the bucket is private.
-      // A signed URL is generated on-demand when the file is opened.
+      // Save the storage path instead of a public URL because this bucket is private;
+      // temporary signed links are created when opening a file.
       await _client.from(Tables.clubDocuments).insert({
         'club_id': clubId,
         'uploaded_by': uploadedById,
@@ -627,12 +573,8 @@ class ClubRepository {
     }
   }
 
-  /// Returns a signed URL (1-hour expiry) for a private document.
-  ///
-  /// Accepts either a raw storage path (new rows) or a full Supabase Storage
-  /// URL (legacy rows that were stored before this fix).
+  /// Creates a 1-hour link for a private document, handling both storage paths and older full URLs.
   Future<String> getDocumentSignedUrl(String fileUrlOrPath) async {
-    // Extract bare storage path whether the field holds a full URL or a path.
     String path = fileUrlOrPath;
     const marker = '/object/public/${AppConstants.documentsBucket}/';
     if (fileUrlOrPath.contains(marker)) {
@@ -648,12 +590,6 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Application helpers
-  // ─────────────────────────────────────────
-
-  /// Returns the most recent active application (pending or
-  /// approved_pending_student) for [profileId] to [clubId], or null.
   Future<ClubApplicationModel?> getApplicationForClub({
     required String clubId,
     required String profileId,
@@ -676,8 +612,8 @@ class ClubRepository {
     }
   }
 
-  /// Marks a pending application as rejected_by_student (student-initiated cancel).
-  /// Soft-delete so the record appears in history and the student can re-apply.
+  /// Marks the application as declined by the student instead of deleting it,
+  /// so it stays in history and they can re-apply.
   Future<void> cancelApplication(String applicationId) async {
     try {
       await _client
@@ -689,13 +625,7 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Leave Club
-  // ─────────────────────────────────────────
-
-  /// Student leaves a club by setting membership status to 'inactive'.
-  ///
-  /// Presidents cannot leave — they must transfer leadership first.
+  /// Presidents cannot leave until they transfer leadership to someone else.
   Future<void> leaveClub({
     required String membershipId,
     required MembershipRole currentRole,
@@ -715,11 +645,6 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Delete Document
-  // ─────────────────────────────────────────
-
-  /// Deletes a club document by [documentId].
   Future<void> deleteDocument(String documentId) async {
     try {
       await _client.from(Tables.clubDocuments).delete().eq('id', documentId);
@@ -728,15 +653,6 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Leadership transfer
-  // ─────────────────────────────────────────
-
-  // ─────────────────────────────────────────
-  // DEBUG helpers (only called from kDebugMode paths)
-  // ─────────────────────────────────────────
-
-  /// Creates or updates membership so [profileId] has [role] in [clubId].
   Future<void> debugGrantRole({
     required String clubId,
     required String profileId,
@@ -756,7 +672,7 @@ class ClubRepository {
             .update({'role': role.value, 'status': 'active'})
             .eq('id', existing['id'] as String);
       } else {
-        // Look up student.id (required FK on club_memberships)
+        // The memberships table requires student_id as a foreign key.
         final studentData = await _client
             .from(Tables.student)
             .select('id')
@@ -777,7 +693,6 @@ class ClubRepository {
     }
   }
 
-  /// Removes all memberships for [profileId] in [clubId].
   Future<void> debugRemoveMembership({
     required String clubId,
     required String profileId,
@@ -793,11 +708,6 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Club profile editing
-  // ─────────────────────────────────────────
-
-  /// Uploads a logo or banner image for [clubId] and returns the public URL.
   Future<String> uploadClubImage({
     required String clubId,
     required File file,
@@ -833,7 +743,6 @@ class ClubRepository {
     }
   }
 
-  /// Updates editable club fields (description, logo_url, banner_url).
   Future<void> updateClubInfo({
     required String clubId,
     String? description,
@@ -853,7 +762,6 @@ class ClubRepository {
     }
   }
 
-  /// Creates a leadership transfer request.
   Future<void> initiateLeadershipTransfer({
     required String clubId,
     required String fromProfileId,
@@ -871,13 +779,7 @@ class ClubRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Club Suspension Appeals
-  // ─────────────────────────────────────────
-
-  /// Submits a suspension appeal for [clubId] on behalf of [profileId].
-  ///
-  /// The unique index prevents duplicate pending appeals.
+  /// Database index prevents more than one pending appeal per user and club.
   Future<void> submitSuspensionAppeal({
     required String clubId,
     required String profileId,
@@ -892,7 +794,7 @@ class ClubRepository {
       });
     } on PostgrestException catch (e) {
       if (e.code == '23505') {
-        // Unique constraint violation — duplicate pending appeal
+        // Postgres 23505 means they already have a pending appeal.
         throw const BusinessRuleException(
           'You already have a pending appeal for this club',
         );
@@ -901,7 +803,6 @@ class ClubRepository {
     }
   }
 
-  /// Returns the user's pending appeal for [clubId], or null.
   Future<ClubAppealModel?> getPendingAppeal({
     required String clubId,
     required String profileId,

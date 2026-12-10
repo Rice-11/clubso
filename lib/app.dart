@@ -1,6 +1,4 @@
-/// CLUBSO Root Application Widget
-///
-/// This is the root widget that configures the MaterialApp.
+/// Root widget that sets up the app's theme and navigation.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,12 +9,6 @@ import 'core/router/router.dart';
 import 'core/services/app_messenger_service.dart';
 import 'core/theme/theme.dart';
 
-/// Root application widget.
-///
-/// Configures:
-/// - Theme (light/dark)
-/// - GoRouter navigation
-/// - Debug settings
 class ClubsoApp extends ConsumerWidget {
   const ClubsoApp({super.key});
 
@@ -26,17 +18,12 @@ class ClubsoApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      // App identity
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: AppMessengerService.scaffoldMessengerKey,
-
-      // Theme configuration
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
-
-      // Router configuration
       routerConfig: router,
     );
   }

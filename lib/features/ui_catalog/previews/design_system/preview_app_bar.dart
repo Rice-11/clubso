@@ -3,8 +3,6 @@ import '../../../../core/theme/theme.dart';
 import 'ds_helpers.dart';
 import '../club/preview_my_applications.dart';
 
-// ── Shared title text style ────────────────────────────────────────────────────
-// 16sp · w600 · black — applied to every AppBar title in the app.
 const _kTitleStyle = TextStyle(
   fontFamily: AppTypography.fontFamily,
   fontSize: 16,
@@ -12,14 +10,11 @@ const _kTitleStyle = TextStyle(
   color: AppColors.black,
 );
 
-// ── Phone-chrome clip ─────────────────────────────────────────────────────────
-// Clips an AppBar mock to a rounded rect at exact AppBar height (56 dp).
 Widget _chrome(Widget appBar, {double height = 56}) => ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(height: height, child: appBar),
     );
 
-// ── Small uppercase variant label ─────────────────────────────────────────────
 Widget _label(String text) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
@@ -34,9 +29,6 @@ Widget _label(String text) => Padding(
       ),
     );
 
-// ── Preview link row ──────────────────────────────────────────────────────────
-// Tappable row that opens a full-screen preview — used when a full screen is
-// needed to properly evaluate the pattern (e.g. collapsing hero, scroll shadow).
 class _PreviewLink extends StatelessWidget {
   const _PreviewLink({
     required this.label,
@@ -98,8 +90,6 @@ class _PreviewLink extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 class PreviewAppBar extends StatelessWidget {
   const PreviewAppBar({super.key});
 
@@ -111,7 +101,6 @@ class PreviewAppBar extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ── Section 1: Standard ──────────────────────────────────────────────
           const DsSection(
             'Standard',
             rules: [
@@ -193,7 +182,6 @@ class PreviewAppBar extends StatelessWidget {
             ),
           ),
 
-          // ── Section 2: Auth / Step Flows ─────────────────────────────────────
           const DsSection(
             'Auth / Step Flows',
             rules: [
@@ -237,7 +225,6 @@ class PreviewAppBar extends StatelessWidget {
             ),
           ),
 
-          // ── Section 3: Text Action (Submit Flows) ───────────────────────────
           const DsSection(
             'Text Action',
             rules: [
@@ -315,7 +302,6 @@ class PreviewAppBar extends StatelessWidget {
             ),
           ),
 
-          // ── Section 4: Branded Title ─────────────────────────────────────────
           const DsSection(
             'Branded Title',
             rules: [
@@ -382,7 +368,6 @@ class PreviewAppBar extends StatelessWidget {
             ),
           ),
 
-          // ── Section 5: Collapsing Hero ────────────────────────────────────────
           const DsSection(
             'Collapsing Hero',
             rules: [
@@ -396,7 +381,6 @@ class PreviewAppBar extends StatelessWidget {
             ],
           ),
 
-          // ── Section 6: Scrolled-Under ─────────────────────────────────────────
           const DsSection(
             'Scrolled-Under',
             rules: [

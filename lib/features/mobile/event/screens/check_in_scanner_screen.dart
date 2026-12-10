@@ -65,7 +65,7 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      // QR encodes the university student ID number — resolve to profile UUID.
+      // The QR code stores the student ID number, so look up their profile ID.
       final profileId = await EventRepository.instance
           .getProfileIdByStudentNumber(scannedStudentId);
       if (profileId == null) {
@@ -93,7 +93,6 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
       );
       _showOverlay(true, 'Checked in!');
 
-      // Invalidate cached providers so the student's event detail refreshes.
       ref.invalidate(
         myRegistrationProvider((
           eventId: widget.eventId,
@@ -102,13 +101,12 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
       );
       ref.invalidate(eventDetailProvider(widget.eventId));
       ref.invalidate(myEventsProvider(profileId));
-      // Also invalidate the current user's own registration in case leader scans own QR.
+      // Also refresh the leader's own list in case they scanned their own QR code.
       final leaderProfileId = ref.read(profileProvider).profile?.profileId;
       if (leaderProfileId != null) {
         ref.invalidate(myEventsProvider(leaderProfileId));
       }
 
-      // Notify the scanned student (fire-and-forget).
       NotificationRepository.instance.sendNotification(
         recipientProfileId: profileId,
         type: NotificationType.checkInConfirmed,
@@ -189,7 +187,6 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
       body: Stack(
         children: [
           MobileScanner(controller: _controller, onDetect: _onDetect),
-          // Scan frame
           Center(
             child: Container(
               width: 240,
@@ -200,7 +197,6 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
               ),
             ),
           ),
-          // Instruction label
           Positioned(
             bottom: 80,
             left: 0,
@@ -222,7 +218,6 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
               ),
             ),
           ),
-          // Processing spinner
           if (_isProcessing)
             Container(
               color: Colors.black54,
@@ -230,7 +225,6 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
                 child: CircularProgressIndicator(color: AppColors.brand),
               ),
             ),
-          // Result overlay
           if (_overlayMessage != null)
             Center(
               child: _ResultOverlay(

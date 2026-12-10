@@ -1,6 +1,3 @@
-/// "Sheet in context" preview of the Manage Member Sheet.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -20,7 +17,6 @@ class PreviewManageMemberSheet extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          // Faded background: members list
           Opacity(
             opacity: 0.2,
             child: Padding(
@@ -37,7 +33,6 @@ class PreviewManageMemberSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Sheet pinned to bottom
           const Positioned(
             bottom: 0,
             left: 0,
@@ -71,7 +66,6 @@ class _MockManageSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Drag handle — 40px wide on this sheet
           Center(
             child: Container(
               width: 40,
@@ -83,7 +77,6 @@ class _MockManageSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          // Member header
           Row(
             children: [
               Expanded(
@@ -113,7 +106,6 @@ class _MockManageSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          // Change Role section
           Text('CHANGE ROLE',
               style: TextStyle(
                   fontSize: 11,

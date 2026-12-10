@@ -16,7 +16,6 @@ enum ContentType {
   };
 }
 
-/// Matches spec: pending → investigating → resolved / dismissed
 enum ReportStatus {
   pending,
   investigating,
@@ -60,24 +59,19 @@ class ReportModel {
     this.status = ReportStatus.pending,
     required this.createdAt,
     this.resolvedAt,
-    // Joined
     this.reporterName,
   });
 
   final String id;
   final String reporterId;
   final ContentType contentType;
-
-  /// ID of the post or comment being reported.
   final String targetId;
-
   final String reason;
   final String? details;
   final ReportStatus status;
   final DateTime createdAt;
   final DateTime? resolvedAt;
 
-  // Joined from profile
   final String? reporterName;
 
   factory ReportModel.fromJson(Map<String, dynamic> json) {

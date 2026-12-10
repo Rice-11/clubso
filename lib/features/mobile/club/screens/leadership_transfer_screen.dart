@@ -35,8 +35,7 @@ class _LeadershipTransferScreenState
   Future<void> _transfer() async {
     if (_selectedMemberId == null) return;
 
-    // Navigate to 2FA verification first — use isVerificationOnly so it pops
-    // with a bool result instead of navigating to home.
+    // Ask for 2FA first and return true/false here instead of redirecting to home.
     final email = SupabaseService.currentUser?.email ?? '';
     final verified = await Navigator.push<bool>(
       context,
@@ -50,7 +49,7 @@ class _LeadershipTransferScreenState
     final profile = ref.read(profileProvider).profile;
     if (profile == null) return;
 
-    // Capture the selected member name before async gap.
+    // Grab the member's name before the async call.
     final members = ref.read(clubMembersProvider(widget.clubId)).asData?.value;
     final newLeader = members?.firstWhere(
       (m) => m.profileId == _selectedMemberId,
@@ -66,7 +65,6 @@ class _LeadershipTransferScreenState
         toProfileId: _selectedMemberId!,
       );
 
-      // Notify the incoming leader.
       try {
         await NotificationRepository.instance.sendNotification(
           recipientProfileId: _selectedMemberId!,
@@ -78,7 +76,7 @@ class _LeadershipTransferScreenState
           referenceType: 'club',
         );
       } catch (_) {
-        // Notification failure is non-fatal.
+        // Still complete the transfer even if the notification fails to send.
       }
 
       if (mounted) {

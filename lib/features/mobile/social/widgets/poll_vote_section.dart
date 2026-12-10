@@ -1,7 +1,4 @@
-/// Reusable poll voting widget used in both PostCard (feed) and
-/// PostDetailScreen. Handles vote state via a two-tier cache:
-/// 1. SharedPreferences (fast local hit on return visits)
-/// 2. DB via `get_poll_vote` RPC (correct on first load / other devices)
+/// Poll voting card that checks local storage first, then the database, to show whether the user already voted.
 library;
 
 import 'package:flutter/material.dart';
@@ -28,9 +25,6 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
   int? _votedIndex;
   bool _loadedVote = false;
   bool _isVoting = false;
-
-  /// Local live copy of poll options — starts from widget.post.pollOptions,
-  /// updated after a successful vote RPC call.
   late List<PollOption> _options;
 
   String get _profileId =>
@@ -48,15 +42,13 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
   @override
   void didUpdateWidget(PollVoteSection old) {
     super.didUpdateWidget(old);
-    // Sync options if the parent rebuilt with fresher data (e.g. after another
-    // user's vote propagated through FeedNotifier).
+    // Refresh options from the parent if the user hasn't voted yet.
     if (old.post.id == widget.post.id && _votedIndex == null) {
       _options = widget.post.pollOptions;
     }
   }
 
   Future<void> _loadVoteState() async {
-    // Tier 1: local cache (instant)
     final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getInt(_prefsKey);
     if (cached != null) {
@@ -64,7 +56,6 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
       return;
     }
 
-    // Tier 2: DB (correct across devices / fresh installs)
     final profileId = ref.read(profileProvider).profile?.profileId ?? '';
     if (profileId.isEmpty) {
       if (mounted) setState(() => _loadedVote = true);
@@ -98,11 +89,9 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
         voterProfileId: profileId,
       );
 
-      // Cache locally so next cold start skips the DB round-trip
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_prefsKey, index);
 
-      // Propagate to feed list so cards stay consistent
       ref.read(feedProvider.notifier).updatePollVote(
         widget.post.id,
         updatedOptions,
@@ -169,7 +158,6 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
                 ),
                 child: Stack(
                   children: [
-                    // Progress bar fill
                     if (_votedIndex != null)
                       Positioned.fill(
                         child: FractionallySizedBox(
@@ -185,7 +173,6 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
                           ),
                         ),
                       ),
-                    // Option text + percentage
                     Row(
                       children: [
                         if (isSelected)
@@ -233,7 +220,6 @@ class _PollVoteSectionState extends ConsumerState<PollVoteSection> {
             ),
           );
         }),
-        // Total vote count
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(

@@ -1,6 +1,4 @@
-/// Persistent DEV tools strip rendered below the bottom nav bar.
-///
-/// Enabled via --dart-define=SHOW_DEV_TOOLS=true — wrap usage in [kShowDevTools] guards.
+/// Developer toolbar shown at the bottom when SHOW_DEV_TOOLS=true is enabled.
 library;
 
 import 'package:flutter/material.dart';
@@ -17,10 +15,6 @@ import '../features/mobile/notification/models/notification_model.dart';
 import '../features/mobile/notification/providers/notification_providers.dart';
 import '../features/mobile/notification/repositories/notification_repository.dart';
 import '../features/mobile/profile/providers/profile_provider.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV Bar
-// ─────────────────────────────────────────────────────────────────────────────
 
 class DevToolsBar extends ConsumerWidget {
   const DevToolsBar({super.key});
@@ -115,16 +109,11 @@ class _DevChip extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV: Force Check-in Sheet
-// Enter an event ID → see registered attendees → tap to force check-in,
-// bypassing the normal ±30-min time window.
-// ─────────────────────────────────────────────────────────────────────────────
-
+// Lets developers check in a registered user early, skipping the 30-minute window.
 class DevCheckInSheet extends StatefulWidget {
   const DevCheckInSheet({super.key, this.initialEventId});
 
-  /// Pre-populate the event ID when opened from the scanner screen.
+  /// Pre-fills the event ID when opened from the scanner screen.
   final String? initialEventId;
 
   @override
@@ -332,11 +321,6 @@ class DevCheckInSheetState extends State<DevCheckInSheet> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV: Send Test Notification Sheet
-// Fires any notification type directly to the current user's notification centre.
-// ─────────────────────────────────────────────────────────────────────────────
-
 class DevNotificationSheet extends ConsumerStatefulWidget {
   const DevNotificationSheet({super.key});
 
@@ -398,7 +382,7 @@ class _DevNotificationSheetState extends ConsumerState<DevNotificationSheet> {
         title: '[DEV] $title',
         body: body,
       );
-      // Reload so the bell badge updates immediately.
+      // Refresh notifications right away so the bell badge updates.
       await ref.read(notificationsProvider.notifier).load(profileId);
       if (mounted) {
         Navigator.pop(context);
@@ -481,12 +465,7 @@ class _DevNotificationSheetState extends ConsumerState<DevNotificationSheet> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV: Badge Award Sheet
-// Pick any badge from the full catalogue and award it directly to your account.
-// Idempotent — silently skips if already earned.
-// ─────────────────────────────────────────────────────────────────────────────
-
+// Lets developers grant any badge to themselves for testing (skips if already earned).
 class _DevBadgeSheet extends ConsumerStatefulWidget {
   const _DevBadgeSheet();
 

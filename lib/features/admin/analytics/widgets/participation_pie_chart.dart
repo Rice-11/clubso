@@ -1,27 +1,12 @@
-/// Participation Distribution Donut Chart.
-///
-/// Modern hollow ring chart with the grand total rendered in the center.
-/// Categories beyond 4 are collapsed into a single "Other" slice to
-/// reduce visual noise. Supports hover/touch highlight states.
-library;
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Donut chart showing event category distribution with centered total.
 class ParticipationPieChart extends StatefulWidget {
-  /// Map of category name → event count.
   final Map<String, int> distribution;
-
-  /// Optional all-time total used to clarify scoped counting.
   final int? allTimeTotal;
-
-  /// Included event statuses for this aggregation.
   final List<String>? includedEventStatuses;
-
-  /// Rolling analytics window in months.
   final int reportingWindowMonths;
 
   const ParticipationPieChart({
@@ -50,7 +35,7 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
     AppColors.greyDark,
   ];
 
-  // Group entries beyond 4 into "Other" to reduce chart noise.
+  // Group categories beyond 4 into "Other" so the chart stays uncluttered.
   static const _maxSlices = 4;
 
   List<MapEntry<String, int>> _consolidate(List<MapEntry<String, int>> sorted) {
@@ -120,11 +105,9 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
           ],
           const SizedBox(height: 20),
 
-          // Donut + Legend row
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Donut ring with center total overlay
               SizedBox(
                 width: 180,
                 height: 180,
@@ -171,7 +154,6 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
                         }).toList(),
                       ),
                     ),
-                    // Grand total in the center hole
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -201,7 +183,6 @@ class _ParticipationPieChartState extends State<ParticipationPieChart> {
 
               const SizedBox(width: 20),
 
-              // Legend column
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

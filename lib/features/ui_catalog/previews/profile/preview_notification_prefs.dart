@@ -27,7 +27,6 @@ class _PreviewNotificationPrefsState extends State<PreviewNotificationPrefs> {
         children: [
           const SizedBox(height: 8),
 
-          // ── Events ──────────────────────────────────────────────────────
           _Header('Events', theme),
           SwitchListTile(
             value: _eventReminders,
@@ -39,7 +38,6 @@ class _PreviewNotificationPrefsState extends State<PreviewNotificationPrefs> {
 
           const Divider(),
 
-          // ── Clubs ────────────────────────────────────────────────────────
           _Header('Clubs', theme),
           SwitchListTile(
             value: _applicationUpdates,
@@ -65,7 +63,6 @@ class _PreviewNotificationPrefsState extends State<PreviewNotificationPrefs> {
 
           const Divider(),
 
-          // ── Achievements ─────────────────────────────────────────────────
           _Header('Achievements', theme),
           SwitchListTile(
             value: _badgeEarned,
@@ -77,9 +74,7 @@ class _PreviewNotificationPrefsState extends State<PreviewNotificationPrefs> {
 
           const Divider(),
 
-          // ── System ───────────────────────────────────────────────────────
           _Header('System', theme),
-          // Emergency alerts locked ON — cannot be disabled.
           SwitchListTile(
             value: true,
             onChanged: null,

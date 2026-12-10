@@ -1,7 +1,4 @@
-/// Club Detail Modal — Admin view for individual club information.
-///
-/// Dark-themed full-width dialog matching the admin dashboard aesthetic.
-/// Left column: description + members. Right column: stats + events + docs.
+/// Popup dialog showing a club's description, members, events, and documents.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,10 +16,6 @@ import '../widgets/club_detail_documents_card.dart';
 import '../widgets/club_detail_events_card.dart';
 import '../widgets/club_detail_members_card.dart';
 import '../widgets/club_detail_tokens.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Entry-point widget
-// ─────────────────────────────────────────────────────────────────────────────
 
 class ClubDetailModal extends ConsumerWidget {
   const ClubDetailModal({super.key, required this.clubId});
@@ -78,10 +71,6 @@ class ClubDetailModal extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Body
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _ClubDetailBody extends ConsumerStatefulWidget {
   const _ClubDetailBody({required this.club, required this.clubId});
 
@@ -108,20 +97,15 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       ),
       child: Column(
         children: [
-          // ── Banner header ───────────────────────────────────────────────
           ClubDetailBanner(club: club),
 
-          // ── Two-column body ─────────────────────────────────────────────
-          // No outer scroll — each column manages its own scrolling.
-          // crossAxisAlignment.stretch ensures the left column fills the
-          // same height as the (taller) right column.
+          // Each column scrolls on its own; stretch makes the left column match the right column's height.
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── Left column: description + members (fills height) ───
                   Expanded(
                     flex: 5,
                     child: Column(
@@ -129,7 +113,7 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                       children: [
                         _DescriptionCard(club: club),
                         const SizedBox(height: 16),
-                        // Expanded so the members card fills remaining height.
+                        // Fill the remaining height in the left column.
                         Expanded(
                           child: ClubDetailMembersCard(clubId: clubId),
                         ),
@@ -139,7 +123,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
 
                   const SizedBox(width: 16),
 
-                  // ── Right column: scrolls independently ─────────────────
                   Expanded(
                     flex: 4,
                     child: SingleChildScrollView(
@@ -170,10 +153,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Description card (small — stays in main file)
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _DescriptionCard extends StatelessWidget {
   const _DescriptionCard({required this.club});
@@ -220,10 +199,6 @@ class _DescriptionCard extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Stats card (small — stays in main file)
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _StatsCard extends StatelessWidget {
   const _StatsCard({required this.club});

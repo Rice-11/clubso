@@ -1,12 +1,7 @@
-/// Preview: My Clubs — static replica.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 import 'preview_club_detail.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 typedef _MembershipData = ({
   String clubId,
@@ -101,7 +96,6 @@ class _MembershipCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-            // Club logo placeholder
             CircleAvatar(
               radius: 26,
               backgroundColor: AppColors.brandLight,
@@ -115,7 +109,6 @@ class _MembershipCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 14),
-            // Text info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

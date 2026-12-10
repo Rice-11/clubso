@@ -1,9 +1,3 @@
-/// Static preview of [StudentLoginScreen].
-///
-/// "Join the Fray" login with vertical CLUBSO watermark, mascot area,
-/// and swipe-to-register hint.
-library;
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -38,7 +32,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
       backgroundColor: AppColors.white,
       body: Stack(
         children: [
-          // Vertical CLUBSO watermark
           Positioned(
             left: -312,
             top: 20,
@@ -64,7 +57,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
             ),
           ),
 
-          // Form
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(left: 27, right: 26),
@@ -76,7 +68,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
                     children: [
                       SizedBox(height: headlinePad),
 
-                      // Headline
                       RichText(
                         text: TextSpan(
                           style: const TextStyle(
@@ -106,7 +97,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
                       ),
                       const SizedBox(height: 106),
 
-                      // Email
                       TextFormField(
                         decoration: InputDecoration(
                           hintText: 'Email',
@@ -125,7 +115,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
                       ),
                       const SizedBox(height: 12),
 
-                      // Password
                       TextFormField(
                         obscureText: _obscure,
                         decoration: InputDecoration(
@@ -155,7 +144,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
                         ),
                       ),
 
-                      // Forgot password
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
@@ -177,7 +165,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
 
                       const Spacer(),
 
-                      // Log In
                       Padding(
                         padding: const EdgeInsets.only(top: 8, bottom: 28),
                         child: SizedBox(
@@ -207,7 +194,6 @@ class _PreviewStudentLoginState extends State<PreviewStudentLogin> {
             ),
           ),
 
-          // Swipe hint (top right)
           Positioned(
             right: 20,
             top: safeTop + 70,

@@ -3,17 +3,11 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import 'ds_helpers.dart';
 
-// ── Shared constants ──────────────────────────────────────────────────────────
-
 const _kFontFamily = 'PretendardVariable';
 const _kFontSize = 13.0;
 const _kRadius = BorderRadius.all(Radius.circular(8));
 const _kPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
 const _kDuration = Duration(milliseconds: 220);
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Custom filter chip — no Flutter chip widget, no ripple, variable font weight
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _FChip extends StatelessWidget {
   const _FChip({
@@ -50,7 +44,6 @@ class _FChip extends StatelessWidget {
               dark ? AppColors.white : AppColors.black;
           final textColor = Color.lerp(inactiveColor, activeColor, t)!;
 
-          // Font weight: 400 → 600 via variable font axis.
           final weight = 400.0 + 200.0 * t;
 
           return Container(
@@ -62,8 +55,7 @@ class _FChip extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                // Ghost at w600 — reserves the maximum width so the
-                // container never resizes during the weight transition.
+                // Hidden bold text reserves the widest width so the chip does not jitter when weight animates.
                 Text(
                   label,
                   style: TextStyle(
@@ -73,7 +65,6 @@ class _FChip extends StatelessWidget {
                     color: Colors.transparent,
                   ),
                 ),
-                // Animated text — weight and colour both tween.
                 Text(
                   label,
                   style: TextStyle(
@@ -91,10 +82,6 @@ class _FChip extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Scrollable chip bar item — no border, grey fill → brand fill (CategoryChipBar)
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _ChipBarItem extends StatelessWidget {
   const _ChipBarItem({
@@ -152,10 +139,6 @@ class _ChipBarItem extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Radio chip — info blue border on select (event delay / post type)
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _RadioChip extends StatelessWidget {
   const _RadioChip({
     required this.label,
@@ -211,10 +194,6 @@ class _RadioChip extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Selection chip — white bg + border upgrade (registration interests pattern)
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _SChip extends StatelessWidget {
   const _SChip({
     required this.label,
@@ -251,7 +230,7 @@ class _SChip extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                // Ghost — locks width to bold measurement.
+                // Hidden bold text keeps the chip width fixed while animating weight.
                 Text(
                   label,
                   style: TextStyle(
@@ -278,8 +257,6 @@ class _SChip extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class PreviewChips extends StatefulWidget {
   const PreviewChips({super.key});
@@ -331,8 +308,6 @@ class _PreviewChipsState extends State<PreviewChips> {
             : _selected.add(label),
       );
 
-  // ── Action chip ───────────────────────────────────────────────────────────
-
   Widget _actionChip({
     required String label,
     IconData? icon,
@@ -373,8 +348,6 @@ class _PreviewChipsState extends State<PreviewChips> {
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -383,7 +356,6 @@ class _PreviewChipsState extends State<PreviewChips> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ── Section 1: Filter Chips ─────────────────────────────────────
           const DsSection(
             'Filter Chips',
             rules: [
@@ -423,7 +395,6 @@ class _PreviewChipsState extends State<PreviewChips> {
             ),
           ),
 
-          // ── Section 2: Scrollable Chip Bar ─────────────────────────────
           const DsSection(
             'Scrollable Chip Bar',
             rules: [
@@ -454,7 +425,6 @@ class _PreviewChipsState extends State<PreviewChips> {
             ),
           ),
 
-          // ── Section 3: Radio Chip Group ─────────────────────────────────
           const DsSection(
             'Radio Chip Group',
             rules: [
@@ -478,7 +448,6 @@ class _PreviewChipsState extends State<PreviewChips> {
             ),
           ),
 
-          // ── Section 5: Action Chips ─────────────────────────────────────
           const DsSection(
             'Action Chips',
             rules: [
@@ -516,7 +485,6 @@ class _PreviewChipsState extends State<PreviewChips> {
             ),
           ),
 
-          // ── Section 3: Selection Chips (filled on select) ──────────────
           const DsSection(
             'Selection Chips',
             rules: [
@@ -543,7 +511,6 @@ class _PreviewChipsState extends State<PreviewChips> {
             ),
           ),
 
-          // ── Section 4: Count Badge ──────────────────────────────────────
           const DsSection(
             'Count Badge',
             rules: [
@@ -556,7 +523,6 @@ class _PreviewChipsState extends State<PreviewChips> {
           ),
           const DsLightSurface(child: _BadgeDemo()),
 
-          // ── Section 5: Status Tags ─────────────────────────────────────
           const DsSection(
             'Status Tags',
             rules: [
@@ -587,8 +553,6 @@ class _PreviewChipsState extends State<PreviewChips> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _StatusTag extends StatelessWidget {
   const _StatusTag(this.label, this.color);
 
@@ -617,8 +581,6 @@ class _StatusTag extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _BadgeDemo extends StatefulWidget {
   const _BadgeDemo();
 
@@ -640,7 +602,6 @@ class _BadgeDemoState extends State<_BadgeDemo> {
 
     return Column(
       children: [
-        // Live badge
         Badge(
           isLabelVisible: hasCount,
           label: Text(
@@ -661,7 +622,6 @@ class _BadgeDemoState extends State<_BadgeDemo> {
           ),
         ),
         const SizedBox(height: 20),
-        // Count label
         Text(
           hasCount ? '$_count notification${_count == 1 ? '' : 's'}' : 'No notifications',
           style: TextStyle(
@@ -672,7 +632,6 @@ class _BadgeDemoState extends State<_BadgeDemo> {
           ),
         ),
         const SizedBox(height: 16),
-        // Controls
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

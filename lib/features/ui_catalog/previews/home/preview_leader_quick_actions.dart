@@ -1,8 +1,3 @@
-/// Static preview of [LeaderQuickActionsPage].
-///
-/// Scroll-wheel menu with progressive text sizing — leader management shortcuts.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 

@@ -1,8 +1,3 @@
-/// Governance Modal for at-risk clubs.
-///
-/// Allows the admin to change the club status (Mark as Ghost, Deactivate, Restore).
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -37,8 +32,7 @@ class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
     var shouldResetSubmitting = true;
     setState(() => _isSubmitting = true);
 
-    // Capture navigator & messenger BEFORE any async gap so we never
-    // access BuildContext after the widget might be unmounted.
+    // Save navigator and messenger before awaiting so we do not use context after the modal closes.
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
 
@@ -105,8 +99,7 @@ class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
 
       shouldResetSubmitting = false;
 
-      // Pop the modal first so its widget tree is fully removed before
-      // Riverpod invalidations fire — prevents _dependents.isEmpty assertion.
+      // Close the modal before refreshing providers so disposed widgets do not cause Riverpod errors.
       navigator.pop();
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,7 +111,7 @@ class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
         container.invalidate(clubHealthProvider);
         container.invalidate(analyticsDataProvider);
 
-        // Show snackbar after the frame so the messenger belongs to a live route.
+        // Wait for the next frame so the snackbar attaches to the screen underneath.
         messenger.showSnackBar(
           SnackBar(
             content: Text('✅ $message'),
@@ -180,7 +173,6 @@ class _ClubGovernanceModalState extends ConsumerState<ClubGovernanceModal> {
             ),
             const SizedBox(height: 16),
 
-            // Club Info Box
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(

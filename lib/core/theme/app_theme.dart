@@ -1,6 +1,4 @@
-/// Theme configuration for CLUBSO.
-///
-/// Provides ThemeData for light and dark modes.
+/// Light and dark Material themes for CLUBSO.
 library;
 
 import 'package:flutter/material.dart';
@@ -9,18 +7,7 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 
-/// App theme factory.
-///
-/// Usage in app.dart:
-/// ```dart
-/// MaterialApp(
-///   theme: AppTheme.light(),
-///   darkTheme: AppTheme.dark(),
-///   themeMode: ThemeMode.system,
-/// )
-/// ```
 abstract final class AppTheme {
-  /// Creates the light theme.
   static ThemeData light() {
     final colorScheme = AppColors.lightScheme;
 
@@ -31,16 +18,14 @@ abstract final class AppTheme {
       textTheme: AppTypography.textTheme.apply(fontFamilyFallback: ['Roboto']),
       fontFamily: AppTypography.fontFamily,
 
-      // Disable Android ripple effect app-wide
+      // Turn off Android tap ripples app-wide.
       splashFactory: NoSplash.splashFactory,
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
       hoverColor: Colors.transparent,
 
-      // Scaffold
       scaffoldBackgroundColor: AppColors.backgroundLight,
 
-      // AppBar
       appBarTheme: const AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 1,
@@ -58,7 +43,6 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Cards
       cardTheme: CardThemeData(
         elevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -69,7 +53,6 @@ abstract final class AppTheme {
         color: AppColors.surfaceLight,
       ),
 
-      // Elevated Buttons
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
@@ -79,7 +62,6 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Outlined Buttons
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -88,7 +70,6 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Text Buttons
       textButtonTheme: TextButtonThemeData(
         style:
             TextButton.styleFrom(
@@ -104,7 +85,6 @@ abstract final class AppTheme {
             ),
       ),
 
-      // Input Decoration
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.white,
@@ -153,13 +133,11 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Divider
       dividerTheme: DividerThemeData(
         color: AppColors.dividerLight,
         thickness: 1,
       ),
 
-      // Bottom Navigation
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.surfaceLight,
         selectedItemColor: colorScheme.primary,
@@ -168,7 +146,6 @@ abstract final class AppTheme {
         elevation: 8,
       ),
 
-      // Chips
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.backgroundLight,
         selectedColor: colorScheme.primary.withValues(alpha: 0.15),
@@ -178,7 +155,6 @@ abstract final class AppTheme {
     );
   }
 
-  /// Creates the dark theme.
   static ThemeData dark() {
     final colorScheme = AppColors.darkScheme;
 
@@ -189,16 +165,14 @@ abstract final class AppTheme {
       textTheme: AppTypography.textTheme.apply(fontFamilyFallback: ['Roboto']),
       fontFamily: AppTypography.fontFamily,
 
-      // Disable Android ripple effect app-wide
+      // Turn off Android tap ripples app-wide.
       splashFactory: NoSplash.splashFactory,
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
       hoverColor: Colors.transparent,
 
-      // Scaffold
       scaffoldBackgroundColor: AppColors.backgroundDark,
 
-      // AppBar
       appBarTheme: const AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 1,
@@ -216,7 +190,6 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Cards
       cardTheme: CardThemeData(
         elevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -227,7 +200,6 @@ abstract final class AppTheme {
         color: AppColors.surfaceDark,
       ),
 
-      // Elevated Buttons
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
@@ -237,7 +209,6 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Outlined Buttons
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -246,7 +217,6 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Text Buttons
       textButtonTheme: TextButtonThemeData(
         style:
             TextButton.styleFrom(
@@ -255,14 +225,13 @@ abstract final class AppTheme {
             ).copyWith(
               foregroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.pressed)) {
-                  return AppColors.brandDark; // Use brandDark for pressed state
+                  return AppColors.brandDark;
                 }
-                return null; // Fallback to default behavior
+                return null;
               }),
             ),
       ),
 
-      // Input Decoration
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceDark,
@@ -311,13 +280,11 @@ abstract final class AppTheme {
         ),
       ),
 
-      // Divider
       dividerTheme: DividerThemeData(
         color: AppColors.dividerDark,
         thickness: 1,
       ),
 
-      // Bottom Navigation
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.surfaceDark,
         selectedItemColor: colorScheme.primary,
@@ -326,7 +293,6 @@ abstract final class AppTheme {
         elevation: 8,
       ),
 
-      // Chips
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surfaceDark,
         selectedColor: colorScheme.primary.withValues(alpha: 0.25),

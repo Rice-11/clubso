@@ -1,8 +1,4 @@
-/// Leader Quick Actions page — scroll-wheel menu revealed by swiping right
-/// from the Feed screen. Only visible to club leaders (canManageClub).
-///
-/// Uses a ListWheelScrollView for a focus-wheel effect: the center item is
-/// large and bold, items above/below shrink and fade progressively.
+/// Scroll-wheel quick actions menu shown by swiping right from the Feed (club leaders only).
 library;
 
 import 'package:flutter/gestures.dart';
@@ -13,39 +9,25 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 
-// ── Angle-aware gesture recognizer ───────────────────────────────────────
-//
-// Waits until the pointer has moved [_decisionPx] logical pixels, then
-// decides based on the angle whether to accept (and manually drive the wheel)
-// or reject (leaving the PageView's HorizontalDragGestureRecognizer to win).
-//
-// Accept condition:  |Δy| > |Δx| × tan(15°)  ↔ angle > 15° from horizontal
-// Reject condition:  |Δy| ≤ |Δx| × tan(15°)  ↔ angle ≤ 15° from horizontal
-//
-// Because this recognizer resolves at only 8 px of total movement while
-// PageView's recognizer needs 18 px of *horizontal* movement to accept, it
-// wins the arena for any gesture that is more than ~15° off horizontal.
-
+// Decides after 8px of movement whether the swipe is vertical (scroll the wheel)
+// or horizontal (let the parent PageView swipe back). Because 8px is shorter
+// than PageView's 18px threshold, vertical swipes win cleanly.
 class _WheelAngleGuard extends OneSequenceGestureRecognizer {
   _WheelAngleGuard({super.debugOwner});
 
   GestureDragUpdateCallback? onUpdate;
   GestureDragEndCallback? onEnd;
 
-  static const double _tan15 = 0.2679; // tan(15° × π/180)
+  static const double _tan15 = 0.2679; // tan(15 deg)
   static const double _decisionPx = 8.0;
 
   Offset _origin = Offset.zero;
-  bool? _resolved; // null = pending, true = accepted, false = rejected
+  bool? _resolved; // null = undecided, true = vertical wheel, false = horizontal page swipe
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
     startTrackingPointer(event.pointer, event.transform);
-    // Use global (screen) position so that widget translation during a
-    // PageView animation does not add spurious horizontal noise to the
-    // angle measurement.  event.localPosition shifts every frame as the
-    // page slides in/out, making a vertical swipe appear more horizontal
-    // than it really is — exactly the "hover" sensitivity problem.
+    // Use screen-space position so PageView slide animations don't skew the swipe angle.
     _origin = event.position;
     _resolved = null;
   }
@@ -54,7 +36,7 @@ class _WheelAngleGuard extends OneSequenceGestureRecognizer {
   void handleEvent(PointerEvent event) {
     if (event is PointerMoveEvent) {
       if (_resolved == null) {
-        final Offset d = event.position - _origin; // global delta — pure finger movement
+        final Offset d = event.position - _origin;
         if (d.distance >= _decisionPx) {
           final bool isVertical = d.dy.abs() > d.dx.abs() * _tan15;
           _resolved = isVertical;
@@ -94,15 +76,10 @@ class _WheelAngleGuard extends OneSequenceGestureRecognizer {
   void didStopTrackingLastPointer(int pointer) => _resolved = null;
 }
 
-// ── Quick action model ────────────────────────────────────────────────────
-
-/// A single action in the quick management wheel.
 class _QuickAction {
   const _QuickAction({required this.label, required this.route});
 
   final String label;
-
-  /// Either a route name or a callback key.
   final String route;
 }
 
@@ -116,13 +93,10 @@ class LeaderQuickActionsPage extends StatefulWidget {
 
   final String clubId;
 
-  /// Called synchronously from the Listener (phase 1) the first time the
-  /// gesture direction becomes vertical. The parent should immediately set its
-  /// physics lock so the drag recognizer (phase 2) returns 0 offset.
+  /// Called right away when a vertical swipe starts so the parent can lock horizontal paging.
   final VoidCallback? onVerticalScrollStart;
 
-  /// Called on pointer-up, pointer-cancel, and each new pointer-down so the
-  /// parent can unlock the physics and cancel any pending snap timer.
+  /// Called when the touch ends so the parent can unlock paging.
   final VoidCallback? onVerticalScrollEnd;
 
   @override
@@ -149,22 +123,18 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
   late final Animation<double> _arrowAnim;
   int _selectedIndex = _initialIndex;
 
-  // ── Mid-gesture direction change tracking ─────────────────────────────
-  // When the _WheelAngleGuard loses the arena (PageView won for horizontal),
-  // the Listener still receives raw pointer events and can scroll the wheel
-  // if the user changes direction to vertical mid-gesture.
+  // Tracks if the user changes from a horizontal swipe to a vertical one mid-gesture.
   bool _guardHandling = false;
   bool _listenerScrolling = false;
-  bool _verticalStartDispatched = false; // fire onVerticalScrollStart only once per gesture
+  bool _verticalStartDispatched = false;
   final List<Offset> _recentDeltas = [];
   static const int _windowSize = 5;
-  static const double _tan15 = 0.2679; // tan(15°)
+  static const double _tan15 = 0.2679;
 
-  // Velocity tracker — reset on every new gesture so fling momentum is
-  // always measured against the current gesture only.
+  // Reset per gesture so fling speed only uses the current swipe.
   late VelocityTracker _velocityTracker;
 
-  // Minimum leftward velocity (px/s) to trigger swipe-left navigation.
+  // Minimum leftward swipe speed (px/s) to open the selected action.
   static const double _kSwipeNavigateVelocity = 400.0;
 
   @override
@@ -188,8 +158,6 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     super.dispose();
   }
 
-  /// Checks the sliding window of recent deltas to determine if the current
-  /// movement direction is vertical (> 15° from horizontal).
   bool _isCurrentlyVertical() {
     if (_recentDeltas.isEmpty) return false;
     double sumDx = 0, sumDy = 0;
@@ -200,17 +168,12 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     return sumDy > sumDx * _tan15;
   }
 
-  // Computes the snap target accounting for fling momentum.
-  // velocityDy: positive = finger moved down = scroll toward lower indices.
-  // We invert the sign because pixels and index increase together (higher
-  // item = higher scroll position), but down-finger decreases pixels.
+  // Pick which item to snap to, factoring in fling speed (swiping down moves to lower items).
   int _snapTarget(double velocityDy) {
     final int nearest = (_wheelController.position.pixels / _itemExtent)
         .round()
         .clamp(0, _actions.length - 1);
-    // Only apply fling offset for deliberate throws (≥ 600 px/s).
-    // Below that threshold the user is hovering or dragging slowly — snap
-    // to nearest rather than overshooting into an unexpected slot.
+    // Only fling extra items on fast swipes (>= 600 px/s); slow drags snap to the closest item.
     if (velocityDy.abs() < 600) return nearest;
     final int fling = (-velocityDy / _itemExtent * 0.20).round().clamp(-3, 3);
     return (nearest + fling).clamp(0, _actions.length - 1);
@@ -221,11 +184,8 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     final int distance = (target - _selectedIndex).abs().clamp(1, 4);
     _wheelController.animateToItem(
       target,
-      // Duration scales with distance so a 1-step click is crisp (220 ms)
-      // and a 4-step fling still decelerates naturally (340 ms).
+      // Scale snap duration by distance (220ms-340ms) and use easeOutQuart for a crisp stop.
       duration: Duration(milliseconds: 180 + distance * 40),
-      // easeOutQuart decelerates more sharply than easeOutCubic — the drum
-      // stops with a decisive "clunk" instead of a smooth coast.
       curve: Curves.easeOutQuart,
     );
   }
@@ -285,16 +245,14 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
 
   @override
   Widget build(BuildContext context) {
-    // Horizontal swipes are now handled by the parent PageView — this page
-    // is just the leftmost page in the feed's PageView, so swiping left
-    // naturally returns to Main Feed without any GestureDetector needed.
+    // The parent PageView handles swiping back to the feed, so no extra swipe handler is needed here.
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) {
-            widget.onVerticalScrollEnd?.call(); // unlock on every new gesture
+            widget.onVerticalScrollEnd?.call(); // Unlock paging at the start of every new touch.
             _resetListenerState();
           },
           onPointerMove: (PointerMoveEvent event) {
@@ -304,14 +262,11 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
               _recentDeltas.removeAt(0);
             }
 
-            // Guard owns this gesture — wheel scroll is handled via onUpdate.
+            // The angle guard already claimed this gesture.
             if (_guardHandling) return;
 
             if (_isCurrentlyVertical()) {
-              // Signal the parent ONCE. It sets lock.locked = true right here
-              // in phase-1. The drag recognizer (phase-2) then reads the flag
-              // and returns 0 from applyPhysicsToUserOffset — same event,
-              // zero frame delay.
+              // Lock parent horizontal paging on the first vertical move so both don't scroll at once.
               if (!_verticalStartDispatched) {
                 _verticalStartDispatched = true;
                 widget.onVerticalScrollStart?.call();
@@ -335,8 +290,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
                 );
               }
             } else {
-              // Swipe-left shortcut: navigate to the selected item without
-              // tapping — mirrors the bouncing arrow hint on the focused item.
+              // Fast swipe right opens the selected item without needing a tap.
               final dx = _velocityTracker.getVelocity().pixelsPerSecond.dx;
               if (dx > _kSwipeNavigateVelocity) {
                 _navigateTo(_selectedIndex);
@@ -346,7 +300,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
             _resetListenerState();
           },
           onPointerCancel: (_) {
-            if (_listenerScrolling) _snapWheel(); // no fling on cancel
+            if (_listenerScrolling) _snapWheel(); // Snap without fling if the touch is cancelled.
             widget.onVerticalScrollEnd?.call();
             _resetListenerState();
           },
@@ -388,16 +342,10 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
             child: ListWheelScrollView.useDelegate(
               controller: _wheelController,
               itemExtent: _itemExtent,
-              // Tight cylinder: same as CupertinoPicker (1.07) but slightly
-              // thicker for the label lengths here. Items at ±1 step are
-              // visibly angled away — analogue drum, not a flat list.
+              // Slight 3D curve so adjacent items tilt away like a physical wheel.
               perspective: 0.001,
               diameterRatio: 10.0,
-              // NeverScrollableScrollPhysics prevents the wheel's own
-              // FixedExtentScrollPhysics from firing createBallisticSimulation
-              // on every jumpTo call (jumpTo always ends with goBallistic(0)),
-              // which was the root cause of the "forces you up or down" feel.
-              // animateToItem works independently of physics and is unaffected.
+              // Disable built-in wheel physics so jumpTo doesn't fight manual dragging; animateToItem still works.
               physics: const NeverScrollableScrollPhysics(),
               onSelectedItemChanged: (i) {
                 HapticFeedback.selectionClick();
@@ -414,17 +362,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     );
   }
 
-  // ── Continuous style interpolation ───────────────────────────────────────
-  //
-  // Each helper takes `d` — the absolute fractional distance of an item from
-  // the wheel's current centre (e.g. d=0.5 = halfway between two items).
-  // All properties interpolate linearly across three distance bands:
-  //   [0 → 1]  selected  → adjacent
-  //   [1 → 2]  adjacent  → far
-  //   [2 → 3]  far       → very far
-  // This makes the size / weight / colour transition continuous and follows
-  // the finger in real time rather than snapping on each integer index step.
-
+  // Smoothly shrink and fade items based on how far they are from the center of the wheel.
   static double _lerp(double a, double b, double t) =>
       a + (b - a) * t.clamp(0.0, 1.0);
 
@@ -435,9 +373,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
     return 14.0;
   }
 
-  // Weight is tied to the integer selected index (not continuous absDist) so
-  // it never jumps mid-drag. The AnimatedDefaultTextStyle in _buildItem
-  // animates the change over ~160 ms whenever _selectedIndex updates.
+  // Font weight steps at integer items and animates smoothly so it doesn't flicker mid-drag.
   static FontWeight _fontWeightForDist(int dist) => switch (dist) {
     0 => FontWeight.w600,
     1 => FontWeight.w500,
@@ -446,8 +382,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
   };
 
   static double _itemOpacity(double d) {
-    // Steeper falloff emphasises the single active slot — adjacent items
-    // already read as "out of focus" at d=1, distant ones nearly invisible.
+    // Fade side items quickly so the center choice stands out.
     if (d <= 1.0) return _lerp(1.0, 0.45, d);
     if (d <= 2.0) return _lerp(0.45, 0.25, d - 1.0);
     if (d <= 3.0) return _lerp(0.25, 0.12, d - 2.0);
@@ -457,7 +392,6 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
   static Color _itemColor(double d) {
     final double op = _itemOpacity(d);
     if (d <= 1.0) return AppColors.greyDark.withValues(alpha: op);
-    // Blend base colour from greyDark → grey beyond distance 1
     final Color base = Color.lerp(
       AppColors.greyDark,
       AppColors.grey,
@@ -467,33 +401,22 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
   }
 
   Widget _buildItem(int index) {
-    // AnimatedBuilder listens to the scroll controller so this item rebuilds
-    // on every scroll frame, giving a perfectly continuous style transition
-    // instead of a discrete snap when _selectedIndex changes.
     return AnimatedBuilder(
       animation: _wheelController,
       builder: (context, _) {
-        // Fractional distance of this item from the current wheel centre.
-        // e.g. halfway between items 2 and 3 (pixels=180, itemExtent=72):
-        // item 2 → absDist = 0.5, item 0 → absDist = 2.5.
+        // Distance in items from the center of the wheel (0.5 = halfway between two items).
         final double absDist = (_wheelController.hasClients &&
                 _wheelController.position.hasPixels)
             ? (_wheelController.position.pixels / _itemExtent - index).abs()
             : (index - _initialIndex).abs().toDouble();
 
-        // Scale factor from a fixed 32px base — avoids changing fontSize per
-        // frame. Transform.scale is compositor-only (no TextPainter.layout()).
+        // Scale from a fixed 32px font so we don't re-layout text every frame.
         final double scale = _fontSize(absDist) / 32.0;
 
-        // Integer distance — weight only changes at item-boundary crossings,
-        // never mid-drag. AnimatedDefaultTextStyle below animates the step.
         final FontWeight weight =
             _fontWeightForDist((index - _selectedIndex).abs());
 
-        // Arrow belongs to exactly one item at all times — the one nearest
-        // the current scroll centre. round() always resolves ties (e.g. absDist
-        // == 0.5 for two items simultaneously) to a single index, so the
-        // arrow never appears on two items at once while hovering between them.
+        // Round to one index so the arrow never shows on two items at once while between slots.
         final int nearestIndex = (_wheelController.hasClients &&
                 _wheelController.position.hasPixels)
             ? (_wheelController.position.pixels / _itemExtent)
@@ -527,11 +450,7 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
                   child: Transform.scale(
                     scale: scale,
                     alignment: Alignment.centerLeft,
-                    // AnimatedDefaultTextStyle animates fontWeight when
-                    // _selectedIndex changes (on snap), giving a smooth
-                    // weight transition without mid-drag jumps.
-                    // Color lives on Text.style so it stays continuous
-                    // (driven by absDist every frame, not lerped).
+                    // Keep color outside AnimatedDefaultTextStyle so it updates smoothly every frame.
                     child: AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 160),
                       curve: Curves.easeOut,
@@ -554,14 +473,13 @@ class _LeaderQuickActionsPageState extends State<LeaderQuickActionsPage>
                   AnimatedBuilder(
                     animation: _arrowAnim,
                     builder: (_, _) => Transform.translate(
-                      // Bounce amplitude scales with proximity to centre so
-                      // the pulse materialises as the item slides into focus.
+                      // Fade the arrow bounce in as the item nears the center.
                       offset: Offset(-_arrowAnim.value * arrowOpacity, 0),
                       child: Padding(
                         padding: const EdgeInsets.only(left: 10),
                         child: Icon(
                           Icons.arrow_left_rounded,
-                          // Colour alpha instead of Opacity widget — no saveLayer
+                          // Use color alpha instead of Opacity to avoid extra offscreen rendering.
                           color: AppColors.greyDark
                               .withValues(alpha: 0.5 * arrowOpacity),
                           size: 28,

@@ -1,12 +1,4 @@
-/// Multi-Template PDF Reporting Engine — FR 5.3.
-///
-/// Three report templates:
-/// 1. Executive Summary — KPIs, engagement trends, narrative
-/// 2. Club Health Report — health rankings, ecosystem distribution
-/// 3. Event Analytics — attendance ratios, venue utilization, student hours
-///
-/// All PDFs include university-agnostic branding and an audit footer
-/// with timestamp + admin signature block.
+/// Builds and previews three admin PDF reports (Executive Summary, Club Health, Event Analytics).
 library;
 
 import 'dart:isolate';
@@ -29,25 +21,12 @@ import '../../../admin/analytics/providers/club_health_providers.dart';
 import '../../club_registry/providers/providers.dart';
 import '../../dashboard/providers/dashboard_providers.dart';
 
-// ══════════════════════════════════════════════════════════════════
-// Report Generator Service
-// ══════════════════════════════════════════════════════════════════
-
-/// Centralized PDF report generator for the Admin Dashboard.
-///
-/// All templates share branded styling and an audit footer.
 abstract final class ReportGeneratorService {
-  // ────────────────────────────────────────────────────────────
-  // PUBLIC API — One method per template
-  // ────────────────────────────────────────────────────────────
-
-  /// Template 1: Executive Summary.
   static Future<void> generateExecutiveSummary(
     BuildContext context,
     WidgetRef ref,
   ) async {
-    // Await live data — avoids the stale `.value ?? 0` race where the provider
-    // is still loading and the PDF is generated with all-zero KPIs.
+    // Wait for live dashboard numbers before building the PDF so it never prints all zeros.
     final kpis = await ref.read(dashboardKpisProvider.future);
     final totalClubs = kpis.totalClubs;
     final pendingEvents = kpis.pendingEvents;
@@ -74,7 +53,6 @@ abstract final class ReportGeneratorService {
     );
   }
 
-  /// Template 2: Club Health Report.
   static Future<void> generateClubHealthReport(
     BuildContext context,
     WidgetRef ref,
@@ -96,7 +74,6 @@ abstract final class ReportGeneratorService {
     );
   }
 
-  /// Template 3: Event Analytics.
   static Future<void> generateEventAnalytics(
     BuildContext context,
     WidgetRef ref,
@@ -114,22 +91,12 @@ abstract final class ReportGeneratorService {
     );
   }
 
-  // ────────────────────────────────────────────────────────────
-  // Shared Helpers
-  // ────────────────────────────────────────────────────────────
-
   static String _resolveAdminName() {
     final user = SupabaseService.currentUser;
     return user?.userMetadata?['full_name'] as String? ??
         user?.email ??
         'Administrator';
   }
-
-  // ════════════════════════════════════════════════════════════
-  // SHARED PDF BUILDING BLOCKS
-  // ════════════════════════════════════════════════════════════
-
-  // ── Colors ──────────────────────────────────────────────────
 
   static final _dark = PdfColor.fromHex('#2D3436');
   static final _grey = PdfColor.fromHex('#636E72');
@@ -143,8 +110,6 @@ abstract final class ReportGeneratorService {
   static final _success = PdfColor.fromHex('#27AE60');
   // ignore: unused_field
   static final _info = PdfColor.fromHex('#2980B9');
-
-  // ── Text Styles ─────────────────────────────────────────────
 
   static pw.TextStyle get _h1 =>
       pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _dark);
@@ -161,8 +126,6 @@ abstract final class ReportGeneratorService {
       pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: _dark);
 
   static pw.TextStyle get _small => pw.TextStyle(fontSize: 9, color: _grey);
-
-  // ── Branded Header ──────────────────────────────────────────
 
   static pw.Widget _header(String reportTitle) {
     final now = DateTime.now();
@@ -197,8 +160,6 @@ abstract final class ReportGeneratorService {
     );
   }
 
-  // ── Audit Footer ────────────────────────────────────────────
-
   static pw.Widget _auditFooter(String adminName) {
     final now = DateTime.now();
     return pw.Container(
@@ -211,7 +172,6 @@ abstract final class ReportGeneratorService {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          // Timestamp
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -227,7 +187,6 @@ abstract final class ReportGeneratorService {
             ],
           ),
 
-          // Admin Signature Block
           pw.Container(
             width: 180,
             padding: const pw.EdgeInsets.all(10),
@@ -265,8 +224,6 @@ abstract final class ReportGeneratorService {
       ),
     );
   }
-
-  // ── Reusable Widgets ────────────────────────────────────────
 
   static pw.Widget _kpiBox(String label, String value) {
     return pw.Expanded(
@@ -310,10 +267,6 @@ abstract final class ReportGeneratorService {
     return '${hours.round()} hrs';
   }
 
-  // ════════════════════════════════════════════════════════════
-  // TEMPLATE 1: EXECUTIVE SUMMARY
-  // ════════════════════════════════════════════════════════════
-
   static Future<Uint8List> _buildExecutivePdf({
     required PdfPageFormat format,
     required int totalClubs,
@@ -322,8 +275,7 @@ abstract final class ReportGeneratorService {
     required Map<String, int> monthlyEngagement,
     required String adminName,
   }) async {
-    // On mobile, offload to background isolate to prevent frame drops.
-    // On web, run synchronously (isolates not supported in Flutter Web).
+    // Build on a background thread on mobile so the screen stays smooth; web builds directly since isolates are unsupported there.
     Future<Uint8List> buildPdf() async {
       final doc = pw.Document(
         title: 'Executive Summary',
@@ -349,7 +301,6 @@ abstract final class ReportGeneratorService {
               ),
               pw.SizedBox(height: 24),
 
-              // KPIs
               pw.Text('Dashboard KPIs', style: _h2),
               pw.SizedBox(height: 12),
               pw.Row(
@@ -361,7 +312,6 @@ abstract final class ReportGeneratorService {
               ),
               pw.SizedBox(height: 24),
 
-              // Engagement table
               pw.Text('Monthly Engagement', style: _h2),
               pw.SizedBox(height: 4),
               pw.Text(
@@ -377,7 +327,6 @@ abstract final class ReportGeneratorService {
               ),
               pw.SizedBox(height: 24),
 
-              // Analysis
               pw.Text('Analysis', style: _h2),
               pw.SizedBox(height: 8),
               pw.Text(
@@ -401,8 +350,8 @@ abstract final class ReportGeneratorService {
     }
 
     return kIsWeb
-        ? buildPdf() // Web: run synchronously
-        : Isolate.run(buildPdf); // Mobile: background isolate
+        ? buildPdf()
+        : Isolate.run(buildPdf);
   }
 
   static String _buildNarrative({
@@ -443,25 +392,19 @@ abstract final class ReportGeneratorService {
     return buf.toString();
   }
 
-  // ════════════════════════════════════════════════════════════
-  // TEMPLATE 2: CLUB HEALTH REPORT
-  // ════════════════════════════════════════════════════════════
-
   static Future<Uint8List> _buildClubHealthPdf({
     required PdfPageFormat format,
     required List<HealthScoreResult> results,
     required String adminName,
     required List<ClubModel> ghostClubs,
   }) async {
-    // On mobile, offload to background isolate to prevent frame drops.
-    // On web, run synchronously (isolates not supported in Flutter Web).
+    // Build on a background thread on mobile so the screen stays smooth; web builds directly since isolates are unsupported there.
     Future<Uint8List> buildPdf() async {
       final doc = pw.Document(
         title: 'Club Health Report',
         author: 'University Management System',
       );
 
-      // Categorize clubs using spec-compliant tier enum
       final healthyCount = results
           .where((r) => r.status == HealthStatus.healthy)
           .length;
@@ -476,7 +419,7 @@ abstract final class ReportGeneratorService {
           ? (results.fold<double>(0, (s, r) => s + r.score) / total).round()
           : 0;
 
-      // Limit to top 10 to fit on one page
+      // Show only the top 10 clubs so the table fits on one page.
       final top10 = results.take(10).toList();
 
       doc.addPage(
@@ -498,7 +441,6 @@ abstract final class ReportGeneratorService {
               ),
               pw.SizedBox(height: 20),
 
-              // KPIs
               pw.Text('Dashboard KPIs', style: _h2),
               pw.SizedBox(height: 12),
               pw.Row(
@@ -510,7 +452,6 @@ abstract final class ReportGeneratorService {
               ),
               pw.SizedBox(height: 20),
 
-              // Distribution summary
               pw.Text('Ecosystem Distribution', style: _h2),
               pw.SizedBox(height: 4),
               pw.Text(
@@ -520,7 +461,6 @@ abstract final class ReportGeneratorService {
               ),
               pw.SizedBox(height: 20),
 
-              // Rankings — limited to top 10
               pw.Text('Health Rankings (Top ${top10.length})', style: _h2),
               pw.SizedBox(height: 8),
               _dataTable(
@@ -560,21 +500,16 @@ abstract final class ReportGeneratorService {
     }
 
     return kIsWeb
-        ? buildPdf() // Web: run synchronously
-        : Isolate.run(buildPdf); // Mobile: background isolate
+        ? buildPdf()
+        : Isolate.run(buildPdf);
   }
-
-  // ════════════════════════════════════════════════════════════
-  // TEMPLATE 3: EVENT ANALYTICS
-  // ════════════════════════════════════════════════════════════
 
   static Future<Uint8List> _buildEventAnalyticsPdf({
     required PdfPageFormat format,
     required AnalyticsData data,
     required String adminName,
   }) async {
-    // On mobile, offload to background isolate to prevent frame drops.
-    // On web, run synchronously (isolates not supported in Flutter Web).
+    // Build on a background thread on mobile so the screen stays smooth; web builds directly since isolates are unsupported there.
     Future<Uint8List> buildPdf() async {
       final doc = pw.Document(
         title: 'Event Analytics Report',
@@ -604,7 +539,6 @@ abstract final class ReportGeneratorService {
             ),
             pw.SizedBox(height: 20),
 
-            // Performance KPIs
             pw.Text('Key Performance Metrics', style: _h2),
             pw.SizedBox(height: 12),
             pw.Row(
@@ -617,7 +551,6 @@ abstract final class ReportGeneratorService {
             ),
             pw.SizedBox(height: 24),
 
-            // Attendance vs Registration
             pw.Text('Attendance vs Registration', style: _h2),
             pw.SizedBox(height: 4),
             pw.Text(
@@ -646,7 +579,6 @@ abstract final class ReportGeneratorService {
             ),
             pw.SizedBox(height: 24),
 
-            // Venue Utilization
             pw.Text('Venue Utilization', style: _h2),
             pw.SizedBox(height: 4),
             pw.Text(
@@ -672,7 +604,6 @@ abstract final class ReportGeneratorService {
                   ),
             pw.SizedBox(height: 24),
 
-            // Event Type Distribution
             pw.Text('Event Type Distribution', style: _h2),
             pw.SizedBox(height: 8),
             _dataTable(
@@ -686,7 +617,6 @@ abstract final class ReportGeneratorService {
             ),
             pw.SizedBox(height: 24),
 
-            // Monthly Engagement
             pw.Text('Monthly Engagement', style: _h2),
             pw.SizedBox(height: 4),
             pw.Text(
@@ -703,7 +633,6 @@ abstract final class ReportGeneratorService {
             ),
             pw.SizedBox(height: 24),
 
-            // Engagement Summary
             pw.Text('Engagement Summary', style: _h2),
             pw.SizedBox(height: 8),
             pw.Text(_buildEventNarrative(data), style: _body),
@@ -716,8 +645,8 @@ abstract final class ReportGeneratorService {
     }
 
     return kIsWeb
-        ? buildPdf() // Web: run synchronously
-        : Isolate.run(buildPdf); // Mobile: background isolate
+        ? buildPdf()
+        : Isolate.run(buildPdf);
   }
 
   static String _buildEventNarrative(AnalyticsData data) {

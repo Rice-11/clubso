@@ -1,9 +1,4 @@
-/// Gemini-based content moderation for user-generated text.
-///
-/// Uses the existing Gemini AI key (AiConfig) with a structured safety
-/// prompt tuned for a university club platform — catching subtle harmful
-/// content like indirect suicide encouragement while avoiding false
-/// positives on normal student speech.
+/// Checks user text with Gemini to catch subtle harm while allowing normal student speech.
 library;
 
 import 'dart:convert';
@@ -83,7 +78,7 @@ Respond ONLY with one of these two JSON objects:
 
       final body = jsonDecode(response.body) as Map<String, dynamic>;
 
-      // Safety block at prompt level → treat as flagged.
+      // Gemini blocks unsafe prompts before replying, so treat any blockReason as flagged.
       final blockReason = (body['promptFeedback']
           as Map<String, dynamic>?)?['blockReason'] as String?;
       if (blockReason != null) {
@@ -100,7 +95,7 @@ Respond ONLY with one of these two JSON objects:
         return ModerationResult.approved(confidenceScore: 0.5);
       }
 
-      // Candidate stopped for safety → flagged.
+      // Also flag the text if Gemini stopped replying for safety reasons.
       final finishReason = candidates.first['finishReason'] as String?;
       if (finishReason == 'SAFETY') {
         debugPrint('[Moderation] Text FLAGGED by Gemini (finishReason: SAFETY)');
@@ -116,7 +111,7 @@ Respond ONLY with one of these two JSON objects:
 
       debugPrint('[Moderation] Gemini raw: $rawText');
 
-      // Strip markdown code fences if Gemini wraps output in ```json ... ```
+      // Remove markdown code fences in case Gemini wraps its JSON reply.
       final cleaned = rawText
           .replaceAll(RegExp(r'```json\s*|```\s*'), '')
           .trim();

@@ -1,7 +1,4 @@
-/// Login Screen for CLUBSO Admin Portal.
-///
-/// Professional login interface with strict input validation.
-/// Implements OWASP best practices for error messaging.
+/// Admin Portal login screen with email, password, and 2FA handoff.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -16,7 +13,6 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
 import 'package:clubso/features/shared/auth/repositories/auth_repository.dart';
 
-/// Login screen for admin authentication.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -36,14 +32,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    // If the admin was redirected here by the idle-timeout, show an
-    // explanatory banner after the first frame so the Scaffold is ready.
+    // Show a banner if the admin was sent here after sitting idle too long.
     final expired = ref.read(sessionExpiredProvider);
     if (expired) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        // Reset the flag after the tree is built to avoid mutating a provider
-        // during the build phase (which throws a Riverpod assertion error).
+        // Wait until the screen finishes drawing before clearing this flag, otherwise Flutter complains.
         ref.read(sessionExpiredProvider.notifier).set(false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -66,24 +60,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  /// Validate email format using regex.
   bool _isValidEmail(String email) {
     return RegExp(
       r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
     ).hasMatch(email);
   }
 
-  /// Handle login button press.
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
 
-    // Block the GoRouter web redirect while we perform the async role check.
-    // Without this, signInWithPassword fires the auth stream, the router sees
-    // currentUser != null, and immediately navigates to adminDashboard before
-    // AuthGuard can verify the role — leaving non-admins on the dashboard.
+    // Pause automatic page redirects until we check if this user is an admin, so non-admins do not briefly land on the admin page.
     ref.read(navBlockedProvider.notifier).set(true);
 
     try {
@@ -97,45 +86,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted) return;
 
       if (guardResult.isAuthorized) {
-        // ── Admin 2FA gate ──────────────────────────────────────
-        // Send OTP now (while the password session is still live so Supabase
-        // confirms the account exists). Then set the pending-email gate,
-        // revoke the password session, and unblock nav. The router will see
-        // pendingEmail != null and redirect to /admin/verify-otp.
+        // Send the 2FA code while the password session is still active, then hand off to the OTP screen.
         final email = _emailController.text.trim();
         await AuthRepository.instance.signInWithOtp(
           email: email,
           shouldCreateUser: false,
         );
-        // Set gate BEFORE sign-out — auth stream fires on sign-out and the
-        // router must already know we are in the 2FA flow before it reacts.
+        // Set the pending 2FA email before signing out so the router knows where to send the user next.
         ref.read(pendingTwoFactorEmailProvider.notifier).set(email);
-        // All accounts have their password session revoked here so that only
-        // OTP-verified sessions reach the dashboard.
-        // Exception (debug only): the dev bypass account keeps its session
-        // because verifyOtp() returns immediately without creating a new one.
-        // kDebugMode is a compile-time constant — this branch is dead code
-        // in release builds and will be removed by the compiler.
+        // Sign out the password session so only code-verified admins reach the dashboard (debug demo account stays signed in).
         final isDevBypass = kDebugMode && email == 'admin@tarumt.edu';
         if (!isDevBypass) await _authService.signOut();
         ref.read(navBlockedProvider.notifier).set(false);
-        // Router handles the redirect to /admin/verify-otp.
       } else {
-        // Sign out first, then unblock. This ensures the router re-evaluates
-        // only after the session is gone (currentUser == null), so it does not
-        // redirect back to the dashboard on the signedOut stream event.
+        // Sign out before unblocking redirects so the router doesn't bounce back to the dashboard.
         await _authService.signOut();
         ref.read(navBlockedProvider.notifier).set(false);
         if (mounted) _showErrorSnackBar(guardResult.errorMessage!);
       }
     } catch (e) {
-      // signInWithEmail already signs out on non-auth exceptions, so no
-      // orphaned session remains. Just unblock and show the error.
+      // signInWithEmail already cleans up the session on non-auth errors.
       if (!mounted) return;
       _showErrorSnackBar(e.toString().replaceAll('Exception: ', ''));
     } finally {
       if (mounted) {
-        // Safety net: always unblock regardless of which path was taken.
+        // Always re-enable redirects no matter how login finishes.
         ref.read(navBlockedProvider.notifier).set(false);
         setState(() => _isLoading = false);
       }
@@ -176,7 +151,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Force light theme so text is always visible on light background
+    // Always use light mode so text stays readable on the white background.
     return Theme(
       data: ThemeData(
         brightness: Brightness.light,
@@ -227,7 +202,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Logo
                       Icon(
                         Icons.admin_panel_settings,
                         size: 80,
@@ -235,7 +209,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Title
                       Text(
                         'Admin Portal',
                         style: Theme.of(context).textTheme.headlineMedium
@@ -247,7 +220,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 8),
 
-                      // Subtitle
                       Text(
                         'Sign in to continue',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -257,7 +229,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 48),
 
-                      // Email Field
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
@@ -285,7 +256,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 20),
 
-                      // Password Field
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
@@ -325,7 +295,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 32),
 
-                      // Login Button
                       FilledButton(
                         onPressed: _isLoading ? null : _handleLogin,
                         style: FilledButton.styleFrom(
@@ -353,7 +322,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Security Notice
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -388,7 +356,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
-      ), // close Theme child: Scaffold
+      ),
     );
   }
 }

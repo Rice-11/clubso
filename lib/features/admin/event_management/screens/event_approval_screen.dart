@@ -1,11 +1,4 @@
-/// Event Management Screen — FR 3.2.
-///
-/// Top-level tab container with two views:
-///   • Pending Queue  — live queue of events awaiting adjudication.
-///   • Approved Events — all approved events with admin cancellation.
-///
-/// Approving or rejecting a card immediately invalidates the provider so
-/// the queue updates without a manual refresh (optimistic removal).
+/// Two-tab screen for reviewing pending events and cancelling approved events.
 library;
 
 import 'package:flutter/material.dart';
@@ -17,8 +10,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../event_management/providers/event_providers.dart';
 import '../widgets/pending_event_card.dart';
 
-// ── Sort & filter state (Pending Queue) ──────────────────────────────────────
-
 enum _EventSortOrder {
   oldestFirst('Oldest First'),
   newestFirst('Newest First'),
@@ -29,10 +20,6 @@ enum _EventSortOrder {
 }
 
 enum _EventFilter { all, hasConflict, risk }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Root screen — tab shell
-// ═════════════════════════════════════════════════════════════════════════════
 
 class EventApprovalScreen extends StatelessWidget {
   const EventApprovalScreen({super.key});
@@ -48,7 +35,6 @@ class EventApprovalScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header ────────────────────────────────
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -65,7 +51,6 @@ class EventApprovalScreen extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                // Segmented tab bar aligned to the right
                 Container(
                   decoration: BoxDecoration(
                     border: Border.all(color: theme.colorScheme.outlineVariant),
@@ -97,7 +82,6 @@ class EventApprovalScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // ── Tab content ───────────────────────────
             const Expanded(
               child: TabBarView(
                 children: [_PendingQueueTab(), _ApprovedEventsTab()],
@@ -109,10 +93,6 @@ class EventApprovalScreen extends StatelessWidget {
     );
   }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Tab 1 — Pending Queue (original EventApprovalScreen logic, header removed)
-// ═════════════════════════════════════════════════════════════════════════════
 
 class _PendingQueueTab extends ConsumerStatefulWidget {
   const _PendingQueueTab();
@@ -127,8 +107,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
   _EventSortOrder _sortOrder = _EventSortOrder.oldestFirst;
   _EventFilter _filterMode = _EventFilter.all;
 
-  // ── Approve ────────────────────────────────────────────────────
-
   Future<void> _handleApprove(String eventId, String? eventTitle) async {
     setState(() => _processingIds.add(eventId));
     try {
@@ -140,8 +118,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
       if (mounted) setState(() => _processingIds.remove(eventId));
     }
   }
-
-  // ── Reject ─────────────────────────────────────────────────────
 
   Future<void> _handleReject(String eventId, String? eventTitle) async {
     final reason = await _showRejectionDialog(eventTitle ?? 'this event');
@@ -161,8 +137,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
       if (mounted) setState(() => _processingIds.remove(eventId));
     }
   }
-
-  // ── Rejection dialog ───────────────────────────────────────────
 
   Future<String?> _showRejectionDialog(String eventTitle) async {
     final controller = TextEditingController();
@@ -272,8 +246,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
     );
   }
 
-  // ── Snack helper ───────────────────────────────────────────────
-
   void _showSnack(String message, {required bool isSuccess}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -286,8 +258,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
     );
   }
 
-  // ── Build ──────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     final asyncEvents = ref.watch(pendingEventsWithConflictsProvider);
@@ -296,7 +266,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Sub-header: pending count badge + refresh
         Row(
           children: [
             asyncEvents.whenOrNull(
@@ -334,7 +303,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
 
         const SizedBox(height: 6),
 
-        // Subtitle / conflict signal
         asyncEvents.whenOrNull(
               data: (events) {
                 if (events.isEmpty) return const SizedBox.shrink();
@@ -368,11 +336,9 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
 
         const SizedBox(height: 10),
 
-        // Filter / Sort toolbar
         _buildToolbar(context),
         const SizedBox(height: 12),
 
-        // Content
         Expanded(
           child: asyncEvents.when(
             loading: _buildLoading,
@@ -383,8 +349,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
       ],
     );
   }
-
-  // ── Filter / Sort toolbar ──────────────────────────────────────
 
   Widget _buildToolbar(BuildContext context) {
     final theme = Theme.of(context);
@@ -453,11 +417,7 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
     );
   }
 
-  // ── Loading state ──────────────────────────────────────────────
-
   Widget _buildLoading() => const Center(child: CircularProgressIndicator());
-
-  // ── Error state ────────────────────────────────────────────────
 
   Widget _buildError(Object error, StackTrace _) {
     return Center(
@@ -498,8 +458,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
       ),
     );
   }
-
-  // ── Data state ─────────────────────────────────────────────────
 
   Widget _buildContent(List<dynamic> rawEvents) {
     final riskIds = ref.watch(pendingConflictRiskIdsProvider);
@@ -621,10 +579,6 @@ class _PendingQueueTabState extends ConsumerState<_PendingQueueTab> {
   }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// Tab 2 — Approved Events
-// ═════════════════════════════════════════════════════════════════════════════
-
 class _ApprovedEventsTab extends ConsumerStatefulWidget {
   const _ApprovedEventsTab();
 
@@ -634,8 +588,6 @@ class _ApprovedEventsTab extends ConsumerStatefulWidget {
 
 class _ApprovedEventsTabState extends ConsumerState<_ApprovedEventsTab> {
   final Set<String> _processingIds = {};
-
-  // ── Cancel ─────────────────────────────────────────────────────
 
   Future<void> _handleCancel(String eventId, String eventTitle) async {
     final confirmed = await _showCancelDialog(eventTitle);
@@ -734,8 +686,6 @@ class _ApprovedEventsTabState extends ConsumerState<_ApprovedEventsTab> {
       ),
     );
   }
-
-  // ── Build ──────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -854,11 +804,8 @@ class _ApprovedEventsTabState extends ConsumerState<_ApprovedEventsTab> {
   }
 }
 
-// ── Approved event card ───────────────────────────────────────────────────────
-
-// Design tokens for approved card
-const _kApprovedChipBg = Color(0x1A22C55E); // green-500 @ 10%
-const _kApprovedChipFg = Color(0xFF16A34A); // green-600
+const _kApprovedChipBg = Color(0x1A22C55E);
+const _kApprovedChipFg = Color(0xFF16A34A);
 
 class _ApprovedEventCard extends StatelessWidget {
   const _ApprovedEventCard({
@@ -904,7 +851,6 @@ class _ApprovedEventCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Left: date column
           Container(
             width: 52,
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -939,12 +885,10 @@ class _ApprovedEventCard extends StatelessWidget {
 
           const SizedBox(width: 14),
 
-          // Centre: details
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Title + APPROVED chip
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -982,7 +926,6 @@ class _ApprovedEventCard extends StatelessWidget {
                   ],
                 ),
 
-                // Club name
                 if (event.clubName != null) ...[
                   const SizedBox(height: 4),
                   Row(
@@ -1007,7 +950,6 @@ class _ApprovedEventCard extends StatelessWidget {
 
                 const SizedBox(height: 8),
 
-                // Date / time / venue meta
                 Wrap(
                   spacing: 16,
                   runSpacing: 4,
@@ -1030,7 +972,6 @@ class _ApprovedEventCard extends StatelessWidget {
 
           const SizedBox(width: 12),
 
-          // Right: cancel button
           OutlinedButton.icon(
             onPressed: isLoading ? null : onCancel,
             icon: isLoading

@@ -21,7 +21,6 @@ class NotificationPreferencesScreen extends ConsumerWidget {
         children: [
           const SizedBox(height: 8),
 
-          // ── Events ──────────────────────────────────────────────────────
           _Header('Events', theme),
           SwitchListTile(
             value: prefs.eventReminders,
@@ -33,7 +32,6 @@ class NotificationPreferencesScreen extends ConsumerWidget {
 
           const Divider(),
 
-          // ── Clubs ────────────────────────────────────────────────────────
           _Header('Clubs', theme),
           SwitchListTile(
             value: prefs.applicationUpdates,
@@ -59,7 +57,6 @@ class NotificationPreferencesScreen extends ConsumerWidget {
 
           const Divider(),
 
-          // ── Achievements ─────────────────────────────────────────────────
           _Header('Achievements', theme),
           SwitchListTile(
             value: prefs.badgeEarned,
@@ -71,9 +68,8 @@ class NotificationPreferencesScreen extends ConsumerWidget {
 
           const Divider(),
 
-          // ── System ───────────────────────────────────────────────────────
           _Header('System', theme),
-          // C19: Emergency alerts are locked ON — cannot be disabled.
+          // Emergency alerts stay on and cannot be turned off.
           SwitchListTile(
             value: true,
             onChanged: null,

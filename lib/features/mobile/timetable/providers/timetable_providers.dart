@@ -5,8 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/timetable_entry_model.dart';
 import '../repositories/timetable_repository.dart';
 
-// ── State ──────────────────────────────────────────────────────────────────
-
 class TimetableState {
   const TimetableState({
     this.isLoading = false,
@@ -24,7 +22,7 @@ class TimetableState {
 
   bool get hasData => entries.isNotEmpty;
 
-  /// Formats "202501 Semester 1" → "Year 2025 · Sem 1". Falls back to raw.
+  /// Turns "202501 Semester 1" into "Year 2025 · Sem 1".
   String get formattedSemester {
     if (semester == null || semester!.isEmpty) return '';
     final m = RegExp(r'(\d{4})\d{2}\s+Semester\s+(\d+)', caseSensitive: false)
@@ -33,7 +31,7 @@ class TimetableState {
     return semester!;
   }
 
-  /// The date of the last known class entry — approximates semester end.
+  /// Last class date in the timetable, used to tell when the semester ends.
   DateTime? get semesterEndDate {
     DateTime? latest;
     for (final e in entries) {
@@ -45,7 +43,6 @@ class TimetableState {
     return latest;
   }
 
-  /// True when today is past the last known class day.
   bool get isSemesterEnded {
     final end = semesterEndDate;
     if (end == null) return false;
@@ -53,8 +50,7 @@ class TimetableState {
     return DateTime.now().isAfter(endOfDay);
   }
 
-  /// Parses entry week labels (e.g. "Week 8 : 2026-03-16 – 2026-03-22") to
-  /// find the week number that contains [date]. Returns null if not covered.
+  /// Finds the week number for [date] using the timetable's week labels.
   int? weekNumberFor(DateTime date) {
     final target = DateTime(date.year, date.month, date.day);
     final re = RegExp(
@@ -74,9 +70,7 @@ class TimetableState {
     return null;
   }
 
-  /// Computes the academic week number for [date] by counting 7-day blocks
-  /// from the first week's start. Used as a fallback when [weekNumberFor]
-  /// cannot match the exact week-label format.
+  /// Fallback that counts 7-day weeks from Week 1 if the label doesn't match.
   int? weekIndexFor(DateTime date) {
     final first = firstWeekStart;
     if (first == null) return null;
@@ -89,7 +83,6 @@ class TimetableState {
     return (total > 0 && week > total) ? null : week;
   }
 
-  /// The Monday of Week 1 — the earliest valid navigation boundary.
   DateTime? get firstWeekStart {
     final re = RegExp(r'Week\s+1\s*[:\-]\s*(\d{4}-\d{2}-\d{2})');
     for (final e in entries) {
@@ -99,7 +92,6 @@ class TimetableState {
     return null;
   }
 
-  /// The Monday of the last week — the latest valid navigation boundary.
   DateTime? get lastWeekStart {
     final total = totalWeeks;
     if (total == 0) return null;
@@ -111,7 +103,6 @@ class TimetableState {
     return null;
   }
 
-  /// Maximum week number present in loaded entries (typically 14).
   int get totalWeeks {
     var max = 0;
     final re = RegExp(r'Week\s+(\d+)');
@@ -139,8 +130,6 @@ class TimetableState {
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
   );
 }
-
-// ── Notifier ───────────────────────────────────────────────────────────────
 
 class TimetableNotifier extends Notifier<TimetableState> {
   final _repo = TimetableRepository();
@@ -193,7 +182,7 @@ class TimetableNotifier extends Notifier<TimetableState> {
   List<TimetableEntry> entriesForDate(DateTime date) =>
       _repo.filterForDate(state.entries, date);
 
-  /// Returns true when the semester has ended AND the advance hasn't run yet.
+  /// True when the semester has ended and hasn't been bumped yet.
   Future<bool> shouldAdvanceSemester() async {
     if (!state.isSemesterEnded) return false;
     final sem = state.semester;
@@ -201,7 +190,7 @@ class TimetableNotifier extends Notifier<TimetableState> {
     return !(await _repo.hasSemesterBeenAdvanced(sem));
   }
 
-  /// Marks the current semester's advance as done so it doesn't repeat.
+  /// Saves that this semester was already bumped so it won't run twice.
   Future<void> markSemesterAdvanced() async {
     final sem = state.semester;
     if (sem == null || sem.isEmpty) return;
@@ -212,7 +201,7 @@ class TimetableNotifier extends Notifier<TimetableState> {
 final timetableProvider =
     NotifierProvider<TimetableNotifier, TimetableState>(TimetableNotifier.new);
 
-/// Emits at subscription time and again at each local day rollover.
+/// Fires now and again at midnight each day so "today" stays up to date.
 final timetableDateTickerProvider = StreamProvider.autoDispose<DateTime>((
   ref,
 ) async* {

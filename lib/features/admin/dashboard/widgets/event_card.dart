@@ -1,9 +1,3 @@
-/// Event card widget for the Admin Event Queue.
-///
-/// Displays a pending event with its conflict status, venue/time details,
-/// and Approve/Reject action buttons.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -11,18 +5,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../edge/venue_engine/event_with_conflict.dart';
 import 'conflict_badge.dart';
 
-/// A card displaying a single pending event with conflict information.
 class EventCard extends StatelessWidget {
-  /// The event enriched with conflict data.
   final EventWithConflict eventWithConflict;
-
-  /// Called when the admin taps Approve.
   final VoidCallback? onApprove;
-
-  /// Called when the admin taps Reject.
   final VoidCallback? onReject;
-
-  /// Whether actions are currently processing.
   final bool isLoading;
 
   const EventCard({
@@ -66,7 +52,6 @@ class EventCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Left Accent Bar
             Container(
               width: 5,
               decoration: BoxDecoration(
@@ -86,7 +71,6 @@ class EventCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header Row: Title & Status
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -157,7 +141,6 @@ class EventCard extends StatelessWidget {
                     const Divider(height: 1),
                     const SizedBox(height: 20),
 
-                    // Event Details Grid
                     Wrap(
                       spacing: 24,
                       runSpacing: 16,
@@ -180,7 +163,6 @@ class EventCard extends StatelessWidget {
 
                     const SizedBox(height: 24),
 
-                    // Conflict Status Block
                     ConflictBadge(
                       hasConflict: eventWithConflict.hasConflict,
                       message: eventWithConflict.conflictMessage,
@@ -190,7 +172,6 @@ class EventCard extends StatelessWidget {
 
                     const SizedBox(height: 24),
 
-                    // Action Buttons
                     Row(
                       children: [
                         Expanded(

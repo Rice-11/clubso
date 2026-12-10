@@ -2,16 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 
-/// Standard filled button for the CLUBSO design system.
+/// Standard filled pill button with a subtle top highlight.
 ///
-/// Applies the Figma inner shadow (X=0.5 Y=0.8 Blur=4 F8F9FA@50%) via
-/// [ClipRRect] + [Material] + [InkWell] + [CustomPaint].
-///
-/// Full-width (height 52, width ∞) by default — the standard bottom-CTA layout.
-/// Set [inline: true] for compact card/list-row buttons.
-///
-/// For irreversible single-submission actions (apply, join, leave, submit),
-/// use [PulseLoadingButton] to get the loading → success → failure animation.
+/// Full-width by default; set [inline] to true inside cards or rows.
+/// Use [PulseLoadingButton] for actions that need loading and success feedback.
 class AppFilledButton extends StatelessWidget {
   const AppFilledButton({
     super.key,
@@ -27,8 +21,7 @@ class AppFilledButton extends StatelessWidget {
   final Color backgroundColor;
   final Color foregroundColor;
 
-  /// If true, the button sizes to its content (no forced height/width).
-  /// Use for compact buttons inside cards or list rows.
+  /// Sizes the button to its content instead of stretching full width.
   final bool inline;
 
   @override
@@ -74,8 +67,7 @@ class AppFilledButton extends StatelessWidget {
       );
     }
 
-    // Full-width CTA — 52 px tall, inner shadow via Stack so the painter
-    // fills the whole button rather than being constrained by the child.
+    // Wrap in a Stack so the highlight covers the whole button.
     return SizedBox(
       height: 52,
       width: double.infinity,
@@ -102,11 +94,7 @@ class AppFilledButton extends StatelessWidget {
   }
 }
 
-/// Paints the Figma inner shadow: X=0.5, Y=0.8, Blur=4, F8F9FA@50%.
-///
-/// The source rect is drawn above the canvas top (Y=−12 to Y=0.8).
-/// MaskFilter.blur (sigma=4) bleeds ~12 px downward as a subtle highlight.
-/// The enclosing [ClipRRect] clips it to the pill shape.
+/// Draws a subtle white glow along the top edge of the button.
 class _InnerShadowPainter extends CustomPainter {
   const _InnerShadowPainter();
 
@@ -115,7 +103,7 @@ class _InnerShadowPainter extends CustomPainter {
     canvas.drawRect(
       Rect.fromLTWH(0.5, -12, size.width - 0.5, 12.8),
       Paint()
-        ..color = const Color(0x80F8F9FA) // F8F9FA @ 50 %
+        ..color = const Color(0x80F8F9FA)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
     );
   }

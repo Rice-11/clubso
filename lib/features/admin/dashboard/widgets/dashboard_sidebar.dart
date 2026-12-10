@@ -1,10 +1,5 @@
-/// Dashboard Sidebar Navigation Component.
-///
-/// Custom column-based sidebar that collapses to icon-only (68 px) at rest
-/// and expands to show labels on hover (200 px).  The
-/// OverflowBox + ClipRect + AnimatedContainer pattern means every item is
-/// always laid out at the full expanded width — the parent clips reveal the
-/// labels during the animation without per-item state.
+/// Hover-to-expand sidebar (68 px collapsed, 200 px expanded).
+/// Lays items out at full width inside a clipping box so labels reveal smoothly without resizing each item.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -13,8 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clubso/core/controllers/navigation_controller.dart';
 import 'package:clubso/core/theme/theme.dart';
-
-// ── Destination metadata ───────────────────────────────────────────────────
 
 class _NavDestData {
   const _NavDestData({
@@ -114,15 +107,10 @@ const _kSecondaryGroup = [
   ),
 ];
 
-// ── Layout constants ───────────────────────────────────────────────────────
-
 const double dashboardSidebarCollapsedWidth = 68.0;
 const double dashboardSidebarExpandedWidth = 200.0;
 const Duration _kAnimDuration = Duration(milliseconds: 220);
 
-// ── Sidebar widget ─────────────────────────────────────────────────────────
-
-/// Sidebar navigation for the admin dashboard.
 class DashboardSidebar extends ConsumerStatefulWidget {
   const DashboardSidebar({super.key});
 
@@ -168,7 +156,6 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ── Logo header ──────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -202,10 +189,8 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
                     ),
                   ),
 
-                  // ── Primary group (Dashboard → Live Feed) ────────────────
                   for (final data in _kPrimaryGroup) buildItem(data),
 
-                  // ── Group divider ────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -217,13 +202,11 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
                     ),
                   ),
 
-                  // ── Secondary group (Audit Logs → UI Kit) ────────────────
                   for (final data in _kSecondaryGroup)
                     if (kDebugMode ||
                         data.dest != DashboardDestination.uiCatalogue)
                       buildItem(data),
 
-                  // ── Bottom spacer + theme toggle ─────────────────────────
                   const Spacer(),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
@@ -241,8 +224,6 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
     );
   }
 }
-
-// ── Theme toggle item ──────────────────────────────────────────────────────
 
 class _ThemeToggleItem extends ConsumerWidget {
   const _ThemeToggleItem({required this.isDark, required this.isExpanded});
@@ -301,8 +282,6 @@ class _ThemeToggleItem extends ConsumerWidget {
   }
 }
 
-// ── Individual nav item ────────────────────────────────────────────────────
-
 class _SidebarItem extends StatelessWidget {
   const _SidebarItem({
     required this.data,
@@ -329,7 +308,6 @@ class _SidebarItem extends StatelessWidget {
           height: 40,
           child: Row(
             children: [
-              // ── Icon pill ──────────────────────────────────────────────
               AnimatedContainer(
                 duration: _kAnimDuration,
                 width: 44,
@@ -351,7 +329,6 @@ class _SidebarItem extends StatelessWidget {
               ),
               const SizedBox(width: 8),
 
-              // ── Label ─────────────────────────────────────────────────
               AnimatedOpacity(
                 opacity: isExpanded ? 1.0 : 0.0,
                 duration: _kAnimDuration,

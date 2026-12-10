@@ -1,6 +1,3 @@
-/// Event state management for CLUBSO mobile app.
-library;
-
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,10 +9,6 @@ import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../models/venue_model.dart';
 import '../repositories/event_repository.dart';
-
-// ─────────────────────────────────────────
-// Shared clock (for time-reactive event UI)
-// ─────────────────────────────────────────
 
 final eventNowProvider =
     NotifierProvider.autoDispose<EventNowNotifier, DateTime>(
@@ -34,10 +27,6 @@ class EventNowNotifier extends Notifier<DateTime> {
     return DateTime.now();
   }
 }
-
-// ─────────────────────────────────────────
-// Discover events
-// ─────────────────────────────────────────
 
 class DiscoverEventsState {
   const DiscoverEventsState({
@@ -93,7 +82,7 @@ class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
         upcomingOnly: true,
       );
       state = state.copyWith(isLoading: false, events: events);
-      // Fire-and-forget: ensure any elapsed events are marked completed in DB.
+      // In the background, mark any past events as completed.
       _repo.autoCompleteExpiredEvents(universityId).ignore();
     } on AppException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
@@ -109,10 +98,6 @@ class DiscoverEventsNotifier extends Notifier<DiscoverEventsState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Event detail
-// ─────────────────────────────────────────
-
 final eventDetailProvider = FutureProvider.family<EventModel, String>((
   ref,
   eventId,
@@ -121,15 +106,11 @@ final eventDetailProvider = FutureProvider.family<EventModel, String>((
   final event = await repo.getEvent(eventId);
   if (event.status == EventStatus.published ||
       event.status == EventStatus.delayed) {
-    // Fire-and-forget lifecycle sync for direct deep links into event details.
+    // In the background, mark past events as completed when opened from a direct link.
     repo.autoCompleteExpiredEvents(event.universityId).ignore();
   }
   return event;
 });
-
-// ─────────────────────────────────────────
-// My events (registered)
-// ─────────────────────────────────────────
 
 final myEventsProvider =
     FutureProvider.family<List<EventRegistrationModel>, String>(
@@ -137,24 +118,16 @@ final myEventsProvider =
           EventRepository.instance.getMyRegistrations(profileId),
     );
 
-// ─────────────────────────────────────────
-// Club events (leader view)
-// ─────────────────────────────────────────
-
 final clubEventsProvider = FutureProvider.family<List<EventModel>, String>((
   ref,
   clubId,
 ) async {
   final repo = EventRepository.instance;
   final events = await repo.getClubEvents(clubId);
-  // Fire-and-forget lifecycle sync so leader lists self-heal stale statuses.
+  // In the background, mark past events as completed so leader lists stay up to date.
   repo.autoCompleteExpiredClubEvents(clubId).ignore();
   return events;
 });
-
-// ─────────────────────────────────────────
-// My registration for a specific event
-// ─────────────────────────────────────────
 
 final myRegistrationProvider =
     FutureProvider.family<
@@ -166,10 +139,6 @@ final myRegistrationProvider =
         profileId: args.profileId,
       );
     });
-
-// ─────────────────────────────────────────
-// Event registration action
-// ─────────────────────────────────────────
 
 class EventRegisterState {
   const EventRegisterState({
@@ -243,7 +212,6 @@ class EventRegisterNotifier extends Notifier<EventRegisterState> {
     }
   }
 
-  /// Invalidates every provider affected by a registration change.
   void _refreshEventProviders({
     required String eventId,
     required String profileId,
@@ -257,10 +225,6 @@ class EventRegisterNotifier extends Notifier<EventRegisterState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Moment bucket
-// ─────────────────────────────────────────
-
 final momentBucketProvider = FutureProvider.family<MomentBucketModel?, String>((
   ref,
   eventId,
@@ -268,27 +232,15 @@ final momentBucketProvider = FutureProvider.family<MomentBucketModel?, String>((
   return await EventRepository.instance.getMomentBucket(eventId);
 });
 
-// ─────────────────────────────────────────
-// Waitlist (public)
-// ─────────────────────────────────────────
-
 final eventWaitlistProvider =
     FutureProvider.family<List<EventRegistrationModel>, String>(
       (ref, eventId) => EventRepository.instance.getEventWaitlist(eventId),
     );
 
-// ─────────────────────────────────────────
-// Event registrations list (leader)
-// ─────────────────────────────────────────
-
 final eventRegistrationsProvider =
     FutureProvider.family<List<EventRegistrationModel>, String>(
       (ref, eventId) => EventRepository.instance.getEventRegistrations(eventId),
     );
-
-// ─────────────────────────────────────────
-// Venues for a university
-// ─────────────────────────────────────────
 
 final venuesProvider = FutureProvider.family<List<VenueModel>, String>((
   ref,
@@ -296,10 +248,6 @@ final venuesProvider = FutureProvider.family<List<VenueModel>, String>((
 ) {
   return EventRepository.instance.getVenues(universityId);
 });
-
-// ─────────────────────────────────────────
-// Venue timetable (occupied rooms)
-// ─────────────────────────────────────────
 
 final occupiedVenueEventsProvider =
     FutureProvider.family<
@@ -328,10 +276,6 @@ class VenueTimetableDateNotifier extends Notifier<DateTime> {
     state = DateTime(date.year, date.month, date.day);
   }
 }
-
-// ─────────────────────────────────────────
-// Create / Edit event
-// ─────────────────────────────────────────
 
 class CreateEventState {
   const CreateEventState({
@@ -547,10 +491,6 @@ class CreateEventNotifier extends Notifier<CreateEventState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Delay / Cancel event (leader)
-// ─────────────────────────────────────────
-
 class EventActionState {
   const EventActionState({
     this.isLoading = false,
@@ -630,7 +570,7 @@ class EventActionNotifier extends Notifier<EventActionState> {
       ref.invalidate(clubEventsProvider(clubId));
       return true;
     } on AppException catch (e) {
-      // Venue conflict gets its own inline UI — don't surface as a toast.
+      // Show venue conflicts inline in the form instead of as a popup error.
       if (e.message.contains('already booked at the delayed time')) {
         final titles = e.message
             .split('\n')

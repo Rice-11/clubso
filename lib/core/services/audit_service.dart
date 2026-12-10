@@ -1,55 +1,20 @@
-/// Audit Service for CLUBSO — FR 1.3.
-///
-/// Centralized service for recording all critical admin actions.
-/// Implements fire-and-forget async logging so it never blocks the UI.
-///
-/// All audit entries are immutable — insert-only, no update or delete.
+/// Records important admin actions in an insert-only audit log.
 library;
 
 import '../constants/supabase_constants.dart';
 import '../models/audit_log_model.dart';
 import 'supabase_service.dart';
 
-/// Singleton audit trail service.
-///
-/// Usage:
-/// ```dart
-/// // Fire-and-forget — never awaited in UI code
-/// AuditService.instance.logAction(
-///   action: 'EVENT_APPROVAL',
-///   entity: 'event',
-///   description: 'Approved "Robotics Workshop"',
-///   metadata: {'event_id': '...', 'new_status': 'approved'},
-/// );
-/// ```
 class AuditService {
   AuditService._();
 
-  /// Singleton instance.
   static final AuditService instance = AuditService._();
 
-  // Cache the resolved admin profile ID for the current auth session.
-  // Cleared when a different user ID is observed, preventing stale reads
-  // across sign-out / sign-in cycles.
+  // Remember the current user's profile ID so we do not look it up on every log.
   String? _cachedProfileId;
   String? _cachedUserId;
 
-  // ============================================================
-  // Write — Fire-and-Forget Logging
-  // ============================================================
-
-  /// Record an admin action in the audit trail.
-  ///
-  /// This method is intentionally fire-and-forget: it catches all errors
-  /// internally so a logging failure can never crash admin workflows.
-  ///
-  /// The [action] should be a constant label like:
-  /// - `EVENT_APPROVAL`, `EVENT_REJECTION`
-  /// - `SYSTEM_SHUTDOWN`, `SYSTEM_RESTORE`
-  /// - `HEALTH_WARNING`
-  ///
-  /// The [entity] identifies the target domain:
-  /// - `'event'`, `'club'`, `'system'`
+  /// Saves an admin action without ever throwing errors that could break the UI.
   Future<void> logAction({
     required String action,
     required String entity,
@@ -57,12 +22,9 @@ class AuditService {
     Map<String, dynamic>? metadata,
   }) async {
     try {
-      // Resolve admin profile ID — cached for the session to avoid
-      // a redundant DB round-trip on every log entry.
       final userId = SupabaseService.currentUser?.id;
 
       if (userId != null && userId != _cachedUserId) {
-        // Auth user changed (sign-out / sign-in) — refresh cache.
         final profile = await SupabaseService.from(
           Tables.profile,
         ).select('id').eq('user_id', userId).maybeSingle();
@@ -82,19 +44,10 @@ class AuditService {
         'created_at': DateTime.now().toIso8601String(),
       });
     } catch (_) {
-      // Silently fail — audit logging is non-critical and must never
-      // block or crash the admin UI. The entry is simply lost.
+      // Ignore errors so logging never breaks admin actions.
     }
   }
 
-  // ============================================================
-  // Read — Paginated Fetch
-  // ============================================================
-
-  /// Fetch audit logs with admin profile join, ordered newest-first.
-  ///
-  /// Uses Supabase foreign-key join to resolve admin names:
-  /// `profile!admin_id(full_name)`.
   Future<List<AuditLogModel>> fetchLogs({
     int limit = 50,
     int offset = 0,

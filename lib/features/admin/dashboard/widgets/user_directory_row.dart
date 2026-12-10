@@ -1,8 +1,3 @@
-/// User Directory Row — virtualized, hover-aware row for the user table.
-///
-/// Extracted from `user_role_management_screen.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -10,11 +5,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../providers/user_directory_provider.dart';
 import 'role_widgets.dart';
 
-/// Single row in the user directory list.
-///
-/// Uses [MouseRegion] to reveal action buttons on hover — a web-native
-/// affordance that reduces visual clutter in the resting state.
-/// [_dateFormat] is [static final] — allocated once, not per-row.
 class UserDirectoryRow extends StatefulWidget {
   const UserDirectoryRow({
     super.key,
@@ -42,8 +32,7 @@ class UserDirectoryRow extends StatefulWidget {
 class _UserDirectoryRowState extends State<UserDirectoryRow> {
   bool _hovered = false;
 
-  /// Deterministic background colour for the initials avatar derived from
-  /// the user's name hash — consistent across sessions.
+  /// Picks a consistent avatar color from the user's name.
   Color _avatarColor(ThemeData theme) {
     final palette = [
       AppColors.brand,
@@ -97,7 +86,6 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  // ── Initials avatar ─────────────────────────
                   Container(
                     width: 36,
                     height: 36,
@@ -118,7 +106,6 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
                   ),
                   const SizedBox(width: 12),
 
-                  // ── User name + email ──────────────────────
                   Expanded(
                     flex: 4,
                     child: Column(
@@ -147,13 +134,11 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
                     ),
                   ),
 
-                  // ── Current Role ───────────────────────────
                   Expanded(
                     flex: 3,
                     child: RoleBadge(role: widget.entry.role),
                   ),
 
-                  // ── Joined ─────────────────────────────────
                   SizedBox(
                     width: 120,
                     child: Text(
@@ -169,7 +154,6 @@ class _UserDirectoryRowState extends State<UserDirectoryRow> {
                     ),
                   ),
 
-                  // ── Actions ────────────────────────────────
                   SizedBox(
                       width: 192,
                       child: widget.isSelf

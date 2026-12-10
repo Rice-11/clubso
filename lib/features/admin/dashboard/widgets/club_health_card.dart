@@ -1,16 +1,3 @@
-/// Club Health Card widget for the Admin Health Monitor.
-///
-/// Two interaction zones:
-///   • Top section (InkWell) — entire row navigates to the club action page.
-///   • Bottom action strip  — Mark Ghost / Deactivate / Restore execute inline.
-///
-/// Layout (top row, four columns):
-///   Left   — Circular score ring, colour-coded to health status
-///   Middle — Club name + status badge + last active date
-///   Right  — Current semester progress against targets (3/40/10)
-///   Edge   — Static chevron hint (non-interactive)
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,10 +12,6 @@ import '../../club_registry/providers/providers.dart';
 import '../../club_registry/services/club_management_service.dart';
 import 'governance_action_dialog.dart';
 
-/// Fully interactive club health card.
-///
-/// Accepts [AtRiskClubData] so it can display the last-active date alongside
-/// the three scored health pillars, and execute governance actions inline.
 class ClubHealthCard extends ConsumerStatefulWidget {
   final AtRiskClubData club;
 
@@ -45,11 +28,10 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
     'suspended',
   };
 
-  /// Which action is currently executing — null when idle.
   String? _submittingAction;
 
   Future<void> _handleAction(String action) async {
-    if (_submittingAction != null) return; // prevent concurrent calls
+    if (_submittingAction != null) return;
     setState(() => _submittingAction = action);
 
     try {
@@ -104,9 +86,7 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
       }
 
       if (mounted) {
-        // Defer invalidations to the next frame so they don't fire while the
-        // governance dialog is still in its exit animation — prevents the
-        // _dependents.isEmpty assertion in InheritedElement.debugDeactivated.
+        // Wait until the next frame to refresh providers so the closing dialog does not trigger Riverpod errors.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           ref.invalidate(atRiskClubsProvider);
           ref.invalidate(sanctionedClubsProvider);
@@ -183,9 +163,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ══════════════════════════════════════════════
-          // TOP SECTION — clickable, navigates to detail
-          // ══════════════════════════════════════════════
           InkWell(
             onTap: () => context.pushNamed(
               RouteNames.adminClubAction,
@@ -198,7 +175,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // ── Circular score ring ────────────────
                   _ScoreRing(
                     score: hr.score,
                     displayScore: hr.displayScore,
@@ -207,7 +183,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
 
                   const SizedBox(width: 16),
 
-                  // ── Club identity ──────────────────────
                   Expanded(
                     flex: 5,
                     child: Column(
@@ -273,7 +248,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
 
                   const SizedBox(width: 14),
 
-                  // ── Current semester target breakdown ───
                   Expanded(
                     flex: 4,
                     child: Column(
@@ -308,7 +282,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
 
                   const SizedBox(width: 4),
 
-                  // ── Chevron hint ───────────────────────
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
@@ -321,9 +294,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
             ),
           ),
 
-          // ══════════════════════════════════════════════
-          // BOTTOM SECTION — inline governance actions
-          // ══════════════════════════════════════════════
           Divider(
             height: 1,
             thickness: 1,
@@ -342,7 +312,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
     );
   }
 
-  /// Returns governance actions based on operational status.
   List<Widget> _buildContextualActions({required String clubStatus}) {
     final actions =
         <
@@ -426,8 +395,6 @@ class _ClubHealthCardState extends ConsumerState<ClubHealthCard> {
   }
 }
 
-// ── Circular score ring ────────────────────────────────────────────────────────
-
 class _ScoreRing extends StatelessWidget {
   final double score;
   final int displayScore;
@@ -467,8 +434,6 @@ class _ScoreRing extends StatelessWidget {
     );
   }
 }
-
-// ── Health factor row (icon + label + bar + current/target) ───────────────────
 
 class _HealthFactor extends StatelessWidget {
   final IconData icon;
@@ -536,8 +501,6 @@ class _HealthFactor extends StatelessWidget {
     );
   }
 }
-
-// ── Inline governance action button ───────────────────────────────────────────
 
 class _ActionButton extends StatelessWidget {
   final IconData icon;

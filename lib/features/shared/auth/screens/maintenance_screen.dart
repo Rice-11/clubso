@@ -1,22 +1,12 @@
-/// Maintenance Screen — System Temporal Shutdown.
-///
-/// Full-screen lockout displayed to students when the Super Admin
-/// activates the Global Kill-Switch. No navigation is possible.
+/// Full-screen lockdown page shown to students when an admin turns on emergency mode.
 library;
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Maintenance lockout screen for emergency shutdown.
-///
-/// Displays the suspension reason from the database and prevents
-/// any navigation or interaction.
 class MaintenanceScreen extends StatelessWidget {
-  /// The reason for the emergency shutdown.
   final String reason;
-
-  /// Optional emergency type (e.g. security, fire, pandemic).
   final String? emergencyType;
 
   const MaintenanceScreen({super.key, this.reason = '', this.emergencyType});
@@ -33,7 +23,6 @@ class MaintenanceScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Warning Icon
                 Container(
                   width: 88,
                   height: 88,
@@ -50,7 +39,6 @@ class MaintenanceScreen extends StatelessWidget {
 
                 const SizedBox(height: 28),
 
-                // Title
                 const Text(
                   'Emergency Lockdown Active',
                   textAlign: TextAlign.center,
@@ -64,7 +52,6 @@ class MaintenanceScreen extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                // Subtitle
                 Text(
                   'Campus lockdown has been activated by university management. '
                   'Please move to the nearest safe gathering zone immediately.',
@@ -103,7 +90,6 @@ class MaintenanceScreen extends StatelessWidget {
                   ),
                 ],
 
-                // Reason (if provided)
                 if (reason.isNotEmpty) ...[
                   const SizedBox(height: 24),
                   Container(
@@ -178,7 +164,6 @@ class MaintenanceScreen extends StatelessWidget {
 
                 const SizedBox(height: 26),
 
-                // Footer
                 Text(
                   'Access will resume once the emergency is cleared.',
                   textAlign: TextAlign.center,

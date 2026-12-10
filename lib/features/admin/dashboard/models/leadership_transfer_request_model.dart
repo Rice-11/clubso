@@ -1,6 +1,3 @@
-/// Leadership transfer request model for admin review workflow.
-library;
-
 import 'package:flutter/foundation.dart';
 
 @immutable

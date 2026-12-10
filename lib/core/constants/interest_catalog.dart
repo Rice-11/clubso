@@ -1,12 +1,10 @@
-/// Shared interest taxonomy and recommendation hints.
+/// List of student interests and keywords used to match and recommend clubs.
 library;
 
 abstract final class InterestCatalog {
-  /// Minimum and maximum interests required for profile quality.
   static const int minSelection = 3;
   static const int maxSelection = 5;
 
-  /// Canonical interest labels used in registration/profile flows.
   static const List<String> options = [
     'Sports & Fitness',
     'Arts & Culture',
@@ -183,7 +181,7 @@ abstract final class InterestCatalog {
     return interests.map(normalize).where((e) => e.isNotEmpty).toSet();
   }
 
-  /// Returns normalized keyword hints for recommendation scoring.
+  /// Expands chosen interests into lowercase keywords for matching clubs.
   static Set<String> keywordsForInterests(List<String> interests) {
     final result = <String>{};
     final normalized = normalizedInterestSet(interests);

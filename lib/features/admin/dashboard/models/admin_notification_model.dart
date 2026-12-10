@@ -1,33 +1,17 @@
-/// Admin notification model for the dashboard.
-///
-/// Represents a notification displayed in the admin notification panel.
-/// Scoped by university_id and tracks read/unread status per admin.
+/// Notification shown in the admin panel, tracked per university and admin.
 library;
 
 import 'package:flutter/foundation.dart';
 
-/// Notification type for admin alerts.
 enum AdminNotificationType {
-  /// Venue scheduling conflict detected.
   conflictAlert,
-
-  /// Club health score dropped to At-Risk.
   healthWarning,
-
-  /// Event pending approval.
   eventPending,
-
-  /// Club registration pending review.
   clubPending,
-
-  /// Flagged content requires moderation.
   contentModeration,
-
-  /// Generic informational notification.
   info,
 }
 
-/// Admin notification model.
 @immutable
 class AdminNotificationModel {
   const AdminNotificationModel({
@@ -44,37 +28,19 @@ class AdminNotificationModel {
     this.readAt,
   });
 
-  /// Unique ID for the notification.
   final String id;
-
-  /// University this notification belongs to.
   final String univerityId;
 
-  /// Admin ID (null if broadcast to all admins in the university).
+  /// Null when the alert goes to all admins at the university.
   final String? adminId;
 
-  /// Notification type.
   final AdminNotificationType type;
-
-  /// Notification title.
   final String title;
-
-  /// Notification body/message.
   final String body;
-
-  /// Related entity ID (event, club, post, etc.).
   final String? referenceId;
-
-  /// Related entity type (event, club, post, etc.).
   final String? referenceType;
-
-  /// Whether this notification has been read by this admin.
   final bool isRead;
-
-  /// When this notification was created.
   final DateTime createdAt;
-
-  /// When this notification was read (null if unread).
   final DateTime? readAt;
 
   factory AdminNotificationModel.fromJson(Map<String, dynamic> json) {

@@ -1,11 +1,6 @@
-/// Preview: My Applications — static replica.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 typedef _ApplicationData = ({
   String clubName,
@@ -157,7 +152,6 @@ class _ApplicationCardState extends State<_ApplicationCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Club name + status badge
             Row(
               children: [
                 Expanded(
@@ -205,7 +199,6 @@ class _ApplicationCardState extends State<_ApplicationCard> {
               ),
             ],
 
-            // Action row
             if (status == 'approved_pending_student') ...[
               const SizedBox(height: 12),
               Row(

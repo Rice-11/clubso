@@ -1,8 +1,3 @@
-/// Static preview of [RegistrationScreen].
-///
-/// Multi-step wizard: Email → OTP → Name → Username → Password → Academic → Interests.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -99,7 +94,6 @@ class _PreviewRegistrationState extends State<PreviewRegistration> {
       ),
       body: Column(
         children: [
-          // Step progress
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
             child: LinearProgressIndicator(
@@ -188,7 +182,6 @@ class _PreviewRegistrationState extends State<PreviewRegistration> {
                     ],
                   ),
                 ),
-                // Interests
                 _buildStep(
                   headline: 'What are\nyou into?',
                   subtitle: 'Helps us find the right clubs for you.',
@@ -302,8 +295,6 @@ class _PreviewRegistrationState extends State<PreviewRegistration> {
     );
   }
 }
-
-// ── Helper widgets ──────────────────────────────────────────────────────
 
 class _MockField extends StatelessWidget {
   const _MockField({

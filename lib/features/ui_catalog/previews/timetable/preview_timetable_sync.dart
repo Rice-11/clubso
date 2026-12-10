@@ -1,8 +1,3 @@
-/// Static preview of [TimetableWebViewScreen].
-///
-/// Timetable sync flow — instructions view with step tiles.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 

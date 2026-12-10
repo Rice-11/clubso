@@ -13,10 +13,6 @@ import '../models/event_registration_model.dart';
 import '../providers/providers.dart';
 import '../../profile/providers/profile_provider.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Main screen — Upcoming | Ongoing | Waitlisted
-// ─────────────────────────────────────────────────────────────────────────────
-
 enum _Segment { upcoming, ongoing, waitlisted }
 
 class MyEventsScreen extends ConsumerStatefulWidget {
@@ -158,10 +154,6 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// History screen — Past | Cancelled
-// ─────────────────────────────────────────────────────────────────────────────
-
 enum _HistSegment { past, cancelled }
 
 class _EventHistoryScreen extends ConsumerStatefulWidget {
@@ -278,10 +270,6 @@ class _EventHistoryScreenState extends ConsumerState<_EventHistoryScreen> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Shared empty state
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.label, required this.icon});
 
@@ -307,10 +295,6 @@ class _EmptyState extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Registration card
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _RegistrationCard extends StatelessWidget {
   const _RegistrationCard({required this.registration});
@@ -377,7 +361,6 @@ class _RegistrationCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              // Icon container
               Container(
                 width: 48,
                 height: 48,
@@ -389,7 +372,6 @@ class _RegistrationCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
 
-              // Info
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

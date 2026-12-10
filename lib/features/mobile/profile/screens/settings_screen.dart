@@ -23,7 +23,6 @@ class SettingsScreen extends ConsumerWidget {
     final profileState = ref.watch(profileProvider);
     final profile = profileState.profile;
 
-    // Show 2FA toggle errors as toast.
     ref.listen<ProfileState>(profileProvider, (prev, next) {
       if (next.errorMessage != null &&
           next.errorMessage != prev?.errorMessage) {
@@ -114,8 +113,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               );
               if (confirmed == true) {
-                // Clear cached per-user provider state before signing out
-                // so a subsequent login with a different account starts fresh.
+                // Clear saved user data before signing out so the next login starts clean.
                 ref.invalidate(myClubsProvider);
                 ref.invalidate(discoverClubsProvider);
                 ref.invalidate(discoverEventsProvider);
@@ -140,7 +138,6 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           const SizedBox(height: 8),
 
-          // ── Account ──────────────────────────────────────────────────────
           _SectionHeader(label: 'Account'),
           _SettingsTile(
             icon: Icons.person_outline,
@@ -160,7 +157,6 @@ class SettingsScreen extends ConsumerWidget {
 
           const Divider(height: 32),
 
-          // ── Security ─────────────────────────────────────────────────────
           _SectionHeader(label: 'Security'),
           SwitchListTile(
             secondary: Icon(

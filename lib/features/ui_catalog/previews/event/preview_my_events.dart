@@ -1,6 +1,3 @@
-/// Static preview of [MyEventsScreen] — 5-tab event list with status chips.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -8,10 +5,6 @@ const _kEventName = 'Annual Hackathon 2025';
 const _kEventDate = 'Sat, 15 Mar 2025 · 9:00 AM';
 const _kEventVenue = 'MPH Block A, Level 2';
 const _kClubName = 'Computer Science Society';
-
-// ─────────────────────────────────────────
-// Mock data model
-// ─────────────────────────────────────────
 
 class _MockRegistration {
   const _MockRegistration({
@@ -102,10 +95,6 @@ const _cancelled = [
   ),
 ];
 
-// ─────────────────────────────────────────
-// Screen
-// ─────────────────────────────────────────
-
 class PreviewMyEvents extends StatelessWidget {
   const PreviewMyEvents({super.key});
 
@@ -149,10 +138,6 @@ class PreviewMyEvents extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Tab list
-// ─────────────────────────────────────────
-
 class _EventList extends StatelessWidget {
   const _EventList({
     required this.regs,
@@ -191,10 +176,6 @@ class _EventList extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Registration card
-// ─────────────────────────────────────────
 
 class _RegistrationCard extends StatelessWidget {
   const _RegistrationCard({required this.reg});

@@ -1,6 +1,3 @@
-/// Preview: Club Dashboard (Leader view) — static replica.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
@@ -10,7 +7,6 @@ import 'preview_club_documents.dart';
 import 'preview_leadership_transfer.dart';
 import 'preview_club_events.dart';
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
 const _kMemberCount = 248;
 const _kHealthScore = 78;
 

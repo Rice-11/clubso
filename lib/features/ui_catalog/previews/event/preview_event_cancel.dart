@@ -1,8 +1,3 @@
-/// Static preview of [EventCancelScreen].
-///
-/// Leader cancellation form with reason input and destructive CTA.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 

@@ -27,25 +27,17 @@ class FeedScreen extends ConsumerStatefulWidget {
 class _FeedScreenState extends ConsumerState<FeedScreen> {
   final _scrollController = ScrollController();
 
-  // Initialised lazily in the first build that has membership data, so we can
-  // set the correct initialPage (Main Feed, not Quick Actions for leaders)
-  // without a visible flash.
+  // Created after memberships load so leaders start on Main Feed instead of flashing Quick Actions.
   PageController? _pageController;
 
   int _currentPageIndex = 0;
   int _prevPageIndex = 0;
 
-  // True for ~300 ms after a page change while the spring animation settles.
-  // During this window the PageView is switched to NeverScrollableScrollPhysics
-  // so its HorizontalDragGestureRecognizer never enters the gesture arena,
-  // allowing child ListViews to win the arena for vertical input unopposed.
+  // Pause horizontal swiping briefly after a page change so vertical scrolling isn't blocked.
   bool _isPageSettling = false;
   Timer? _settleTimer;
 
-  // Shared mutable lock read by _StrongSwipePagePhysics.applyPhysicsToUserOffset.
-  // Setting locked = true in the Listener phase (phase 1) means the PageView's
-  // drag recognizer (phase 2) sees locked = true in the SAME pointer event and
-  // returns 0 offset — no frame delay, no race condition.
+  // Blocks horizontal page swipes in the same touch event when a vertical wheel starts scrolling.
   final _PageLock _pageLock = _PageLock();
   Timer? _pageSnapTimer;
 
@@ -74,8 +66,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       _currentPageIndex = index;
       _isPageSettling = true;
     });
-    // The spring (mass=0.5, stiffness=500, damping=32) settles in ~160 ms.
-    // 300 ms gives margin for frame-timing variance across devices.
+    // Give the page snap animation ~300 ms to finish settling on slower phones.
     _settleTimer = Timer(const Duration(milliseconds: 300), () {
       if (mounted) setState(() => _isPageSettling = false);
       _settleTimer = null;
@@ -111,9 +102,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         (_universityId != universityId || _memberClubIdsKey != idsKey)) {
       _universityId = universityId;
       _memberClubIdsKey = idsKey;
-      // Skip the initial fetch if the feed was already pre-warmed by the login
-      // transition (posts exist and nothing is currently loading). This prevents
-      // a spinner appearing during the radial reveal animation.
+      // Skip loading if posts were already preloaded during login so no spinner flashes.
       if (state.posts.isEmpty && !state.isLoading) {
         Future.microtask(
           () => ref
@@ -127,26 +116,21 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         .where((m) => m.role.canManageClub)
         .firstOrNull;
 
-    // Leaders get a Quick Actions page inserted at index 0, so Main Feed
-    // shifts to index 1. This offset is used throughout.
+    // Leaders have an extra Quick Actions page at index 0, shifting Main Feed to index 1.
     final hasQuickActionsPage = leaderClub != null;
     final leaderOffset = hasQuickActionsPage ? 1 : 0;
 
-    // Lazily create the PageController once we know the correct starting page.
-    // Using initialPage avoids any visible flash of the Quick Actions page.
     if (_pageController == null && activeMemberships.isNotEmpty) {
-      _currentPageIndex = leaderOffset; // start at Main Feed
+      _currentPageIndex = leaderOffset;
       _prevPageIndex = leaderOffset;
       _pageController = PageController(initialPage: leaderOffset);
     }
 
-    // Clamp if the membership list shrank beneath the current page index.
     final totalPages = activeMemberships.length + 1 + leaderOffset;
     if (_currentPageIndex >= totalPages) {
       _currentPageIndex = (totalPages - 1).clamp(0, totalPages - 1);
     }
 
-    // Labels match PageView children 1-to-1.
     final feedLabels = [
       if (hasQuickActionsPage) 'Quick Actions',
       'Main Feed',
@@ -183,31 +167,18 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         : PageView(
             controller: _pageController!,
             allowImplicitScrolling: true,
-            // During the post-swipe spring settling window (~300 ms) use
-            // NeverScrollableScrollPhysics so the PageView's internal Scrollable
-            // does not register a HorizontalDragGestureRecognizer. This prevents
-            // the recognizer from winning the gesture arena against a child
-            // ListView's VerticalDragGestureRecognizer — fixing the "hover" bug
-            // where upward swipes were misread as horizontal during settling.
-            // Outside the settling window, _StrongSwipePagePhysics enforces the
-            // high-velocity threshold and spring-back behaviour as before.
+            // Disable horizontal swipes while the page settles so upward scrolls don't get stuck.
             physics: _isPageSettling
                 ? const NeverScrollableScrollPhysics()
                 : _StrongSwipePagePhysics(lock: _pageLock),
             onPageChanged: _onPageChanged,
             children: [
-              // Quick Actions is the leftmost page for leaders.
-              // Swiping left from here reaches Main Feed naturally.
               if (hasQuickActionsPage)
                 LeaderQuickActionsPage(
                   clubId: leaderClub.clubId,
                   onVerticalScrollStart: () {
-                    // Lock fires in phase 1 (Listener). The drag recognizer
-                    // runs in phase 2 and reads lock.locked — already true —
-                    // so applyPhysicsToUserOffset returns 0. No frame delay.
                     _pageLock.locked = true;
-                    // After ~300 ms of vertical scrolling, proactively snap
-                    // back any displacement that built up before the lock.
+                    // Snap back any slight sideways drift after scrolling vertically for 300 ms.
                     _pageSnapTimer ??= Timer(
                       const Duration(milliseconds: 300),
                       () {
@@ -242,9 +213,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             ],
           );
 
-    // Gradient scrim that fades the feed background colour over the status
-    // bar area so system indicators (time, battery, wifi) stay legible even
-    // when a post image scrolls directly behind them.
+    // Fade the background color over the status bar so system icons stay readable over scrolled images.
     final scrimColor = theme.colorScheme.surfaceContainerLow;
     final statusBarScrim = IgnorePointer(
       child: Container(
@@ -259,12 +228,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       ),
     );
 
-    // surfaceContainerLow is Material 3's recommended "page background behind
-    // cards" colour — it sits one tone below the card surface, creating the
-    // subtle depth that modern social feeds rely on.  In light mode this
-    // resolves to a very light off-white; in dark mode to a slightly-elevated
-    // dark surface.  Falling back to scaffoldBackgroundColor keeps the design
-    // correct even if the colour scheme doesn't provide the tonal surface.
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLow,
       body: Stack(
@@ -277,15 +240,12 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             right: _kHeaderPillMargin,
             child: glassHeader,
           ),
-          // Scrim sits above pill in z-order but fades to transparent exactly
-          // where the pill begins, so the pill is unaffected visually.
+          // Fades to clear right where the top pill starts so it doesn't dim the pill.
           Positioned(top: 0, left: 0, right: 0, child: statusBarScrim),
         ],
       ),
     );
   }
-
-  // ── Animated header title ─────────────────────────────────────────────────
 
   Widget _buildTitle(
     List<String> labels, {
@@ -312,7 +272,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     );
   }
 
-  /// Bottom sheet for jumping directly to any feed page.
   void _showFeedPicker(
     List<String> labels, {
     required bool hasQuickActionsPage,
@@ -376,12 +335,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 }
 
-// ── Push-slide title animation ────────────────────────────────────────────
-//
-// Old label slides out in the swipe direction; new label slides in from the
-// opposite side — both move together on a single invisible rail so they
-// never overlap. No arrow shown; tap still opens the feed picker.
-
 class _AnimatedFeedLabel extends StatefulWidget {
   const _AnimatedFeedLabel({required this.label, required this.goingForward});
 
@@ -408,7 +361,7 @@ class _AnimatedFeedLabelState extends State<_AnimatedFeedLabel>
     _ctrl = AnimationController(
       duration: const Duration(milliseconds: 260),
       vsync: this,
-    )..value = 1.0; // start in completed state
+    )..value = 1.0;
   }
 
   @override
@@ -447,19 +400,16 @@ class _AnimatedFeedLabelState extends State<_AnimatedFeedLabel>
               final w = constraints.maxWidth;
               return SizedBox(
                 width: w,
-                // Let text drive the height naturally; Stack is non-clipping
-                // here because ClipRect above handles the horizontal bounds.
+                // Let ClipRect above handle horizontal clipping so text height isn't clipped.
                 child: Stack(
                   alignment: Alignment.center,
                   clipBehavior: Clip.none,
                   children: [
-                    // Outgoing: slides from center → off-screen in swipe dir
                     if (animating)
                       Transform.translate(
                         offset: Offset(-w * dir * t, 0),
                         child: Text(_from, style: style, maxLines: 1),
                       ),
-                    // Incoming: slides from off-screen → center
                     Transform.translate(
                       offset: animating
                           ? Offset(w * dir * (1 - t), 0)
@@ -477,18 +427,10 @@ class _AnimatedFeedLabelState extends State<_AnimatedFeedLabel>
   }
 }
 
-// ── Glass header pill (mirrors _GlassNavPill) ─────────────────────────────
-//
-// Floats below the status bar with the same 28 px side margins as the nav
-// pill, the same backdrop blur, and the same border — making top and bottom
-// bars a matched pair.
-
 const _kHeaderPillHeight = 52.0;
-const _kHeaderPillMargin = 28.0; // horizontal margin — same as nav pill
-const _kHeaderTopGap = 10.0; // gap between status-bar bottom and pill
+const _kHeaderPillMargin = 28.0;
+const _kHeaderTopGap = 10.0;
 
-/// Returns the total top inset that list content should use so the first
-/// item rests just below the floating pill.
 double _headerContentInset(BuildContext context) {
   return MediaQuery.of(context).padding.top +
       _kHeaderTopGap +
@@ -500,7 +442,7 @@ class _GlassHeaderPill extends StatelessWidget {
   const _GlassHeaderPill({required this.title, required this.action});
 
   final Widget title;
-  final Widget action; // bell button
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -520,12 +462,10 @@ class _GlassHeaderPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(100),
             border: Border.all(color: borderColor, width: 0.8),
           ),
-          // Balanced Row: equal-width spacer on the left mirrors the action
-          // button on the right so the title is always truly centred and the
-          // LayoutBuilder inside _AnimatedFeedLabel gets a bounded max-width.
+          // Match the 48px bell slot on the left so the title stays centered.
           child: Row(
             children: [
-              const SizedBox(width: 48), // mirrors IconButton default width
+              const SizedBox(width: 48),
               Expanded(child: Center(child: title)),
               SizedBox(width: 48, child: Center(child: action)),
             ],
@@ -535,8 +475,6 @@ class _GlassHeaderPill extends StatelessWidget {
     );
   }
 }
-
-// ── All-feed body ─────────────────────────────────────────────────────────
 
 class _AllFeedBody extends ConsumerWidget {
   const _AllFeedBody({
@@ -618,22 +556,11 @@ class _AllFeedBody extends ConsumerWidget {
   }
 }
 
-// ── Instagram-style page physics ──────────────────────────────────────────
-//
-// Only snaps to an adjacent page when the horizontal fling velocity exceeds
-// [_minFlingVelocity]. Below that threshold the view springs back to the
-// current page, so accidental horizontal drift while scrolling a child
-// (e.g. the ListWheelScrollView on the Quick Actions page) never causes an
-// unintended page change. Content still follows the finger during the drag,
-// giving the natural "follow-and-spring-back" feel.
-
-// Shared mutable state passed by reference into the physics object.
-// Because it is mutated directly (no setState), the physics sees the updated
-// value within the same pointer-event dispatch cycle.
 class _PageLock {
   bool locked = false;
 }
 
+/// Only flips pages on a fast swipe so slight sideways finger drift during vertical scrolling springs back.
 class _StrongSwipePagePhysics extends PageScrollPhysics {
   const _StrongSwipePagePhysics({
     super.parent = const ClampingScrollPhysics(),
@@ -646,10 +573,6 @@ class _StrongSwipePagePhysics extends PageScrollPhysics {
   _StrongSwipePagePhysics applyTo(ScrollPhysics? ancestor) =>
       _StrongSwipePagePhysics(parent: buildParent(ancestor), lock: lock);
 
-  // When the Quick Actions wheel is scrolling vertically, the Listener sets
-  // lock.locked = true in phase 1. This method runs in phase 2 (the
-  // HorizontalDragRecognizer's pointerRouter callback) and sees the already-
-  // updated flag, returning 0 so the page cannot drift.
   @override
   double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
     if (lock?.locked == true) return 0.0;
@@ -658,8 +581,7 @@ class _StrongSwipePagePhysics extends PageScrollPhysics {
 
   static const double _minFlingVelocity = 700.0;
 
-  // Critically-damped spring so any residual displacement on pointer-up
-  // corrects in ~160 ms with zero overshoot.
+  // Smooth snap spring that settles quickly without bouncing.
   static const SpringDescription _snapSpring = SpringDescription(
     mass: 0.5,
     stiffness: 500,
@@ -698,8 +620,6 @@ class _StrongSwipePagePhysics extends PageScrollPhysics {
     );
   }
 }
-
-// ── Per-club feed page ────────────────────────────────────────────────────
 
 class _ClubFeedTab extends ConsumerWidget {
   const _ClubFeedTab({

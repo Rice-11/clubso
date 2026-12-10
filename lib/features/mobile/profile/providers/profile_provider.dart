@@ -1,4 +1,3 @@
-/// Profile state management for CLUBSO mobile app.
 library;
 
 import 'dart:io';
@@ -13,10 +12,6 @@ import '../../../../edge/tflite_moderator/moderator.dart';
 import '../../../shared/auth/providers/auth_providers.dart';
 import '../models/user_profile_model.dart';
 import '../repositories/profile_repository.dart';
-
-// ─────────────────────────────────────────
-// State
-// ─────────────────────────────────────────
 
 class ProfileState {
   const ProfileState({this.profile, this.isLoading = false, this.errorMessage});
@@ -39,10 +34,6 @@ class ProfileState {
   }
 }
 
-// ─────────────────────────────────────────
-// Provider
-// ─────────────────────────────────────────
-
 final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(
   ProfileNotifier.new,
 );
@@ -52,9 +43,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
 
   @override
   ProfileState build() {
-    // Re-load profile when a new user signs in; clear it on sign-out.
-    // This prevents stale data from the previous session persisting after
-    // logout → login with a different account.
+    // Reload on sign-in and clear on sign-out so the next user doesn't see the previous person's data.
     ref.listen<AsyncValue<AuthState>>(authStateProvider, (_, next) {
       next.whenData((s) {
         if (s.event == AuthChangeEvent.signedIn) loadMyProfile();
@@ -62,9 +51,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       });
     });
 
-    // Supabase may not be initialized yet on cold start (it initializes in
-    // AppSplashScreen after runApp). If already ready, load immediately;
-    // otherwise defer until supabaseReadyProvider flips to true.
+    // Wait for Supabase to finish starting up before loading the profile.
     if (SupabaseService.isInitialized) {
       Future.microtask(loadMyProfile);
     } else {
@@ -75,7 +62,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
     return const ProfileState(isLoading: true);
   }
 
-  /// Loads the current user's profile.
   Future<void> loadMyProfile() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -91,7 +77,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
-  /// Updates editable profile fields.
   Future<bool> updateProfile({
     String? username,
     String? phoneNumber,
@@ -140,11 +125,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
-  /// Uploads a new avatar and immediately patches the local profile state.
-  ///
-  /// Does NOT call [loadMyProfile] after upload — the repository returns the
-  /// new URL directly and we patch only [avatarUrl] in state, so the avatar
-  /// updates instantly without an extra round-trip to the database.
+  /// Uploads a new avatar and updates the image URL locally right away without refetching the whole profile.
   Future<bool> uploadAvatar({required File file}) async {
     final current = state.profile;
     if (current == null) return false;
@@ -167,7 +148,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
-  /// Updates showcase badge selection.
   Future<bool> updateShowcaseBadges(List<String> badgeIds) async {
     final current = state.profile;
     if (current == null) return false;
@@ -187,7 +167,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
-  /// Toggles two-factor authentication on/off.
   Future<bool> toggle2FA({required bool enabled}) async {
     final current = state.profile;
     if (current == null) return false;
@@ -212,13 +191,11 @@ class ProfileNotifier extends Notifier<ProfileState> {
     }
   }
 
-  /// Sets the profile (used after registration or external refresh).
   void setProfile(UserProfileModel profile) {
     state = state.copyWith(profile: profile);
   }
 
-  /// Increments the stored semester by 1. Rolls over (sem 3 → sem 1, year+1)
-  /// following the trimester model. No-op when profile is not loaded.
+  /// Moves to the next semester, rolling over to the next academic year after semester 3.
   Future<void> advanceSemester() async {
     final profile = state.profile;
     if (profile == null) return;
@@ -233,10 +210,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Public profile (view another student)
-// ─────────────────────────────────────────
-
 final publicProfileProvider = FutureProvider.family<UserProfileModel, String>((
   ref,
   profileId,
@@ -244,13 +217,11 @@ final publicProfileProvider = FutureProvider.family<UserProfileModel, String>((
   return ProfileRepository.instance.getProfile(profileId);
 });
 
-/// Active club memberships for another student's public profile.
 final publicMembershipsProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String>((ref, profileId) {
   return ProfileRepository.instance.getPublicMemberships(profileId);
 });
 
-/// Recent attended events for another student's public profile.
 final publicEventsProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String>((ref, profileId) {
   return ProfileRepository.instance.getPublicEvents(profileId);

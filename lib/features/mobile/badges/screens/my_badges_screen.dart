@@ -61,10 +61,6 @@ class MyBadgesScreen extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Empty state
-// ─────────────────────────────────────────────────────────────────────
-
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.theme});
   final ThemeData theme;
@@ -97,10 +93,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Badge list with summary + grouped sections
-// ─────────────────────────────────────────────────────────────────────
-
 class _BadgeList extends StatelessWidget {
   const _BadgeList({required this.badges, required this.theme});
 
@@ -109,7 +101,6 @@ class _BadgeList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Group by raw category string so DB categories are preserved exactly.
     final grouped = <String, List<EarnedBadgeModel>>{};
     for (final b in badges) {
       final key = b.badgeCategory?.displayLabel ?? 'Other';
@@ -138,10 +129,6 @@ class _BadgeList extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────
-// Summary card
-// ─────────────────────────────────────────────────────────────────────
 
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({required this.total, required this.theme});
@@ -183,10 +170,6 @@ class _SummaryCard extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────
-// Category section header
-// ─────────────────────────────────────────────────────────────────────
 
 class _CategoryHeader extends StatelessWidget {
   const _CategoryHeader({
@@ -234,10 +217,6 @@ class _CategoryHeader extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Badge grid
-// ─────────────────────────────────────────────────────────────────────
-
 class _BadgeGrid extends StatelessWidget {
   const _BadgeGrid({required this.badges});
   final List<EarnedBadgeModel> badges;
@@ -258,10 +237,6 @@ class _BadgeGrid extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────
-// Individual badge tile
-// ─────────────────────────────────────────────────────────────────────
 
 class _BadgeTile extends StatelessWidget {
   const _BadgeTile({required this.earned});
@@ -303,7 +278,6 @@ class _BadgeTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Icon / emoji
             earned.badgeIconUrl != null
                 ? Image.network(
                     earned.badgeIconUrl!,
@@ -313,7 +287,6 @@ class _BadgeTile extends StatelessWidget {
                   )
                 : _categoryEmoji(),
             const SizedBox(height: 6),
-            // Name
             Text(
               earned.badgeName ?? 'Badge',
               style: theme.textTheme.labelSmall?.copyWith(
@@ -324,7 +297,6 @@ class _BadgeTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 4),
-            // Rarity chip
             if (rarity != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -343,7 +315,6 @@ class _BadgeTile extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 3),
-            // Date
             Text(
               dateStr,
               style: theme.textTheme.labelSmall?.copyWith(

@@ -31,13 +31,11 @@ import '../../social/repositories/social_repository.dart';
 import '../../social/widgets/post_card.dart';
 import '../widgets/suspension_appeal_sheet.dart';
 
-// ── Page-level constants ──────────────────────────────────────────────────────
 const _kAvatarRadius = 52.0;
 const _kHeroImageHeight = 200.0;
-// Avatar (radius 52) sits BELOW the image. Layout:
-//   topOffset(max 115) + gap(20) + image(200) + gap(16) + avatar((52+3)*2=110) + pad(8) + segment(62) = 531 + 5 buffer = 536.
-// Flutter adds MediaQuery.padding.top to expandedHeight internally, so we
-// subtract it here so the background always fills exactly _kDesignHeight px.
+// Avatar sits below the banner image. Total height is 536px:
+// top(115) + gap(20) + banner(200) + gap(16) + avatar(110) + pad(8) + tabs(62) + 5px buffer.
+// Flutter adds status-bar padding to expandedHeight, so we subtract it below.
 const _kDesignHeight = 536.0;
 const _kPageBg = AppColors.white;
 const _kSegmentHeight = 62.0;
@@ -88,8 +86,7 @@ class ClubDetailScreen extends ConsumerWidget {
           final isManager = isMember && membership!.role.canManageClub;
           final pendingApp = pendingAppAsync?.asData?.value;
 
-          // Also check for suspended/banned status (active memberships are
-          // already covered above — this catches non-active states)
+          // Only look up suspended or banned status when not an active member.
           final anyMembershipAsync = profile != null && !isMember
               ? ref.watch(
                   clubMembershipAnyStatusProvider((
@@ -133,10 +130,6 @@ class ClubDetailScreen extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Body
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _ClubDetailBody extends ConsumerStatefulWidget {
   const _ClubDetailBody({
     required this.clubId,
@@ -156,7 +149,7 @@ class _ClubDetailBody extends ConsumerStatefulWidget {
   final bool isManager;
   final ClubMembershipModel? membership;
 
-  /// Membership regardless of status — used to detect suspended/banned.
+  /// Includes inactive, suspended, or banned records so we can show status banners.
   final ClubMembershipModel? anyMembership;
   final ClubApplicationModel? pendingApp;
   final String? profileId;
@@ -194,8 +187,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     if ((_postsScrollOffset - safeOffset).abs() < 0.5 || !mounted) return;
     setState(() => _postsScrollOffset = safeOffset);
   }
-
-  // ── Image upload ────────────────────────────────────────────────────────────
 
   Future<void> _pickAndUpload({required bool isBanner}) async {
     final picker = ImagePicker();
@@ -244,8 +235,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     }
   }
 
-  // ── Edit description ────────────────────────────────────────────────────────
-
   void _editDescription() {
     final controller = TextEditingController(text: widget.club.description);
     showModalBottomSheet(
@@ -278,8 +267,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
     );
   }
 
-  // ── Build ───────────────────────────────────────────────────────────────────
-
   @override
   void dispose() {
     _tabController?.removeListener(_handleTabChanged);
@@ -302,16 +289,13 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
         : 1.0;
     final segmentHeight = _kSegmentHeight * segmentVisibility;
 
-    // expandedHeight must subtract the status bar height so that the
-    // FlexibleSpaceBar background always fills exactly _kDesignHeight total.
-    // Also subtract the collapsed portion of the segment bar so the hero
-    // section never overflows its bounds when the segment bar fades out.
+    // Subtract the status bar height (Flutter adds it back) and the hidden part
+    // of the tab switcher so the header never overflows when fading out.
     final expandedHeight =
         _kDesignHeight -
         MediaQuery.paddingOf(context).top -
         (_kSegmentHeight - segmentHeight);
 
-    // Events data
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));
     final allEvents = eventsAsync.asData?.value.toList() ?? [];
     final totalEvents = allEvents
@@ -322,7 +306,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
               e.status == EventStatus.delayed,
         )
         .length;
-    // ── Bottom bar ────────────────────────────────────────────────────────────
     final anyMs = widget.anyMembership;
     final isSuspended = anyMs?.status == MembershipStatus.suspended;
     final isBanned = anyMs?.status == MembershipStatus.banned;
@@ -543,11 +526,10 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                   ),
                 ),
               ),
-            ), // SliverOverlapAbsorber
+            ),
           ],
           body: TabBarView(
             children: [
-              // ── Tab 0: Details ────────────────────────────────────────
               Builder(
                 builder: (BuildContext context) => CustomScrollView(
                   cacheExtent: 3000.0,
@@ -561,7 +543,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
-                          // ── Club Details card (stats) ──────────────────────────
                           _SectionCard(
                             title: 'Club Details',
                             child: Padding(
@@ -605,7 +586,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                           ),
                           const SizedBox(height: 12),
 
-                          // ── Suspension banner ────────────────────────────────
                           if (club.status == ClubStatus.suspended)
                             _SuspensionBanner(
                               club: club,
@@ -622,7 +602,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                           if (club.status == ClubStatus.dissolved)
                             const SizedBox(height: 12),
 
-                          // ── About card ─────────────────────────────────────────
                           _SectionCard(
                             title: 'About',
                             trailing: canManageClub
@@ -652,7 +631,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                           ),
                           const SizedBox(height: 12),
 
-                          // ── Suspended/Banned membership banner ────────────────
                           if (isSuspended && anyMs != null) ...[
                             _MemberSuspensionBanner(
                               membership: anyMs,
@@ -665,14 +643,12 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                             const SizedBox(height: 12),
                           ],
 
-                          // ── Membership section ─────────────────────────────────
                           if (isMember && widget.membership != null) ...[
                             _SectionCard(
                               title: 'Membership',
                               child: Column(
                                 children: [
                                   const SizedBox(height: 12),
-                                  // Role row
                                   Row(
                                     children: [
                                       Container(
@@ -723,7 +699,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                                     ],
                                   ),
                                   const SizedBox(height: 14),
-                                  // Quick links
                                   Row(
                                     children: [
                                       Expanded(
@@ -801,7 +776,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                 ),
               ),
 
-              // ── Tab 1: Posts ──────────────────────────────────────────
               Builder(
                 builder: (BuildContext context) => _ClubPostsTab(
                   outerContext: context,
@@ -883,10 +857,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Hero section — contained banner image + identity row below toolbar
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _HeroSection extends StatelessWidget {
   const _HeroSection({
     required this.club,
@@ -918,10 +888,8 @@ class _HeroSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Space for status bar + toolbar + gap above image
             SizedBox(height: topOffset + 20),
 
-            // ── Banner image ─────────────────────────────────────────
             SizedBox(
               height: _kHeroImageHeight,
               child: Stack(
@@ -1007,11 +975,9 @@ class _HeroSection extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // ── Identity row — avatar left, name+slogan right ─────────
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Avatar
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -1079,7 +1045,6 @@ class _HeroSection extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(width: 16),
-                // Name + slogan
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1118,10 +1083,6 @@ class _HeroSection extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Section card — grey-filled card with title label
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
@@ -1177,10 +1138,6 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Stat item
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _StatItem extends StatelessWidget {
   const _StatItem({
     required this.label,
@@ -1218,10 +1175,6 @@ class _StatItem extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Quick link tile
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _QuickLinkTile extends StatelessWidget {
   const _QuickLinkTile({
@@ -1264,10 +1217,6 @@ class _QuickLinkTile extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Edit description sheet
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _EditDescriptionSheet extends StatefulWidget {
   const _EditDescriptionSheet({required this.controller, required this.onSave});
@@ -1355,10 +1304,6 @@ class _EditDescriptionSheetState extends State<_EditDescriptionSheet> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Pending application banner
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _PendingApplicationBanner extends StatelessWidget {
   const _PendingApplicationBanner({required this.status});
 
@@ -1400,10 +1345,6 @@ class _PendingApplicationBanner extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Status chip
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status});
 
@@ -1441,10 +1382,6 @@ class _StatusChip extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Deactivated banner
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _DeactivatedBanner extends StatelessWidget {
   const _DeactivatedBanner();
@@ -1494,10 +1431,6 @@ class _DeactivatedBanner extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Dissolved banner
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _DissolvedBanner extends StatelessWidget {
   const _DissolvedBanner();
 
@@ -1546,10 +1479,6 @@ class _DissolvedBanner extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Suspension banner with appeal option
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _SuspensionBanner extends ConsumerWidget {
   const _SuspensionBanner({required this.club, required this.profileId});
 
@@ -1560,7 +1489,6 @@ class _SuspensionBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
-    // Check if the user already has a pending appeal
     final hasPendingAppeal = profileId != null
         ? ref
               .watch(
@@ -1571,7 +1499,6 @@ class _SuspensionBanner extends ConsumerWidget {
         : null;
     final alreadyAppealed = hasPendingAppeal != null;
 
-    // Format suspension period
     String periodText;
     if (club.suspendedUntil != null) {
       final remaining = club.suspendedUntil!.difference(DateTime.now());
@@ -1685,10 +1612,6 @@ class _SuspensionBanner extends ConsumerWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Club Posts Tab
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _ClubPostsTab extends ConsumerWidget {
   const _ClubPostsTab({
@@ -1872,10 +1795,6 @@ class _ClubPostsTab extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV role sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _DevRoleSheet extends ConsumerStatefulWidget {
   const _DevRoleSheet({
     required this.clubId,
@@ -1998,8 +1917,6 @@ class _DevRoleSheetState extends ConsumerState<_DevRoleSheet> {
   }
 }
 
-// ── Member suspension banner ─────────────────────────────────────────────────
-
 class _MemberSuspensionBanner extends ConsumerWidget {
   const _MemberSuspensionBanner({
     required this.membership,
@@ -2018,7 +1935,6 @@ class _MemberSuspensionBanner extends ConsumerWidget {
         ? DateFormat('d MMM yyyy').format(membership.suspendedUntil!.toLocal())
         : 'indefinitely';
 
-    // Check if user already has a pending appeal
     final appealAsync = profileId != null
         ? ref.watch(
             pendingAppealProvider((clubId: clubId, profileId: profileId!)),
@@ -2116,8 +2032,6 @@ class _MemberSuspensionBanner extends ConsumerWidget {
     );
   }
 }
-
-// ── Member ban banner ────────────────────────────────────────────────────────
 
 class _MemberBanBanner extends StatelessWidget {
   const _MemberBanBanner({required this.membership});

@@ -1,8 +1,3 @@
-/// Static preview of [MaintenanceScreen].
-///
-/// Full-screen emergency lockout — black bg, warning icon, reason card.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -19,7 +14,6 @@ class PreviewMaintenance extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Warning icon
               Container(
                 width: 88,
                 height: 88,
@@ -35,7 +29,6 @@ class PreviewMaintenance extends StatelessWidget {
               ),
               const SizedBox(height: 28),
 
-              // Title
               const Text(
                 'System Temporarily Suspended',
                 textAlign: TextAlign.center,
@@ -48,7 +41,6 @@ class PreviewMaintenance extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // Subtitle
               Text(
                 'The CLUBSO platform has been placed in emergency lockdown '
                 'by a system administrator.',
@@ -60,7 +52,6 @@ class PreviewMaintenance extends StatelessWidget {
                 ),
               ),
 
-              // Reason card
               const SizedBox(height: 24),
               Container(
                 width: double.infinity,
@@ -99,7 +90,6 @@ class PreviewMaintenance extends StatelessWidget {
               ),
               const SizedBox(height: 32),
 
-              // Footer
               Text(
                 'Services will resume once the situation is resolved.\n'
                 'Please check back later.',

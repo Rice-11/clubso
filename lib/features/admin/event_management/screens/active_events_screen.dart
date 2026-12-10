@@ -1,7 +1,4 @@
-/// Active Events Screen — Monitor and manage non-completed events.
-///
-/// Vercel-style light theme. Single unified view with persistent toolbar —
-/// no tab switching means no filter reset and no redundant renders.
+/// Single-view list of non-completed events with search, sorting, and status/time filters.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,16 +10,12 @@ import '../../../../core/models/event_model.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/active_events_provider.dart';
 
-// ── Design tokens ─────────────────────────────────────────────────────────
-
 const _kBg = AppColors.grey;
 const _kSurface = AppColors.white;
 const _kBorder = AppColors.grey;
 const _kText = AppColors.black;
 const _kSubtext = AppColors.greyDark;
 const _kBrand = AppColors.brand;
-
-// ── Enums ─────────────────────────────────────────────────────────────────
 
 enum TimeFilter {
   all('All Events'),
@@ -64,8 +57,6 @@ enum StatusFilter {
         StatusFilter.cancelled => status == 'cancelled' || status == 'rejected',
       };
 }
-
-// ── Main Screen ────────────────────────────────────────────────────────────
 
 class ActiveEventsScreen extends ConsumerStatefulWidget {
   const ActiveEventsScreen({super.key});
@@ -286,14 +277,12 @@ class _ActiveEventsScreenState extends ConsumerState<ActiveEventsScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final nextWeek = today.add(Duration(days: 8 - today.weekday));
     final d = t.toLocal();
-    // This week = from tomorrow through end of this week (excludes today)
+    // Covers tomorrow through the end of this week, excluding today.
     return !_isToday(t) &&
         d.isAfter(today) &&
         d.isBefore(nextWeek);
   }
 }
-
-// ── Toolbar ────────────────────────────────────────────────────────────────
 
 class _Toolbar extends StatelessWidget {
   const _Toolbar({
@@ -335,7 +324,6 @@ class _Toolbar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Row 1: stat badges + count ───────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: Row(
@@ -374,7 +362,6 @@ class _Toolbar extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          // ── Row 2: search + sort ─────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -433,7 +420,6 @@ class _Toolbar extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          // ── Row 3: time segment + status chips ───────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -474,8 +460,6 @@ class _Toolbar extends StatelessWidget {
     );
   }
 }
-
-// ── Toolbar widgets ────────────────────────────────────────────────────────
 
 class _StatBadge extends StatelessWidget {
   const _StatBadge({
@@ -684,8 +668,6 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-// ── Event Card ─────────────────────────────────────────────────────────────
-
 class _ActiveEventCard extends ConsumerWidget {
   const _ActiveEventCard({required this.entry, required this.onRefresh});
 
@@ -714,12 +696,10 @@ class _ActiveEventCard extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Left: status chip, title, club, meta ─────────────────────
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Status + club name on same row
                   Row(
                     children: [
                       _StatusChip(status: event.status),
@@ -774,7 +754,6 @@ class _ActiveEventCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 16),
-            // ── Right: registration count + actions ───────────────────────
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
@@ -984,8 +963,6 @@ class _ActiveEventCard extends ConsumerWidget {
     }
   }
 }
-
-// ── Small reusable widgets ─────────────────────────────────────────────────
 
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status});

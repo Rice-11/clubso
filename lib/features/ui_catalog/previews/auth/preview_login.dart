@@ -1,6 +1,3 @@
-/// Preview: Login screen — static replica.
-library;
-
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -18,8 +15,8 @@ class PreviewLogin extends StatefulWidget {
 
 class _PreviewLoginState extends State<PreviewLogin> {
   bool _obscure = true;
-  bool _showErrors = false; // Dev tool toggle
-  bool _simulateSuccess = true; // Dev tool toggle
+  bool _showErrors = false;
+  bool _simulateSuccess = true;
   
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -91,7 +88,6 @@ class _PreviewLoginState extends State<PreviewLogin> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Background Gradient (ShaderGradient Replica)
           ImageFiltered(
             imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
             child: AnimatedMeshGradient(
@@ -146,7 +142,6 @@ class _PreviewLoginState extends State<PreviewLogin> {
                       ),
                       const SizedBox(height: 40),
 
-                      // Combined Error Message
                       if (_showErrors)
                         Container(
                           margin: const EdgeInsets.only(bottom: 24),
@@ -178,7 +173,6 @@ class _PreviewLoginState extends State<PreviewLogin> {
                           ),
                         ),
 
-                      // Email
                       TextFormField(
                         controller: _emailController,
                         decoration: const InputDecoration(
@@ -189,7 +183,6 @@ class _PreviewLoginState extends State<PreviewLogin> {
                       ),
                       const SizedBox(height: 12),
 
-                      // Password
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscure,
@@ -236,7 +229,6 @@ class _PreviewLoginState extends State<PreviewLogin> {
               ),
             ),
             
-            // Pinned Bottom Button
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 8, 28, 12),
               child: PulseLoadingButton(
@@ -247,8 +239,7 @@ class _PreviewLoginState extends State<PreviewLogin> {
                   
                   if (_simulateSuccess && !_showErrors) {
                     if (!context.mounted) return true;
-                    
-                    // Get position of the button to origin the reveal
+
                     final buttonContext = _buttonKey.currentContext;
                     Offset? buttonCenter;
                     if (buttonContext != null) {
@@ -257,7 +248,6 @@ class _PreviewLoginState extends State<PreviewLogin> {
                       buttonCenter = position + Offset(box.size.width / 2, box.size.height / 2);
                     }
 
-                    // Trigger circle transition to main page
                     Navigator.of(context).pushReplacement(
                       PageRouteBuilder(
                         pageBuilder: (context, animation, secondaryAnimation) => const PreviewFeed(),
@@ -272,8 +262,8 @@ class _PreviewLoginState extends State<PreviewLogin> {
                             math.pow(math.max(buttonCenter.dy, screenSize.height - buttonCenter.dy), 2)
                           );
 
-                          // Multiply by 2.5 so that the 50% solid core (2.5 * 0.5 = 1.25)
-                          // is strictly greater than 1.0, fully pushing the feathered edge off the furthest corner.
+                          // Expand to 2.5x the max distance so the solid inner half covers the
+                          // whole screen and pushes the blurry edge past the corners.
                           final radiusTween = Tween<double>(begin: 80.0, end: maxRadius * 2.5);
                           final curvedAnim = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
 
@@ -287,7 +277,6 @@ class _PreviewLoginState extends State<PreviewLogin> {
                                   Colors.black,
                                   Colors.transparent,
                                 ],
-                                // 50% feathering at the outer edge
                                 stops: const [0.0, 0.5, 1.0],
                               ).createShader(Rect.fromCircle(
                                 center: buttonCenter!, 
@@ -300,10 +289,10 @@ class _PreviewLoginState extends State<PreviewLogin> {
                         transitionDuration: const Duration(milliseconds: 1800),
                       ),
                     );
-                    return true; // Keep expanded hollow state
+                    return true;
                   }
                   
-                  return false; // Revert to normal state
+                  return false;
                 },
               ),
             ),

@@ -1,16 +1,5 @@
-/// CLUBSO App Splash Screen — Async Bootstrap Gate.
-///
-/// This widget is shown as the `initialLocation` of the router while
-/// the app performs its one-time async initialization work:
-///   1. Supabase client initialization (network handshake)
-///   2. GovernanceService first-fetch (system_settings table)
-///
-/// Because `runApp()` is now called immediately in `main()`, Flutter
-/// can paint this screen in ~1–2 seconds. The user sees a branded
-/// loading indicator instead of a blank white page.
-///
-/// On completion the router redirects automatically to `/admin-login`
-/// (web) or `/` (mobile) based on the normal auth redirect logic.
+/// Loading screen shown while the app connects to Supabase at startup.
+/// Once ready, the router automatically moves the user to login or home.
 library;
 
 import 'dart:async';
@@ -23,11 +12,6 @@ import 'package:clubso/core/router/route_names.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
 
-/// Splash screen that initializes Supabase then navigates forward.
-///
-/// The `AppSplashScreen` owns the async work that previously blocked
-/// `main()`. It calls [SupabaseService.initialize()] inside its
-/// [initState], then navigates via GoRouter once done.
 class AppSplashScreen extends ConsumerStatefulWidget {
   const AppSplashScreen({super.key});
 
@@ -45,7 +29,6 @@ class _AppSplashScreenState extends ConsumerState<AppSplashScreen>
   void initState() {
     super.initState();
 
-    // Subtle pulsing animation for the logo
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -55,36 +38,28 @@ class _AppSplashScreenState extends ConsumerState<AppSplashScreen>
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
-    // Kick off async initialization *after* the first frame
+    // Wait until the first frame draws before starting setup so the logo appears right away.
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
   Future<void> _initialize() async {
     try {
-      // ── Step 1: Supabase client ─────────────────────────────────
-      // This was previously blocking main() for 6–10 seconds.
-      // Now it runs here, with the UI already visible.
+      // Connect to Supabase here instead of before runApp() so the screen appears right away.
       if (!SupabaseService.isInitialized) {
         _setStatus('Connecting to server...');
         await SupabaseService.initialize();
-        // Signal routerProvider to wire up the real auth-state subscription.
+        // Tell the router that Supabase is ready so it can start listening for sign-ins.
         if (mounted) {
           ref.read(supabaseReadyProvider.notifier).set(true);
         }
       }
 
-      // ── Step 2: Navigate forward ────────────────────────────────
-      // The router's redirect logic will take over from here:
-      //   - unauthenticated web → /admin-login
-      //   - authenticated web   → /admin
-      //   - mobile              → /
+      // Go to home; the router automatically redirects signed-out users to login.
       if (mounted) {
         context.go(RoutePaths.home);
       }
     } catch (e) {
-      // If Supabase init fails, show a retry message.
-      // The app will still navigate forward; Supabase errors will
-      // surface at the query level with proper UI feedback.
+      // If setup fails, pause briefly and continue so individual screens can show errors.
       if (mounted) {
         _setStatus('Connection issue - retrying...');
         await Future.delayed(const Duration(seconds: 2));
@@ -113,7 +88,6 @@ class _AppSplashScreenState extends ConsumerState<AppSplashScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Pulsing logo icon
             ScaleTransition(
               scale: _pulseAnim,
               child: Icon(
@@ -123,8 +97,6 @@ class _AppSplashScreenState extends ConsumerState<AppSplashScreen>
               ),
             ),
             const SizedBox(height: 24),
-
-            // App name
             Text(
               'CLUBSO',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -134,8 +106,6 @@ class _AppSplashScreenState extends ConsumerState<AppSplashScreen>
                   ),
             ),
             const SizedBox(height: 8),
-
-            // Status text
             Text(
               _statusText,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -143,8 +113,6 @@ class _AppSplashScreenState extends ConsumerState<AppSplashScreen>
                   ),
             ),
             const SizedBox(height: 32),
-
-            // Progress indicator
             SizedBox(
               width: 160,
               child: LinearProgressIndicator(

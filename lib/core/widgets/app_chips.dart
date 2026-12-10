@@ -1,7 +1,4 @@
-/// CLUBSO chip components extracted from the UI catalogue.
-///
-/// Use these instead of Flutter's FilterChip/ActionChip/InputChip.
-/// See ui_catalog/previews/design_system/preview_chips.dart for full spec.
+/// Custom selection and filter chips used instead of Flutter's default chips.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,14 +7,7 @@ import '../theme/app_colors.dart';
 const _kFontFamily = 'PretendardVariable';
 const _kDuration = Duration(milliseconds: 220);
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SelectionChip — multi-select (registration interests, profile skills)
-//
-// Unselected: white bg · grey border 1.5px · black label w400
-// Selected:   white bg · brand border 1.5px · brandDark label w600
-// radius: 20 (pill), font: 14.5sp
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Multi-select pill chip for choosing interests or skills.
 class SelectionChip extends StatelessWidget {
   const SelectionChip({
     super.key,
@@ -54,7 +44,7 @@ class SelectionChip extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                // Ghost — locks width to bold measurement, prevents layout shift.
+                // Invisible bold text keeps the width steady so the chip does not shift when selected.
                 Text(
                   label,
                   style: const TextStyle(
@@ -82,14 +72,7 @@ class SelectionChip extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FilterChipDs — toggleable filter (club discovery category bar items)
-//
-// Unselected: white bg · grey border 1.5px · black label w400
-// Selected:   white bg · brand border 1.5px · brandDark label w600
-// radius: 8, font: 13sp
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Toggleable filter chip for category bars.
 class FilterChipDs extends StatelessWidget {
   const FilterChipDs({
     super.key,

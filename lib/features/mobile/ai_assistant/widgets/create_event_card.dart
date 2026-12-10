@@ -26,7 +26,7 @@ class CreateEventCard extends ConsumerWidget {
     try {
       data = jsonDecode(eventJson) as Map<String, dynamic>;
     } catch (_) {
-      // Return a basic fallback if AI hallucinated invalid JSON
+      // Hide the card if the AI returned invalid JSON.
       return const SizedBox.shrink();
     }
 
@@ -79,7 +79,7 @@ class CreateEventCard extends ConsumerWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () {
-            // Build a dummy EventModel to act as a template
+            // Pre-fill the create-event form with a draft event using the AI's details.
             final templateEvent = EventModel(
               id: 'dummy',
               universityId: 'dummy',

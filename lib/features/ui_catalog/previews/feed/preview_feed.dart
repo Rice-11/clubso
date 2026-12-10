@@ -224,8 +224,6 @@ class _PreviewFeedState extends State<PreviewFeed> {
   }
 }
 
-// ── Main feed page ─────────────────────────────────────────────────────────
-
 class _MainFeedPage extends StatelessWidget {
   const _MainFeedPage({required this.topInset});
 
@@ -240,8 +238,6 @@ class _MainFeedPage extends StatelessWidget {
     );
   }
 }
-
-// ── Per-club feed page ─────────────────────────────────────────────────────
 
 class _ClubFeedPage extends StatelessWidget {
   const _ClubFeedPage({
@@ -296,8 +292,6 @@ class _ClubFeedPage extends StatelessWidget {
     );
   }
 }
-
-// ── Post card ───────────────────────────────────────────────────────────────
 
 class _PostCard extends StatefulWidget {
   const _PostCard({required this.post});

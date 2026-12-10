@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Full event lifecycle per spec:
-/// draft → pendingApproval → approved → published → [delayed] → completed
-///                                                             → cancelled
+/// Event flow: draft -> pendingApproval -> approved -> published -> [delayed] -> completed or cancelled.
 enum EventStatus {
   draft,
   pendingApproval,
@@ -55,27 +53,23 @@ enum EventStatus {
   bool get canSubmitForApproval => this == draft;
   bool get canPublish => this == approved;
 
-  /// Whether a leader can delay or cancel this event.
-  /// Covers approved, published, delayed, and pending_approval states — any
-  /// state where the event is not yet closed or still under admin review.
+  /// True while the event is active or under review so a leader can still delay or cancel it.
   bool get canLeaderModify =>
       this == approved ||
       this == published ||
       this == delayed ||
       this == pendingApproval;
 
-  /// Whether this status belongs to the "Accepted" section of Event Management.
+  /// Shown in the Accepted tab of Event Management.
   bool get isAccepted =>
       this == approved || this == published || this == delayed;
 
-  /// Whether this status belongs to the "Closed" history section.
+  /// Shown in the Closed history tab.
   bool get isClosed =>
       this == rejected || this == cancelled || this == completed;
 }
 
-/// Event type determines check-in method.
-/// event → QR code check-in
-/// volunteer → manual attendance marking by leader
+/// Regular events use QR check-in; volunteer events use manual attendance.
 enum EventType {
   event,
   volunteer;
@@ -97,7 +91,6 @@ enum EventType {
   };
 }
 
-/// Runtime timing phase used by UI labels for active events.
 enum EventRuntimePhase { onSchedule, ongoing, finished }
 
 @immutable
@@ -132,7 +125,6 @@ class EventModel {
     this.registrationDeadline,
     required this.createdAt,
     this.updatedAt,
-    // Joined fields
     this.clubName,
     this.clubLogoUrl,
     this.createdByName,
@@ -142,7 +134,6 @@ class EventModel {
   final String? clubId;
   final String universityId;
 
-  /// Profile ID of the event creator.
   final String createdById;
 
   final String title;
@@ -152,59 +143,52 @@ class EventModel {
   final DateTime startTime;
   final DateTime endTime;
 
-  // Venue
   final String? venueId;
   final String? venueName;
   final String? venueAddress;
   final bool isOnline;
   final String? onlineLink;
 
-  // Registration
   final int capacity;
   final int registeredCount;
   final int waitlistSize;
 
-  // Check-in (QR / volunteer)
   final bool requiresCheckIn;
 
-  /// Minutes before/after start time within which check-in is valid.
+  /// How many minutes before start time check-in opens.
   final int checkInWindowMins;
 
   final String? imageUrl;
   final String? categoryId;
   final String? categoryName;
 
-  /// Free-text agenda — newline-separated items like "0:00-0:10 - Ice Breaking".
+  /// One agenda item per line, e.g. "0:00-0:10 - Ice Breaking".
   final String? agenda;
 
-  // Delay info
   final int? delayMinutes;
   final String? delayReason;
 
-  /// Optional cutoff for new registrations and waitlist joins.
-  /// When null the cutoff is implicitly [startTime].
+  /// Cutoff for new signups and waitlist joins; defaults to startTime if not set.
   final DateTime? registrationDeadline;
 
   final DateTime createdAt;
   final DateTime? updatedAt;
 
-  // Joined
   final String? clubName;
   final String? clubLogoUrl;
   final String? createdByName;
 
-  /// True if this is a university-wide event (not tied to any club).
   bool get isUniversityEvent => clubId == null;
 
   int get availableSpots => (capacity - registeredCount).clamp(0, capacity);
   bool get isFull => registeredCount >= capacity;
   bool get hasWaitlist => waitlistSize > 0;
 
-  /// True when a leader has declared a delay and it is pending admin re-approval.
+  /// True when a leader requested a delay and an admin still needs to approve it.
   bool get isDelayResubmission =>
       status == EventStatus.pendingApproval && delayMinutes != null;
 
-  /// True when the event is accepted/live but carries delay info.
+  /// True when an accepted event has a delay.
   bool get isEffectivelyDelayed => delayMinutes != null && status.isAccepted;
 
   bool get _shouldApplyLegacyDelayOffset =>
@@ -212,12 +196,10 @@ class EventModel {
       status.isAccepted &&
       status != EventStatus.delayed;
 
-  /// Actual start time after any confirmed delay is applied.
   DateTime get effectiveStartTime => _shouldApplyLegacyDelayOffset
       ? startTime.add(Duration(minutes: delayMinutes!))
       : startTime;
 
-  /// Actual end time after any confirmed delay is applied.
   DateTime get effectiveEndTime => _shouldApplyLegacyDelayOffset
       ? endTime.add(Duration(minutes: delayMinutes!))
       : endTime;
@@ -236,24 +218,17 @@ class EventModel {
 
   EventRuntimePhase get runtimePhase => runtimePhaseAt(DateTime.now());
 
-  /// The cutoff after which no new registrations or waitlist joins are allowed.
-  /// Defaults to [startTime] when [registrationDeadline] is not set.
   DateTime get effectiveDeadline => registrationDeadline ?? startTime;
 
-  /// True while the registration window is still open.
   bool get isRegistrationOpen => DateTime.now().isBefore(effectiveDeadline);
 
-  /// True while the event is currently running.
   bool get isOngoing =>
       runtimePhase == EventRuntimePhase.ongoing &&
       (status == EventStatus.published || status == EventStatus.delayed);
 
   bool get isFinished => runtimePhase == EventRuntimePhase.finished;
 
-  /// True if current time is within the check-in window.
-  ///
-  /// Check-in opens [checkInWindowMins] before the effective start and closes
-  /// exactly at the effective end — no post-event grace period, per spec.
+  /// Check-in opens checkInWindowMins before start and closes right when the event ends (no grace period).
   bool get isWithinCheckInWindow {
     final now = DateTime.now();
     final windowStart = effectiveStartTime.subtract(

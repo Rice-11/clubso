@@ -1,6 +1,3 @@
-/// "Sheet in context" preview of the Application Detail Sheet.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -20,7 +17,6 @@ class PreviewApplicationDetailSheet extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          // Faded background: applications list
           Opacity(
             opacity: 0.25,
             child: Padding(
@@ -44,7 +40,6 @@ class PreviewApplicationDetailSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Detail sheet pinned to bottom
           const Positioned(
             bottom: 0,
             left: 0,
@@ -100,7 +95,6 @@ class _MockDetailSheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Applicant header
                   Row(
                     children: [
                       CircleAvatar(
@@ -129,7 +123,6 @@ class _MockDetailSheet extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  // Academic card
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -147,7 +140,6 @@ class _MockDetailSheet extends StatelessWidget {
                   const SizedBox(height: 14),
                   const Divider(),
                   const SizedBox(height: 14),
-                  // Fact chips
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -160,7 +152,6 @@ class _MockDetailSheet extends StatelessWidget {
                   const SizedBox(height: 14),
                   const Divider(),
                   const SizedBox(height: 14),
-                  // Motivation
                   Row(
                     children: [
                       Icon(Icons.format_quote_rounded,
@@ -184,7 +175,6 @@ class _MockDetailSheet extends StatelessWidget {
                         style: TextStyle(fontSize: 14, height: 1.55)),
                   ),
                   const SizedBox(height: 16),
-                  // Skills & Interests
                   Row(
                     children: [
                       Icon(Icons.interests_rounded,
@@ -248,7 +238,6 @@ class _MockDetailSheet extends StatelessWidget {
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
-                  // Portfolio
                   Row(
                     children: [
                       Icon(Icons.link_rounded,
@@ -281,7 +270,6 @@ class _MockDetailSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Footer
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(

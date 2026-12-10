@@ -1,11 +1,6 @@
-/// Preview: Leadership Transfer — static replica.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 typedef _MemberData = ({String profileId, String name, String role});
 
@@ -81,7 +76,6 @@ class _PreviewLeadershipTransferState
       ),
       body: Column(
         children: [
-          // Warning banner
           Padding(
             padding: const EdgeInsets.all(16),
             child: Container(
@@ -113,7 +107,6 @@ class _PreviewLeadershipTransferState
             ),
           ),
 
-          // Member list
           Expanded(
             child: ListView.builder(
               itemCount: _kEligibleMembers.length,
@@ -152,7 +145,6 @@ class _PreviewLeadershipTransferState
             ),
           ),
 
-          // Transfer button
           Padding(
             padding: const EdgeInsets.all(16),
             child: SizedBox(

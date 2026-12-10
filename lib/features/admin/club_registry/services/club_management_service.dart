@@ -1,7 +1,4 @@
-/// Club Management Service for the Admin Dashboard.
-///
-/// Handles club status transitions (e.g., marking as ghost, deactivate, restore)
-/// and writes audit logs.
+/// Updates club statuses (ghost, inactive, active, dissolved), edits details, and writes audit logs.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,12 +11,10 @@ import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../providers/providers.dart';
 
-/// Singleton provider for [ClubManagementService].
 final clubManagementServiceProvider = Provider<ClubManagementService>((ref) {
   return ClubManagementService(ref: ref);
 });
 
-/// Service to handle club governance status updates.
 class ClubManagementService {
   final Ref ref;
 
@@ -39,7 +34,6 @@ class ClubManagementService {
     'committee',
   };
 
-  /// Updates the club status and logs the action.
   Future<void> _updateStatus({
     required String clubId,
     required String clubName,
@@ -51,7 +45,6 @@ class ClubManagementService {
   }) async {
     final previousStatus = await _fetchClubStatus(clubId);
 
-    // 1. Update in Supabase
     final updates = <String, dynamic>{
       'status': newStatus,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -59,7 +52,6 @@ class ClubManagementService {
     };
     await SupabaseService.from(Tables.club).update(updates).eq('id', clubId);
 
-    // 2. Audit Trail
     final adminProfile = ref.read(adminProfileProvider).value;
     await AuditService.instance.logAction(
       action: actionType,
@@ -155,7 +147,6 @@ class ClubManagementService {
     }
   }
 
-  /// Records a concrete recovery plan for active low-health clubs.
   Future<void> createRecoveryPlan({
     required String clubId,
     required String clubName,
@@ -196,7 +187,6 @@ class ClubManagementService {
     );
   }
 
-  /// Acknowledge low health and keep the club under monitoring.
   Future<void> acknowledgeAndMonitor({
     required String clubId,
     required String clubName,
@@ -229,7 +219,7 @@ class ClubManagementService {
     );
   }
 
-  /// Marks a club as "ghost" (monitoring for 30 days due to inactivity).
+  /// Marks a club as "ghost" so admins monitor its activity for 30 days.
   Future<void> markAsGhost(String clubId, String clubName) async {
     await _updateStatus(
       clubId: clubId,
@@ -239,7 +229,7 @@ class ClubManagementService {
     );
   }
 
-  /// Deactivates a club (temporarily suspended from booking venues).
+  /// Deactivates a club so it cannot book venues until restored.
   Future<void> deactivateClub(String clubId, String clubName) async {
     await _updateStatus(
       clubId: clubId,
@@ -249,7 +239,7 @@ class ClubManagementService {
     );
   }
 
-  /// Permanently dissolves a club (irreversible governance action).
+  /// Permanently dissolves a club; this cannot be undone.
   Future<void> dissolveClub(String clubId, String clubName) async {
     await _updateStatus(
       clubId: clubId,
@@ -259,7 +249,6 @@ class ClubManagementService {
     );
   }
 
-  /// Restores a club to active status.
   Future<void> restoreClub({
     required String clubId,
     required String clubName,
@@ -329,10 +318,6 @@ class ClubManagementService {
     }
   }
 
-  /// Updates a club's name, category, and status.
-  ///
-  /// Guards against duplicate names (case-insensitive, excluding the club
-  /// being edited). Writes an audit trail entry on success.
   Future<void> updateClubDetails({
     required String clubId,
     required String oldName,
@@ -340,7 +325,7 @@ class ClubManagementService {
     required String newCategory,
     required String newStatus,
   }) async {
-    // Duplicate name guard — only check if the name actually changed.
+    // Only check for duplicate club names when the name actually changed.
     if (newName.toLowerCase() != oldName.toLowerCase()) {
       final existing = await SupabaseService.from(
         Tables.club,

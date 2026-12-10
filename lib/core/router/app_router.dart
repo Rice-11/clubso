@@ -1,6 +1,4 @@
-/// GoRouter configuration for CLUBSO.
-///
-/// Defines the app's navigation structure for both mobile and admin.
+/// Navigation routes and redirects for both mobile and admin web.
 library;
 
 import 'dart:async';
@@ -19,11 +17,7 @@ import 'login_transition_provider.dart';
 import 'package:clubso/core/controllers/governance_providers.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 import 'package:clubso/core/constants/supabase_constants.dart';
-// Deferred import for the entire admin dashboard module.
-// This creates a separate JS chunk that is only downloaded when a user
-// actually reaches the /admin route — i.e. after successful login.
-// Unauthenticated users (who only see the Login screen) never pay
-// the cost of downloading all admin widget code.
+// Load the admin pages only after someone visits /admin so mobile users do not download them.
 import 'package:clubso/features/admin/dashboard/screens/dashboard_shell.dart'
     deferred as admin_shell;
 import 'package:clubso/features/shared/auth/screens/maintenance_screen.dart';
@@ -34,13 +28,11 @@ import 'package:clubso/features/shared/auth/providers/auth_providers.dart';
 import 'package:clubso/features/shared/auth/screens/two_factor_screen.dart';
 import 'package:clubso/features/mobile/profile/providers/profile_provider.dart';
 
-// Mobile - Social
 import 'package:clubso/features/mobile/social/screens/feed_screen.dart';
 import 'package:clubso/features/mobile/social/screens/create_post_screen.dart';
 import 'package:clubso/features/mobile/social/screens/moment_bucket_screen.dart';
 import 'package:clubso/features/mobile/social/screens/comment_moderation_screen.dart';
 
-// Mobile - Club
 import 'package:clubso/features/mobile/ai_assistant/screens/leader_assistant_screen.dart';
 import 'package:clubso/features/mobile/club/screens/discover_screen.dart';
 import 'package:clubso/features/mobile/club/screens/discover_search_screen.dart';
@@ -54,7 +46,6 @@ import 'package:clubso/features/mobile/club/screens/my_applications_screen.dart'
 import 'package:clubso/features/mobile/club/screens/leader_applications_screen.dart';
 import 'package:clubso/features/mobile/club/screens/leadership_transfer_screen.dart';
 
-// Mobile - Event
 import 'package:clubso/features/mobile/event/models/event_model.dart';
 import 'package:clubso/features/mobile/event/screens/event_detail_screen.dart';
 import 'package:clubso/features/mobile/event/screens/create_event_screen.dart';
@@ -65,7 +56,6 @@ import 'package:clubso/features/mobile/event/screens/my_events_screen.dart';
 import 'package:clubso/features/mobile/event/screens/club_events_screen.dart';
 import 'package:clubso/features/mobile/event/screens/venue_timetable_screen.dart';
 
-// Mobile - Profile
 import 'package:clubso/features/mobile/profile/screens/profile_screen.dart';
 import 'package:clubso/features/mobile/profile/screens/edit_profile_screen.dart';
 import 'package:clubso/features/mobile/profile/screens/settings_screen.dart';
@@ -75,10 +65,8 @@ import 'package:clubso/features/mobile/profile/screens/notification_preferences_
 import 'package:clubso/features/mobile/profile/screens/participation_summary_screen.dart';
 import 'package:clubso/features/mobile/profile/screens/public_profile_screen.dart';
 
-// Mobile - Badges
 import 'package:clubso/features/mobile/badges/screens/my_badges_screen.dart';
 
-// Mobile - Notifications
 import 'package:clubso/features/mobile/notification/screens/notification_center_screen.dart';
 import 'package:clubso/features/mobile/notification/providers/notification_providers.dart';
 import 'package:clubso/features/mobile/notification/repositories/notification_repository.dart';
@@ -87,27 +75,19 @@ import 'package:clubso/features/mobile/notification/models/notification_model.da
 import 'package:clubso/core/widgets/app_toast.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// Mobile - AI Assistant
 import 'package:clubso/features/mobile/ai_assistant/screens/role_aware_ai_screen.dart';
 
-// Mobile - Timetable
 import 'package:clubso/features/mobile/timetable/screens/screens.dart';
 
-// UI Catalog (debug only)
 import 'package:clubso/features/ui_catalog/ui_catalog_screen.dart';
 
-// Admin
 import 'package:clubso/features/admin/analytics/screens/club_health_screen.dart';
 import 'package:clubso/features/admin/analytics/screens/admin_club_action_screen.dart';
 import 'package:clubso/features/shared/auth/screens/login_screen.dart';
 import 'package:clubso/features/shared/auth/screens/admin_otp_screen.dart';
 import 'package:clubso/features/shared/splash/app_splash_screen.dart';
 
-// ============================================================
-// Auth refresh notifier — triggers GoRouter re-evaluation when
-// the user's sign-in state changes (login / logout).
-// ============================================================
-
+// Tells the router to re-check redirects when login state changes.
 class _AuthRefreshNotifier extends ChangeNotifier {
   _AuthRefreshNotifier(Stream<dynamic> stream) {
     _sub = stream.listen((_) => notifyListeners());
@@ -115,9 +95,6 @@ class _AuthRefreshNotifier extends ChangeNotifier {
 
   late final StreamSubscription<dynamic> _sub;
 
-  /// Called by the router provider when Riverpod state changes
-  /// (navBlockedProvider or pendingTwoFactorEmailProvider) so that
-  /// GoRouter re-evaluates the redirect.
   void notify() => notifyListeners();
 
   @override
@@ -127,9 +104,7 @@ class _AuthRefreshNotifier extends ChangeNotifier {
   }
 }
 
-/// Returns whether a logged-out mobile user may remain on [path].
-///
-/// Any other path is redirected to `/login`.
+/// True if a logged-out mobile user is allowed to stay on [path].
 bool canStayLoggedOutOnMobilePath({
   required String path,
   required bool isMaintenancePath,
@@ -140,15 +115,8 @@ bool canStayLoggedOutOnMobilePath({
       isMaintenancePath;
 }
 
-// ============================================================
-// Router provider
-// ============================================================
-
-/// The main router provider.
 final routerProvider = Provider<GoRouter>((ref) {
-  // Use a broadcast StreamController so the router can be created BEFORE
-  // Supabase initializes (cold start). The real auth stream is piped in
-  // once supabaseReadyProvider flips to true (set by AppSplashScreen).
+  // Buffer auth updates until Supabase finishes starting up on cold launch.
   final authProxy = StreamController<dynamic>.broadcast();
   StreamSubscription<dynamic>? authSub;
 
@@ -159,7 +127,6 @@ final routerProvider = Provider<GoRouter>((ref) {
   }
 
   if (SupabaseService.isInitialized) {
-    // Hot-restart or re-init path — Supabase already ready.
     connectAuthStream();
   } else {
     ref.listen<bool>(supabaseReadyProvider, (_, isReady) {
@@ -174,43 +141,32 @@ final routerProvider = Provider<GoRouter>((ref) {
     authProxy.close();
   });
 
-  // Trigger GoRouter refresh when nav-gate providers change so the redirect
-  // re-evaluates after the post-login async checks complete.
+  // Re-check redirects after login checks or 2FA state changes.
   ref.listen(navBlockedProvider, (_, _) => notifier.notify());
   ref.listen(pendingTwoFactorEmailProvider, (_, _) => notifier.notify());
 
-  // Re-evaluate when the profile loads or clears. Without this, the router
-  // evaluates on cold start / session restore BEFORE profileProvider has
-  // finished its async load, which causes registered users to be redirected
-  // to /register because profileComplete reads as false (profile still null).
+  // Wait for the profile to load or clear before deciding where to send the user,
+  // so existing users are not wrongly sent to /register on startup.
   ref.listen<ProfileState>(profileProvider, (prev, next) {
-    // Only notify the router when profile availability changes (null ↔ loaded).
-    // Profile *updates* (non-null → non-null) don't affect routing decisions
-    // and must not trigger a refresh — GoRouter would re-confirm the current
-    // route (e.g. /profile/edit) and re-push it on top of an ongoing pop.
+    // Only refresh when signing in or out, not on profile edits (which would re-push the page).
     final wasLoaded = prev?.profile != null;
     final isLoaded = next.profile != null;
     if (wasLoaded != isLoaded) notifier.notify();
   });
 
-  // Keep governance Realtime active for both mobile and web so emergency
-  // redirects react immediately without requiring app restart/navigation.
+  // Keep listening for emergency lockdown so redirects happen right away.
   ref.watch(governanceServiceProvider);
   ref.listen(systemStatusProvider, (previous, next) => notifier.notify());
 
   return GoRouter(
     initialLocation: RoutePaths.splash,
-    // PERF: Disabled — was generating thousands of log lines per session.
+    // Off so routing does not flood the console with logs.
     debugLogDiagnostics: false,
     refreshListenable: notifier,
-
-    // ──────────────────────────────────────────────────────
-    // Global redirect
-    // ──────────────────────────────────────────────────────
     redirect: (context, state) {
       final path = state.matchedLocation;
 
-      // Always allow the splash route through — it bootstraps the app.
+      // Always let the splash screen run first to start up services.
       if (path == RoutePaths.splash) return null;
 
       final isAdminRoute = path.startsWith('/admin');
@@ -222,7 +178,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == RoutePaths.forgotPassword ||
           path == RoutePaths.uiCatalog;
 
-      // Emergency kill-switch — admins are immune
+      // Emergency lockdown applies to students only, not admins.
       final systemStatus = ref.read(governanceServiceProvider).currentStatus;
       if (systemStatus.isEmergency && !isAdminRoute && !isMaintenancePath) {
         return RoutePaths.maintenance;
@@ -231,18 +187,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         return RoutePaths.home;
       }
 
-      // ── Web (Admin) Platform Routing ────────────────────────────────────
       if (kIsWeb) {
-        // Hold off while the login controller is performing async post-login
-        // checks (role verification, sign-out of non-admins). Without this
-        // gate, the router fires as soon as signInWithPassword creates a
-        // session — before AuthGuard can check the role — and redirects any
-        // authenticated user (including non-admins) straight to the dashboard.
+        // Pause automatic page redirects until we check if this user is an admin, so non-admins do not briefly land on the admin page.
         if (ref.read(navBlockedProvider)) return null;
 
-        // Admin 2FA gate — password auth succeeded, OTP not yet verified.
-        // pendingEmail is set before the password session is revoked, so the
-        // router always sees it on the auth-stream event that follows sign-out.
+        // Send admins who passed password check to the 2FA screen before letting them in.
         final pendingEmail = ref.read(pendingTwoFactorEmailProvider);
         final isAdminOtpPath = path == RoutePaths.adminVerifyOtp;
         if (pendingEmail != null) {
@@ -255,45 +204,37 @@ final routerProvider = Provider<GoRouter>((ref) {
         final isLoginPath =
             path == RoutePaths.login || path == RoutePaths.adminLogin;
 
-        // Unauthenticated → admin login page (adminVerifyOtp handled above)
         if (!isLoggedIn &&
             !isLoginPath &&
             !isAdminOtpPath &&
             !isMaintenancePath) {
           return RoutePaths.adminLogin;
         }
-        // Authenticated on non-admin route → dashboard
         if (isLoggedIn && !isAdminRoute && !isMaintenancePath) {
           return RoutePaths.adminDashboard;
         }
-        // Already on login page while authenticated → dashboard
         if (isLoggedIn && isLoginPath) {
           return RoutePaths.adminDashboard;
         }
         return null;
       }
 
-      // Mobile: block admin routes
       if (isAdminRoute) {
         return RoutePaths.home;
       }
 
-      // Auth enforcement (mobile only — admin auth handled separately)
       if (!kIsWeb) {
-        // While the login controller is performing async post-login checks
-        // (profile load, isActive, is2FAEnabled), we must not redirect.
+        // Wait until post-login checks finish before redirecting.
         if (ref.read(navBlockedProvider)) return null;
 
         final pendingEmail = ref.read(pendingTwoFactorEmailProvider);
         final isVerifyOtpPath = path == RoutePaths.verifyOtp;
 
-        // 2FA gate: user has signed in with password but must verify OTP.
         if (pendingEmail != null) {
           return isVerifyOtpPath ? null : RoutePaths.verifyOtp;
         }
 
-        // Normal auth gate — read live from Supabase (not the cached provider)
-        // so that signOut() is reflected immediately without a stale cache hit.
+        // Check Supabase directly instead of a cached provider so sign-out takes effect right away.
         final isLoggedIn = SupabaseService.isAuthenticated;
         if (!isLoggedIn) {
           final canStayLoggedOut = canStayLoggedOutOnMobilePath(
@@ -304,21 +245,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
 
         if (isLoggedIn) {
-          // Don't evaluate the registration guard while profileProvider is still
-          // performing its initial async fetch. Seeded/test accounts lack the
-          // registration_complete metadata flag, so the only reliable check is
-          // profileComplete — but that requires the profile to have loaded first.
-          // Without this guard those accounts flash /register on every cold
-          // start. The profileProvider listener (above) re-triggers this redirect
-          // as soon as isLoading flips to false.
+          // Wait until the profile finishes loading so existing users without the new metadata flag are not briefly sent to /register.
           final profileState = ref.read(profileProvider);
           if (profileState.isLoading && profileState.profile == null) {
             return null;
           }
 
-          // Registration is complete if the metadata flag is set OR the profile
-          // already has a student record (fallback for accounts created before
-          // the wizard was implemented).
+          // Accept either the new metadata flag or an existing university ID for older accounts.
           final meta = SupabaseService.currentUser?.userMetadata;
           final metaComplete = meta?['registration_complete'] == true;
           final profileComplete =
@@ -326,14 +259,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               true;
           final isRegistered = metaComplete || profileComplete;
 
-          // Incomplete registration — send to /register (unless already there).
           if (!isRegistered &&
               path != RoutePaths.register &&
               !isMaintenancePath) {
             return RoutePaths.register;
           }
 
-          // Fully registered — don't stay on auth or verify-otp pages.
           if (isRegistered && (isAuthPath || isVerifyOtpPath)) {
             return RoutePaths.home;
           }
@@ -346,18 +277,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     errorBuilder: (context, state) => _ErrorScreen(error: state.error),
 
     routes: [
-      // ============================================================
-      // Splash / Bootstrap Route
-      // ============================================================
       GoRoute(
         path: RoutePaths.splash,
         name: RouteNames.splash,
         builder: (context, state) => const AppSplashScreen(),
       ),
 
-      // ======================================================
-      // System Route
-      // ======================================================
       GoRoute(
         path: RoutePaths.maintenance,
         name: RouteNames.maintenance,
@@ -372,9 +297,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // ======================================================
-      // Auth Routes
-      // ======================================================
       GoRoute(
         path: RoutePaths.login,
         name: RouteNames.login,
@@ -383,8 +305,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.register,
         name: RouteNames.register,
-        // Slide from right so the gesture-driven swipe on the login screen
-        // flows seamlessly into the route transition.
+        // Slide in from the right to match the swipe gesture on the login screen.
         pageBuilder: (context, state) => CustomTransitionPage<void>(
           key: state.pageKey,
           child: const RegistrationScreen(),
@@ -421,9 +342,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UiCatalogScreen(),
       ),
 
-      // ======================================================
-      // Mobile App Routes — Shell with Bottom Navigation
-      // ======================================================
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, navigationShell) {
           final origin = ref.read(loginTransitionOriginProvider);
@@ -479,7 +397,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
         branches: [
-          // ── Feed Tab ──────────────────────────────────────
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -490,7 +407,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
 
-          // ── Discover Tab ──────────────────────────────────
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -501,7 +417,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
 
-          // ── Profile Tab ───────────────────────────────────
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -514,18 +429,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      // ======================================================
-      // Discover Search (top-level — no shell/nav bar)
-      // ======================================================
       GoRoute(
         path: RoutePaths.discoverSearch,
         name: RouteNames.discoverSearch,
         builder: (context, state) => const DiscoverSearchScreen(),
       ),
 
-      // ======================================================
-      // Profile Sub-routes (top-level — no shell/nav bar)
-      // ======================================================
       GoRoute(
         path: RoutePaths.editProfile,
         name: RouteNames.editProfile,
@@ -565,9 +474,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ParticipationSummaryScreen(),
       ),
 
-      // ======================================================
-      // Public Profile (view another student)
-      // ======================================================
       GoRoute(
         path: RoutePaths.publicProfile,
         name: RouteNames.publicProfile,
@@ -577,9 +483,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // ======================================================
-      // Notifications
-      // ======================================================
       GoRoute(
         path: RoutePaths.notifications,
         name: RouteNames.notifications,
@@ -589,18 +492,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // ======================================================
-      // AI Assistant
-      // ======================================================
       GoRoute(
         path: RoutePaths.aiAssistant,
         name: RouteNames.aiAssistant,
         builder: (context, state) => const RoleAwareAiScreen(),
       ),
 
-      // ======================================================
-      // Timetable
-      // ======================================================
       GoRoute(
         path: RoutePaths.timetable,
         name: RouteNames.timetable,
@@ -612,9 +509,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const TimetableWebViewScreen(),
       ),
 
-      // ======================================================
-      // My Lists
-      // ======================================================
       GoRoute(
         path: RoutePaths.myClubs,
         name: RouteNames.myClubs,
@@ -631,9 +525,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const MyEventsScreen(),
       ),
 
-      // ======================================================
-      // Club Routes
-      // ======================================================
       GoRoute(
         path: RoutePaths.clubDetail,
         name: RouteNames.clubDetail,
@@ -733,11 +624,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      // ======================================================
-      // Event Routes
-      // Must declare /event/create BEFORE /event/:id to avoid
-      // the literal 'create' being matched as an id.
-      // ======================================================
+      // Keep /event/create above /event/:id so "create" is not matched as an event ID.
       GoRoute(
         path: RoutePaths.createEvent,
         name: RouteNames.createEvent,
@@ -817,10 +704,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      // ======================================================
-      // Social Routes
-      // Must declare /post/create BEFORE /post/:id.
-      // ======================================================
+      // Keep /post/create above /post/:id so "create" is not matched as a post ID.
       GoRoute(
         path: RoutePaths.createPost,
         name: RouteNames.createPost,
@@ -841,20 +725,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           return MaterialPage(key: state.pageKey, child: child);
         },
       ),
-      // ============================================================
-      // Admin Routes — Deferred Loading
-      // ============================================================
-
-      // Admin Login (top-level so DashboardShell doesn't wrap it)
+      // Top-level so the admin sidebar does not wrap the login screen.
       GoRoute(
         path: RoutePaths.adminLogin,
         name: RouteNames.adminLogin,
         builder: (context, state) => const LoginScreen(),
       ),
 
-      // Admin OTP — 2FA screen presented after successful password auth.
-      // Top-level so it is accessible while isLoggedIn=false (password session
-      // has been revoked; OTP verification creates a new session).
+      // Top-level so it stays reachable while signed out during 2FA.
       GoRoute(
         path: RoutePaths.adminVerifyOtp,
         name: RouteNames.adminVerifyOtp,
@@ -867,9 +745,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.adminDashboard,
         name: RouteNames.adminDashboard,
-
-        // PERF: Deferred loading — the admin JS chunk is only downloaded
-        // when a user actually reaches this route (post-login).
         builder: (context, state) {
           return FutureBuilder<void>(
             future: admin_shell.loadLibrary(),
@@ -928,12 +803,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-// ============================================================
-// Admin Deferred Loading Screen
-// ============================================================
-
-/// Shown briefly while the admin JS chunk downloads (post-login).
-/// Typically 0.5–1.5s on a fast connection.
+/// Shown briefly while the admin pages download after login.
 class _AdminLoadingScreen extends StatelessWidget {
   const _AdminLoadingScreen();
 
@@ -961,13 +831,7 @@ class _AdminLoadingScreen extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Transition helpers
-// ============================================================
-
-/// Returns a [CustomTransitionPage] that slides in from the left — used when
-/// the user navigates via the Leader Quick Actions swipe gesture so the page
-/// motion follows the rightward finger direction.
+/// Slides in from the left when opened by swiping right on Leader Quick Actions.
 CustomTransitionPage<void> _slideFromLeftPage({
   required LocalKey key,
   required Widget child,
@@ -992,10 +856,6 @@ CustomTransitionPage<void> _slideFromLeftPage({
   );
 }
 
-// ============================================================
-// Mobile Shell with Bottom Navigation
-// ============================================================
-
 class _MobileShell extends ConsumerStatefulWidget {
   const _MobileShell({required this.navigationShell});
 
@@ -1018,7 +878,6 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     super.initState();
     _lastIndex = widget.navigationShell.currentIndex;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Load notifications and check event reminders on app start.
       final profile = ref.read(profileProvider).profile;
       if (profile != null) {
         ref.read(notificationsProvider.notifier).load(profile.profileId);
@@ -1027,7 +886,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
         );
         _startNotificationRealtime(profile.profileId);
       }
-      // Initial brightness sample once content has rendered.
+      // Check screen brightness once the first frame finishes drawing.
       _sampleBrightness();
     });
   }
@@ -1038,7 +897,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     final newIndex = widget.navigationShell.currentIndex;
     if (newIndex != _lastIndex) {
       _lastIndex = newIndex;
-      // Delay slightly so the new tab's content has time to render.
+      // Wait briefly for the new tab to draw before checking its brightness.
       Future.delayed(const Duration(milliseconds: 300), _sampleBrightness);
     }
   }
@@ -1070,10 +929,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
   }
 
   Future<void> _onNotificationInserted(String profileId) async {
-    // Refresh notification center/badge state whenever DB inserts a recipient.
     await ref.read(notificationsProvider.notifier).load(profileId);
 
-    // Avoid toast spam when multiple rows are inserted quickly.
+    // Skip showing too many popups if several notifications arrive at once.
     final now = DateTime.now();
     if (now.difference(_lastNotificationToastAt).inMilliseconds < 1200) return;
     _lastNotificationToastAt = now;
@@ -1125,7 +983,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     final ro = _bodyKey.currentContext?.findRenderObject();
     if (ro is! RenderRepaintBoundary) return;
     try {
-      // Very low pixel ratio keeps capture fast (~31×67 px on a typical phone).
+      // Capture a tiny low-res snapshot to check background brightness fast.
       final image = await ro.toImage(pixelRatio: 0.08);
       final byteData = await image.toByteData(
         format: ui.ImageByteFormat.rawRgba,
@@ -1138,7 +996,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
       final h = image.height;
       if (w == 0 || h == 0) return;
 
-      // Sample the bottom 25 % of the screen — where the nav bar hovers.
+      // Only check the bottom 25% of the screen behind the floating nav bar.
       final startRow = (h * 0.75).toInt().clamp(0, h - 1);
       var luma = 0.0;
       var n = 0;
@@ -1160,7 +1018,6 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
 
   @override
   Widget build(BuildContext context) {
-    // Re-load whenever the signed-in profile changes (e.g. after login).
     ref.listen<ProfileState>(profileProvider, (prev, next) {
       if (next.profile != null &&
           prev?.profile?.profileId != next.profile?.profileId) {
@@ -1204,10 +1061,6 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
   }
 }
 
-// ============================================================
-// Glass Pill Navigation Bar
-// ============================================================
-
 class _GlassNavPill extends StatelessWidget {
   const _GlassNavPill({
     required this.currentIndex,
@@ -1227,8 +1080,7 @@ class _GlassNavPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // t = 0 → bright background (white bar, dark icons)
-    // t = 1 → dark background  (grey bar,  white icons)
+    // Blend from bright-background colors (0) to dark-background colors (1).
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: isDark ? 1.0 : 0.0),
       duration: const Duration(milliseconds: 400),
@@ -1288,10 +1140,6 @@ class _GlassNavPill extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Placeholder for unimplemented screens
-// ============================================================
-
 class _PlaceholderScreen extends StatelessWidget {
   const _PlaceholderScreen({required this.title});
 
@@ -1327,10 +1175,6 @@ class _PlaceholderScreen extends StatelessWidget {
     );
   }
 }
-
-// ============================================================
-// Error screen
-// ============================================================
 
 class _ErrorScreen extends StatelessWidget {
   const _ErrorScreen({this.error});

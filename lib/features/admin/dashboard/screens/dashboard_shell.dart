@@ -1,8 +1,4 @@
-/// Dashboard Shell for CLUBSO Admin Portal.
-///
-/// Main layout with sidebar navigation and page routing.
-/// Includes a 15-minute idle-timeout that signs the admin out automatically
-/// and redirects to the login screen (FR: session security).
+/// Main dashboard layout with sidebar navigation and a 15-minute idle auto-logout.
 library;
 
 import 'dart:async';
@@ -35,7 +31,6 @@ import 'user_role_management_screen.dart';
 import 'provision_admin_screen.dart';
 import 'ui_catalogue_screen.dart';
 
-/// Main dashboard shell with sidebar navigation.
 class DashboardShell extends ConsumerStatefulWidget {
   const DashboardShell({super.key});
 
@@ -50,8 +45,6 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
 
   Timer? _inactivityTimer;
 
-  // ── Lifecycle ──────────────────────────────────────────────────────────────
-
   @override
   void initState() {
     super.initState();
@@ -64,45 +57,28 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
     super.dispose();
   }
 
-  // ── Idle-timeout logic ─────────────────────────────────────────────────────
-
-  /// Restart the inactivity countdown from zero.
-  ///
-  /// Called on every pointer-down, mouse-wheel scroll, and key event so that
-  /// the timer only fires after a genuine 15-minute idle period.
   void _resetTimer() {
     _inactivityTimer?.cancel();
     _inactivityTimer = Timer(_kIdleTimeout, _handleTimeout);
   }
 
-  /// Called when the inactivity timer fires.
-  ///
-  /// 1. Flags the session as expired so the login screen shows a banner.
-  /// 2. Signs out via [AuthService] (the auth stream fires a signedOut event).
-  /// 3. GoRouter's global redirect detects the sign-out and navigates to
-  ///    /admin/login, replacing the navigation stack — the admin cannot
-  ///    press Back to return to the dashboard.
+  /// Signs the admin out when idle and marks the session as expired for the login banner.
   Future<void> _handleTimeout() async {
     if (!mounted) return;
 
-    // Signal the login screen before we sign out so the provider value is
-    // already true when LoginScreen builds after the GoRouter redirect fires.
+    // Set the expired flag before signing out so the login page shows the banner right away.
     ref.read(sessionExpiredProvider.notifier).set(true);
 
-    // Use AuthService to respect the project-wide "never call auth directly"
-    // rule. The resulting auth stream event triggers GoRouter's redirect guard.
+    // Sign out through AuthService so the router redirects to /admin/login.
     await AuthService().signOut();
   }
-
-  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final navigationState = ref.watch(dashboardNavigationProvider);
     final sessionAsync = ref.watch(adminSessionProvider);
 
-    // Block the shell until the admin's university is resolved.
-    // This prevents any downstream provider from firing unscoped queries.
+    // Wait until the admin's university is loaded so child queries do not run unscoped.
     if (sessionAsync.isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -130,10 +106,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
       );
     }
 
-    // Outer Focus catches keyboard events (typing, arrow keys, shortcuts).
-    // Inner Listener catches pointer-down (clicks/taps) and pointer-signal
-    // (mouse-wheel scroll) — deliberately NOT onPointerHover so we don't
-    // reset on every mouse-move frame at 60 fps.
+    // Listen for key presses, clicks, and scrolls, but ignore mouse movement so the timer does not reset every frame.
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
@@ -149,11 +122,9 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
               Positioned.fill(
                 child: Row(
                   children: [
-                    // Reserve only the collapsed rail width so content layout
-                    // stays stable while the sidebar expands over the page.
+                    // Reserve only the collapsed sidebar width so expanding it floats over the page without shifting content.
                     const SizedBox(width: dashboardSidebarCollapsedWidth),
 
-                    // Main Content Area
                     Expanded(
                       child: Align(
                         alignment: Alignment.topCenter,
@@ -163,10 +134,8 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
                           ),
                           child: Column(
                             children: [
-                              // Header with Kill-Switch
                               const DashboardHeader(),
 
-                              // Page Content
                               Expanded(
                                 child: Center(
                                   child: ConstrainedBox(
@@ -195,7 +164,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
               ),
             ],
           ),
-          // FAB only on the overview page — it overlaps content on other screens
+          // Only show this button on the overview page so it does not cover content on other screens.
           floatingActionButton:
               navigationState.currentDestination ==
                   DashboardDestination.overview
@@ -227,7 +196,6 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
     );
   }
 
-  /// Build page content based on current destination.
   Widget _buildPageContent(DashboardDestination destination) {
     switch (destination) {
       case DashboardDestination.overview:

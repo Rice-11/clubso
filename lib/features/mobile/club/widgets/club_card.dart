@@ -1,20 +1,8 @@
-/// Club Card widget for CLUBSO.
-///
-/// Displays a club summary in a card format for the directory list.
-/// Tapping navigates to the Club Profile page.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:clubso/core/models/club_model.dart';
 
-/// Card widget showing club name, category badge, and description preview.
-///
-/// Usage:
-/// ```dart
-/// ClubCard(club: clubModel);
-/// ```
 class ClubCard extends StatelessWidget {
   const ClubCard({super.key, required this.club});
 
@@ -40,7 +28,6 @@ class ClubCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // Club avatar / logo placeholder
               Container(
                 width: 56,
                 height: 56,
@@ -63,7 +50,6 @@ class ClubCard extends StatelessWidget {
 
               const SizedBox(width: 14),
 
-              // Club info
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +80,6 @@ class ClubCard extends StatelessWidget {
                 ),
               ),
 
-              // Chevron
               Icon(
                 Icons.chevron_right_rounded,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
@@ -147,7 +132,6 @@ class ClubCard extends StatelessWidget {
   }
 }
 
-/// Small badge chip showing the club category.
 class _CategoryBadge extends StatelessWidget {
   const _CategoryBadge({required this.category});
 

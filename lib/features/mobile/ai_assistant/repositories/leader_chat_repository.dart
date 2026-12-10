@@ -6,9 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/chat_models.dart';
 
-/// Local-only repository for leader event-planning chat sessions.
-///
-/// Stores chat history in [SharedPreferences] per club.
+/// Saves and loads each club's leader planning chat on this device only.
 class LeaderChatRepository {
   LeaderChatRepository._();
   static final LeaderChatRepository instance = LeaderChatRepository._();

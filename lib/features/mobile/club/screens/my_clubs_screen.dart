@@ -140,7 +140,6 @@ class _MembershipCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-            // Club logo
             CircleAvatar(
               radius: 26,
               backgroundColor: AppColors.brandLight,
@@ -161,7 +160,6 @@ class _MembershipCard extends StatelessWidget {
                   : null,
             ),
             const SizedBox(width: 14),
-            // Text info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

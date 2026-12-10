@@ -1,10 +1,4 @@
-/// Student login screen — email + password auth for mobile users.
-///
-/// Spec rules:
-///   C6  — 5 failed login attempts = 5-minute lockout.
-///   C5  — 2FA is optional for all roles; login honours the `is2FAEnabled`
-///          flag on the profile.
-///   C18 — Deactivated accounts: "Your account has been deactivated."
+/// Student login screen with swipe-to-register, 5-attempt lockout, and optional 2FA.
 library;
 
 import 'dart:async';
@@ -26,10 +20,6 @@ import '../repositories/auth_repository.dart';
 import '../../../mobile/profile/providers/profile_provider.dart';
 import '../../../mobile/profile/repositories/profile_repository.dart';
 import 'registration_screen.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// State
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _LoginState {
   const _LoginState({
@@ -62,10 +52,6 @@ class _LoginState {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Controller
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _LoginController extends Notifier<_LoginState> {
   @override
@@ -103,8 +89,7 @@ class _LoginController extends Notifier<_LoginState> {
     }
 
     try {
-      // Admin detection — only runs after credentials are verified correct,
-      // so we never leak whether an email belongs to an admin.
+      // Check admin status only after the password succeeds so we never reveal who is an admin.
       final isAdmin = await AuthRepository.instance.isAdminAccount();
       if (isAdmin) {
         await AuthRepository.instance.signOut();
@@ -164,8 +149,7 @@ class _LoginController extends Notifier<_LoginState> {
         failedAttempts: 0,
       );
 
-      // Safety-net: only fires if the widget is disposed before _triggerTransition()
-      // can run (first 800 ms).  _triggerTransition() itself handles all other cases.
+      // Backup timer to unblock redirects if this screen closes before the reveal animation starts.
       Future.delayed(const Duration(seconds: 8), () {
         ref.read(navBlockedProvider.notifier).set(false);
       });
@@ -201,10 +185,6 @@ class _LoginController extends Notifier<_LoginState> {
 
 final _loginControllerProvider =
     NotifierProvider<_LoginController, _LoginState>(_LoginController.new);
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Screen
-// ─────────────────────────────────────────────────────────────────────────────
 
 class StudentLoginScreen extends ConsumerStatefulWidget {
   const StudentLoginScreen({super.key});
@@ -254,11 +234,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     super.dispose();
   }
 
-  // Tracks the keyboard during ascent by jumping to maxScrollExtent on every
-  // frame — mirroring exactly what Flutter's ClampingScrollPhysics does for
-  // descent (it snaps the position to maxScrollExtent whenever the position
-  // would exceed it as the keyboard shrinks). No animation needed: the
-  // per-frame jumps are already frame-rate smooth.
+  // Jump to the bottom on each frame while the keyboard opens so the form stays visible above it.
   @override
   void didChangeMetrics() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -267,8 +243,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
       if (kbHeight > 0) {
         _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
       }
-      // Descent: Flutter's scroll clamping automatically corrects the
-      // position as maxScrollExtent shrinks each frame — nothing to do here.
     });
   }
 
@@ -276,7 +250,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
 
-    // Validate without touching the layout — use floating toast per design rules.
+    // Show errors as floating toasts instead of inline text so the form layout never shifts.
     if (email.isEmpty || password.isEmpty) {
       if (!mounted) return false;
       AppToast.showError(
@@ -304,8 +278,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
         .signIn(email: email, password: password);
 
     if (success && mounted) {
-      // Wait for the button's erase animation (800 ms) to finish, then
-      // launch the ShaderMask radial reveal page transition.
+      // Wait 800ms for the button erase animation to finish before starting the circle reveal.
       Future.delayed(const Duration(milliseconds: 800), () {
         if (mounted) _triggerTransition();
       });
@@ -313,13 +286,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     return success;
   }
 
-  /// Pre-warms [feedProvider] then, once loading completes, triggers the
-  /// GoRouter navigation with a [CustomTransitionPage] ShaderMask reveal.
-  ///
-  /// Keeping [navBlockedProvider] true throughout means the login screen
-  /// (with "See you inside!" still frozen on it) stays visible as the
-  /// backdrop outside the expanding reveal circle — exactly matching the
-  /// reference transition in preview_login.dart.
+  /// Preloads the home feed and then expands a circle reveal from the login button into the feed.
+  /// Keeps redirects paused until the feed is ready so the frozen button text stays visible underneath.
   void _triggerTransition() {
     final box = _buttonKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) {
@@ -330,46 +298,35 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
       Offset(box.size.width / 2, box.size.height / 2),
     );
 
-    // Fire the feed load NOW while still on the login screen.
-    // FeedNotifier.load() sets isLoading = true synchronously before any await,
-    // so _waitForFeedReady() correctly detects the in-progress load.
+    // Start loading the feed now so _waitForFeedReady() sees it right away.
     final universityId = ref.read(profileProvider).profile?.universityId ?? '';
     if (universityId.isNotEmpty) {
       ref.read(feedProvider.notifier).load(universityId);
     }
 
-    // Wait for feed load to finish, then navigate.
     _waitForFeedReady(preWarmed: universityId.isNotEmpty).then((_) {
       if (!mounted) return;
-      // Set origin — GoRouter's StatefulShellRoute pageBuilder reads this to
-      // return a CustomTransitionPage with the ShaderMask radial reveal.
+      // Save the button center so the router knows where the circle reveal starts.
       ref.read(loginTransitionOriginProvider.notifier).set(center);
       ref.read(navBlockedProvider.notifier).set(false);
-      // Clear origin after the 2500 ms transition completes so future
-      // tab-switches and back-navigations use NoTransitionPage.
+      // Clear the reveal center after the 2.5s transition so normal tab switches don't replay it.
       Future.delayed(const Duration(milliseconds: 2600), () {
         if (mounted) ref.read(loginTransitionOriginProvider.notifier).set(null);
       });
     });
   }
 
-  /// Completes when [feedProvider] finishes its in-progress load, or after a
-  /// 5-second absolute timeout.
-  ///
-  /// [preWarmed] must be true when we explicitly called [feedProvider.load()]
-  /// just before this; false means we skip waiting (no universityId available).
+  /// Waits until the feed finishes loading, or gives up after 5 seconds.
   Future<void> _waitForFeedReady({required bool preWarmed}) {
     if (!preWarmed) return Future.value();
 
     final completer = Completer<void>();
 
-    // Absolute 5-second timeout.
     Future.delayed(const Duration(seconds: 5), () {
       if (!completer.isCompleted) completer.complete();
     });
 
-    // Poll every 50 ms.  FeedNotifier.load() sets isLoading = true
-    // synchronously, so the very first tick already sees isLoading = true.
+    // Check every 50ms until loading starts and then finishes.
     bool seenLoading = false;
     Timer.periodic(const Duration(milliseconds: 50), (timer) {
       try {
@@ -377,7 +334,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
         if (isLoading) {
           seenLoading = true;
         } else if (seenLoading) {
-          // Was loading, now done (success or error).
           timer.cancel();
           if (!completer.isCompleted) completer.complete();
         }
@@ -390,8 +346,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     return completer.future;
   }
 
-  // Animate the PageView to show the registration screen.
-  // Used by both the hint-text tap and can be called programmatically.
   void _goToRegister() {
     _pageController.animateToPage(
       1,
@@ -400,7 +354,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     );
   }
 
-  // Animate the PageView back to the login page.
   void _goToLoginPage() {
     _pageController.animateToPage(
       0,
@@ -413,14 +366,9 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
   Widget build(BuildContext context) {
     final loginState = ref.watch(_loginControllerProvider);
     final registrationLocked = ref.watch(registrationLockedProvider);
-    // Top of screen → headline is at Figma Y:243.
-    // SafeArea consumes the status bar, so padding inside SafeArea = 243 - safeTop.
     final safeTop = MediaQuery.of(context).padding.top;
     final safeBottom = MediaQuery.of(context).padding.bottom;
-    // Use a fraction of available height rather than subtracting a fixed Figma
-    // pixel value — avoids drift when the OS reports a slightly different safeTop
-    // on simulator vs physical device (same model, different iOS builds).
-    // 0.242 ≈ 184 / 759 (target 184pt inside SafeArea on the 852pt reference).
+    // Position the headline using ~24% of the screen height so it stays consistent across devices.
     final double availableHeight =
         MediaQuery.of(context).size.height - safeTop - safeBottom;
     final headlinePad = (availableHeight * 0.242).clamp(140.0, 210.0);
@@ -436,7 +384,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     final keyboardOpen = bottomInset > 0;
 
     return Scaffold(
-      // Don't resize — background stays fixed; we handle scroll manually.
+      // Keep the background still when the keyboard opens; we scroll the form manually.
       resizeToAvoidBottomInset: false,
       backgroundColor: AppColors.white,
       floatingActionButton: ref.watch(devToolsEnabledProvider)
@@ -452,12 +400,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
               ),
             )
           : null,
-      // PopScope: page-level back is only allowed to return to login while
-      // registration is still on step 1 (registrationLocked == false).
       body: Listener(
-        // Raw pointer tracking — never enters the gesture arena so there is
-        // zero conflict with PageView swipes or the form's scroll view.
-        // Pull down ≥ 80 px on the login page (page 0) toggles dev mode.
+        // Pull down at least 80px at the top of the login page to toggle the hidden dev panel.
         behavior: HitTestBehavior.translucent,
         onPointerDown: (e) {
           _pullStartY = e.localPosition.dy;
@@ -489,32 +433,22 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
           },
           child: PageView(
             controller: _pageController,
-            // Dismiss keyboard when swiping between login ↔ registration so the
-            // keyboard doesn't stay attached to a field on the previous page.
+            // Close the keyboard when swiping between login and registration.
             onPageChanged: (_) => FocusScope.of(context).unfocus(),
-            // Lock horizontal swipe once registration is past the email step so
-            // an accidental swipe cannot discard mid-registration progress.
-            // On the email step (or before registering), BouncingScrollPhysics
-            // restores the normal swipe-to-register feel.
+            // Lock swiping once registration passes the email step so users don't lose progress.
             physics: registrationLocked
                 ? const NeverScrollableScrollPhysics()
                 : const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
             children: [
-              // ── Page 0: Login ───────────────────────────────────────────
               Stack(
                 children: [
-                  // Background watermark
                   const _ClubsoBackground(),
 
-                  // Form with scroll
                   _buildFormPage(loginState, headlinePad, bottomInset),
 
-                  // Mascot — slides up with the page as keyboard opens.
-                  // Driven by the actual scroll controller offset (not a formula)
-                  // so it stays in sync even when the keyboard height changes
-                  // mid-session (e.g. autofill / password bar appearing).
+                  // Move the mascot up faster than the scroll view as the keyboard opens.
                   ListenableBuilder(
                     listenable: _scrollCtrl,
                     builder: (_, _) {
@@ -535,7 +469,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     },
                   ),
 
-                  // Swipe hint — hidden when keyboard is open
                   if (!keyboardOpen)
                     Positioned(
                       left: 274,
@@ -573,7 +506,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                       ),
                     ),
 
-                  // DEV UI catalog icon
                   if (ref.watch(devToolsEnabledProvider))
                     SafeArea(
                       child: Align(
@@ -589,9 +521,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                 ],
               ),
 
-              // ── Page 1: Registration — live widget, already in tree ─────
-              // GoRouter auth redirects handle navigation away after
-              // registration completes; no onPageChanged push needed.
+              // Registration page sits right beside login; the router takes over once sign-up finishes.
               RegistrationScreen(onExitToLogin: _goToLoginPage),
             ],
           ),
@@ -608,22 +538,12 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
     final theme = Theme.of(context);
     final safeTop = MediaQuery.of(context).padding.top;
     final safeBottom = MediaQuery.of(context).padding.bottom;
-    // Height available inside SafeArea — used as ConstrainedBox minHeight so
-    // the Spacer below the fields pushes the button to the very bottom.
     final availableHeight =
         MediaQuery.of(context).size.height - safeTop - safeBottom;
 
-    // t = 0 → full open layout; t = 1 → compact layout.
-    // Driven directly by bottomInset so compression tracks the keyboard
-    // frame-for-frame at the same speed — no separate AnimationController.
-    // 300 px is reached mid-travel on every iPhone, ensuring the layout is
-    // fully compact by the time the keyboard settles.
+    // Shrink the gap and minimum height as the keyboard rises (0 = closed, 1 = open at 300px+).
     final double t = (bottomInset / 300.0).clamp(0.0, 1.0);
-    // Mascot gap: 106 → 52 px
     final double mascotGap = 106.0 + (52.0 - 106.0) * t;
-    // ConstrainedBox minHeight: availableHeight → compact
-    // (headlinePad + 320 fixed + 52 mascot + 24 spacer budget = headlinePad+396)
-    // The Spacer fills whatever remains — it smoothly shrinks from ~137 → 24 px.
     final double compactMinH = headlinePad + 396.0;
     final double minH = availableHeight + (compactMinH - availableHeight) * t;
 
@@ -636,8 +556,7 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
       child: SingleChildScrollView(
         controller: _scrollCtrl,
         physics: const ClampingScrollPhysics(),
-        // Bottom padding = full keyboard height so the whole compact cluster
-        // scrolls to just above the keyboard.
+        // Pad the bottom by the keyboard height so the fields scroll right above it.
         padding: EdgeInsets.only(left: 27, right: 26, bottom: bottomInset),
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -649,10 +568,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Headline at Figma Y:243 from screen top
                   SizedBox(height: headlinePad),
 
-                  // ── "Join the Fray" ─────────────────────────────────────────
                   RichText(
                     text: TextSpan(
                       style: const TextStyle(
@@ -673,7 +590,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                   ),
                   const SizedBox(height: 8),
 
-                  // ── Subheading ──────────────────────────────────────────────
                   Text(
                     'Less paperwork. More passion',
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -684,11 +600,8 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                   ),
 
-                  // Gap where the mascot floats. Smoothly collapses as the
-                  // keyboard opens (106 → 52 px) via _compactAnim.
                   SizedBox(height: mascotGap),
 
-                  // ── Email ────────────────────────────────────────────────────
                   TextFormField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
@@ -729,7 +642,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                   ),
                   const SizedBox(height: 12),
 
-                  // ── Password ─────────────────────────────────────────────────
                   TextFormField(
                     controller: _passwordCtrl,
                     obscureText: _obscure,
@@ -779,7 +691,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                   ),
 
-                  // ── Forgot password ───────────────────────────────────────────
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
@@ -803,7 +714,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                   ),
 
-                  // ── DEV: Quick Login ──────────────────────────────────────────
                   if (ref.watch(devToolsEnabledProvider)) ...[
                     const SizedBox(height: 4),
                     _DevQuickLoginList(
@@ -811,16 +721,13 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                       onSelect: (email, password) async {
                         _emailCtrl.text = email;
                         _passwordCtrl.text = password;
-                        await _submit(); // bool discarded; button state handled internally
+                        await _submit();
                       },
                     ),
                   ],
 
-                  // Spacer fills remaining space. As _compactAnim advances,
-                  // minH shrinks and the Spacer naturally collapses from ~137 → 24 px.
                   const Spacer(),
 
-                  // ── Log In button (pill, brand green, with success/failure states) ──
                   Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 28),
                     child: PulseLoadingButton(
@@ -832,29 +739,21 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                   ),
                 ],
-              ), // Column
-            ), // Form
-          ), // IntrinsicHeight
-        ), // ConstrainedBox
-      ), // SingleChildScrollView
-    ); // SafeArea
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// CLUBSO background watermark
-// Figma: Pretendard Thin 100, 192px, #E8EAED 60%, rotation -90°
-// Positioned so bounding box (after rotation) is at X:-35 Y:72 in 393×852 frame.
-// ─────────────────────────────────────────────────────────────────────────────
-
+// Rotated vertical "CLUBSO" watermark positioned along the left edge.
 class _ClubsoBackground extends StatelessWidget {
   const _ClubsoBackground();
 
   @override
   Widget build(BuildContext context) {
-    // Figma rotated bounding box: X:-35 Y:72 W:123 H:809
-    // Explicit positioning so text center sits at (26.5, 476.5) on screen.
-    // +pi/2 (CW) → C at top, reads C-L-U-B-S-O downward.
     return Positioned(
       left: -312,
       top: 20,
@@ -882,10 +781,6 @@ class _ClubsoBackground extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV panel
-// ─────────────────────────────────────────────────────────────────────────────
 
 void _showDevPanel(BuildContext context, WidgetRef ref) {
   final state = ref.read(_loginControllerProvider);
@@ -970,10 +865,6 @@ void _showDevPanel(BuildContext context, WidgetRef ref) {
     },
   );
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DEV: Quick Login account picker
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _DevQuickLoginList extends StatelessWidget {
   const _DevQuickLoginList({required this.enabled, required this.onSelect});

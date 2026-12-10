@@ -83,7 +83,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Current password
             TextField(
               controller: _currentPasswordController,
               obscureText: _isObscureCurrent,
@@ -108,7 +107,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             ),
             const SizedBox(height: 16),
 
-            // New password
             TextField(
               controller: _newPasswordController,
               obscureText: _isObscureNew,
@@ -142,7 +140,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Confirm new password
             TextField(
               controller: _confirmController,
               obscureText: _isObscureConfirm,

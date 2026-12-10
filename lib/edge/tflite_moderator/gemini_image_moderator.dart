@@ -1,7 +1,4 @@
-/// Gemini-based image content moderation.
-///
-/// Falls back to this when the on-device TFLite model is unavailable.
-/// Uses the same API key and model as the text moderator.
+/// Checks images with Gemini when the on-device TFLite model is not available.
 library;
 
 import 'dart:convert';
@@ -76,9 +73,7 @@ OR
                 'temperature': 0.0,
                 'responseMimeType': 'application/json',
               },
-              // Use Gemini's built-in harm detection as the primary NSFW gate.
-              // BLOCK_LOW_AND_ABOVE is strict — catches anything above negligible risk.
-              // When triggered, Gemini returns finishReason: SAFETY (handled above).
+              // Ask Gemini to block anything above negligible risk so unsafe images trigger finishReason: SAFETY.
               'safetySettings': [
                 {
                   'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
@@ -110,8 +105,7 @@ OR
 
       final body = jsonDecode(response.body) as Map<String, dynamic>;
 
-      // Gemini safety-blocks NSFW images at the prompt level — no candidates
-      // are returned. Treat this as flagged, NOT approved.
+      // Gemini blocks unsafe prompts before replying, so treat any blockReason as flagged.
       final blockReason =
           (body['promptFeedback'] as Map<String, dynamic>?)?['blockReason']
               as String?;
@@ -125,12 +119,12 @@ OR
 
       final candidates = body['candidates'] as List?;
       if (candidates == null || candidates.isEmpty) {
-        // No candidates and no block reason = unexpected API issue → fail-open.
+        // No reply and no block reason means an API hiccup, so let the image through.
         debugPrint('[Moderation] Gemini image: no candidates (fail-open)');
         return ModerationResult.approved(confidenceScore: 0.5);
       }
 
-      // A candidate stopped for safety reasons is also a block.
+      // Also flag the image if Gemini stopped replying for safety reasons.
       final finishReason = candidates.first['finishReason'] as String?;
       if (finishReason == 'SAFETY') {
         debugPrint(

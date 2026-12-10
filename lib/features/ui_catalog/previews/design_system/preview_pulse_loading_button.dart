@@ -40,7 +40,6 @@ class _PulseDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Success path
           _DemoRow(
             label: 'Success — request accepted',
             child: PulseLoadingButton(
@@ -58,7 +57,6 @@ class _PulseDemo extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Failure path
           _DemoRow(
             label: 'Failure — shakes and auto-resets',
             child: PulseLoadingButton(
@@ -76,7 +74,6 @@ class _PulseDemo extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Destructive variant
           _DemoRow(
             label: 'Destructive variant',
             child: PulseLoadingButton(

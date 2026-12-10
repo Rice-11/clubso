@@ -1,12 +1,4 @@
-/// Post Details Dialog — Full-Fidelity Admin Post Inspector.
-///
-/// Displays a post's full content in a wide, desktop-optimised dialog using
-/// the "Instagram Web" side-by-side pattern:
-///   Left  (60%) — dark image/gallery pane with BoxFit.contain.
-///   Right (40%) — author header, caption, comments list, footer.
-///
-/// Also exposes an "Admin Action" delete button at the top-right corner
-/// that hides the post via [SocialRepository.updatePostModerationStatus].
+/// Wide popup showing a post's image/gallery, caption, comments, and an admin delete button.
 library;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -21,16 +13,13 @@ import '../../../../mobile/social/repositories/social_repository.dart';
 import '../../../dashboard/providers/live_feed_provider.dart';
 import '../../providers/post_comments_provider.dart';
 
-// ── Design tokens ─────────────────────────────────────────────────────────────
-const _kDarkBg       = Color(0xFF0F1117); // image pane background
-const _kPanelBg      = Color(0xFF1A1F2E); // detail pane background
-const _kSurface      = Color(0xFF242937); // comment row background
-const _kBorder       = Color(0xFF2E3548); // dividers / borders
-const _kTextPrimary  = Color(0xFFF0F4FF); // bright text
-const _kTextSecondary= Color(0xFF8892A8); // secondary / meta text
-// ─────────────────────────────────────────────────────────────────────────────
+const _kDarkBg       = Color(0xFF0F1117);
+const _kPanelBg      = Color(0xFF1A1F2E);
+const _kSurface      = Color(0xFF242937);
+const _kBorder       = Color(0xFF2E3548);
+const _kTextPrimary  = Color(0xFFF0F4FF);
+const _kTextSecondary= Color(0xFF8892A8);
 
-/// Opens the full-screen post inspector dialog.
 Future<void> showPostDetailsDialog(
   BuildContext context,
   PostModel post,
@@ -40,7 +29,6 @@ Future<void> showPostDetailsDialog(
       builder: (_) => PostDetailsDialog(post: post),
     );
 
-/// The full-fidelity Post Inspector dialog.
 class PostDetailsDialog extends ConsumerWidget {
   const PostDetailsDialog({required this.post, super.key});
 
@@ -57,21 +45,16 @@ class PostDetailsDialog extends ConsumerWidget {
           borderRadius: BorderRadius.circular(18),
           child: Column(
             children: [
-              // ── Top bar ────────────────────────────────────────────────────
               _TopBar(post: post, ref: ref),
-              // ── Body ───────────────────────────────────────────────────────
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Left – media pane (60%)
                     Flexible(
                       flex: 6,
                       child: _MediaPane(post: post),
                     ),
-                    // Vertical divider
                     Container(width: 1, color: _kBorder),
-                    // Right – details pane (40%)
                     Flexible(
                       flex: 4,
                       child: _DetailsPane(post: post),
@@ -86,8 +69,6 @@ class PostDetailsDialog extends ConsumerWidget {
     );
   }
 }
-
-// ── Top Bar ───────────────────────────────────────────────────────────────────
 
 class _TopBar extends StatefulWidget {
   const _TopBar({required this.post, required this.ref});
@@ -140,10 +121,8 @@ class _TopBarState extends State<_TopBar> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          // Post type chip
           _PostTypeChip(type: widget.post.postType),
           const SizedBox(width: 10),
-          // Club name
           Flexible(
             child: Text(
               widget.post.clubName ?? 'Unknown Club',
@@ -156,7 +135,6 @@ class _TopBarState extends State<_TopBar> {
             ),
           ),
           const Spacer(),
-          // ADMIN label
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -186,7 +164,6 @@ class _TopBarState extends State<_TopBar> {
             ),
           ),
           const SizedBox(width: 10),
-          // Delete post button
           Tooltip(
             message: 'Delete Post (Admin)',
             child: SizedBox(
@@ -219,7 +196,6 @@ class _TopBarState extends State<_TopBar> {
             ),
           ),
           const SizedBox(width: 6),
-          // Close button
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.close_rounded),
@@ -232,8 +208,6 @@ class _TopBarState extends State<_TopBar> {
     );
   }
 }
-
-// ── Media Pane (Left Column) ──────────────────────────────────────────────────
 
 class _MediaPane extends StatefulWidget {
   const _MediaPane({required this.post});
@@ -304,7 +278,6 @@ class _MediaPaneState extends State<_MediaPane> {
             ),
           ),
         ),
-        // Dot indicator
         Positioned(
           bottom: 16,
           left: 0,
@@ -326,7 +299,6 @@ class _MediaPaneState extends State<_MediaPane> {
             }),
           ),
         ),
-        // Arrows
         if (urls.length > 1) ...[
           Positioned(
             left: 8,
@@ -412,8 +384,6 @@ class _NavArrow extends StatelessWidget {
   }
 }
 
-// ── Details Pane (Right Column) ───────────────────────────────────────────────
-
 class _DetailsPane extends ConsumerWidget {
   const _DetailsPane({required this.post});
   final PostModel post;
@@ -427,11 +397,9 @@ class _DetailsPane extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Author header ─────────────────────────────────────────────────
           _AuthorHeader(post: post),
           const Divider(height: 1, thickness: 1, color: _kBorder),
 
-          // ── Caption ───────────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Text(
@@ -445,7 +413,6 @@ class _DetailsPane extends ConsumerWidget {
           ),
           const Divider(height: 1, thickness: 1, color: _kBorder),
 
-          // ── Comments header ───────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: Row(
@@ -465,7 +432,6 @@ class _DetailsPane extends ConsumerWidget {
             ),
           ),
 
-          // ── Comments list ─────────────────────────────────────────────────
           Expanded(
             child: commentsAsync.when(
               loading: () => const Center(
@@ -492,7 +458,6 @@ class _DetailsPane extends ConsumerWidget {
             ),
           ),
 
-          // ── Footer ────────────────────────────────────────────────────────
           const Divider(height: 1, thickness: 1, color: _kBorder),
           _Footer(post: post),
         ],
@@ -500,8 +465,6 @@ class _DetailsPane extends ConsumerWidget {
     );
   }
 }
-
-// ── Author Header ─────────────────────────────────────────────────────────────
 
 class _AuthorHeader extends StatelessWidget {
   const _AuthorHeader({required this.post});
@@ -517,7 +480,6 @@ class _AuthorHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       child: Row(
         children: [
-          // Avatar
           CircleAvatar(
             radius: 19,
             backgroundColor: AppColors.brandLight,
@@ -568,8 +530,6 @@ class _AuthorHeader extends StatelessWidget {
   }
 }
 
-// ── Comment Row ───────────────────────────────────────────────────────────────
-
 class _CommentRow extends StatelessWidget {
   const _CommentRow({required this.comment});
   final CommentModel comment;
@@ -590,7 +550,6 @@ class _CommentRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Avatar
           CircleAvatar(
             radius: 14,
             backgroundColor: AppColors.brandLight.withValues(alpha: 0.5),
@@ -647,8 +606,6 @@ class _CommentRow extends StatelessWidget {
   }
 }
 
-// ── Empty Comments ────────────────────────────────────────────────────────────
-
 class _EmptyComments extends StatelessWidget {
   const _EmptyComments();
 
@@ -673,8 +630,6 @@ class _EmptyComments extends StatelessWidget {
   }
 }
 
-// ── Footer ────────────────────────────────────────────────────────────────────
-
 class _Footer extends StatelessWidget {
   const _Footer({required this.post});
   final PostModel post;
@@ -685,7 +640,6 @@ class _Footer extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          // Like count
           const Icon(Icons.favorite_rounded, size: 15, color: Color(0xFFE0628E)),
           const SizedBox(width: 5),
           Text(
@@ -693,7 +647,6 @@ class _Footer extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: _kTextSecondary),
           ),
           const SizedBox(width: 14),
-          // Post ID (small monospace for admin reference)
           Flexible(
             child: Text(
               'ID: ${post.id.substring(0, 8)}…',
@@ -706,7 +659,6 @@ class _Footer extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          // Close button
           SizedBox(
             height: 34,
             child: TextButton(
@@ -728,8 +680,6 @@ class _Footer extends StatelessWidget {
     );
   }
 }
-
-// ── Post Type Chip ────────────────────────────────────────────────────────────
 
 class _PostTypeChip extends StatelessWidget {
   const _PostTypeChip({required this.type});
@@ -763,8 +713,6 @@ class _PostTypeChip extends StatelessWidget {
     );
   }
 }
-
-// ── Delete Confirmation Dialog ─────────────────────────────────────────────────
 
 class _DeleteConfirmDialog extends StatelessWidget {
   const _DeleteConfirmDialog({required this.caption});
@@ -836,8 +784,6 @@ class _DeleteConfirmDialog extends StatelessWidget {
     );
   }
 }
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 String _formatTimestamp(DateTime dt) {
   final diff = DateTime.now().difference(dt);

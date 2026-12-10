@@ -7,9 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 
-/// A compact card shown in the chat when the AI recommends a club.
-/// The club ID and name are parsed from the [CLUB:id:name] marker in
-/// the AI response text.
+/// Tappable club card built from a [CLUB:id:name] tag in an AI reply.
 class RecommendationCard extends StatelessWidget {
   const RecommendationCard({
     super.key,
@@ -62,10 +60,7 @@ class RecommendationCard extends StatelessWidget {
   }
 }
 
-/// A compact card shown in the chat when the AI recommends an event.
-/// The event ID and title are parsed from the [EVENT:id:name] marker in
-/// the AI response text. [startTime] and [clubName] are looked up from the
-/// cached event catalog and shown as the subtitle.
+/// Tappable event card built from an [EVENT:id:name] tag in an AI reply.
 class EventRecommendationCard extends StatelessWidget {
   const EventRecommendationCard({
     super.key,

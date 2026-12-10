@@ -7,10 +7,6 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/theme.dart';
 import '../models/chat_models.dart';
 
-/// Chat message bubble.
-///
-/// User messages: dark rounded pill (black bg, white text), right-aligned.
-/// AI messages: no bubble — plain markdown text with a small brand dot avatar.
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.message});
 
@@ -71,7 +67,6 @@ class ChatBubble extends StatelessWidget {
       );
     }
 
-    // AI message — no bubble, small brand dot avatar on left
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 2, right: 24),
       child: Row(

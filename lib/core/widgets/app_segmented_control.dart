@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 
-/// Custom pill segmented control that matches the "Modal sheet — Confirmation" / UI Catalogue rules.
-/// Features a full-width tray with inner shadow (via color), and a brand pill
-/// that slides under text with no checkmark or icon disruption.
+/// Pill-shaped tab switcher with a sliding green highlight.
 class AppSegmentedControl<T> extends StatefulWidget {
   const AppSegmentedControl({
     super.key,
@@ -13,13 +11,10 @@ class AppSegmentedControl<T> extends StatefulWidget {
     required this.onChanged,
   });
 
-  /// Mapping of the underlying values to their display strings
   final Map<T, String> segments;
 
-  /// Currently selected value
   final T selectedValue;
 
-  /// Callback when a segment is selected
   final ValueChanged<T> onChanged;
 
   @override
@@ -33,7 +28,6 @@ class _AppSegmentedControlState<T> extends State<AppSegmentedControl<T>> {
     final n = entries.length;
     final selectedIndex = entries.indexWhere((e) => e.key == widget.selectedValue);
     
-    // Fallback if somehow invalid
     final safeSelectedIndex = selectedIndex < 0 ? 0 : selectedIndex;
 
     return LayoutBuilder(

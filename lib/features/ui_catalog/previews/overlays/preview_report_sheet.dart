@@ -1,6 +1,3 @@
-/// "Sheet in context" preview of the Report Sheet.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -36,7 +33,6 @@ class _PreviewReportSheetState extends State<PreviewReportSheet> {
       ),
       body: Stack(
         children: [
-          // Faded post card background
           Opacity(
             opacity: 0.2,
             child: Padding(
@@ -50,7 +46,6 @@ class _PreviewReportSheetState extends State<PreviewReportSheet> {
               ),
             ),
           ),
-          // Sheet
           Positioned(
             bottom: 0,
             left: 0,

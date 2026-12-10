@@ -1,36 +1,15 @@
-/// Club Registry Service for CLUBSO.
-///
-/// Handles all Supabase data operations for the Club Registry & Directory.
-/// This is the data-fetching layer (Tier 3) — no UI logic here.
-///
-/// FR 2.0: Club Registry & Directory.
-library;
-
 import 'package:clubso/core/constants/supabase_constants.dart';
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/models/membership_model.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Service for club registry data operations.
-///
-/// Usage:
-/// ```dart
-/// final service = ClubRegistryService();
-/// final clubs = await service.fetchClubs();
-/// final detail = await service.fetchClubDetail('club-uuid');
-/// ```
 class ClubRegistryService {
   static const String _adminListSelectColumnsWithFaculty =
       'id, name, category, faculty_id, status, member_count, created_at, university_id';
   static const String _adminListSelectColumnsWithoutFaculty =
       'id, name, category, status, member_count, created_at, university_id';
 
-  // ============================================================
-  // Club Fetching
-  // ============================================================
-
-  /// Fetch all active clubs.
   Future<List<ClubModel>> fetchClubs() async {
     final response = await SupabaseService.from(
       Tables.club,
@@ -41,12 +20,6 @@ class ClubRegistryService {
         .toList();
   }
 
-  /// Fetch clubs filtered by category and/or faculty.
-  ///
-  /// - [category]: Filter by club category (e.g. 'Academic', 'Sports').
-  ///   Pass `null` or 'All' to skip this filter.
-  /// - [facultyId]: Filter by faculty ID. Only relevant for Academic clubs.
-  ///   Pass `null` to skip this filter.
   Future<List<ClubModel>> fetchClubsByFilter({
     String? category,
     String? facultyId,
@@ -70,7 +43,6 @@ class ClubRegistryService {
         .toList();
   }
 
-  /// Fetch a single club's details by ID.
   Future<ClubModel?> fetchClubDetail(String clubId) async {
     final response = await SupabaseService.from(
       Tables.club,
@@ -80,13 +52,6 @@ class ClubRegistryService {
     return ClubModel.fromJson(response);
   }
 
-  // ============================================================
-  // Membership Operations
-  // ============================================================
-
-  /// Fetch Exco (executive committee) members for a club.
-  ///
-  /// Returns active members with Exco roles, joined with profile data.
   Future<List<MembershipModel>> fetchExcoMembers(String clubId) async {
     final response = await SupabaseService.from(Tables.clubMemberships)
         .select('*, profile:student_id(full_name, avatar_url)')
@@ -100,7 +65,6 @@ class ClubRegistryService {
         .toList();
   }
 
-  /// Fetch the member count for a club (active members only).
   Future<int> fetchMemberCount(String clubId) async {
     final response = await SupabaseService.from(
       Tables.clubMemberships,
@@ -109,9 +73,6 @@ class ClubRegistryService {
     return (response as List).length;
   }
 
-  /// Get the current user's membership for a specific club.
-  ///
-  /// Returns `null` if the user is not a member.
   Future<MembershipModel?> getMembership({
     required String clubId,
     required String studentId,
@@ -124,15 +85,10 @@ class ClubRegistryService {
     return MembershipModel.fromJson(response);
   }
 
-  /// Join a club — creates a pending membership record.
-  ///
-  /// Returns the created [MembershipModel].
-  /// Throws if the user is already a member.
   Future<MembershipModel> joinClub({
     required String clubId,
     required String studentId,
   }) async {
-    // Check for existing membership first
     final existing = await getMembership(clubId: clubId, studentId: studentId);
 
     if (existing != null) {
@@ -155,14 +111,7 @@ class ClubRegistryService {
     return MembershipModel.fromJson(response);
   }
 
-  // ============================================================
-  // Student Profile (for faculty check)
-  // ============================================================
-
-  /// Fetch the student's faculty from the `student` table.
-  ///
-  /// Used for Academic Integrity validation — ensures students
-  /// can only join Academic clubs matching their faculty.
+  /// Used to make sure students only join academic clubs in their own faculty.
   Future<String?> fetchStudentFaculty(String profileId) async {
     final response = await SupabaseService.from(
       Tables.student,
@@ -172,14 +121,6 @@ class ClubRegistryService {
     return response['faculty'] as String?;
   }
 
-  // ============================================================
-  // Admin: Club Management
-  // ============================================================
-
-  /// Check if a club name already exists (case-insensitive).
-  ///
-  /// Returns `true` if a club with the same name already exists.
-  /// Used to prevent duplicate club registrations.
   Future<bool> checkDuplicateClubName(String name) async {
     final response = await SupabaseService.from(
       Tables.club,
@@ -188,18 +129,6 @@ class ClubRegistryService {
     return response != null;
   }
 
-  /// Register a new club in the system.
-  ///
-  /// This is a Super Admin action. The method:
-  /// 1. Checks for duplicate club names.
-  /// 2. Inserts a new row into the `club` table.
-  /// 3. Returns the created [ClubModel].
-  ///
-  /// [universityId] and [adminProfileId] must be resolved by the caller
-  /// (from [adminSessionProvider]) to ensure the club is scoped to the
-  /// correct university.
-  ///
-  /// Throws if the club name is already taken.
   Future<ClubModel> registerNewClub({
     required String name,
     required String category,
@@ -209,7 +138,6 @@ class ClubRegistryService {
     String? facultyId,
     required String status,
   }) async {
-    // Duplicate guard
     final isDuplicate = await checkDuplicateClubName(name);
     if (isDuplicate) {
       throw Exception(
@@ -230,8 +158,7 @@ class ClubRegistryService {
     if (description != null && description.isNotEmpty) {
       payload['description'] = description;
     }
-    // Note: faculty_id column does not exist in the club table yet.
-    // Faculty association requires a DB migration to add the column.
+    // The club table does not have a faculty_id column yet, so ignore facultyId for now.
 
     final response = await SupabaseService.from(
       Tables.club,
@@ -240,7 +167,6 @@ class ClubRegistryService {
     return ClubModel.fromJson(response);
   }
 
-  /// Fetch all clubs regardless of status (for admin dashboard).
   Future<List<ClubModel>> fetchAllClubs() async {
     final response = await SupabaseService.from(
       Tables.club,
@@ -251,7 +177,6 @@ class ClubRegistryService {
         .toList();
   }
 
-  /// Fetch all clubs for one university (admin-scoped, lightweight projection).
   Future<List<ClubModel>> fetchAllClubsForUniversity({
     required String universityId,
   }) async {
@@ -269,10 +194,7 @@ class ClubRegistryService {
     }
   }
 
-  /// Fetch one page of clubs for registry rendering.
-  ///
-  /// Uses server-side filtering, sorting, and range windowing to avoid loading
-  /// the full club table when the registry is opened.
+  /// Loads one page at a time on the server so opening the list does not fetch every club.
   Future<PaginatedClubResult> fetchAdminClubsPage({
     required String universityId,
     required int pageIndex,
@@ -390,7 +312,6 @@ class ClubRegistryService {
   }
 }
 
-/// Result model for paginated club listing.
 class PaginatedClubResult {
   final List<ClubModel> clubs;
   final int totalCount;

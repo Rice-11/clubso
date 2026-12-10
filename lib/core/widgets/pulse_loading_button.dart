@@ -17,14 +17,13 @@ class PulseLoadingButton extends StatefulWidget {
 
   final String text;
 
-  /// Revealed below the erased fill on success.
+  /// Shown behind the button as the fill wipes away on success.
   final String successText;
 
-  /// Shown over the intact fill on failure; auto-resets after 2.5 s.
+  /// Shown on failure before resetting after 2.5 seconds.
   final String failureText;
 
-  /// Return `true` → success (erase + reveal).
-  /// Return `false` → failure (shake + error, auto-reset).
+  /// Return true for success animation, or false to shake and show [failureText].
   final Future<bool> Function() onPressed;
 
   final Color backgroundColor;
@@ -103,8 +102,6 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
     }
   }
 
-  /// The foreground widget keyed by state — drives the AnimatedSwitcher.
-  /// Each key change triggers a crossfade to the new content.
   Widget _foreground() {
     final style = TextStyle(
       fontFamily: AppTypography.fontFamily,
@@ -118,7 +115,6 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
         return Text(widget.text, key: const ValueKey('idle'), style: style);
 
       case _ButtonState.loading:
-        // Spinner only — no competing text, keeps the transition minimal.
         return SizedBox(
           key: const ValueKey('loading'),
           width: 20,
@@ -130,7 +126,6 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
         );
 
       case _ButtonState.success:
-        // Layer 1 handles the reveal — nothing in the foreground layer.
         return const SizedBox.shrink(key: ValueKey('success'));
 
       case _ButtonState.failure:
@@ -147,7 +142,7 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
         animation: Listenable.merge([_eraseController, _shakeController]),
         builder: (context, _) {
           final p = _eraseController.value;
-          // Success text fades in during the second half of the erase.
+          // Fade in the success label during the second half of the wipe.
           final successOpacity = ((p - 0.5) * 2.0).clamp(0.0, 1.0);
 
           return Transform.translate(
@@ -157,8 +152,6 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // ── Layer 1: success text ────────────────────────────────
-                  // Below the fill — revealed as the erase expands.
                   Opacity(
                     opacity: successOpacity,
                     child: Text(
@@ -171,8 +164,6 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
                       ),
                     ),
                   ),
-
-                  // ── Layer 2: fill + border + inner shadow ────────────────
                   Positioned.fill(
                     child: CustomPaint(
                       painter: _PulsePainter(
@@ -183,14 +174,9 @@ class _PulseLoadingButtonState extends State<PulseLoadingButton>
                       ),
                     ),
                   ),
-
-                  // ── Layer 3: foreground content ──────────────────────────
-                  // AnimatedSwitcher crossfades between idle text, spinner,
-                  // and failure text — no overlap, no sudden jumps.
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
-                    // Fade-through: outgoing finishes before incoming starts —
-                    // no moment where both widgets are visible simultaneously.
+                    // Fade the old widget out completely before fading the new one in.
                     switchOutCurve: const Interval(0.5, 1.0, curve: Curves.easeOut),
                     switchInCurve: const Interval(0.5, 1.0, curve: Curves.easeIn),
                     transitionBuilder: (child, animation) => FadeTransition(
@@ -229,7 +215,6 @@ class _PulsePainter extends CustomPainter {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(26));
 
-    // 1. Border — persists through all states.
     canvas.drawRRect(
       rrect,
       Paint()
@@ -240,7 +225,6 @@ class _PulsePainter extends CustomPainter {
 
     if (progress >= 1.0) return;
 
-    // 2. Fill layer.
     canvas.saveLayer(rect, Paint());
 
     canvas.drawRRect(
@@ -250,7 +234,6 @@ class _PulsePainter extends CustomPainter {
         ..style = PaintingStyle.fill,
     );
 
-    // 3. Inner shadow — erases with the fill.
     canvas.save();
     canvas.clipRRect(rrect);
     canvas.drawRect(
@@ -261,7 +244,7 @@ class _PulsePainter extends CustomPainter {
     );
     canvas.restore();
 
-    // 4. Radial erase from tap point (success path only).
+    // Wipe out the fill in a circle from where the user tapped.
     if (progress > 0) {
       final dx = math.max(tapPosition.dx, size.width - tapPosition.dx);
       final dy = math.max(tapPosition.dy, size.height - tapPosition.dy);

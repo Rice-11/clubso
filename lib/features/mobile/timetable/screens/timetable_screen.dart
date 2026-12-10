@@ -34,10 +34,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    // Anchor to Monday of current week, normalized to midnight.
     final raw = now.subtract(Duration(days: now.weekday - 1));
     _weekStart = DateTime(raw.year, raw.month, raw.day);
-    // Default day tab to today, clamped to Mon–Sun.
     _selectedDayIndex = (now.weekday - 1).clamp(0, 6);
   }
 
@@ -56,7 +54,6 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
         '${DateFormat('MMM d, yyyy').format(end)}';
   }
 
-  // Short label without year for the compact navigator chip.
   String get _shortWeekRangeLabel {
     final end = _weekStart.add(const Duration(days: 5));
     if (_weekStart.month == end.month) {
@@ -67,7 +64,6 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
         '${DateFormat('MMM d').format(end)}';
   }
 
-  /// Snaps _weekStart into [firstWeekStart, lastWeekStart] when data loads.
   void _clampWeekToTimetable(TimetableState state) {
     final first = state.firstWeekStart;
     final last = state.lastWeekStart;
@@ -82,8 +78,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     }
   }
 
-  /// Checks if the semester has ended and advances the student's semester/year
-  /// in their profile — runs at most once per semester via a stored flag.
+  /// Bumps the student's year/semester once after the semester ends.
   Future<void> _checkAndAdvanceSemester() async {
     final ttNotifier = ref.read(timetableProvider.notifier);
     if (!(await ttNotifier.shouldAdvanceSemester())) return;
@@ -116,7 +111,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     );
     if (confirmed == true) {
       await ref.read(timetableProvider.notifier).clear();
-      // Reset clamp flag so it re-runs if a new timetable is imported.
+      // Reset one-time checks so they run again if a new timetable is imported.
       setState(() {
         _clampInitialized = false;
         _advanceCheckStarted = false;
@@ -127,7 +122,6 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// True when the day has any classes OR any active event registrations.
   bool _dayHasItems(DateTime day, List<EventRegistrationModel> regs) {
     final hasClass =
         ref.read(timetableProvider.notifier).entriesForDate(day).isNotEmpty;
@@ -169,14 +163,13 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     final state = ref.watch(timetableProvider);
     final profile = ref.watch(profileProvider).profile;
 
-    // Fetch all event registrations for this user.
     final registrationsAsync = profile != null
         ? ref.watch(myEventsProvider(profile.profileId))
         : null;
     final allRegistrations =
         registrationsAsync?.asData?.value ?? const <EventRegistrationModel>[];
 
-    // Active: registered/waitlisted/attended on non-cancelled published events.
+    // Keep upcoming, waitlisted, and attended events; skip cancelled or missed ones.
     final activeRegistrations = allRegistrations.where((r) {
       if (r.status == RegistrationStatus.cancelled ||
           r.status == RegistrationStatus.missing) {
@@ -189,7 +182,6 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
           es == EventStatus.completed;
     }).toList();
 
-    // One-time setup once timetable data is available.
     ref.listen<TimetableState>(timetableProvider, (prev, next) {
       if (!next.isLoading && next.hasData) {
         if (!_clampInitialized) {
@@ -204,7 +196,6 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
       }
     });
 
-    // Compute navigation bounds.
     final firstWk = state.firstWeekStart;
     final lastWk = state.lastWeekStart;
     final canGoPrev =
@@ -263,8 +254,6 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   }
 }
 
-// ── Body when data exists ──────────────────────────────────────────────────
-
 class _TimetableBody extends ConsumerWidget {
   const _TimetableBody({
     required this.state,
@@ -314,13 +303,11 @@ class _TimetableBody extends ConsumerWidget {
         ref.watch(timetableDateTickerProvider).asData?.value ?? DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    // Events for the selected day.
     final eventsForDay = registrations.where((r) {
       final start = r.eventStartTime;
       return start != null && _isSameDay(start, selectedDay);
     }).toList();
 
-    // Merge classes and events into a single time-sorted list.
     final allItems = <({bool isEvent, TimetableEntry? c, EventRegistrationModel? e})>[
       ...classes.map((c) => (isEvent: false, c: c, e: null as EventRegistrationModel?)),
       ...eventsForDay.map((e) => (isEvent: true, c: null as TimetableEntry?, e: e)),
@@ -335,21 +322,17 @@ class _TimetableBody extends ConsumerWidget {
       return aMin.compareTo(bMin);
     });
 
-    // Week number for the viewed week — regex parse with index fallback.
     final viewedWeekNum = state.weekNumberFor(weekStart) ??
         state.weekIndexFor(weekStart);
 
-    // Week number today falls in — same dual strategy.
     final todayWeekNum =
         state.weekNumberFor(today) ?? state.weekIndexFor(today);
 
     return Column(
       children: [
-        // ── Header: semester progress (only when class data is synced) ─
         if (state.hasData)
           _TimetableHeader(state: state, todayWeekNum: todayWeekNum),
 
-        // ── Week navigator pill ──────────────────────────────────────
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Container(
@@ -363,7 +346,6 @@ class _TimetableBody extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                // Left arrow
                 GestureDetector(
                   onTap: canGoPrev ? onPrevWeek : null,
                   behavior: HitTestBehavior.opaque,
@@ -381,7 +363,6 @@ class _TimetableBody extends ConsumerWidget {
                     ),
                   ),
                 ),
-                // Week label
                 Expanded(
                   child: Text(
                     viewedWeekNum != null
@@ -393,7 +374,6 @@ class _TimetableBody extends ConsumerWidget {
                     ),
                   ),
                 ),
-                // Right arrow
                 GestureDetector(
                   onTap: canGoNext ? onNextWeek : null,
                   behavior: HitTestBehavior.opaque,
@@ -416,7 +396,6 @@ class _TimetableBody extends ConsumerWidget {
           ),
         ),
 
-        // ── Day tabs — fill full width ────────────────────────────────
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SizedBox(
@@ -495,7 +474,6 @@ class _TimetableBody extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
 
-        // ── Combined class + event list ───────────────────────────────
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -548,8 +526,6 @@ class _TimetableBody extends ConsumerWidget {
       a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-// ── Timetable header: label row + large progress pill ─────────────────────
-
 class _TimetableHeader extends ConsumerWidget {
   const _TimetableHeader({
     required this.state,
@@ -566,7 +542,6 @@ class _TimetableHeader extends ConsumerWidget {
     final total = state.totalWeeks;
     final ended = state.isSemesterEnded;
 
-    // "Year 3 Semester 1"
     final yr = profile?.yearOfStudy;
     final sm = profile?.semester;
     final academicLabel = [
@@ -574,12 +549,10 @@ class _TimetableHeader extends ConsumerWidget {
       if (sm != null) 'Semester $sm',
     ].join(' ');
 
-    // "Synced March 28"
     final syncStr = state.lastSync != null
         ? 'Synced ${DateFormat('MMMM d').format(state.lastSync!)}'
         : '';
 
-    // Progress value and in-pill label
     final double progress;
     final String pillLabel;
     if (ended) {
@@ -598,7 +571,6 @@ class _TimetableHeader extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Label row ──────────────────────────────────────────
           Row(
             children: [
               Expanded(
@@ -622,7 +594,6 @@ class _TimetableHeader extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
 
-          // ── Progress pill ───────────────────────────────────────
           LayoutBuilder(
             builder: (context, constraints) {
               final totalWidth = constraints.maxWidth;
@@ -635,16 +606,13 @@ class _TimetableHeader extends ConsumerWidget {
                   height: 44,
                   child: Stack(
                     children: [
-                      // Track
                       Container(color: AppColors.grey),
-                      // Fill
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 600),
                         curve: Curves.easeOut,
                         width: fillWidth,
                         color: ended ? AppColors.greyDark : AppColors.brand,
                       ),
-                      // "77% Done" text inside the fill
                       if (pillLabel.isNotEmpty)
                         Positioned(
                           left: 18,
@@ -673,9 +641,7 @@ class _TimetableHeader extends ConsumerWidget {
   }
 }
 
-// ── Class Card ─────────────────────────────────────────────────────────────
-
-// Purple is not in AppColors — used only for the Lecture session type tag.
+// Custom purple for Lecture tags since it isn't in AppColors.
 const _lectureColor = Color(0xFF9B59B6);
 
 class _ClassCard extends StatelessWidget {
@@ -683,7 +649,6 @@ class _ClassCard extends StatelessWidget {
 
   final TimetableEntry entry;
 
-  /// Returns the tag color for each session type.
   Color _tagColor() {
     switch (entry.sessionType) {
       case 'L':
@@ -713,7 +678,6 @@ class _ClassCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header row ─────────────────────────────────────────
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -740,8 +704,6 @@ class _ClassCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // Status tag — exact _StatusTag pattern from UI catalogue:
-                // full pill (radius 50), 18% fill + 1px border, w600 12sp.
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -765,7 +727,6 @@ class _ClassCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
-            // ── Time ───────────────────────────────────────────────
             Row(
               children: [
                 Icon(Icons.access_time_rounded, size: 14, color: AppColors.greyDark),
@@ -803,7 +764,6 @@ class _ClassCard extends StatelessWidget {
 
             if (entry.isReplacement) ...[
               const SizedBox(height: 8),
-              // Replacement chip also follows _StatusTag pattern.
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 decoration: BoxDecoration(
@@ -830,8 +790,6 @@ class _ClassCard extends StatelessWidget {
   }
 }
 
-// ── Event Card ─────────────────────────────────────────────────────────────
-
 class _EventCard extends StatelessWidget {
   const _EventCard({required this.registration});
 
@@ -842,7 +800,6 @@ class _EventCard extends StatelessWidget {
     final theme = Theme.of(context);
     final r = registration;
 
-    // Status tag config.
     final Color tagColor;
     final String tagLabel;
     switch (r.status) {
@@ -857,13 +814,11 @@ class _EventCard extends StatelessWidget {
         tagLabel = 'Event';
     }
 
-    // Time strings.
     final timeFmt = DateFormat('h:mm a');
     final startStr = r.eventStartTime != null ? timeFmt.format(r.eventStartTime!) : '';
     final endStr = r.eventEndTime != null ? timeFmt.format(r.eventEndTime!) : '';
     final timeStr = [startStr, endStr].where((s) => s.isNotEmpty).join(' – ');
 
-    // Venue string.
     final venueStr = (r.eventIsOnline == true)
         ? 'Online'
         : (r.eventVenueName ?? '');
@@ -884,7 +839,6 @@ class _EventCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ── Header row ───────────────────────────
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -933,7 +887,6 @@ class _EventCard extends StatelessWidget {
                           ],
                         ),
 
-                        // ── Time ─────────────────────────────────
                         if (timeStr.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Row(
@@ -955,7 +908,6 @@ class _EventCard extends StatelessWidget {
                           ),
                         ],
 
-                        // ── Venue ─────────────────────────────────
                         if (venueStr.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Row(
@@ -981,7 +933,6 @@ class _EventCard extends StatelessWidget {
                           ),
                         ],
 
-                        // ── Delayed chip ──────────────────────────
                         if (r.eventStatus == EventStatus.delayed) ...[
                           const SizedBox(height: 8),
                           Container(
@@ -1014,8 +965,6 @@ class _EventCard extends StatelessWidget {
     );
   }
 }
-
-// ── Empty State ────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.onSync});

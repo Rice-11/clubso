@@ -1,9 +1,3 @@
-/// Preview of the Class Conflict bottom sheet.
-///
-/// Shown when a student tries to register for an event that overlaps with
-/// a class from their synced timetable. Lets them override or cancel.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -23,7 +17,6 @@ class PreviewClassConflictSheet extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          // Faded event detail background
           Opacity(
             opacity: 0.15,
             child: Padding(
@@ -37,7 +30,6 @@ class PreviewClassConflictSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Sheet
           Positioned(
             bottom: 0,
             left: 0,
@@ -64,7 +56,6 @@ class PreviewClassConflictSheet extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Handle
                   Center(
                     child: Container(
                       width: 40,
@@ -77,7 +68,6 @@ class PreviewClassConflictSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Title
                   Row(
                     children: [
                       Container(
@@ -114,7 +104,6 @@ class PreviewClassConflictSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Class card
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -170,7 +159,6 @@ class PreviewClassConflictSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // Info note
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -204,7 +192,6 @@ class PreviewClassConflictSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
 
-                  // Buttons
                   Row(
                     children: [
                       Expanded(

@@ -1,14 +1,4 @@
-/// Unit tests for the Social module models.
-///
-/// Covers spec compliance for:
-///   - PostModel (deserialization, visibility, pinning, university announcements, gallery, poll)
-///   - CommentModel (deserialization, 5-minute self-delete window, visibility)
-///   - MomentBucketModel (7-day upload window — spec S9)
-///   - MomentPhotoModel (deserialization)
-///   - ReportModel (deserialization, status lifecycle)
-///   - ModerationStatus (all 7 states, isVisible, isHidden, needsReview)
-///   - PostType, PostVisibility, ContentType, ReportStatus enums
-///   - PollOption deserialization
+/// Tests social post, comment, moment bucket, and report model behavior.
 library;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -17,11 +7,6 @@ import 'package:clubso/features/mobile/social/models/comment_model.dart';
 import 'package:clubso/features/mobile/social/models/moment_bucket_model.dart';
 import 'package:clubso/features/mobile/social/models/report_model.dart';
 
-// ─────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────
-
-/// Minimal valid post JSON (announcement type, public, no images).
 Map<String, dynamic> _postJson({
   String id = 'post-1',
   String? clubId = 'club-1',
@@ -53,7 +38,6 @@ Map<String, dynamic> _postJson({
   if (content != null) 'content': content,
 };
 
-/// Minimal valid comment JSON.
 Map<String, dynamic> _commentJson({
   String id = 'comment-1',
   String postId = 'post-1',
@@ -72,7 +56,6 @@ Map<String, dynamic> _commentJson({
   'created_at': createdAt ?? DateTime.now().toIso8601String(),
 };
 
-/// Minimal valid moment bucket JSON.
 Map<String, dynamic> _bucketJson({
   String id = 'bucket-1',
   String eventId = 'event-1',
@@ -90,7 +73,6 @@ Map<String, dynamic> _bucketJson({
   if (eventEndTime != null) 'event_end_time': eventEndTime,
 };
 
-/// Minimal valid report JSON.
 Map<String, dynamic> _reportJson({
   String id = 'report-1',
   String reporterId = 'profile-1',
@@ -111,11 +93,6 @@ Map<String, dynamic> _reportJson({
 };
 
 void main() {
-
-  // ═══════════════════════════════════════════════════════════
-  // PostType Enum
-  // ═══════════════════════════════════════════════════════════
-
   group('PostType', () {
     test('fromString parses all valid values', () {
       expect(PostType.fromString('announcement'), PostType.announcement);
@@ -144,10 +121,6 @@ void main() {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // PostVisibility Enum
-  // ═══════════════════════════════════════════════════════════
-
   group('PostVisibility', () {
     test('fromString parses valid values', () {
       expect(PostVisibility.fromString('public'), PostVisibility.public);
@@ -168,10 +141,6 @@ void main() {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // ModerationStatus Enum — spec S4/S5/S12
-  // ═══════════════════════════════════════════════════════════
-
   group('ModerationStatus', () {
     group('fromString — DB value mapping', () {
       test('approved → clean', () {
@@ -187,8 +156,7 @@ void main() {
         );
       });
       test('reviewed_warning_issued → clean (treated as visible)', () {
-        // NOTE: spec says "hidden + warning" but code maps to clean (visible).
-        // This is a deliberate implementation choice — warning is separate.
+        // Intentionally kept visible even when a warning was issued.
         expect(
           ModerationStatus.fromString('reviewed_warning_issued'),
           ModerationStatus.clean,
@@ -296,10 +264,6 @@ void main() {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // PollOption
-  // ═══════════════════════════════════════════════════════════
-
   group('PollOption', () {
     test('fromJson parses text and votes', () {
       final option = PollOption.fromJson({'text': 'Option A', 'votes': 12});
@@ -319,10 +283,6 @@ void main() {
       expect(json['votes'], 3);
     });
   });
-
-  // ═══════════════════════════════════════════════════════════
-  // PostModel — deserialization
-  // ═══════════════════════════════════════════════════════════
 
   group('PostModel — fromJson', () {
     test('parses minimal valid post', () {
@@ -456,10 +416,6 @@ void main() {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // PostModel — computed properties
-  // ═══════════════════════════════════════════════════════════
-
   group('PostModel — computed properties', () {
     test('isVisible true when moderationStatus is clean', () {
       final post = PostModel.fromJson(_postJson(moderationStatus: 'approved'));
@@ -488,17 +444,13 @@ void main() {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // PostModel — copyWith
-  // ═══════════════════════════════════════════════════════════
-
   group('PostModel — copyWith', () {
     test('copyWith updates specified fields only', () {
       final original = PostModel.fromJson(_postJson(likeCount: 0));
       final updated = original.copyWith(likeCount: 5);
       expect(updated.likeCount, 5);
-      expect(updated.id, original.id); // unchanged
-      expect(updated.caption, original.caption); // unchanged
+      expect(updated.id, original.id);
+      expect(updated.caption, original.caption);
     });
 
     test('copyWith isPinned can be toggled', () {
@@ -507,10 +459,6 @@ void main() {
       expect(pinned.isPinned, isTrue);
     });
   });
-
-  // ═══════════════════════════════════════════════════════════
-  // CommentModel — spec S4/S5 + 5-minute delete window
-  // ═══════════════════════════════════════════════════════════
 
   group('CommentModel — fromJson', () {
     test('parses minimal valid comment', () {
@@ -569,7 +517,7 @@ void main() {
     });
 
     test('own comment created exactly 5 minutes ago → cannot delete', () {
-      // inMinutes < 5 → exactly 5 is false
+      // The 5-minute window is strict, so at exactly 5 minutes delete is disabled.
       final expired = DateTime.now().subtract(const Duration(minutes: 5));
       final comment = CommentModel.fromJson(
         _commentJson(
@@ -643,10 +591,6 @@ void main() {
       expect(comment.isVisible, isFalse);
     });
   });
-
-  // ═══════════════════════════════════════════════════════════
-  // MomentBucketModel — spec S6, S7, S9
-  // ═══════════════════════════════════════════════════════════
 
   group('MomentBucketModel — fromJson', () {
     test('parses minimal valid bucket', () {
@@ -762,10 +706,6 @@ void main() {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // MomentPhotoModel — deserialization
-  // ═══════════════════════════════════════════════════════════
-
   group('MomentPhotoModel — fromJson', () {
     test('parses all fields correctly', () {
       final photo = MomentPhotoModel.fromJson({
@@ -806,10 +746,6 @@ void main() {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════
-  // ContentType Enum
-  // ═══════════════════════════════════════════════════════════
-
   group('ContentType', () {
     test('fromString parses post and comment', () {
       expect(ContentType.fromString('post'), ContentType.post);
@@ -825,10 +761,6 @@ void main() {
       expect(ContentType.comment.value, 'comment');
     });
   });
-
-  // ═══════════════════════════════════════════════════════════
-  // ReportStatus Enum
-  // ═══════════════════════════════════════════════════════════
 
   group('ReportStatus', () {
     test('fromString parses all 4 states', () {
@@ -869,10 +801,6 @@ void main() {
       expect(ReportStatus.dismissed.value, 'dismissed');
     });
   });
-
-  // ═══════════════════════════════════════════════════════════
-  // ReportModel — deserialization
-  // ═══════════════════════════════════════════════════════════
 
   group('ReportModel — fromJson', () {
     test('parses minimal valid report', () {

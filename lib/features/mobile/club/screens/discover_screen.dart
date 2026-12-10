@@ -232,7 +232,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   ],
                 ),
 
-                // Search bar
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
@@ -284,7 +283,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   ),
                 ),
 
-                // Filter pills
                 SliverToBoxAdapter(
                   child: SizedBox(
                     height: 34,
@@ -306,7 +304,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   ),
                 ),
 
-                // Suggested Events header
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
@@ -314,7 +311,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   ),
                 ),
 
-                // Suggested Events list
                 if (eventState.isLoading && eventState.events.isEmpty)
                   const SliverToBoxAdapter(
                     child: Padding(
@@ -355,7 +351,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     }, childCount: suggestedEvents.length),
                   ),
 
-                // From Your Clubs header
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
@@ -363,7 +358,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   ),
                 ),
 
-                // From Your Clubs list
                 if (activeMembershipsAsync.isLoading)
                   const SliverToBoxAdapter(
                     child: Padding(
@@ -404,7 +398,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     }, childCount: myClubEvents.length),
                   ),
 
-                // Explore Clubs header
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
@@ -412,7 +405,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   ),
                 ),
 
-                // Explore Clubs compact list
                 if (clubState.isLoading && clubState.clubs.isEmpty)
                   const SliverToBoxAdapter(
                     child: Padding(
@@ -517,8 +509,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 }
 
-// ── Section Header ────────────────────────────────────────────────────────────
-
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.title, this.subtitle});
 
@@ -550,8 +540,6 @@ class _SectionHeader extends StatelessWidget {
     );
   }
 }
-
-// ── Filter Pill ───────────────────────────────────────────────────────────────
 
 class _FilterPill extends StatelessWidget {
   const _FilterPill({
@@ -612,8 +600,6 @@ class _FilterPill extends StatelessWidget {
     );
   }
 }
-
-// ── Event Discover Card ───────────────────────────────────────────────────────
 
 class _EventDiscoverCard extends StatelessWidget {
   const _EventDiscoverCard({required this.event});
@@ -722,8 +708,6 @@ class _EventDiscoverCard extends StatelessWidget {
   String _formatDate(DateTime dt) => DateFormat('d MMM').format(dt.toLocal());
   String _formatTime(DateTime dt) => DateFormat('HH:mm').format(dt.toLocal());
 }
-
-// ── Club Compact Card ─────────────────────────────────────────────────────────
 
 class _ClubCompactCard extends StatelessWidget {
   const _ClubCompactCard({required this.club});

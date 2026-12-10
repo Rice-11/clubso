@@ -1,12 +1,5 @@
-/// Preview: Event Registrations — static replica.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
-
-// ─────────────────────────────────────────
-// Mock data
-// ─────────────────────────────────────────
 
 class _MockReg {
   const _MockReg({
@@ -20,7 +13,7 @@ class _MockReg {
 
   final String name;
   final String studentId;
-  final String section; // 'dispute' | 'dispute_resolved' | 'registered' | 'attended' | 'waitlist'
+  final String section;
   final bool checkedIn;
   final bool isDisputed;
   final String? disputeReason;
@@ -69,10 +62,6 @@ const _kRegs = [
   ),
 ];
 
-// ─────────────────────────────────────────
-// Screen
-// ─────────────────────────────────────────
-
 class PreviewEventRegistrations extends StatefulWidget {
   const PreviewEventRegistrations({super.key});
 
@@ -105,7 +94,6 @@ class _PreviewEventRegistrationsState extends State<PreviewEventRegistrations> {
       ),
       body: ListView(
         children: [
-          // ── Disputes ─────────────────────────────────────────────
           if (disputes.isNotEmpty) ...[
             _DisputeSectionHeader(count: disputes.length),
             ...disputes.map(
@@ -120,23 +108,19 @@ class _PreviewEventRegistrationsState extends State<PreviewEventRegistrations> {
             const Divider(height: 24),
           ],
 
-          // ── Resolved disputes ─────────────────────────────────────
           if (resolvedDisputes.isNotEmpty)
             _ResolvedDisputesSection(disputes: resolvedDisputes),
 
-          // ── Registered ───────────────────────────────────────────
           if (registered.isNotEmpty) ...[
             _SectionHeader(title: 'Registered', count: registered.length),
             ...registered.map((r) => _RegTile(reg: r)),
           ],
 
-          // ── Attended ─────────────────────────────────────────────
           if (attended.isNotEmpty) ...[
             _SectionHeader(title: 'Attended', count: attended.length),
             ...attended.map((r) => _RegTile(reg: r)),
           ],
 
-          // ── Waitlist ─────────────────────────────────────────────
           if (waitlist.isNotEmpty) ...[
             _SectionHeader(title: 'Waitlist', count: waitlist.length),
             ...waitlist.map((r) => _RegTile(reg: r)),
@@ -146,10 +130,6 @@ class _PreviewEventRegistrationsState extends State<PreviewEventRegistrations> {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Dispute section header
-// ─────────────────────────────────────────
 
 class _DisputeSectionHeader extends StatelessWidget {
   const _DisputeSectionHeader({required this.count});
@@ -176,10 +156,6 @@ class _DisputeSectionHeader extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Dispute tile with actions
-// ─────────────────────────────────────────
 
 class _DisputeTile extends StatelessWidget {
   const _DisputeTile({
@@ -312,10 +288,6 @@ class _DisputeTile extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Resolved disputes section
-// ─────────────────────────────────────────
-
 class _ResolvedDisputesSection extends StatelessWidget {
   const _ResolvedDisputesSection({required this.disputes});
 
@@ -409,10 +381,6 @@ class _ResolvedDisputesSection extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Section header
-// ─────────────────────────────────────────
-
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.title, required this.count});
 
@@ -433,10 +401,6 @@ class _SectionHeader extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Registration row
-// ─────────────────────────────────────────
 
 class _RegTile extends StatelessWidget {
   const _RegTile({required this.reg});

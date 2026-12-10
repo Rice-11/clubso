@@ -16,14 +16,10 @@ import '../models/post_model.dart';
 import '../providers/social_providers.dart';
 import '../widgets/pin_confirmation_sheet.dart';
 
-// ── Catalogue chip constants ──────────────────────────────────────────────────
-
 const _kFontFamily = 'PretendardVariable';
 const _kChipRadius = BorderRadius.all(Radius.circular(8));
 const _kChipPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
 const _kChipDuration = Duration(milliseconds: 220);
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class CreatePostScreen extends ConsumerStatefulWidget {
   const CreatePostScreen({
@@ -47,17 +43,14 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   PostVisibility _visibility = PostVisibility.public;
   bool _isPinned = false;
 
-  // Aspect ratio — null means "original" (default 200 px height)
+  // Image shape; null keeps the default 200px height.
   PostAspectRatio? _aspectRatio;
 
-  // Single image (announcement / update)
   File? _selectedImage;
 
-  // Gallery images (gallery type)
   final List<File> _galleryImages = [];
   static const _maxGalleryImages = 5;
 
-  // Poll options (poll type)
   final List<TextEditingController> _pollControllers = [
     TextEditingController(),
     TextEditingController(),
@@ -219,7 +212,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         ),
       ),
 
-      // ── Pinned CTA — catalogue spec: SafeArea + fromLTRB(16,8,16,12) ──────
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -244,7 +236,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Post type tags (catalogue _FChip style) ────────────────────
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -256,7 +247,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     _postType = type;
                     _selectedImage = null;
                     _galleryImages.clear();
-                    // Polls have no images — clear any selected ratio.
+                    // Polls don't have images, so clear any chosen image shape.
                     if (type == PostType.poll) _aspectRatio = null;
                   }),
                 );
@@ -264,7 +255,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Aspect ratio picker (hidden for poll posts) ────────────────
             if (_postType != PostType.poll) ...[
               _RatioPickerRow(
                 selected: _aspectRatio,
@@ -274,7 +264,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
               const SizedBox(height: 14),
             ],
 
-            // ── Content section ────────────────────────────────────────────
             _SectionCard(
               label: 'Content',
               children: [
@@ -318,7 +307,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       },
                 ),
 
-                // ── Type-specific media sections ───────────────────────────
                 if (_postType == PostType.gallery) ...[
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   _GallerySection(
@@ -337,7 +325,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     onChanged: () => setState(() {}),
                   ),
                 ] else ...[
-                  // announcement / update — single image
                   if (_selectedImage != null) ...[
                     const Divider(height: 1, indent: 16, endIndent: 16),
                     Padding(
@@ -408,7 +395,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Visibility section ─────────────────────────────────────────
             _SectionCard(
               label: 'Visibility',
               children: [
@@ -439,7 +425,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Options section (pin toggle) ───────────────────────────────
             _SectionCard(
               label: 'Options',
               children: [
@@ -492,8 +477,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       ),
     );
   }
-
-  // ── Submit ──────────────────────────────────────────────────────────────────
 
   Future<void> _submit() async {
     final club = ref.read(clubDetailProvider(widget.clubId)).asData?.value;
@@ -563,9 +546,6 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 }
 
-// ── Aspect ratio picker row ───────────────────────────────────────────────────
-// Tap a chip to select; tap again to deselect (revert to original free height).
-
 class _RatioPickerRow extends StatelessWidget {
   const _RatioPickerRow({required this.selected, required this.onSelect});
 
@@ -576,7 +556,6 @@ class _RatioPickerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        // Label
         const Text(
           'RATIO',
           style: TextStyle(
@@ -588,7 +567,6 @@ class _RatioPickerRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        // Chips — one per ratio value
         ...PostAspectRatio.values.map((r) {
           return Padding(
             padding: const EdgeInsets.only(right: 6),
@@ -603,10 +581,6 @@ class _RatioPickerRow extends StatelessWidget {
     );
   }
 }
-
-// ── Catalogue _FChip — filter/selection chip ──────────────────────────────────
-// Mirrors preview_chips.dart _FChip exactly: TweenAnimationBuilder, ghost text
-// for stable width, FontVariation wght 400→600, brand border/text tween.
 
 class _FChip extends StatelessWidget {
   const _FChip({
@@ -645,8 +619,7 @@ class _FChip extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                // Ghost at w600 — reserves maximum width so the container
-                // never resizes during the weight transition.
+                // Invisible bold text keeps the chip width steady while the font weight animates.
                 Text(
                   label,
                   style: const TextStyle(
@@ -656,7 +629,6 @@ class _FChip extends StatelessWidget {
                     color: Colors.transparent,
                   ),
                 ),
-                // Animated text — weight and colour both tween.
                 Text(
                   label,
                   style: TextStyle(
@@ -674,8 +646,6 @@ class _FChip extends StatelessWidget {
     );
   }
 }
-
-// ── Visibility chip — icon + label, same tween pattern ───────────────────────
 
 class _VisibilityChip extends StatelessWidget {
   const _VisibilityChip({
@@ -741,8 +711,6 @@ class _VisibilityChip extends StatelessWidget {
   }
 }
 
-// ── Section card ──────────────────────────────────────────────────────────────
-
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.label, required this.children});
 
@@ -787,8 +755,6 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-// ── Gallery section — Instagram-style full-width paged preview ────────────────
-
 class _GallerySection extends StatefulWidget {
   const _GallerySection({
     required this.images,
@@ -821,7 +787,7 @@ class _GallerySectionState extends State<_GallerySection> {
   @override
   void didUpdateWidget(_GallerySection old) {
     super.didUpdateWidget(old);
-    // Keep _page in bounds when an image is removed.
+    // Move back a page if the user deletes the last photo.
     if (_page >= widget.images.length && widget.images.isNotEmpty) {
       _page = widget.images.length - 1;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -836,12 +802,11 @@ class _GallerySectionState extends State<_GallerySection> {
     super.dispose();
   }
 
-  // Effective display ratio: user pick → A4 default for gallery.
+  // Use the chosen shape, or default to A4 portrait for galleries.
   double get _ratio => widget.aspectRatio?.ratio ?? (210.0 / 297.0);
 
   @override
   Widget build(BuildContext context) {
-    // ── Empty state ────────────────────────────────────────────────────────
     if (widget.images.isEmpty) {
       return InkWell(
         onTap: widget.onPick,
@@ -873,10 +838,8 @@ class _GallerySectionState extends State<_GallerySection> {
       );
     }
 
-    // ── Full-width paged preview ───────────────────────────────────────────
     return Column(
       children: [
-        // Slide viewer
         Stack(
           children: [
             AspectRatio(
@@ -889,7 +852,6 @@ class _GallerySectionState extends State<_GallerySection> {
                   fit: StackFit.expand,
                   children: [
                     Image.file(widget.images[i], fit: BoxFit.cover),
-                    // Per-slide remove button
                     Positioned(
                       top: 10,
                       right: 10,
@@ -913,7 +875,6 @@ class _GallerySectionState extends State<_GallerySection> {
                 ),
               ),
             ),
-            // "n / total" counter badge
             Positioned(
               top: 10,
               left: 10,
@@ -937,7 +898,6 @@ class _GallerySectionState extends State<_GallerySection> {
           ],
         ),
 
-        // Dot indicators (only when >1 image)
         if (widget.images.length > 1) ...[
           const SizedBox(height: 10),
           Row(
@@ -959,7 +919,6 @@ class _GallerySectionState extends State<_GallerySection> {
           const SizedBox(height: 4),
         ],
 
-        // Add more / max reached footer
         const Divider(height: 1, indent: 16, endIndent: 16),
         if (widget.images.length < widget.max)
           InkWell(
@@ -1001,8 +960,6 @@ class _GallerySectionState extends State<_GallerySection> {
     );
   }
 }
-
-// ── Poll section ──────────────────────────────────────────────────────────────
 
 class _PollSection extends StatelessWidget {
   const _PollSection({

@@ -1,12 +1,3 @@
-/// Notification providers for the Admin Dashboard.
-///
-/// Provides:
-/// - NotificationDispatcher singleton with Realtime updates
-/// - Unread count stream for the notification bell badge
-/// - Admin's scoped notification list (university + admin_id)
-/// - Mark-as-read functionality
-library;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/notification_service.dart';
@@ -14,17 +5,11 @@ import '../models/admin_notification_model.dart';
 import '../repositories/admin_notification_repository.dart';
 import 'admin_session_provider.dart';
 
-/// Provider for the singleton [NotificationDispatcher].
-///
-/// Initializes the Realtime listener on first access and cleans up
-/// when the provider is disposed.
+/// Starts the live notification listener and cleans it up when no longer needed.
 final notificationServiceProvider = Provider<NotificationDispatcher>((ref) {
   final dispatcher = NotificationDispatcher.instance;
 
-  // Start Realtime listeners
   dispatcher.startListening();
-
-  // Fetch initial unread count
   dispatcher.refreshUnreadCount();
 
   ref.onDispose(() {
@@ -34,20 +19,11 @@ final notificationServiceProvider = Provider<NotificationDispatcher>((ref) {
   return dispatcher;
 });
 
-/// Stream provider for the unread notification count.
-///
-/// Powers the red dot badge on the notification bell.
-/// Updates in real-time via Supabase Realtime subscriptions.
 final unreadNotificationCountProvider = StreamProvider<int>((ref) {
-  // Ensure the dispatcher is initialized and listening
   final dispatcher = ref.watch(notificationServiceProvider);
   return dispatcher.unreadCountStream;
 });
 
-/// Provider for fetching all notifications for the current admin.
-///
-/// Scoped by university_id and admin_id from the admin session.
-/// Includes both broadcast (admin_id = null) and personal notifications.
 final adminNotificationsProvider = FutureProvider<List<AdminNotificationModel>>(
   (ref) async {
     final session = await ref.watch(adminSessionProvider.future);
@@ -59,9 +35,7 @@ final adminNotificationsProvider = FutureProvider<List<AdminNotificationModel>>(
   },
 );
 
-/// Derived unread count from [adminNotificationsProvider].
-///
-/// This keeps the notification bell and dropdown in sync with a single query.
+/// Counts unread items from [adminNotificationsProvider] so the bell and dropdown share one query.
 final adminUnreadCountProvider = Provider<int>((ref) {
   final notificationsAsync = ref.watch(adminNotificationsProvider);
 
@@ -71,28 +45,23 @@ final adminUnreadCountProvider = Provider<int>((ref) {
   );
 });
 
-/// Controller for managing notification actions.
 final notificationControllerProvider = Provider((ref) {
   return NotificationController(ref);
 });
 
-/// Controller for notification actions.
 class NotificationController {
   final Ref ref;
 
   NotificationController(this.ref);
 
-  /// Mark a notification as read.
   Future<void> markAsRead(String notificationId) async {
     await AdminNotificationRepository.markAsRead(
       notificationId: notificationId,
     );
 
-    // Refresh the notifications list
     ref.invalidate(adminNotificationsProvider);
   }
 
-  /// Mark all notifications as read for this admin.
   Future<void> markAllAsRead() async {
     final session = await ref.read(adminSessionProvider.future);
 
@@ -101,17 +70,14 @@ class NotificationController {
       adminId: session.profileId,
     );
 
-    // Refresh the notifications list
     ref.invalidate(adminNotificationsProvider);
   }
 
-  /// Delete a notification.
   Future<void> deleteNotification(String notificationId) async {
     await AdminNotificationRepository.deleteNotification(
       notificationId: notificationId,
     );
 
-    // Refresh the notifications list
     ref.invalidate(adminNotificationsProvider);
   }
 }

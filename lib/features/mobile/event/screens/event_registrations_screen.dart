@@ -63,14 +63,13 @@ class EventRegistrationsScreen extends ConsumerWidget {
 
           return ListView(
             children: [
-              // ── Disputes (always first so leaders see them immediately) ──
+              // Put pending disputes first so leaders spot them right away.
               if (disputes.isNotEmpty) ...[
                 _DisputeSectionHeader(count: disputes.length),
                 ...disputes.map((r) => _DisputeTile(reg: r, eventId: eventId)),
                 const Divider(height: 24),
               ],
 
-              // ── Resolved disputes (collapsed, read-only) ──
               if (resolvedDisputes.isNotEmpty)
                 _ResolvedDisputesSection(disputes: resolvedDisputes),
 
@@ -96,10 +95,6 @@ class EventRegistrationsScreen extends ConsumerWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Dispute section
-// ─────────────────────────────────────────
 
 class _DisputeSectionHeader extends StatelessWidget {
   const _DisputeSectionHeader({required this.count});
@@ -143,7 +138,6 @@ class _DisputeTileState extends ConsumerState<_DisputeTile> {
 
   bool get _isBusy => _isDeletingPhotos || _isDismissing;
 
-  /// Deletes all of the student's Moments photos, then resolves the dispute.
   Future<void> _deleteAllPhotosAndResolve() async {
     final name = widget.reg.studentName ?? 'this student';
     final confirmed = await showDialog<bool>(
@@ -195,7 +189,6 @@ class _DisputeTileState extends ConsumerState<_DisputeTile> {
     }
   }
 
-  /// Resolves the dispute without touching any photos.
   Future<void> _dismissDispute() async {
     final name = widget.reg.studentName ?? 'this student';
     final confirmed = await showDialog<bool>(
@@ -321,10 +314,8 @@ class _DisputeTileState extends ConsumerState<_DisputeTile> {
                     ),
                   ],
                   const SizedBox(height: 8),
-                  // ── Leader actions ─────────────────────────────────
                   Row(
                     children: [
-                      // Dismiss (no photo deletion)
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: _isBusy ? null : _dismissDispute,
@@ -356,7 +347,6 @@ class _DisputeTileState extends ConsumerState<_DisputeTile> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Delete photos + resolve
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed:
@@ -403,10 +393,6 @@ class _DisputeTileState extends ConsumerState<_DisputeTile> {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Standard registration rows
-// ─────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.title, required this.count});
@@ -482,10 +468,6 @@ class _RegTile extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Resolved disputes section
-// ─────────────────────────────────────────
-
 class _ResolvedDisputesSection extends StatelessWidget {
   const _ResolvedDisputesSection({required this.disputes});
 
@@ -508,7 +490,6 @@ class _ResolvedDisputesSection extends StatelessWidget {
           fontWeight: FontWeight.bold,
         ),
       ),
-      // Collapsed by default — leaders only open when they want to review history.
       initiallyExpanded: false,
       children: disputes.map((r) => _ResolvedDisputeTile(reg: r)).toList(),
     );

@@ -13,7 +13,6 @@ class PreviewColours extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
         children: [
-          // ── Brand ─────────────────────────────────────────────────────────────
           const DsSection(
             'Brand',
             rules: [
@@ -44,7 +43,6 @@ class PreviewColours extends StatelessWidget {
           ]),
           const SizedBox(height: 24),
 
-          // ── Semantic ──────────────────────────────────────────────────────────
           const DsSection(
             'Semantic',
             rules: [
@@ -88,7 +86,6 @@ class PreviewColours extends StatelessWidget {
           ]),
           const SizedBox(height: 24),
 
-          // ── Neutral ───────────────────────────────────────────────────────────
           const DsSection(
             'Neutral',
             rules: [

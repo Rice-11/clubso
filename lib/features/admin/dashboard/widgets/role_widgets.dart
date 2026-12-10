@@ -1,18 +1,8 @@
-/// Reusable role-related widgets for the User Role Management screen.
-///
-/// Extracted from `user_role_management_screen.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../providers/user_directory_provider.dart';
 
-// ════════════════════════════════════════════════════════════════
-// Role Badge
-// ═══════��════════════════════════════════════════════════════════
-
-/// Colored pill badge for a role string.
 class RoleBadge extends StatelessWidget {
   const RoleBadge({super.key, required this.role});
   final String role;
@@ -60,11 +50,6 @@ class RoleBadge extends StatelessWidget {
       };
 }
 
-// ══���═════════════════════════════════��═════════════════════��═════
-// Role Dot
-// ��════════════════════════════���══════════════════════════════════
-
-/// Small colored dot used in the popup menu.
 class RoleDot extends StatelessWidget {
   const RoleDot({super.key, required this.role});
   final String role;
@@ -84,11 +69,6 @@ class RoleDot extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════���════════════════
-// Role Filter Chip
-// ═══��════════════��═══════════════════════════════���═══════════════
-
-/// Filter chip for the role filter row.
 class RoleFilterChip extends StatelessWidget {
   const RoleFilterChip({
     super.key,
@@ -140,11 +120,6 @@ class RoleFilterChip extends StatelessWidget {
   }
 }
 
-// ═══��════════════════════════════════════════════════════════════
-// Change Role Button
-// ═══════════════════��═════════════════════════════���══════════════
-
-/// Compact outlined button showing all role options in a dropdown menu.
 class ChangeRoleButton extends StatelessWidget {
   const ChangeRoleButton({
     super.key,
@@ -178,7 +153,7 @@ class ChangeRoleButton extends StatelessWidget {
           )
           .toList(),
       child: OutlinedButton.icon(
-        onPressed: null, // tap handled by PopupMenuButton
+        onPressed: null, // PopupMenuButton handles taps.
         icon: const Icon(Icons.swap_horiz_rounded, size: 16,
             color: AppColors.info),
         label: const Text(
@@ -198,11 +173,6 @@ class ChangeRoleButton extends StatelessWidget {
   }
 }
 
-// ��═════════════════════���═════════════════════════════════════════
-// Super Admin Badge
-// ════════════════════���═══════════════════════════════════════════
-
-/// Super Admin badge shown in the header when the viewer has full privileges.
 class SuperAdminBadge extends StatelessWidget {
   const SuperAdminBadge({super.key});
 

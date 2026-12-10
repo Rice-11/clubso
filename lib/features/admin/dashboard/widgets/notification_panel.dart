@@ -1,9 +1,3 @@
-/// Admin Notification Panel — Side drawer for notifications.
-///
-/// Displays all notifications (read + unread) for the current admin.
-/// Scoped by university_id and admin_id.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -12,7 +6,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../models/admin_notification_model.dart';
 import '../providers/notification_providers.dart';
 
-/// Notification panel drawer.
 class NotificationPanel extends ConsumerWidget {
   const NotificationPanel({super.key});
 
@@ -125,7 +118,6 @@ class NotificationPanel extends ConsumerWidget {
   }
 }
 
-/// Individual notification item.
 class _NotificationItem extends ConsumerWidget {
   const _NotificationItem({required this.notification});
 

@@ -1,12 +1,4 @@
-/// User Role Management Screen — FR 3.1.
-///
-/// Admin-only screen for viewing the full user directory and promoting
-/// or revoking system-level roles (student / club_admin / super_admin).
-///
-/// Access restriction:
-///   - All admins can VIEW the table.
-///   - Only Super Admins can CHANGE roles.
-///   - Admins cannot change their own role (self-demotion guard).
+/// Lets admins browse university users; only super admins can change roles, and nobody can change their own.
 library;
 
 import 'dart:async';
@@ -23,11 +15,6 @@ import '../widgets/role_change_dialog.dart';
 import '../widgets/role_widgets.dart';
 import '../widgets/user_directory_row.dart';
 
-// ════════════════════════════════════════════════════════════════
-// Screen
-// ════════════════════════════════════════════════════════════════
-
-/// Data table for browsing all users and managing their system roles.
 class UserRoleManagementScreen extends ConsumerStatefulWidget {
   const UserRoleManagementScreen({super.key});
 
@@ -42,7 +29,6 @@ class _UserRoleManagementScreenState
   final _tableScrollController = ScrollController();
   Timer? _debounce;
 
-  /// Role filter: null = All
   String? _roleFilter;
 
   @override
@@ -52,8 +38,6 @@ class _UserRoleManagementScreenState
     _debounce?.cancel();
     super.dispose();
   }
-
-  // ── Filter ──────────────────────────────────────────────────
 
   List<UserDirectoryEntry> _applyFilter(List<UserDirectoryEntry> all) {
     final query = _searchController.text.trim().toLowerCase();
@@ -76,8 +60,6 @@ class _UserRoleManagementScreenState
 
     return result;
   }
-
-  // ── Role Change ─────────────────────────────────────────────
 
   Future<void> _confirmAndChangeRole(
     UserDirectoryEntry entry,
@@ -152,8 +134,6 @@ class _UserRoleManagementScreenState
     );
   }
 
-  // ── Club Role Assignment ─────────────────────────────────────
-
   void _showAssignClubRoleDialog(UserDirectoryEntry entry) {
     showDialog(
       context: context,
@@ -161,12 +141,9 @@ class _UserRoleManagementScreenState
     );
   }
 
-  // ── Build ────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
-    // Scroll to top whenever the sort order changes so the user always
-    // sees the beginning of the newly sorted list.
+    // Jump back to the top whenever the sort order changes.
     ref.listen(userSortProvider, (_, _) {
       if (_tableScrollController.hasClients) {
         _tableScrollController.jumpTo(0);
@@ -185,7 +162,7 @@ class _UserRoleManagementScreenState
       error: (_, _) => false,
     );
 
-    // Club-role assignment is available to all admin roles, not just Super Admin.
+    // Any admin can assign club roles, not just super admins.
     final isAdmin = profileAsync.when(
       data: (p) => p?.isAdmin ?? false,
       loading: () => false,
@@ -197,21 +174,17 @@ class _UserRoleManagementScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header ────────────────────────────────────────
           _buildHeader(context, theme, isSuperAdmin, usersAsync),
           const SizedBox(height: 16),
 
-          // ── Search + Role Filters ─────────────────────────
           _buildSearchAndFilters(theme),
           const SizedBox(height: 12),
 
-          // ── Super Admin Only Banner ───────────────────────
           if (!isSuperAdmin) ...[
             _buildReadOnlyBanner(theme),
             const SizedBox(height: 12),
           ],
 
-          // ── Table ─────────────────────────────────────────
           Expanded(
             child: usersAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -236,8 +209,6 @@ class _UserRoleManagementScreenState
       ),
     );
   }
-
-  // ── Sub-builders ─────────────────────────────────────────────
 
   Widget _buildHeader(
     BuildContext context,
@@ -289,7 +260,6 @@ class _UserRoleManagementScreenState
   Widget _buildSearchAndFilters(ThemeData theme) {
     return Row(
       children: [
-        // Search field
         Expanded(
           child: TextField(
             controller: _searchController,
@@ -327,7 +297,6 @@ class _UserRoleManagementScreenState
 
         const SizedBox(width: 12),
 
-        // Role filter chips
         RoleFilterChip(
           label: 'All',
           selected: _roleFilter == null,
@@ -404,7 +373,6 @@ class _UserRoleManagementScreenState
         borderRadius: BorderRadius.circular(12),
         child: Column(
           children: [
-            // ── Sticky header ─────────────────────────────
             _buildTableHeader(theme),
             Divider(
               height: 1,
@@ -412,11 +380,10 @@ class _UserRoleManagementScreenState
               color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
             ),
 
-            // ── Virtualized rows ──────���───────────────────
             Expanded(
               child: ListView.builder(
                 controller: _tableScrollController,
-                itemExtent: 65.0, // 64px row + 1px border
+                itemExtent: 65.0, // 64px row height + 1px bottom border.
                 itemCount: users.length,
                 itemBuilder: (_, i) => UserDirectoryRow(
                   entry: users[i],
@@ -443,7 +410,7 @@ class _UserRoleManagementScreenState
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
         children: [
-          // Avatar column spacer — aligns with the 44px avatar in each row
+          // Matches the 44px avatar + 12px gap in each row.
           const SizedBox(width: 44 + 12),
           Expanded(
             flex: 4,
@@ -467,7 +434,7 @@ class _UserRoleManagementScreenState
               theme,
             ),
           ),
-          // Actions header — hidden at rest, matches hover-reveal column width
+          // Matches the action buttons column width in each row.
           const SizedBox(
             width: 192,
             child: Text(
@@ -480,7 +447,6 @@ class _UserRoleManagementScreenState
     );
   }
 
-  /// Tappable column label with a sort-direction indicator.
   Widget _sortableHeader(
     String label,
     SortColumn column,
@@ -519,8 +485,6 @@ class _UserRoleManagementScreenState
       ),
     );
   }
-
-  // ── Empty/Error States ───────────────────────────────────────
 
   Widget _buildEmpty(ThemeData theme) {
     return Center(

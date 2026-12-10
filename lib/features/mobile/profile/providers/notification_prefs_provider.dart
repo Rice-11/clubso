@@ -1,12 +1,7 @@
-/// Notification preferences state management.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-// ─────────────────────────────────────────
-// State
-// ─────────────────────────────────────────
 
 class NotificationPrefsState {
   const NotificationPrefsState({
@@ -15,7 +10,6 @@ class NotificationPrefsState {
     this.waitlistPromotions = true,
     this.badgeEarned = true,
     this.clubAnnouncements = true,
-    // Emergency alerts are always ON — not user-configurable (C19).
     this.isLoading = false,
   });
 
@@ -25,7 +19,7 @@ class NotificationPrefsState {
   final bool badgeEarned;
   final bool clubAnnouncements;
 
-  /// Always true — cannot be disabled per spec C19.
+  /// Emergency alerts stay on and cannot be turned off.
   bool get emergencyAlerts => true;
 
   final bool isLoading;
@@ -49,22 +43,13 @@ class NotificationPrefsState {
   }
 }
 
-// ─────────────────────────────────────────
-// Keys
-// ─────────────────────────────────────────
-
 abstract final class _Keys {
   static const eventReminders = 'notif_event_reminders';
   static const applicationUpdates = 'notif_application_updates';
   static const waitlistPromotions = 'notif_waitlist_promotions';
   static const badgeEarned = 'notif_badge_earned';
   static const clubAnnouncements = 'notif_club_announcements';
-  // No key for emergencyAlerts — always ON, never persisted as togglable.
 }
-
-// ─────────────────────────────────────────
-// Provider
-// ─────────────────────────────────────────
 
 final notificationPrefsProvider =
     NotifierProvider<NotificationPrefsNotifier, NotificationPrefsState>(

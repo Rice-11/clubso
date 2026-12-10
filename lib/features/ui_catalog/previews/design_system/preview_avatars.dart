@@ -3,13 +3,7 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import 'ds_helpers.dart';
 
-// ── Shared font constant ───────────────────────────────────────────────────────
-
 const _kFont = AppTypography.fontFamily;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Status
-// ─────────────────────────────────────────────────────────────────────────────
 
 enum _Status { online, away, offline }
 
@@ -25,10 +19,6 @@ String _statusLabel(_Status s) => switch (s) {
       _Status.offline => 'Offline',
     };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Letter avatar helper
-// ─────────────────────────────────────────────────────────────────────────────
-
 Widget _letter(String initials, double radius) => CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.brandLight,
@@ -43,20 +33,16 @@ Widget _letter(String initials, double radius) => CircleAvatar(
       ),
     );
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Generated-color palette — deterministic from first initial, Vercel-style
-// ─────────────────────────────────────────────────────────────────────────────
-
-// 8 pastel pairs. Same initial → same color always.
+// Pick a pastel pair from the first letter so the same person always gets the same color.
 const _kPalette = [
-  (bg: Color(0xFFFFF3EC), fg: Color(0xFFC87840)), // peach
-  (bg: Color(0xFFEAF0FF), fg: Color(0xFF4E78C8)), // periwinkle
-  (bg: Color(0xFFE2FAF0), fg: Color(0xFF2A9460)), // mint
-  (bg: Color(0xFFFEEEF6), fg: Color(0xFFC84888)), // rose
-  (bg: Color(0xFFF0ECFF), fg: Color(0xFF7850C8)), // lavender
-  (bg: Color(0xFFFFFCE8), fg: Color(0xFF987A30)), // butter
-  (bg: AppColors.brandLight, fg: AppColors.brandDark), // sage (brand)
-  (bg: Color(0xFFE8F4FF), fg: Color(0xFF2A82B8)), // powder blue
+  (bg: Color(0xFFFFF3EC), fg: Color(0xFFC87840)),
+  (bg: Color(0xFFEAF0FF), fg: Color(0xFF4E78C8)),
+  (bg: Color(0xFFE2FAF0), fg: Color(0xFF2A9460)),
+  (bg: Color(0xFFFEEEF6), fg: Color(0xFFC84888)),
+  (bg: Color(0xFFF0ECFF), fg: Color(0xFF7850C8)),
+  (bg: Color(0xFFFFFCE8), fg: Color(0xFF987A30)),
+  (bg: AppColors.brandLight, fg: AppColors.brandDark),
+  (bg: Color(0xFFE8F4FF), fg: Color(0xFF2A82B8)),
 ];
 
 ({Color bg, Color fg}) _paletteFor(String initials) {
@@ -80,10 +66,6 @@ Widget _genLetter(String initials, double radius) {
     ),
   );
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Status Avatar — letter avatar + bottom-right presence dot
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _StatusAvatar extends StatelessWidget {
   const _StatusAvatar({
@@ -126,10 +108,6 @@ class _StatusAvatar extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Avatar Stack — Vercel-style overlapping group
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _StackItem {
   const _StackItem({
@@ -238,10 +216,6 @@ class _AvatarStack extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Editable Avatar — camera badge idle + upload-in-progress overlay
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _EditableAvatar extends StatefulWidget {
   const _EditableAvatar({
     required this.radius,
@@ -271,7 +245,8 @@ class _EditableAvatarState extends State<_EditableAvatar> {
     return GestureDetector(
       onTap: _uploading ? null : _tap,
       child: Stack(
-        clipBehavior: Clip.none, // allows badge to extend beyond small avatar bounds
+        // Let the badge hang slightly outside small avatars.
+        clipBehavior: Clip.none,
         children: [
           _letter(widget.initials, widget.radius),
           if (_uploading)
@@ -315,16 +290,12 @@ class _EditableAvatarState extends State<_EditableAvatar> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Club logo helpers — mirrors club_card.dart exactly
-// ─────────────────────────────────────────────────────────────────────────────
-
 Color _catColor(String cat) => switch (cat) {
-      'Academic' => const Color(0xFF82B8F0), // pastel blue
-      'Sports' => const Color(0xFF7AD4B0),   // pastel mint
-      'Arts' => const Color(0xFFF0C878),     // pastel amber
-      'Cultural' => const Color(0xFFF0A0A0), // pastel coral
-      _ => const Color(0xFFC0A0F0),          // pastel lavender
+      'Academic' => const Color(0xFF82B8F0),
+      'Sports' => const Color(0xFF7AD4B0),
+      'Arts' => const Color(0xFFF0C878),
+      'Cultural' => const Color(0xFFF0A0A0),
+      _ => const Color(0xFFC0A0F0),
     };
 
 IconData _catIcon(String cat) => switch (cat) {
@@ -362,10 +333,6 @@ Widget _clubLogo({String? imageUrl, required String category}) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Floating avatar — mirrors club_detail_screen.dart (avatar over cover photo)
-// ─────────────────────────────────────────────────────────────────────────────
-
 Widget _floatingAvatar({String? initials, String? imageUrl, required Color ringColor}) =>
     Container(
       decoration: BoxDecoration(
@@ -386,16 +353,13 @@ Widget _floatingAvatar({String? initials, String? imageUrl, required Color ringC
                   fontFamily: _kFont,
                   fontSize: 30,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.brand, // live app uses brand not brandDark here
+                  // Matches the live app, which uses brand instead of brandDark here.
+                  color: AppColors.brand,
                 ),
               )
             : null,
       ),
     );
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Preview screen
-// ─────────────────────────────────────────────────────────────────────────────
 
 class PreviewAvatars extends StatefulWidget {
   const PreviewAvatars({super.key});
@@ -411,8 +375,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
         () => _statuses[i] = _Status.values[(_statuses[i].index + 1) % 3],
       );
 
-  // Uses the same generated palette so the stack preview is consistent
-  // with how avatars look across the app
   static const _kMembers = <_StackItem>[
     _StackItem(initials: 'AR', bg: Color(0xFFEAF0FF), fg: Color(0xFF4E78C8)),
     _StackItem(initials: 'DL', bg: Color(0xFFE2FAF0), fg: Color(0xFF2A9460)),
@@ -431,7 +393,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ── Section 1: Size scale ────────────────────────────────────────
           const DsSection(
             'Size Scale',
             rules: [
@@ -457,7 +418,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Section 2: Fallback types ────────────────────────────────────
           const DsSection(
             'Fallback Types',
             rules: [
@@ -529,7 +489,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Section 3: Generated colors ─────────────────────────────────
           const DsSection(
             'Generated Colors',
             rules: [
@@ -583,7 +542,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Section 4: Status indicators ────────────────────────────────
           const DsSection(
             'Status Indicators',
             rules: [
@@ -632,7 +590,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Visibility dot ───────────────────────────────────────────────
           const SizedBox(height: 12),
           DsLightSurface(
             child: DsSpecimenRow(
@@ -670,7 +627,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Section 5: Avatar groups ─────────────────────────────────────
           const DsSection(
             'Avatar Groups',
             rules: [
@@ -748,7 +704,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Section 5: Club logos ────────────────────────────────────────
           const DsSection(
             'Club Logos',
             rules: [
@@ -793,7 +748,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Floating avatar (club detail) ────────────────────────────────
           const DsSection(
             'Floating Avatar',
             rules: [
@@ -842,7 +796,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Section 6: Editable avatar ───────────────────────────────────
           const DsSection(
             'Editable Avatar',
             rules: [
@@ -868,7 +821,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
             ),
           ),
 
-          // ── Section 7: AI / Bot avatar ───────────────────────────────────
           const DsSection(
             'AI / Bot Avatar',
             rules: [
@@ -913,7 +865,6 @@ class _PreviewAvatarsState extends State<PreviewAvatars> {
                     child: Icon(Icons.event, size: 18, color: AppColors.brandDark),
                   ),
                 ),
-                // Show in context: AI bubble pairing
                 DsSpecimen(
                   label: 'Chat pairing',
                   child: Row(

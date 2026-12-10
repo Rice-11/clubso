@@ -40,7 +40,6 @@ class PreviewFloatingAppBar extends StatelessWidget {
             ],
           ),
 
-          // ── Spec strip ─────────────────────────────────────────────────────
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -56,7 +55,6 @@ class PreviewFloatingAppBar extends StatelessWidget {
             ),
           ),
 
-          // ── Demo list ──────────────────────────────────────────────────────
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList(
@@ -73,8 +71,6 @@ class PreviewFloatingAppBar extends StatelessWidget {
     );
   }
 }
-
-// ── Demo card ─────────────────────────────────────────────────────────────────
 
 class _DemoCard extends StatelessWidget {
   const _DemoCard({required this.index});

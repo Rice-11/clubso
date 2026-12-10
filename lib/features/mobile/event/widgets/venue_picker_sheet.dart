@@ -5,10 +5,7 @@ import '../../../../core/theme/theme.dart';
 import '../models/venue_model.dart';
 import '../providers/providers.dart';
 
-/// A reusable bottom sheet for picking a physical venue.
-///
-/// Pops with [VenueModel] on selection, or `null` if dismissed.
-/// Use [VenuePickerSheet.show] for the standard call pattern.
+/// Bottom sheet for choosing a physical venue; returns the selected VenueModel or null.
 class VenuePickerSheet extends ConsumerStatefulWidget {
   const VenuePickerSheet({super.key, required this.universityId});
 
@@ -56,7 +53,6 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
         ),
         child: Column(
           children: [
-            // Drag handle
             Container(
               margin: const EdgeInsets.only(top: 10, bottom: 8),
               width: 36,
@@ -75,7 +71,6 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            // Pill-style search field — matches create event design
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
@@ -107,7 +102,6 @@ class _VenuePickerSheetState extends ConsumerState<VenuePickerSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            // Venue list
             Expanded(
               child: venuesAsync.when(
                 loading: () => const Center(

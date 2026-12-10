@@ -1,10 +1,4 @@
-/// Safety Center Screen — Global Kill-Switch + Granular Facility Lockdown.
-///
-/// Admin dashboard screen for managing emergency lockdowns (campus-wide and
-/// per-venue). Only accessible to Super Admin role.
-///
-/// NOTE: "God Mode" (Identity Trace) has been migrated to the
-/// LiveCampusFeedScreen as a per-post action. See ModeratorPostCard.
+/// Lets super admins trigger a campus-wide emergency lockdown or lock individual venues for maintenance.
 library;
 
 import 'package:collection/collection.dart';
@@ -17,7 +11,6 @@ import '../../../mobile/event/models/venue_model.dart';
 import '../providers/governance_providers.dart';
 import '../providers/venue_lockdown_providers.dart';
 
-/// Safety center with emergency lockdown toggle and granular venue control.
 class SafetyCenterScreen extends ConsumerStatefulWidget {
   const SafetyCenterScreen({super.key});
 
@@ -26,11 +19,9 @@ class SafetyCenterScreen extends ConsumerStatefulWidget {
 }
 
 class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
-  // ── Global lockdown state ────────────────────────────────────────────────
   final _reasonController = TextEditingController();
   bool _isProcessing = false;
 
-  // ── Granular venue lockdown state ────────────────────────────────────────
   String? _selectedVenueId;
   bool _isVenueProcessing = false;
 
@@ -39,10 +30,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     _reasonController.dispose();
     super.dispose();
   }
-
-  // ============================================================
-  // Global Lockdown Actions
-  // ============================================================
 
   Future<void> _activateEmergency() async {
     final reason = _reasonController.text.trim();
@@ -173,10 +160,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     );
   }
 
-  // ============================================================
-  // Venue Lockdown Actions
-  // ============================================================
-
   Future<void> _lockdownVenue(VenueModel venue) async {
     setState(() => _isVenueProcessing = true);
     try {
@@ -247,10 +230,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     }
   }
 
-  // ============================================================
-  // Build
-  // ============================================================
-
   @override
   Widget build(BuildContext context) {
     final asyncStatus = ref.watch(adminSystemStatusProvider);
@@ -267,7 +246,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header ──────────────────────────────────
           Text(
             'Safety Center',
             style: Theme.of(
@@ -284,12 +262,10 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
 
           const SizedBox(height: 24),
 
-          // ── Global Status Card ───────────────────────
           _buildStatusCard(context, status),
 
           const SizedBox(height: 20),
 
-          // ── Global Toggle Control ────────────────────
           if (status.isEmergency)
             _buildDeactivateSection(context)
           else
@@ -297,7 +273,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
 
           const SizedBox(height: 28),
 
-          // ── Granular Venue Lockdown ──────────────────
           _buildGranularLockdownSection(context),
 
           const SizedBox(height: 24),
@@ -305,10 +280,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       ),
     );
   }
-
-  // ============================================================
-  // Global Lockdown Widgets
-  // ============================================================
 
   Widget _buildStatusCard(BuildContext context, SystemStatus status) {
     final isActive = status.isEmergency;
@@ -420,8 +391,7 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          // Gate: button only enables when reason has ≥ 10 characters.
-          // This creates deliberate friction for an irreversible action.
+          // Require at least 10 characters so admins cannot trigger a lockdown by accident.
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _reasonController,
             builder: (context, value, _) {
@@ -546,17 +516,12 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
     );
   }
 
-  // ============================================================
-  // Granular Venue Lockdown Section
-  // ============================================================
-
   Widget _buildGranularLockdownSection(BuildContext context) {
     final venuesAsync = ref.watch(allVenuesProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section header
         Row(
           children: [
             const Icon(
@@ -1052,10 +1017,6 @@ class _SafetyCenterScreenState extends ConsumerState<SafetyCenterScreen> {
       ),
     );
   }
-
-  // ============================================================
-  // Helpers
-  // ============================================================
 
   BoxDecoration _panelDecoration(
     BuildContext context, {

@@ -13,12 +13,8 @@ import '../../../../core/widgets/app_toast.dart';
 import '../models/timetable_entry_model.dart';
 import '../providers/timetable_providers.dart';
 
-// ── Constants ──────────────────────────────────────────────────────────────
-
 const _kIntranetUrl = 'https://web.tarc.edu.my/portal/login.jsp';
 const _kTimetableUrlKeyword = 'timetable';
-
-// ── State machine ──────────────────────────────────────────────────────────
 
 enum _ImportPhase { instructions, webview, extracting }
 
@@ -32,31 +28,25 @@ class TimetableWebViewScreen extends ConsumerStatefulWidget {
 
 class _TimetableWebViewScreenState
     extends ConsumerState<TimetableWebViewScreen> {
-  // ── UI phase ─────────────────────────────────────────────────────────────
   _ImportPhase _phase = _ImportPhase.instructions;
   InAppWebViewController? _webController;
   bool _timetableDetected = false;
 
-  // ── Progress ──────────────────────────────────────────────────────────────
   int _progressCurrent = 0;
   int _progressTotal = 0;
   String _progressWeek = '';
 
-  // ── Extraction state ──────────────────────────────────────────────────────
   bool _isExtracting = false;
   List<String> _weekValues = [];
   List<String> _weekLabels = [];
   int _currentWeekIndex = 0;
   String _semesterLabel = '';
   final List<Map<String, dynamic>> _collectedRaw = [];
-  // Guard against onLoadStop firing multiple times for one navigation
+  // Stops onLoadStop from reading the same page more than once.
   bool _pageHandled = false;
-
-  // ─────────────────────────────────────────────────────────────────────────
 
   void _openWebView() => setState(() => _phase = _ImportPhase.webview);
 
-  // Step 1: read week list from page, then start iterating
   Future<void> _triggerExtraction() async {
     if (_webController == null) return;
 
@@ -68,7 +58,6 @@ class _TimetableWebViewScreenState
       _collectedRaw.clear();
     });
 
-    // Read week options + semester from the current page
     final infoResult = await _webController!.callAsyncJavaScript(
       functionBody: _kGetWeekInfoScript,
     );
@@ -97,7 +86,6 @@ class _TimetableWebViewScreenState
     await _navigateToWeek(0);
   }
 
-  // Navigate the WebView to a specific week by changing the select + submitting
   Future<void> _navigateToWeek(int index) async {
     if (_webController == null) return;
     _pageHandled = false;
@@ -109,9 +97,7 @@ class _TimetableWebViewScreenState
 
     final weekValue = _weekValues[index];
 
-    // Change the select value, then trigger navigation the way the page expects:
-    // 1. dispatch 'change' event (covers onchange handlers / AJAX portals)
-    // 2. if no navigation happened, submit the form
+    // Select the week and submit using whichever method the portal uses (change event, form, or URL).
     try {
       await _webController!.callAsyncJavaScript(
         functionBody: '''
@@ -140,11 +126,10 @@ class _TimetableWebViewScreenState
         ''',
       );
     } catch (_) {
-      // Ignore — the page navigation may have aborted the JS context
+      // Ignore errors here since changing the page can cancel the running script.
     }
   }
 
-  // Called by onLoadStop whenever a page finishes loading
   Future<void> _handlePageLoad(
     InAppWebViewController controller,
     WebUri? url,
@@ -153,19 +138,16 @@ class _TimetableWebViewScreenState
     final urlStr = url?.toString().toLowerCase() ?? '';
 
     if (!_isExtracting) {
-      // Normal browsing — just detect the timetable page
       if (urlStr.contains(_kTimetableUrlKeyword) && !_timetableDetected) {
         setState(() => _timetableDetected = true);
       }
       return;
     }
 
-    // Guard: only process once per navigation
     if (_pageHandled) return;
     if (!urlStr.contains(_kTimetableUrlKeyword)) return;
     _pageHandled = true;
 
-    // Parse this week's page
     final parseResult = await controller.callAsyncJavaScript(
       functionBody: _kParseCurrentPageScript,
     );
@@ -191,7 +173,6 @@ class _TimetableWebViewScreenState
   Future<void> _finishExtraction() async {
     _isExtracting = false;
 
-    // Build + deduplicate entries
     final seen = <String>{};
     final entries = _collectedRaw
         .map((e) => TimetableEntry.fromJson(e))
@@ -266,8 +247,6 @@ class _TimetableWebViewScreenState
     );
   }
 }
-
-// ── Instructions view ──────────────────────────────────────────────────────
 
 class _InstructionsView extends StatelessWidget {
   const _InstructionsView({required this.onOpen});
@@ -420,8 +399,6 @@ class _StepTile extends StatelessWidget {
     );
   }
 }
-
-// ── WebView with overlay ───────────────────────────────────────────────────
 
 class _WebViewWithOverlay extends StatelessWidget {
   const _WebViewWithOverlay({
@@ -623,8 +600,6 @@ class _ExtractionOverlay extends StatelessWidget {
   }
 }
 
-// ── JS: read week dropdown info from the current page ─────────────────────
-
 const _kGetWeekInfoScript = '''
   const sel = document.querySelector('select');
   if (!sel) return JSON.stringify({ error: 'No week selector found.' });
@@ -644,8 +619,6 @@ const _kGetWeekInfoScript = '''
     semester,
   });
 ''';
-
-// ── JS: parse the timetable table on the current loaded page ──────────────
 
 const _kParseCurrentPageScript = '''
   const entries = [];

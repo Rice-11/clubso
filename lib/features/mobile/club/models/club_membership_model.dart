@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Club role hierarchy (lowest → highest authority).
-/// Matches spec: member, committee, secretary, treasurer, vice_president, president
+/// Club roles ordered from lowest to highest authority.
 enum MembershipRole {
   member,
   committee,
@@ -46,7 +45,7 @@ enum MembershipRole {
       this == vicePresident ||
       this == president;
 
-  /// True for committee and above — can access the leader dashboard.
+  /// Committee and above can open the leader dashboard.
   bool get canManageClub => this != member;
 }
 
@@ -92,11 +91,9 @@ class ClubMembershipModel {
     this.suspensionReason,
     this.suspendedUntil,
     this.banReason,
-    // Joined fields from club table
     this.clubName,
     this.clubLogoUrl,
     this.clubCategory,
-    // Joined fields from profile/student table
     this.memberName,
     this.memberAvatarUrl,
     this.memberEmail,
@@ -114,18 +111,15 @@ class ClubMembershipModel {
   final DateTime? suspendedUntil;
   final String? banReason;
 
-  // Joined from club
   final String? clubName;
   final String? clubLogoUrl;
   final String? clubCategory;
 
-  // Joined from profile/student
   final String? memberName;
   final String? memberAvatarUrl;
   final String? memberEmail;
   final String? memberStudentId;
 
-  /// Whether a suspension has expired (auto-unsuspend check).
   bool get isSuspensionExpired =>
       status == MembershipStatus.suspended &&
       suspendedUntil != null &&
@@ -149,7 +143,6 @@ class ClubMembershipModel {
           ? DateTime.parse(json['suspended_until'] as String)
           : null,
       banReason: json['ban_reason'] as String?,
-      // Joined from club (may come from a nested join)
       clubName:
           json['club_name'] as String? ??
           (json['club'] as Map<String, dynamic>?)?['name'] as String?,
@@ -159,7 +152,6 @@ class ClubMembershipModel {
       clubCategory:
           json['club_category'] as String? ??
           (json['club'] as Map<String, dynamic>?)?['category'] as String?,
-      // Joined from profile
       memberName:
           json['member_name'] as String? ??
           (json['profile'] as Map<String, dynamic>?)?['full_name'] as String?,

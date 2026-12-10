@@ -1,6 +1,3 @@
-/// Static preview of [CreateEventScreen] — full event creation form.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -30,18 +27,16 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
   );
   final _capacityController = TextEditingController(text: '80');
 
-  String _eventType = 'event'; // 'event' | 'volunteer'
+  String _eventType = 'event';
   String? _selectedCategory = 'Technology';
   bool _requiresCheckIn = true;
   bool _enableMomentBucket = false;
   bool _hasImage = true;
 
-  // Simulated date/time values
   final String _startTime = 'Sat, 15 Mar 2025 · 9:00 AM';
   final String _endTime = 'Sat, 15 Mar 2025 · 6:00 PM';
   String? _deadline;
 
-  // Agenda items
   final List<_AgendaItem> _agenda = [
     _AgendaItem(time: '9:00-9:30', activity: 'Registration & Breakfast'),
     _AgendaItem(time: '9:30-10:00', activity: 'Opening Ceremony'),
@@ -74,7 +69,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Event type ──────────────────────────────────────────
             SegmentedButton<String>(
               segments: const [
                 ButtonSegment(
@@ -93,7 +87,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 20),
 
-            // ── Banner image ─────────────────────────────────────────
             _Label('Banner Image'),
             const SizedBox(height: 6),
             _hasImage
@@ -161,7 +154,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
                   ),
             const SizedBox(height: 16),
 
-            // ── Title ────────────────────────────────────────────────
             const _Label('Title *'),
             const SizedBox(height: 6),
             TextField(
@@ -175,7 +167,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 16),
 
-            // ── Description ──────────────────────────────────────────
             const _Label('Description'),
             const SizedBox(height: 6),
             TextField(
@@ -190,7 +181,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 16),
 
-            // ── Category ─────────────────────────────────────────────
             const _Label('Category'),
             const SizedBox(height: 8),
             Wrap(
@@ -231,19 +221,16 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 16),
 
-            // ── Start time ───────────────────────────────────────────
             const _Label('Start Date & Time *'),
             const SizedBox(height: 6),
             _DateTimeTile(value: _startTime, hint: 'Select start date & time'),
             const SizedBox(height: 16),
 
-            // ── End time ─────────────────────────────────────────────
             const _Label('End Date & Time *'),
             const SizedBox(height: 6),
             _DateTimeTile(value: _endTime, hint: 'Select end date & time'),
             const SizedBox(height: 16),
 
-            // ── Registration deadline ─────────────────────────────────
             const _Label('Registration Deadline (optional)'),
             const SizedBox(height: 4),
             const Text(
@@ -257,7 +244,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 16),
 
-            // ── Venue ─────────────────────────────────────────────────
             const _Label('Venue'),
             const SizedBox(height: 6),
             _VenueTile(
@@ -266,7 +252,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 16),
 
-            // ── Capacity ─────────────────────────────────────────────
             const _Label('Capacity *'),
             const SizedBox(height: 6),
             TextField(
@@ -281,7 +266,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 20),
 
-            // ── Agenda ───────────────────────────────────────────────
             Row(
               children: [
                 const Expanded(child: _Label('Agenda')),
@@ -360,7 +344,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             }),
             const SizedBox(height: 16),
 
-            // ── Options ──────────────────────────────────────────────
             const _Label('Options'),
             const SizedBox(height: 8),
             Container(
@@ -407,7 +390,6 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
             ),
             const SizedBox(height: 32),
 
-            // ── Submit button ─────────────────────────────────────────
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -436,19 +418,11 @@ class _PreviewCreateEventState extends State<PreviewCreateEvent> {
   }
 }
 
-// ─────────────────────────────────────────
-// Local mock model
-// ─────────────────────────────────────────
-
 class _AgendaItem {
   _AgendaItem({required this.time, required this.activity});
   final String time;
   final String activity;
 }
-
-// ─────────────────────────────────────────
-// Helper widgets
-// ─────────────────────────────────────────
 
 class _Label extends StatelessWidget {
   const _Label(this.text);

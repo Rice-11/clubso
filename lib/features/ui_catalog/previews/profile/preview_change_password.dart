@@ -53,7 +53,6 @@ class _PreviewChangePasswordState extends State<PreviewChangePassword> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Current password
             TextField(
               controller: _currentPasswordController,
               obscureText: _isObscureCurrent,
@@ -78,7 +77,6 @@ class _PreviewChangePasswordState extends State<PreviewChangePassword> {
             ),
             const SizedBox(height: 16),
 
-            // New password
             TextField(
               controller: _newPasswordController,
               obscureText: _isObscureNew,
@@ -112,7 +110,6 @@ class _PreviewChangePasswordState extends State<PreviewChangePassword> {
             ),
             const SizedBox(height: 16),
 
-            // Confirm new password
             TextField(
               controller: _confirmController,
               obscureText: _isObscureConfirm,

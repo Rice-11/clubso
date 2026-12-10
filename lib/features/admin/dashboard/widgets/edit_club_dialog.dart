@@ -1,8 +1,3 @@
-/// Edit Club Dialog — FR 2.1.
-///
-/// Extracted from `club_registry_screen.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,10 +6,6 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/admin/club_registry/services/club_management_service.dart';
 import 'package:clubso/features/admin/club_registry/providers/providers.dart';
 
-/// Modal form for editing an existing club's details.
-///
-/// Only accessible by Super Admins. Allows updating Name, Category, and
-/// Status. Validates against duplicate names (excluding the current club).
 class EditClubDialog extends StatefulWidget {
   const EditClubDialog({
     super.key,
@@ -74,7 +65,6 @@ class _EditClubDialogState extends State<EditClubDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Error Banner ──────────────────────────
                 if (_errorMessage != null) ...[
                   Container(
                     width: double.infinity,
@@ -106,7 +96,6 @@ class _EditClubDialogState extends State<EditClubDialog> {
                   const SizedBox(height: 16),
                 ],
 
-                // ── Club Name ─────────────────────────────
                 TextFormField(
                   controller: _nameController,
                   decoration: InputDecoration(
@@ -129,7 +118,6 @@ class _EditClubDialogState extends State<EditClubDialog> {
 
                 const SizedBox(height: 16),
 
-                // ── Category Dropdown ─────────────────────
                 DropdownButtonFormField<String>(
                   initialValue: _category,
                   decoration: InputDecoration(
@@ -152,7 +140,6 @@ class _EditClubDialogState extends State<EditClubDialog> {
 
                 const SizedBox(height: 16),
 
-                // ── Status Dropdown ───────────────────────
                 DropdownButtonFormField<String>(
                   initialValue: _status,
                   decoration: InputDecoration(

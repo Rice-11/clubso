@@ -1,10 +1,4 @@
-/// Unit tests for the Club Health Score Engine.
-///
-/// Current targets:
-///   - Events (40%): 3 per semester
-///   - Members (40%): 40 active members overall
-///   - Posts (20%): 10 per semester
-///   - Tiers: Healthy (>=60), At Risk (30-59), Ghost (<30)
+/// Tests club health score math, tiers, trends, and database parsing.
 library;
 
 import 'package:clubso/edge/health_score/club_stats.dart';
@@ -97,7 +91,7 @@ void main() {
 
   group('Status tiers', () {
     test('score >= 60 -> healthy', () {
-      // events=3 => 40 pts, members=20 => 20 pts, posts=0 => 0 pts
+      // 3 events (40 pts) + 20 members (20 pts) + 0 posts = 60.
       final result = HealthScoreEngine.calculate(
         _stats(events: 3, totalMembers: 20, posts: 0),
       );
@@ -114,7 +108,7 @@ void main() {
     });
 
     test('score exactly 30 -> atRisk', () {
-      // members=30 => membersScore 75 => weighted 30
+      // 30 members gives 75% of the 40-point member weight = 30.
       final result = HealthScoreEngine.calculate(
         _stats(events: 0, totalMembers: 30, posts: 0),
       );
@@ -123,7 +117,7 @@ void main() {
     });
 
     test('score below 30 -> ghost', () {
-      // members=20 => membersScore 50 => weighted 20
+      // 20 members gives 50% of the 40-point member weight = 20.
       final result = HealthScoreEngine.calculate(
         _stats(events: 0, totalMembers: 20, posts: 0),
       );
@@ -154,7 +148,7 @@ void main() {
     });
 
     test('changes by <3 -> stable', () {
-      // events=3, members=0, posts=0 => score 40
+      // 3 events with 0 members/posts scores 40, which is within 3 points of 42.
       final result = HealthScoreEngine.calculate(
         _stats(events: 3, totalMembers: 0, posts: 0, previousScore: 42.0),
       );
@@ -162,7 +156,7 @@ void main() {
     });
 
     test('changes by exactly 3 -> stable', () {
-      // score 40, previous 43 => diff -3 (threshold is strict)
+      // A 3-point drop (40 vs 43) stays stable because the trend rule requires strictly more than 3.
       final result = HealthScoreEngine.calculate(
         _stats(events: 3, totalMembers: 0, posts: 0, previousScore: 43.0),
       );

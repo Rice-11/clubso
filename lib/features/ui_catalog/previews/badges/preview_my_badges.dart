@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// Mock badge data
 const _kBadges = [
   {
     'name': 'Event Enthusiast',
@@ -60,7 +59,6 @@ const _kBadges = [
   },
 ];
 
-// Grouped by category
 final _kGrouped = () {
   final grouped = <String, List<Map<String, dynamic>>>{};
   for (final b in _kBadges) {
@@ -111,8 +109,6 @@ class PreviewMyBadges extends StatelessWidget {
   }
 }
 
-// ── Summary card ────────────────────────────────────────────────────────────
-
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({required this.total, required this.theme});
 
@@ -155,8 +151,6 @@ class _SummaryCard extends StatelessWidget {
     );
   }
 }
-
-// ── Category header ─────────────────────────────────────────────────────────
 
 class _CategoryHeader extends StatelessWidget {
   const _CategoryHeader({
@@ -203,8 +197,6 @@ class _CategoryHeader extends StatelessWidget {
   }
 }
 
-// ── Badge grid ───────────────────────────────────────────────────────────────
-
 class _BadgeGrid extends StatelessWidget {
   const _BadgeGrid({required this.badges});
 
@@ -226,8 +218,6 @@ class _BadgeGrid extends StatelessWidget {
     );
   }
 }
-
-// ── Individual badge tile ────────────────────────────────────────────────────
 
 class _BadgeTile extends StatelessWidget {
   const _BadgeTile({required this.badge});

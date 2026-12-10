@@ -14,7 +14,6 @@ class PreviewCards extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ── Section 1: Standard Card ──────────────────────────────────────
           DsSection(
             'Standard',
             rules: [
@@ -133,7 +132,6 @@ class PreviewCards extends StatelessWidget {
             ),
           ),
 
-          // ── Section 2: Tinted Card ────────────────────────────────────────
           DsSection(
             'Tinted',
             rules: [
@@ -178,7 +176,6 @@ class PreviewCards extends StatelessWidget {
             ),
           ),
 
-          // ── Section 3: Nested radius rule ─────────────────────────────────
           DsSection(
             'Nested radius',
             rules: [

@@ -1,4 +1,4 @@
-/// Theme mode provider — controls light/dark mode toggle.
+/// Controls light or dark mode across the app.
 library;
 
 import 'package:flutter/material.dart';

@@ -1,6 +1,4 @@
-/// Authentication repository for CLUBSO.
-///
-/// Handles all Supabase auth operations. Used by both mobile and admin.
+/// Handles all Supabase sign-in, sign-up, OTP, and password actions for both mobile and admin.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,46 +7,25 @@ import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/errors.dart' as app_errors;
 import '../../../../core/services/services.dart';
 
-/// Result of checking an email's registration status.
 class RegistrationStatus {
   const RegistrationStatus({required this.exists, required this.complete});
 
-  /// Whether an auth user with this email exists at all.
   final bool exists;
 
-  /// Whether that user has finished the registration wizard
-  /// (i.e., `registration_complete = true` in auth metadata).
+  /// Whether this user finished all registration steps.
   final bool complete;
 }
 
-/// Repository for authentication operations.
-///
-/// This is a skeleton - methods will be implemented as features are built.
-/// Both mobile and admin apps use this for auth.
 class AuthRepository {
   AuthRepository._();
 
   static final AuthRepository instance = AuthRepository._();
 
-  /// Supabase auth client.
   GoTrueClient get _auth => SupabaseService.auth;
-
-  /// Currently signed-in user.
   User? get currentUser => _auth.currentUser;
-
-  /// Whether a user is signed in.
   bool get isAuthenticated => currentUser != null;
-
-  /// Stream of auth state changes.
   Stream<AuthState> get authStateChanges => _auth.onAuthStateChange;
 
-  // ============================================================
-  // Sign In
-  // ============================================================
-
-  /// Signs in with email and password.
-  ///
-  /// Throws [app_errors.AuthException] on failure.
   Future<User> signInWithEmail({
     required String email,
     required String password,
@@ -69,14 +46,6 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // Sign Up
-  // ============================================================
-
-  /// Signs up with email and password.
-  ///
-  /// Sends a verification OTP to the email.
-  /// Throws [app_errors.AuthException] on failure.
   Future<User> signUpWithEmail({
     required String email,
     required String password,
@@ -94,13 +63,6 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // OTP Verification
-  // ============================================================
-
-  /// Verifies an email OTP.
-  ///
-  /// Throws [app_errors.AuthException] on failure.
   Future<User> verifyOtp({
     required String email,
     required String token,
@@ -123,7 +85,6 @@ class AuthRepository {
     }
   }
 
-  /// Resends the email OTP.
   Future<void> resendOtp({required String email, required OtpType type}) async {
     try {
       await _auth.resend(email: email, type: type);
@@ -132,11 +93,6 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // Password Reset
-  // ============================================================
-
-  /// Sends a password reset email.
   Future<void> sendPasswordResetEmail(String email) async {
     try {
       await _auth.resetPasswordForEmail(email);
@@ -145,15 +101,7 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // Registration status check
-  // ============================================================
-
-  /// Checks whether [email] already has an auth account and whether that
-  /// account has finished the registration wizard.
-  ///
-  /// Calls the `check_registration_status` Postgres RPC (SECURITY DEFINER)
-  /// which can read `auth.users` server-side without exposing sensitive data.
+  /// Asks the server whether this email already has an account and finished signing up.
   Future<RegistrationStatus> checkRegistrationStatus(String email) async {
     try {
       final result =
@@ -167,20 +115,12 @@ class AuthRepository {
         complete: result['complete'] as bool? ?? false,
       );
     } catch (e) {
-      // If the RPC fails for any reason, treat as unknown new user so the
-      // normal signup path is used (safe default).
+      // If the check fails, treat the email as a brand-new user so sign-up isn't blocked.
       return const RegistrationStatus(exists: false, complete: false);
     }
   }
 
-  // ============================================================
-  // RBAC registration eligibility
-  // ============================================================
-
-  /// Checks whether [email] is already registered under a conflicting role.
-  ///
-  /// Calls the `check_email_registration_eligibility` RPC. Fails open (returns
-  /// all false) so a DB error never blocks a legitimate registration attempt.
+  /// Checks if this email is already used by an admin or student; returns false on errors so a hiccup never blocks sign-up.
   Future<({bool isAdminEmail, bool isStudentEmail})>
       checkEmailRegistrationEligibility(String email) async {
     try {
@@ -197,15 +137,7 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // Admin detection
-  // ============================================================
-
-  /// Returns true if the currently signed-in user has [is_admin = true]
-  /// on their profile row.
-  ///
-  /// Only meaningful after a successful [signInWithEmail] call.
-  /// Fails silently to false so a DB hiccup never blocks login.
+  /// Returns true if the signed-in user is marked as an admin; returns false on errors so login isn't blocked.
   Future<bool> isAdminAccount() async {
     final userId = currentUser?.id;
     if (userId == null) return false;
@@ -221,15 +153,8 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // OTP Sign-In (passwordless / 2FA / password recovery)
-  // ============================================================
-
-  /// Sends a one-time password to [email].
-  ///
-  /// Set [shouldCreateUser] to false for 2FA / password recovery flows
-  /// where the account must already exist (OWASP: avoids account enumeration
-  /// side-channel via error differences).
+  /// Sends a 6-digit code to [email].
+  /// Set [shouldCreateUser] to false for 2FA or password reset so unknown emails don't accidentally create accounts.
   Future<void> signInWithOtp({
     required String email,
     bool shouldCreateUser = true,
@@ -246,14 +171,7 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // Update User (password / metadata)
-  // ============================================================
-
-  /// Updates the current user's password and/or user metadata.
-  ///
-  /// Used by the reset-password flow to set a new password and clear the
-  /// `pending_password_reset` metadata flag in one call.
+  /// Updates the user's password or account metadata (used to set a new password and clear the reset flag together).
   Future<void> updateUser({
     String? password,
     Map<String, dynamic>? data,
@@ -265,11 +183,6 @@ class AuthRepository {
     }
   }
 
-  // ============================================================
-  // Sign Out
-  // ============================================================
-
-  /// Signs out the current user.
   Future<void> signOut() async {
     await _auth.signOut();
   }

@@ -1,15 +1,5 @@
-/// Catalog of all confirmation dialog / bottom-sheet patterns used in CLUBSO.
-///
-/// Covers: Leave Club · Delete Document · Sign Out · Cancel Registration ·
-///         Clear Chat · Reject Application
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Entry point
-// ─────────────────────────────────────────────────────────────────────────────
 
 class PreviewConfirmationDialogs extends StatelessWidget {
   const PreviewConfirmationDialogs({super.key});
@@ -62,10 +52,6 @@ class PreviewConfirmationDialogs extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Wrapper card — labels each specimen
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _SheetCard extends StatelessWidget {
   const _SheetCard({required this.label, required this.child});
   final String label;
@@ -113,10 +99,6 @@ class _SheetCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Handle bar helper
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _Handle extends StatelessWidget {
   const _Handle();
   @override
@@ -133,10 +115,6 @@ class _Handle extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Sheet variants
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _LeaveClubSheet extends StatelessWidget {
   const _LeaveClubSheet();

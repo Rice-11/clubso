@@ -1,4 +1,3 @@
-/// Notification state management for CLUBSO mobile app.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,10 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/errors.dart';
 import '../models/notification_model.dart';
 import '../repositories/notification_repository.dart';
-
-// ─────────────────────────────────────────
-// State
-// ─────────────────────────────────────────
 
 class NotificationsState {
   const NotificationsState({
@@ -38,10 +33,6 @@ class NotificationsState {
   }
 }
 
-// ─────────────────────────────────────────
-// Provider
-// ─────────────────────────────────────────
-
 final notificationsProvider =
     NotifierProvider<NotificationsNotifier, NotificationsState>(
       NotificationsNotifier.new,
@@ -64,7 +55,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   }
 
   Future<void> markAsRead(String recipientId) async {
-    // Optimistic update — update UI immediately, sync DB in background.
+    // Mark as read on screen right away, then save to the server.
     state = state.copyWith(
       notifications: state.notifications.map((n) {
         if (n.id == recipientId) return n.copyWith(isRead: true);
@@ -74,12 +65,12 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
     try {
       await _repo.markAsRead(recipientId);
     } on AppException catch (_) {
-      // Non-critical; UI already updated
+      // Skip errors quietly since the screen already looks updated.
     }
   }
 
   Future<void> markAllAsRead(String profileId) async {
-    // Optimistic update — update UI immediately, sync DB in background.
+    // Mark all as read on screen right away, then save to the server.
     state = state.copyWith(
       notifications: state.notifications
           .map((n) => n.copyWith(isRead: true))
@@ -88,14 +79,10 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
     try {
       await _repo.markAllAsRead(profileId);
     } on AppException catch (_) {
-      // Non-critical; UI already updated
+      // Skip errors quietly since the screen already looks updated.
     }
   }
 }
-
-// ─────────────────────────────────────────
-// Unread badge count (for bottom nav)
-// ─────────────────────────────────────────
 
 final unreadNotificationCountProvider = Provider<int>((ref) {
   return ref.watch(notificationsProvider).unreadCount;

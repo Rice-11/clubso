@@ -1,6 +1,3 @@
-/// "Sheet in context" preview of the Suspension Appeal Sheet.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -20,7 +17,6 @@ class PreviewSuspensionAppealSheet extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          // Faded club screen background
           Opacity(
             opacity: 0.2,
             child: Padding(
@@ -38,7 +34,6 @@ class PreviewSuspensionAppealSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Sheet
           const Positioned(
             bottom: 0,
             left: 0,
@@ -83,7 +78,6 @@ class _MockAppealSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          // Warning banner
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(

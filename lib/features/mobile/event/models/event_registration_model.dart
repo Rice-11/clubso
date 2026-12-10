@@ -8,7 +8,7 @@ enum RegistrationStatus {
   cancelled,
   attended,
 
-  /// Set post-completion for registrants who never checked in.
+  /// Marked after the event ends for people who registered but never checked in.
   missing;
 
   static RegistrationStatus fromString(String value) => switch (value) {
@@ -49,7 +49,6 @@ class EventRegistrationModel {
     required this.registeredAt,
     this.checkedInAt,
     this.waitlistPosition,
-    // Joined fields from event
     this.eventTitle,
     this.eventStartTime,
     this.eventEndTime,
@@ -58,10 +57,8 @@ class EventRegistrationModel {
     this.eventStatus,
     this.eventVenueName,
     this.eventIsOnline,
-    // Joined fields from club
     this.clubName,
     this.clubLogoUrl,
-    // Joined fields from profile
     this.studentName,
     this.studentAvatarUrl,
     this.studentEmail,
@@ -75,31 +72,24 @@ class EventRegistrationModel {
   final String id;
   final String eventId;
 
-  /// Profile ID of the registrant.
   final String profileId;
 
   final RegistrationStatus status;
   final DateTime registeredAt;
   final DateTime? checkedInAt;
 
-  /// Position in waitlist (null if not waitlisted).
   final int? waitlistPosition;
 
-  /// True when the student has filed a check-in dispute.
   final bool isDisputed;
   final String? disputeReason;
   final DateTime? disputedAt;
 
-  /// Set by a leader when they have reviewed and acted on the dispute.
   final DateTime? disputeResolvedAt;
 
-  /// Dispute has been filed and not yet reviewed.
   bool get isDisputePending => isDisputed && disputeResolvedAt == null;
 
-  /// Dispute was filed and has been reviewed (resolved or dismissed) by a leader.
   bool get isDisputeResolved => isDisputed && disputeResolvedAt != null;
 
-  // Joined from event
   final String? eventTitle;
   final DateTime? eventStartTime;
   final DateTime? eventEndTime;
@@ -109,11 +99,9 @@ class EventRegistrationModel {
   final String? eventVenueName;
   final bool? eventIsOnline;
 
-  // Joined from club (via event)
   final String? clubName;
   final String? clubLogoUrl;
 
-  // Joined from profile
   final String? studentName;
   final String? studentAvatarUrl;
   final String? studentEmail;
@@ -121,14 +109,12 @@ class EventRegistrationModel {
 
   bool get hasCheckedIn => checkedInAt != null;
 
-  /// True while the event is currently in progress (start ≤ now ≤ end).
   bool get isEventOngoing {
     if (eventStartTime == null || eventEndTime == null) return false;
     final now = DateTime.now();
     return now.isAfter(eventStartTime!) && now.isBefore(eventEndTime!);
   }
 
-  /// True if the event has not yet started.
   bool get isEventUpcoming {
     if (eventStartTime == null) return false;
     return DateTime.now().isBefore(eventStartTime!);
@@ -139,7 +125,6 @@ class EventRegistrationModel {
     final profile = json['profile'] as Map<String, dynamic>?;
     final studentRow = json['student'] as Map<String, dynamic>?;
 
-    // Club may be nested under event
     final club = event?['club'] as Map<String, dynamic>?;
 
     return EventRegistrationModel(
@@ -184,7 +169,7 @@ class EventRegistrationModel {
           profile?['avatar_url'] as String?,
       studentEmail:
           json['student_email'] as String? ?? profile?['email'] as String?,
-      // student_id_number from the joined student row (display ID like "24WMR10907")
+      // Display student ID like "24WMR10907" from the student table.
       studentId:
           studentRow?['student_id_number'] as String? ??
           json['student_id_number'] as String?,

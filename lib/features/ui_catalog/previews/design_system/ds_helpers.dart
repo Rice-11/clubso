@@ -1,16 +1,9 @@
-/// Shared helpers for the CLUBSO design system preview screens.
-///
-/// Import this in every preview_*.dart file under design_system/.
+/// Shared layout helpers for the design system preview screens.
 library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Section header
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// A section header with an uppercase title and optional bullet rules.
 class DsSection extends StatelessWidget {
   const DsSection(this.title, {super.key, this.rules = const []});
 
@@ -72,11 +65,6 @@ class DsSection extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Surface strips (light + dark)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Light surface strip — `AppColors.white` background with a thin border.
 class DsLightSurface extends StatelessWidget {
   const DsLightSurface({super.key, required this.child});
   final Widget child;
@@ -93,7 +81,6 @@ class DsLightSurface extends StatelessWidget {
   }
 }
 
-/// Dark surface strip — `AppColors.black` background.
 class DsDarkSurface extends StatelessWidget {
   const DsDarkSurface({super.key, required this.child});
   final Widget child;
@@ -156,10 +143,6 @@ class _DsSurface extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Specimen — wraps a widget with a state label below
-// ─────────────────────────────────────────────────────────────────────────────
-
 class DsSpecimen extends StatelessWidget {
   const DsSpecimen({super.key, required this.label, required this.child, this.onDark = false});
 
@@ -190,10 +173,6 @@ class DsSpecimen extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Specimen row — wraps multiple specimens in a Wrap
-// ─────────────────────────────────────────────────────────────────────────────
-
 class DsSpecimenRow extends StatelessWidget {
   const DsSpecimenRow({super.key, required this.children});
   final List<Widget> children;
@@ -208,10 +187,6 @@ class DsSpecimenRow extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Standard preview AppBar
-// ─────────────────────────────────────────────────────────────────────────────
 
 PreferredSizeWidget dsAppBar(String title) {
   return AppBar(

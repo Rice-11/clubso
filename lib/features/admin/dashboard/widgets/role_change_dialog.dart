@@ -1,15 +1,9 @@
-/// Role Change Confirmation Dialog.
-///
-/// Extracted from `user_role_management_screen.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../providers/user_directory_provider.dart';
 import 'role_widgets.dart';
 
-/// Confirmation dialog shown before changing a user's system role.
 class RoleChangeDialog extends StatelessWidget {
   const RoleChangeDialog({
     super.key,
@@ -43,7 +37,6 @@ class RoleChangeDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // User summary
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
@@ -98,7 +91,6 @@ class RoleChangeDialog extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // Role change arrow
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -117,7 +109,6 @@ class RoleChangeDialog extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // Warning note
             Row(
               children: [
                 Icon(

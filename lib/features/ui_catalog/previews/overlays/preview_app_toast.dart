@@ -1,6 +1,3 @@
-/// Static preview of the AppToast pill notification system.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 

@@ -1,10 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-/// Matches spec exactly:
-/// pending → approvedPendingStudent → accepted
-///                                  → rejectedByStudent
-/// pending → rejectedByLeader
-/// pending → expired (after 14 days)
+/// Flow: pending -> approvedPendingStudent -> accepted or rejectedByStudent.
+/// Can also go pending -> rejectedByLeader, or expire after 14 days.
 enum ApplicationStatus {
   pending,
   approvedPendingStudent,
@@ -65,7 +62,6 @@ class ClubApplicationModel {
     required this.appliedAt,
     this.reviewedAt,
     required this.expiresAt,
-    // Joined fields
     this.clubName,
     this.clubLogoUrl,
     this.clubCategory,
@@ -88,35 +84,28 @@ class ClubApplicationModel {
   /// Why the student wants to join.
   final String reason;
 
-  /// Tags describing the applicant's skills.
   final List<String> skillTags;
 
-  /// Optional portfolio/evidence URL.
   final String? portfolioUrl;
 
-  /// How much time per week the applicant can commit.
-  /// Values: 'casual' | 'moderate' | 'dedicated'
+  /// 'casual', 'moderate', or 'dedicated'.
   final String? commitmentLevel;
 
-  /// The role the applicant aspires to in the long term.
-  /// Values mirror MembershipRole: 'member' | 'committee' | 'secretary' | 'treasurer' | 'vice_president' | 'president'
+  /// Matches MembershipRole values (e.g. 'member', 'committee', 'president').
   final String? desiredRole;
 
-  /// Reason provided when rejecting (by leader).
   final String? rejectionReason;
 
   final DateTime appliedAt;
   final DateTime? reviewedAt;
 
-  /// Applications expire 14 days after submission (AppConstants.applicationExpiryDays).
+  /// Applications expire 14 days after submission.
   final DateTime expiresAt;
 
-  // Joined from club
   final String? clubName;
   final String? clubLogoUrl;
   final String? clubCategory;
 
-  // Joined from profile + student table
   final String? applicantName;
   final String? applicantAvatarUrl;
   final String? applicantEmail;

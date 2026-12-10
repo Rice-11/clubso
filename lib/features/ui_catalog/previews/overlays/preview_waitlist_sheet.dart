@@ -1,9 +1,3 @@
-/// Preview of the Waitlist sheet shown on the Event Detail screen.
-///
-/// Displays all students on the waitlist with their positions.
-/// The current user's row is highlighted in brand green.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -31,7 +25,6 @@ class PreviewWaitlistSheet extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          // Faded event card background
           Opacity(
             opacity: 0.15,
             child: Padding(
@@ -45,7 +38,6 @@ class PreviewWaitlistSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Sheet
           Positioned(
             bottom: 0,
             left: 0,

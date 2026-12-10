@@ -1,23 +1,14 @@
-/// UI Catalog — debug-only component browser and screen previews.
-///
-/// Components tab — design system atoms grouped by tier:
-///   Foundations · Elements · Patterns · Experiments
-///
-/// Screens tab — full-screen previews grouped by domain.
-///
-/// Design: Vercel Geist-inspired — minimal, monochrome, typographic.
+/// Debug-only browser for design system pieces and screen previews.
 library;
 
 import 'package:flutter/material.dart';
 import '../../core/theme/theme.dart';
 
-// ── Design System — Foundations ───────────────────────────────────────────────
 import 'previews/design_system/preview_colours.dart';
 import 'previews/design_system/preview_typography.dart';
 import 'previews/design_system/preview_spacing.dart';
 import 'previews/design_system/preview_design_book.dart';
 
-// ── Design System — Elements ──────────────────────────────────────────────────
 import 'previews/design_system/preview_buttons.dart';
 import 'previews/design_system/preview_text_fields.dart';
 import 'previews/design_system/preview_chips.dart';
@@ -26,19 +17,16 @@ import 'previews/design_system/preview_app_bar.dart';
 import 'previews/design_system/preview_floating_app_bar.dart';
 import 'previews/design_system/preview_states.dart';
 
-// ── Design System — Patterns ──────────────────────────────────────────────────
 import 'previews/design_system/preview_cards.dart';
 import 'previews/design_system/preview_list_tiles.dart';
 import 'previews/design_system/preview_bottom_cta.dart';
 import 'previews/design_system/preview_overlays.dart';
 import 'previews/design_system/preview_delivery_tracking_card.dart';
 
-// ── Design System — Experiments ───────────────────────────────────────────────
 import 'previews/experiments/preview_design_components.dart';
 import 'previews/experiments/preview_gradient_backgrounds.dart';
 import 'previews/design_system/preview_pulse_loading_button.dart' as ds;
 
-// ── Screen Previews — Auth ────────────────────────────────────────────────────
 import 'previews/auth/preview_student_login.dart';
 import 'previews/auth/preview_login.dart';
 import 'previews/auth/preview_registration.dart';
@@ -46,12 +34,10 @@ import 'previews/auth/preview_forgot_password.dart';
 import 'previews/auth/preview_two_factor.dart';
 import 'previews/auth/preview_maintenance.dart';
 
-// ── Screen Previews — Feed ────────────────────────────────────────────────────
 import 'previews/feed/preview_feed.dart';
 import 'previews/feed/preview_create_post.dart';
 import 'previews/feed/preview_poll_post.dart';
 
-// ── Screen Previews — Club ────────────────────────────────────────────────────
 import 'previews/club/preview_discover.dart';
 import 'previews/club/preview_discover_search.dart';
 import 'previews/club/preview_discover_ai_recommended.dart';
@@ -67,7 +53,6 @@ import 'previews/club/preview_my_applications.dart';
 import 'previews/club/preview_club_events.dart';
 import 'previews/club/preview_comment_moderation.dart';
 
-// ── Screen Previews — Event ───────────────────────────────────────────────────
 import 'previews/event/preview_event_detail.dart';
 import 'previews/event/preview_create_event.dart';
 import 'previews/event/preview_check_in_scanner.dart';
@@ -78,7 +63,6 @@ import 'previews/event/preview_my_events.dart';
 import 'previews/event/preview_moment_bucket.dart';
 import 'previews/event/preview_event_cancel.dart';
 
-// ── Screen Previews — Profile ─────────────────────────────────────────────────
 import 'previews/profile/preview_profile.dart';
 import 'previews/profile/preview_edit_profile.dart';
 import 'previews/profile/preview_digital_id.dart';
@@ -88,7 +72,6 @@ import 'previews/profile/preview_notification_prefs.dart';
 import 'previews/profile/preview_participation_summary.dart';
 import 'previews/profile/preview_public_profile.dart';
 
-// ── Screen Previews — Other ───────────────────────────────────────────────────
 import 'previews/badges/preview_my_badges.dart';
 import 'previews/notifications/preview_notification_center.dart';
 import 'previews/ai_assistant/preview_ai_assistant.dart';
@@ -110,10 +93,6 @@ import 'previews/overlays/preview_schedule_conflict_sheet.dart';
 import 'previews/overlays/preview_class_conflict_sheet.dart';
 import 'previews/overlays/preview_venue_picker_sheet.dart';
 import 'previews/overlays/preview_badge_detail_sheet.dart';
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Root screen
-// ═════════════════════════════════════════════════════════════════════════════
 
 class UiCatalogScreen extends StatefulWidget {
   const UiCatalogScreen({super.key});
@@ -178,7 +157,6 @@ class _UiCatalogScreenState extends State<UiCatalogScreen>
       ),
       body: Column(
         children: [
-          // ── Tab bar ───────────────────────────────────────────────────────
           ColoredBox(
             color: AppColors.white,
             child: Column(
@@ -213,7 +191,6 @@ class _UiCatalogScreenState extends State<UiCatalogScreen>
               ],
             ),
           ),
-          // ── Content ───────────────────────────────────────────────────────
           Expanded(
             child: TabBarView(
               controller: _tab,
@@ -226,10 +203,6 @@ class _UiCatalogScreenState extends State<UiCatalogScreen>
   }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// Components tab
-// ═════════════════════════════════════════════════════════════════════════════
-
 class _ComponentsTab extends StatelessWidget {
   const _ComponentsTab();
 
@@ -238,7 +211,6 @@ class _ComponentsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 48),
       children: [
-        // ── Foundations ───────────────────────────────────────────────────
         _ComponentGridSection(
           label: 'Foundations',
           items: [
@@ -269,7 +241,6 @@ class _ComponentsTab extends StatelessWidget {
           ],
         ),
 
-        // ── Elements ──────────────────────────────────────────────────────
         _ComponentGridSection(
           label: 'Elements',
           items: [
@@ -318,7 +289,6 @@ class _ComponentsTab extends StatelessWidget {
           ],
         ),
 
-        // ── Patterns ──────────────────────────────────────────────────────
         _ComponentGridSection(
           label: 'Patterns',
           items: [
@@ -355,7 +325,6 @@ class _ComponentsTab extends StatelessWidget {
           ],
         ),
 
-        // ── Experiments ───────────────────────────────────────────────────
         _ComponentGridSection(
           label: 'Experiments',
           items: [
@@ -383,10 +352,6 @@ class _ComponentsTab extends StatelessWidget {
     );
   }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Screens tab
-// ═════════════════════════════════════════════════════════════════════════════
 
 class _ScreensTab extends StatelessWidget {
   const _ScreensTab();
@@ -761,10 +726,6 @@ class _ScreensTab extends StatelessWidget {
   }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// Component grid section
-// ═════════════════════════════════════════════════════════════════════════════
-
 class _ComponentGridSection extends StatelessWidget {
   const _ComponentGridSection({required this.label, required this.items});
 
@@ -809,10 +770,6 @@ class _ComponentGridSection extends StatelessWidget {
   }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// Component card
-// ═════════════════════════════════════════════════════════════════════════════
-
 class _ComponentCard extends StatelessWidget {
   const _ComponentCard({
     required this.label,
@@ -841,7 +798,6 @@ class _ComponentCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Icon well — visual preview area
             Expanded(
               child: Container(
                 decoration: const BoxDecoration(
@@ -856,7 +812,6 @@ class _ComponentCard extends StatelessWidget {
                 ),
               ),
             ),
-            // Label
             Padding(
               padding: const EdgeInsets.fromLTRB(11, 9, 11, 11),
               child: Column(
@@ -892,10 +847,6 @@ class _ComponentCard extends StatelessWidget {
     );
   }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// List section (Screens tab)
-// ═════════════════════════════════════════════════════════════════════════════
 
 class _ListSection extends StatelessWidget {
   const _ListSection({required this.title, required this.items});
@@ -941,10 +892,6 @@ class _ListSection extends StatelessWidget {
     );
   }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// List item (Screens tab)
-// ═════════════════════════════════════════════════════════════════════════════
 
 class _ListItem extends StatelessWidget {
   const _ListItem(this.title, this.subtitle, this.builder);

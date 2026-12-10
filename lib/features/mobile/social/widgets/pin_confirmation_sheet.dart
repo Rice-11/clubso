@@ -8,10 +8,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../models/post_model.dart';
 import '../repositories/social_repository.dart';
 
-/// Bottom sheet shown when a leader pins a post.
-///
-/// Lists all currently pinned posts in the club with a remove button on each.
-/// A "Proceed" button calls [onConfirmPin] to pin the new/selected post.
+/// Lets a leader review or unpin existing pinned posts before pinning a new one.
 class PinConfirmationSheet extends StatefulWidget {
   const PinConfirmationSheet({
     required this.clubId,
@@ -20,8 +17,6 @@ class PinConfirmationSheet extends StatefulWidget {
   });
 
   final String clubId;
-
-  /// Callback invoked when the leader confirms the pin action.
   final Future<void> Function() onConfirmPin;
 
   static Future<void> show(
@@ -116,7 +111,6 @@ class _PinConfirmationSheetState extends State<PinConfirmationSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Handle bar
           Center(
             child: Container(
               width: 40,

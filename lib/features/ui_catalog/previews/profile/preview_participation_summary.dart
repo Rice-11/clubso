@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
-
 class _MockBadge {
   const _MockBadge(this.name);
   final String name;
@@ -56,8 +54,6 @@ const _kEvents = [
   ),
 ];
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 class PreviewParticipationSummary extends StatelessWidget {
   const PreviewParticipationSummary({super.key});
 
@@ -68,7 +64,6 @@ class PreviewParticipationSummary extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Stats row
           Row(
             children: [
               _StatCard(
@@ -95,7 +90,6 @@ class PreviewParticipationSummary extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Badges section
           _SectionHeader(
             title: 'Badges Earned',
             count: _kBadges.length,
@@ -122,7 +116,6 @@ class PreviewParticipationSummary extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Event history
           _SectionHeader(
             title: 'Event History',
             count: _kEvents.length,

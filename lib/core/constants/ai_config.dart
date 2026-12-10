@@ -1,35 +1,26 @@
-/// Gemini AI configuration for the CLUBSO AI Assistant.
-///
-/// ⚠️  Do NOT commit a real API key to a public repository.
-///     Add ai_config.dart to .gitignore for production projects.
+/// Gemini AI settings. Never commit a real API key here.
 library;
 
 abstract final class AiConfig {
-  /// Google Gemini API key.
-  ///
-  /// Provide via runtime define:
-  /// flutter run --dart-define=GEMINI_API_KEY=your_key
+  /// Pass at build time with --dart-define=GEMINI_API_KEY=your_key.
   static const String apiKey = String.fromEnvironment(
     'GEMINI_API_KEY',
     defaultValue: '',
   );
 
-  /// Gemma 4 31B instruction model.
   static const String model = 'gemma-4-31b-it';
 
-  /// Thinking budget tuned to medium level.
+  /// Medium thinking budget for AI replies.
   static const int thinkingBudget = 2048;
 
-  /// Gemini generateContent endpoint (model + key appended at call time).
+  /// Base URL where the model name and API key get added at call time.
   static const String apiBaseUrl =
       'https://generativelanguage.googleapis.com/v1beta/models/';
 
-  /// Max output tokens per response.
   static const int maxTokens = 2048;
 
-  /// Business rule AI6: max messages per session.
   static const int maxMessagesPerSession = 50;
 
-  /// Timeout for each API call (increased to avoid timeout errors).
+  /// Wait up to 30 seconds so slow AI replies do not time out.
   static const Duration requestTimeout = Duration(seconds: 30);
 }

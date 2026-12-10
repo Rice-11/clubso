@@ -1,8 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-/// Model for club appeal/suspension disputes.
-///
-/// Created when a student appeals a suspension or other disciplinary action.
 @immutable
 class ClubAppealModel {
   const ClubAppealModel({

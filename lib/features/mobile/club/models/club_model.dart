@@ -63,7 +63,6 @@ class ClubModel {
   final DateTime createdAt;
   final DateTime? updatedAt;
 
-  // Suspension metadata
   final String? suspensionReason;
   final DateTime? suspendedAt;
   final DateTime? suspendedUntil;

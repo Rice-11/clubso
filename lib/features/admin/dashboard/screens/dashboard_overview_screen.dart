@@ -1,10 +1,3 @@
-/// Dashboard Overview Screen — Live Data Intelligence.
-///
-/// Replaces placeholder cards with real-time KPI cards powered
-/// by Supabase streams, a monthly engagement bar chart, and a
-/// "Generate Summary" report button.
-library;
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +14,6 @@ import '../providers/dashboard_providers.dart';
 import '../widgets/club_governance_modal.dart';
 import '../widgets/governance_action_dialog.dart';
 
-/// Overview dashboard with live KPI cards and engagement chart.
 class DashboardOverviewScreen extends ConsumerWidget {
   const DashboardOverviewScreen({super.key});
 
@@ -35,19 +27,15 @@ class DashboardOverviewScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Page header: title + report CTA ──────────
               _buildPageHeader(context, ref),
               const SizedBox(height: 24),
 
-              // ── KPI Impact Cards ──────────────────────────
               _buildKpiRow(context, ref),
               const SizedBox(height: 28),
 
-              // ── Monthly Engagement Chart ──────────────────
               _buildEngagementSection(context, ref),
               const SizedBox(height: 24),
 
-              // ── At-Risk Clubs + Recent Activity Row ───────
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -63,10 +51,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
       ),
     );
   }
-
-  // ════════════════════════════════════════════════════════════
-  // Page Header
-  // ════════════════════════════════════════════════════════════
 
   Widget _buildPageHeader(BuildContext context, WidgetRef ref) {
     return Row(
@@ -117,12 +101,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
     );
   }
 
-  // ════════════════════════════════════════════════════════════
-  // KPI Cards Row
-  // ════════════════════════════════════════════════════════════
-
   Widget _buildKpiRow(BuildContext context, WidgetRef ref) {
-    // Single provider → three derived AsyncValues; one RPC round-trip.
     final kpisAsync = ref.watch(dashboardKpisProvider);
     final totalClubs = kpisAsync.whenData((k) => k.totalClubs);
     final pendingEvents = kpisAsync.whenData((k) => k.pendingEvents);
@@ -130,7 +109,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
 
     return Row(
       children: [
-        // Total Clubs
         Expanded(
           child: _KpiCard(
             asyncValue: totalClubs,
@@ -145,7 +123,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
         ),
         const SizedBox(width: 16),
 
-        // Pending Events
         Expanded(
           child: _KpiCard(
             asyncValue: pendingEvents,
@@ -160,7 +137,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
         ),
         const SizedBox(width: 16),
 
-        // Total Students
         Expanded(
           child: _KpiCard(
             asyncValue: totalStudents,
@@ -173,10 +149,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
       ],
     );
   }
-
-  // ════════════════════════════════════════════════════════════
-  // Engagement Chart Section
-  // ════════════════════════════════════════════════════════════
 
   Widget _buildEngagementSection(BuildContext context, WidgetRef ref) {
     final asyncChart = ref.watch(engagementChartProvider);
@@ -193,7 +165,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
           Row(
             children: [
               Expanded(
@@ -227,7 +198,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
 
-          // Chart
           asyncChart.when(
             loading: () => _buildChartSkeleton(context),
             error: (err, _) => SizedBox(
@@ -354,8 +324,7 @@ class DashboardOverviewScreen extends ConsumerWidget {
           barGroups: data.asMap().entries.map((entry) {
             final idx = entry.key;
             final item = entry.value;
-            // Most-recent bar gets full brand colour; prior bars are muted
-            // so the eye is drawn to "now" without reading the x-axis labels.
+            // Highlight only the latest month so the viewer's eye goes straight to current activity.
             final isCurrentMonth = idx == data.length - 1;
             final barColor = isCurrentMonth
                 ? AppColors.brand
@@ -468,10 +437,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
     ref.invalidate(sanctionedClubsProvider);
     ref.invalidate(clubRestoreFollowUpsProvider);
   }
-
-  // ════════════════════════════════════════════════════════════
-  // At-Risk Clubs Panel
-  // ════════════════════════════════════════════════════════════
 
   Widget _buildAtRiskClubs(BuildContext context, WidgetRef ref) {
     final asyncAtRisk = ref.watch(atRiskClubsProvider);
@@ -624,7 +589,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
                         ),
                         child: Row(
                           children: [
-                            // Status pulse dot
                             Container(
                               width: 8,
                               height: 8,
@@ -635,7 +599,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
                             ),
                             const SizedBox(width: 10),
 
-                            // Club name + inactive days
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -665,7 +628,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
                               ),
                             ),
 
-                            // Score badge + progress bar
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
@@ -899,10 +861,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
     );
   }
 
-  // ════════════════════════════════════════════════════════════
-  // Recent Audit Activity Feed
-  // ════════════════════════════════════════════════════════════
-
   Widget _buildRecentAuditActivity(BuildContext context, WidgetRef ref) {
     final asyncAudit = ref.watch(recentAuditLogsProvider);
 
@@ -1085,10 +1043,6 @@ class DashboardOverviewScreen extends ConsumerWidget {
   }
 }
 
-// ══════════════════════════════════════════════════════════════════
-// KPI Card Widget
-// ══════════════════════════════════════════════════════════════════
-
 class _KpiCard extends StatelessWidget {
   final AsyncValue<int> asyncValue;
   final String title;
@@ -1123,7 +1077,6 @@ class _KpiCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Icon Badge
               Container(
                 width: 42,
                 height: 42,
@@ -1135,7 +1088,6 @@ class _KpiCard extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Value
               asyncValue.when(
                 loading: () => const _SkeletonLine(width: 60, height: 28),
                 error: (_, _) => GestureDetector(
@@ -1171,7 +1123,6 @@ class _KpiCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
 
-              // Title
               Text(
                 title,
                 style: TextStyle(
@@ -1195,11 +1146,6 @@ class _KpiCard extends StatelessWidget {
   }
 }
 
-// ══════════════════════════════════════════════════════════════════
-// Skeleton Loaders
-// ══════════════════════════════════════════════════════════════════
-
-/// Shimmer line placeholder for loading states.
 class _SkeletonLine extends StatefulWidget {
   final double width;
   final double height;
@@ -1255,7 +1201,6 @@ class _SkeletonLineState extends State<_SkeletonLine>
   }
 }
 
-/// Shimmer bar for chart skeleton.
 class _SkeletonBar extends StatefulWidget {
   final double height;
 

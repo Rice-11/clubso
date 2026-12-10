@@ -1,7 +1,5 @@
-/// AI Assistant chat state management for CLUBSO mobile app.
-///
-/// Privacy-first: all chat is stored locally on device.
-/// Uses Google Gemini Flash API via http package.
+/// Manages the student AI chat on this device using the Gemini API.
+/// Chat history stays local and is never uploaded to the cloud.
 library;
 
 import 'dart:convert';
@@ -24,10 +22,6 @@ import '../../profile/providers/profile_provider.dart';
 import '../models/chat_models.dart';
 import '../repositories/chat_repository.dart';
 
-// ─────────────────────────────────────────
-// State
-// ─────────────────────────────────────────
-
 class ChatState {
   const ChatState({
     this.session,
@@ -41,18 +35,12 @@ class ChatState {
 
   final ChatSession? session;
   final bool isLoading;
-
-  /// True while the streaming response is being received from Gemini.
   final bool isStreaming;
-
-  /// Partial AI text accumulated so far during streaming.
   final String? streamingContent;
-
   final String? errorMessage;
   final bool isInitialized;
 
-  /// Cached upcoming events — populated from Supabase on init, used by the
-  /// screen to enrich event recommendation cards with date and club name.
+  /// Saved upcoming events used to add dates and club names to event cards.
   final List<EventModel> upcomingEvents;
 
   List<ChatMessage> get messages => session?.messages ?? const [];
@@ -87,10 +75,6 @@ class ChatState {
   }
 }
 
-// ─────────────────────────────────────────
-// Provider
-// ─────────────────────────────────────────
-
 final chatProvider = NotifierProvider<ChatNotifier, ChatState>(
   ChatNotifier.new,
 );
@@ -98,21 +82,17 @@ final chatProvider = NotifierProvider<ChatNotifier, ChatState>(
 class ChatNotifier extends Notifier<ChatState> {
   ChatRepository get _repo => ChatRepository.instance;
 
-  /// Active clubs at the current user's university (AI8 scoping).
+  /// Clubs at the student's university so recommendations stay on campus.
   List<ClubModel> _cachedUniversityClubs = [];
 
-  /// Published upcoming events at the current user's university (AI8 scoping).
+  /// Upcoming events at the student's university.
   List<EventModel> _cachedUniversityEvents = [];
 
-  /// Events the student has registered for or already attended.
   List<EventRegistrationModel> _cachedMyRegistrations = [];
-
-  /// Active clubs and roles for the current student.
   List<ClubMembershipModel> _cachedMyMemberships = [];
-
   bool _didLoadMyMemberships = false;
 
-  /// Badges the student has earned — used for activity pattern context.
+  /// Earned badges used as background context for what the student likes.
   List<EarnedBadgeModel> _cachedEarnedBadges = [];
 
   @override
@@ -147,8 +127,7 @@ class ChatNotifier extends Notifier<ChatState> {
     ]);
   }
 
-  /// Fetches all active clubs for the current user's university.
-  /// Fails silently — the AI keeps working without recommendation cards.
+  /// Loads campus clubs; skips quietly on failure so chat still works without club cards.
   Future<void> _loadUniversityClubs() async {
     final universityId = ref.read(profileProvider).profile?.universityId;
     if (universityId == null || universityId.isEmpty) return;
@@ -157,13 +136,10 @@ class ChatNotifier extends Notifier<ChatState> {
       _cachedUniversityClubs = await ClubRepository.instance.getClubs(
         universityId: universityId,
       );
-    } catch (_) {
-      // Fail silently.
-    }
+    } catch (_) {}
   }
 
-  /// Fetches upcoming published events for the current user's university.
-  /// Fails silently. Stores result in state so the screen can enrich cards.
+  /// Loads upcoming campus events; skips quietly on failure so chat still works.
   Future<void> _loadUniversityEvents() async {
     final universityId = ref.read(profileProvider).profile?.universityId;
     if (universityId == null || universityId.isEmpty) return;
@@ -174,13 +150,9 @@ class ChatNotifier extends Notifier<ChatState> {
         upcomingOnly: true,
       );
       state = state.copyWith(upcomingEvents: _cachedUniversityEvents);
-    } catch (_) {
-      // Fail silently.
-    }
+    } catch (_) {}
   }
 
-  /// Fetches events the student has registered for or attended.
-  /// Fails silently.
   Future<void> _loadMyRegistrations() async {
     final profileId = ref.read(profileProvider).profile?.profileId;
     if (profileId == null || profileId.isEmpty) {
@@ -196,7 +168,6 @@ class ChatNotifier extends Notifier<ChatState> {
     } catch (_) {}
   }
 
-  /// Fetches active memberships for joined-club context in student replies.
   Future<void> _loadMyMemberships() async {
     final profileId = ref.read(profileProvider).profile?.profileId;
     if (profileId == null || profileId.isEmpty) {
@@ -216,8 +187,6 @@ class ChatNotifier extends Notifier<ChatState> {
     }
   }
 
-  /// Fetches the student's earned badges for activity pattern context.
-  /// Fails silently.
   Future<void> _loadEarnedBadges() async {
     final profileId = ref.read(profileProvider).profile?.profileId;
     if (profileId == null || profileId.isEmpty) return;
@@ -228,16 +197,10 @@ class ChatNotifier extends Notifier<ChatState> {
     } catch (_) {}
   }
 
-  // ─────────────────────────────────────
-  // Send message
-  // ─────────────────────────────────────
-
-  /// Sends [text] to Gemini, then animates the response in character by
-  /// character so it feels like the AI is typing in real time.
   Future<void> sendMessage(String text) async {
     if (!state.canSend || text.trim().isEmpty) return;
 
-    // Edge case: user opens chat before the async init completes.
+    // Load missing context if the user sends a message before startup finishes.
     if (_cachedUniversityClubs.isEmpty) await _loadUniversityClubs();
     if (_cachedUniversityEvents.isEmpty) await _loadUniversityEvents();
     if (!_didLoadMyMemberships) await _loadMyMemberships();
@@ -265,17 +228,14 @@ class ChatNotifier extends Notifier<ChatState> {
           .trim();
       final reply = _validateRecommendations(collapsed);
 
-      // Switch from 3-dot indicator to the animated streaming bubble.
       state = state.copyWith(
         isLoading: false,
         isStreaming: true,
         streamingContent: '',
       );
 
-      // Reveal text progressively — 3 characters every 16 ms ≈ typing speed.
       await _animateText(reply);
 
-      // Commit the full validated message to the persisted session.
       final assistantMsg = ChatMessage(
         id: const Uuid().v4(),
         role: ChatRole.assistant,
@@ -299,8 +259,7 @@ class ChatNotifier extends Notifier<ChatState> {
     }
   }
 
-  /// Reveals [fullText] word-by-word so the streaming bubble can render
-  /// markdown safely (partial words can break the markdown parser).
+  /// Shows text one word at a time so half-finished words don't break markdown formatting.
   Future<void> _animateText(String fullText) async {
     const stepDelay = Duration(milliseconds: 45);
     final words = fullText.split(' ');
@@ -313,10 +272,6 @@ class ChatNotifier extends Notifier<ChatState> {
     }
     state = state.copyWith(streamingContent: fullText);
   }
-
-  // ─────────────────────────────────────
-  // Gemini HTTP call
-  // ─────────────────────────────────────
 
   Future<_GeminiReply> _callGemini(List<ChatMessage> history) async {
     if (AiConfig.apiKey.isEmpty) {
@@ -413,17 +368,10 @@ class ChatNotifier extends Notifier<ChatState> {
     return model.contains('gemini-3') || model.contains('gemini-2.5');
   }
 
-  // ─────────────────────────────────────
-  // Recommendation validation (AI8)
-  // ─────────────────────────────────────
-
-  /// Strips [CLUB:...] and [EVENT:...] markers whose IDs are not in the
-  /// cached university catalog, preventing hallucinated or cross-university
-  /// recommendation cards from rendering.
+  /// Removes club and event tags whose IDs aren't from this university so fake cards never show up.
   String _validateRecommendations(String response) {
     var result = response;
 
-    // Validate event markers.
     if (_cachedUniversityEvents.isEmpty) {
       result = result.replaceAll(RegExp(r'\[EVENT:[^\]]*\]'), '');
     } else {
@@ -437,7 +385,6 @@ class ChatNotifier extends Notifier<ChatState> {
       );
     }
 
-    // Validate club markers.
     if (_cachedUniversityClubs.isEmpty) {
       result = result.replaceAll(RegExp(r'\[CLUB:[^\]]*\]'), '');
     } else {
@@ -450,7 +397,7 @@ class ChatNotifier extends Notifier<ChatState> {
       });
     }
 
-    // Student assistant never renders event-autofill markers.
+    // Strip event-creation tags because students cannot create events here.
     result = result.replaceAll(
       RegExp(r'\[CREATE_EVENT:([^:]+):(.+?)\]', dotAll: true),
       '',
@@ -458,10 +405,6 @@ class ChatNotifier extends Notifier<ChatState> {
 
     return result;
   }
-
-  // ─────────────────────────────────────
-  // System prompt with student context
-  // ─────────────────────────────────────
 
   String _buildSystemPrompt() {
     final profile = ref.read(profileProvider).profile;
@@ -488,7 +431,6 @@ class ChatNotifier extends Notifier<ChatState> {
         ? joinedClubNames.join(', ')
         : 'none';
 
-    // Club catalog — exclude clubs the student already belongs to.
     final availableClubs = _cachedUniversityClubs
         .where((c) => !joinedClubIds.contains(c.id))
         .toList();
@@ -501,8 +443,6 @@ class ChatNotifier extends Notifier<ChatState> {
               .join('\n')
         : '(no clubs currently available at $university)';
 
-    // Event catalog — upcoming events in the next 14 days, max 20 entries.
-    // Pre-compute registered event IDs so we can exclude them from the catalog.
     final now = DateTime.now();
     final registeredEventIds = _cachedMyRegistrations
         .where(
@@ -536,8 +476,6 @@ class ChatNotifier extends Notifier<ChatState> {
               .join('\n')
         : 'NONE. Do NOT recommend any events. There are currently no upcoming events in the next 14 days at $university.';
 
-    // ── Attended events context ──────────────────────────────────────────
-    // Already signed up: don't suggest these events again.
     final alreadyRegisteredIds = _cachedMyRegistrations
         .where(
           (r) =>
@@ -555,7 +493,6 @@ class ChatNotifier extends Notifier<ChatState> {
         .where((t) => t.isNotEmpty)
         .toList();
 
-    // Recently attended (last 60 days): gives the AI taste signals.
     final recentlyAttended = _cachedMyRegistrations
         .where(
           (r) =>
@@ -575,8 +512,6 @@ class ChatNotifier extends Notifier<ChatState> {
         ? '\nRecently attended (use to understand their taste, never name them): ${recentlyAttended.join(', ')}'
         : '';
 
-    // ── Badge context ────────────────────────────────────────────────────
-    // Group earned badges by category to give the AI an activity fingerprint.
     final badgeCategoryCounts = <String, int>{};
     for (final eb in _cachedEarnedBadges) {
       if (eb.badgeCategory != null) {
@@ -684,10 +619,6 @@ $clubCatalog
 UPCOMING EVENTS AT $university — next 14 days (only use IDs from this list):
 $eventCatalog''';
   }
-
-  // ─────────────────────────────────────
-  // Clear session
-  // ─────────────────────────────────────
 
   Future<void> clearSession() async {
     await _repo.clearSession();

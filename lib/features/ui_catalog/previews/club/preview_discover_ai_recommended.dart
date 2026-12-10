@@ -1,4 +1,4 @@
-/// Preview: AI-recommended Discover layout alternatives.
+/// Compares four event-first layout ideas for the Discover screen.
 library;
 
 import 'package:flutter/material.dart';

@@ -5,15 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
 const _kName = 'Ahmad Faiz bin Abdullah';
 const _kStudentId = '22WMR08765';
 const _kProgram = 'Bachelor of Computer Science';
 const _kYear = 'Year 3';
 const _kFaculty = 'Faculty of Computing & IT';
 const _kUniversity = 'TAR UMT';
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class PreviewDigitalId extends StatefulWidget {
   const PreviewDigitalId({super.key});
@@ -86,10 +83,6 @@ class _PreviewDigitalIdState extends State<PreviewDigitalId>
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Coin-flip ID card
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _IdCard extends StatefulWidget {
   const _IdCard();
@@ -202,8 +195,6 @@ class _IdCardState extends State<_IdCard> with SingleTickerProviderStateMixin {
   }
 }
 
-// ─── Front face ──────────────────────────────────────────────────────────────
-
 class _CardFront extends StatelessWidget {
   const _CardFront();
 
@@ -214,7 +205,6 @@ class _CardFront extends StatelessWidget {
       children: [
         const ColoredBox(color: Colors.white),
 
-        // Centre content
         Positioned(
           top: 0,
           left: 16,
@@ -224,7 +214,6 @@ class _CardFront extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // University name
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: const [
@@ -248,7 +237,6 @@ class _CardFront extends StatelessWidget {
               ),
               const SizedBox(height: 20),
 
-              // Avatar
               CircleAvatar(
                 radius: 54,
                 backgroundColor: AppColors.brandLight,
@@ -263,7 +251,6 @@ class _CardFront extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // Student name
               const Text(
                 _kName,
                 textAlign: TextAlign.center,
@@ -276,7 +263,6 @@ class _CardFront extends StatelessWidget {
               ),
               const SizedBox(height: 5),
 
-              // Programme
               const Text(
                 _kProgram,
                 textAlign: TextAlign.center,
@@ -298,7 +284,6 @@ class _CardFront extends StatelessWidget {
           ),
         ),
 
-        // Bottom info bar
         Positioned(
           bottom: 0,
           left: 0,
@@ -325,7 +310,6 @@ class _FrontGlassBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Small avatar
           CircleAvatar(
             radius: 18,
             backgroundColor: AppColors.brandLight,
@@ -340,7 +324,6 @@ class _FrontGlassBar extends StatelessWidget {
           ),
           const SizedBox(width: 10),
 
-          // Student ID + faculty
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,15 +351,12 @@ class _FrontGlassBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
 
-          // Swipe pill
           const _SwipePill(),
         ],
       ),
     );
   }
 }
-
-// ─── Swipe pill ───────────────────────────────────────────────────────────────
 
 class _SwipePill extends StatefulWidget {
   const _SwipePill();
@@ -456,8 +436,6 @@ class _SwipePillState extends State<_SwipePill>
   }
 }
 
-// ─── Back face ───────────────────────────────────────────────────────────────
-
 class _CardBack extends StatelessWidget {
   const _CardBack();
 
@@ -466,7 +444,6 @@ class _CardBack extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Dark gradient background
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -482,7 +459,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // Radial brand glow
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -498,7 +474,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // Top label
         const Positioned(
           top: 24,
           left: 20,
@@ -520,7 +495,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // QR placeholder on a white card
         Center(
           child: Container(
             padding: const EdgeInsets.all(14),
@@ -548,7 +522,6 @@ class _CardBack extends StatelessWidget {
           ),
         ),
 
-        // Bottom frosted glass bar
         Positioned(
           bottom: 0,
           left: 0,
@@ -608,7 +581,6 @@ class _BackGlassBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
 
-                // Flip-back pill
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -650,8 +622,6 @@ class _BackGlassBar extends StatelessWidget {
     );
   }
 }
-
-// ─── Checked-in overlay ───────────────────────────────────────────────────────
 
 class _CheckedInOverlay extends StatelessWidget {
   const _CheckedInOverlay({

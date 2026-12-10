@@ -1,11 +1,6 @@
-/// Static preview of [LeaderApplicationsScreen] — list + tappable detail sheet.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 typedef _AppData = ({
   String id,
@@ -128,8 +123,6 @@ class PreviewLeaderApplications extends StatelessWidget {
   }
 }
 
-// ── Summary card ──────────────────────────────────────────────────────────────
-
 class _ApplicationSummaryCard extends StatelessWidget {
   const _ApplicationSummaryCard({required this.app, required this.onTap});
 
@@ -238,8 +231,6 @@ class _ApplicationSummaryCard extends StatelessWidget {
   }
 }
 
-// ── Detail bottom sheet ───────────────────────────────────────────────────────
-
 class _ApplicationDetailSheet extends StatefulWidget {
   const _ApplicationDetailSheet({required this.app});
 
@@ -267,7 +258,6 @@ class _ApplicationDetailSheetState extends State<_ApplicationDetailSheet> {
       maxChildSize: 0.95,
       builder: (_, scrollCtrl) => Column(
         children: [
-          // Handle
           Center(
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 10),
@@ -286,7 +276,6 @@ class _ApplicationDetailSheetState extends State<_ApplicationDetailSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Applicant header
                   Row(
                     children: [
                       CircleAvatar(

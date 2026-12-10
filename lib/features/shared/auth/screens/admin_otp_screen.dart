@@ -1,9 +1,5 @@
-/// Admin OTP verification screen — second factor after password auth.
-///
-/// Presented by the router when [pendingTwoFactorEmailProvider] is set.
-/// The OTP was already sent by login_screen.dart before the password session
-/// was revoked, so this screen calls [initializeWithoutSending] (not
-/// [initialize]) to avoid sending a duplicate OTP on entry.
+/// Second-step 6-digit code screen for admin login.
+/// The login screen already sent the code, so this screen skips sending it again.
 library;
 
 import 'package:flutter/material.dart';
@@ -34,7 +30,7 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_initialized) {
         _initialized = true;
-        // OTP was already sent in login_screen — just set state without resending.
+        // Code was already sent on the login screen, so just start the countdown.
         ref
             .read(twoFactorControllerProvider.notifier)
             .initializeWithoutSending(widget.email);
@@ -43,8 +39,7 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
   }
 
   void _cancel() {
-    // Clear the 2FA gate. Router sees pendingEmail=null + isLoggedIn=false
-    // and redirects to /admin/login automatically.
+    // Clear the pending 2FA email so the router automatically goes back to admin login.
     ref.read(pendingTwoFactorEmailProvider.notifier).set(null);
   }
 
@@ -91,7 +86,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Icon
                     Icon(
                       Icons.verified_user_outlined,
                       size: 80,
@@ -99,7 +93,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Title
                     Text(
                       'Two-Factor Verification',
                       style: Theme.of(context).textTheme.headlineMedium
@@ -111,7 +104,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                     ),
                     const SizedBox(height: 8),
 
-                    // Subtitle
                     Text(
                       'A 6-digit code was sent to\n${widget.email}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -121,7 +113,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                     ),
                     const SizedBox(height: 48),
 
-                    // OTP Input
                     TextField(
                       onChanged: controller.setOtpCode,
                       keyboardType: TextInputType.number,
@@ -151,7 +142,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Verify Button
                     ElevatedButton(
                       onPressed: state.canVerify
                           ? () async {
@@ -193,7 +183,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Error message
                     if (state.errorMessage != null)
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -227,7 +216,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Resend
                     Center(
                       child: TextButton(
                         onPressed: state.canResend ? controller.resend : null,
@@ -245,7 +233,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Security notice
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(

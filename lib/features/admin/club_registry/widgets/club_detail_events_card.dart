@@ -1,8 +1,3 @@
-/// Club Detail Modal — Events card with scrollable list.
-///
-/// Extracted from `club_detail_modal.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -10,10 +5,6 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/club_detail_providers.dart';
 import 'club_detail_tokens.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Events card
-// ─────────────────────────────────────────────────────────────────────────────
 
 class ClubDetailEventsCard extends ConsumerWidget {
   const ClubDetailEventsCard({
@@ -34,7 +25,6 @@ class ClubDetailEventsCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header ────────────────────────────────────────────────────────
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
             child: Text(
@@ -49,7 +39,6 @@ class ClubDetailEventsCard extends ConsumerWidget {
 
           const Divider(height: 1, color: kDetailDivider),
 
-          // ── Scrollable event list ─────────────────────────────────────────
           eventsAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(24),
@@ -91,7 +80,6 @@ class ClubDetailEventsCard extends ConsumerWidget {
             },
           ),
 
-          // ── View All Events button ─────────────────────────────────────────
           const Divider(height: 1, color: kDetailDivider),
           InkWell(
             onTap: onViewAll,
@@ -118,10 +106,6 @@ class ClubDetailEventsCard extends ConsumerWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Event row
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _EventRow extends StatelessWidget {
   const _EventRow({required this.event});
@@ -195,10 +179,6 @@ class _EventRow extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Event status badge
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _EventStatusBadge extends StatelessWidget {
   const _EventStatusBadge({required this.status});

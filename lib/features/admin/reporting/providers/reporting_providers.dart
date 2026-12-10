@@ -1,11 +1,5 @@
-/// Reporting Providers — Report Generation & History.
-///
-/// Tracks generated reports and manages report generation state.
-library;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Available report templates.
 enum ReportTemplate {
   executiveSummary,
   clubHealth,
@@ -33,12 +27,11 @@ enum ReportTemplate {
   };
 }
 
-/// Data class for a generated report entry.
 class ReportEntry {
   final String id;
   final ReportTemplate template;
   final DateTime generatedAt;
-  final String generatedBy; // Admin name
+  final String generatedBy;
 
   ReportEntry({
     required this.id,
@@ -48,10 +41,7 @@ class ReportEntry {
   });
 }
 
-/// Mock recent reports. In production, this could fetch from Supabase
-/// audit logs or a dedicated reports table.
+// Reports are created on the spot right now, so this stays empty until we store report history.
 final recentReportsProvider = Provider<List<ReportEntry>>((ref) {
-  // Return empty list for now — reports are generated on-demand.
-  // In production, fetch from a reports table via Supabase.
   return [];
 });

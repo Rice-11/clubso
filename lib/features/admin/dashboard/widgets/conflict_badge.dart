@@ -1,32 +1,12 @@
-/// Conflict badge widget for the Event Queue.
-///
-/// Displays a visual indicator showing whether a pending event
-/// has a venue scheduling conflict, a lockdown flag, or is clear to approve.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Badge that shows conflict status for an event.
-///
-/// Rendering priority (highest first):
-/// 1. **Venue Locked** (amber): venue is under maintenance lockdown.
-/// 2. **Conflict** (red): scheduling overlap or buffer violation.
-/// 3. **Clear** (green): venue available, ready to approve.
+/// Shows venue status in priority order: locked (amber), conflict (red), or clear (green).
 class ConflictBadge extends StatelessWidget {
-  /// Whether there is any conflict (scheduling or lockdown).
   final bool hasConflict;
-
-  /// Conflict or success message from the engine.
   final String message;
-
-  /// Whether the conflict is specifically due to the 15-minute buffer rule.
   final bool isBufferConflict;
-
-  /// Whether the conflict is because the venue is under maintenance lockdown.
-  ///
-  /// When true, renders an amber maintenance badge regardless of [isBufferConflict].
   final bool isVenueLocked;
 
   const ConflictBadge({
@@ -44,10 +24,8 @@ class ConflictBadge extends StatelessWidget {
     return _buildClearBadge(context);
   }
 
-  // ── Amber — venue under maintenance lockdown ────────────────────────────
-
   Widget _buildMaintenanceBadge(BuildContext context) {
-    // Strip the internal sentinel prefix before displaying.
+    // Strip the internal VENUE_LOCKED: prefix before showing the message.
     final displayMessage = message.startsWith('VENUE_LOCKED:')
         ? message.substring('VENUE_LOCKED:'.length).trim()
         : message;
@@ -133,8 +111,6 @@ class ConflictBadge extends StatelessWidget {
     );
   }
 
-  // ── Red — scheduling conflict ─────────────────────────────────────────────
-
   Widget _buildConflictBadge(BuildContext context) {
     return Container(
       width: double.infinity,
@@ -219,8 +195,6 @@ class ConflictBadge extends StatelessWidget {
       ),
     );
   }
-
-  // ── Green — venue available ───────────────────────────────────────────────
 
   Widget _buildClearBadge(BuildContext context) {
     return Container(

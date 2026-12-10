@@ -21,8 +21,6 @@ import '../providers/providers.dart';
 import '../repositories/event_repository.dart';
 import '../../profile/providers/profile_provider.dart';
 
-// ── Hardcoded event categories (mirrors spec) ─────────────────────────────────
-
 const _kEventCategories = [
   'Academic',
   'Arts & Culture',
@@ -34,8 +32,6 @@ const _kEventCategories = [
   'Volunteer',
   'Other',
 ];
-
-// ── Agenda item holds two controllers ─────────────────────────────────────────
 
 class _AgendaItem {
   _AgendaItem()
@@ -55,8 +51,6 @@ class _AgendaItem {
 
   String serialize() => '${timeCtrl.text.trim()} - ${actCtrl.text.trim()}';
 }
-
-// ── Screen ────────────────────────────────────────────────────────────────────
 
 class CreateEventScreen extends ConsumerStatefulWidget {
   const CreateEventScreen({
@@ -355,8 +349,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     return lines.isEmpty ? null : lines.join('\n');
   }
 
-  // ── Date / time pickers ────────────────────────────────────────────────────
-
   Future<void> _pickDeadline() async {
     final now = DateTime.now();
     final initialDate =
@@ -462,8 +454,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     if (_effectiveVenueId != null) _checkConflicts();
   }
 
-  // ── Image picker ───────────────────────────────────────────────────────────
-
   Future<void> _pickImage() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -475,8 +465,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   }
 
   void _removeImage() => setState(() => _pickedImage = null);
-
-  // ── Venue picker ───────────────────────────────────────────────────────────
 
   Future<void> _openVenuePicker() async {
     final profile = ref.read(profileProvider).profile;
@@ -511,8 +499,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     if (_effectiveVenueId != null) _checkConflicts();
   }
 
-  // ── Venue conflict check ───────────────────────────────────────────────────
-
   Future<void> _checkConflicts() async {
     final venueId = _effectiveVenueId;
     if (venueId == null || _startTime == null || _endTime == null) return;
@@ -544,8 +530,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       if (mounted) setState(() => _checkingConflicts = false);
     }
   }
-
-  // ── Submit ─────────────────────────────────────────────────────────────────
 
   Future<void> _submit() async {
     if (!_isValid || _isBusy) return;
@@ -638,7 +622,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
           createdById: profile.profileId,
         );
       } catch (_) {
-        // Non-fatal
+        // Optional feature; ignore if creating the photo bucket fails.
       }
     }
 
@@ -665,8 +649,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       'This club is pending approval. Event actions are currently unavailable.',
     ClubStatus.active => '',
   };
-
-  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -799,7 +781,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Banner image ───────────────────────────────────────────
             _ImagePickerTile(
               pickedFile: _pickedImage,
               onPick: _pickImage,
@@ -807,7 +788,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Basic info section ─────────────────────────────────────
             _SectionCard(
               label: 'Basic Info',
               children: [
@@ -844,7 +824,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                   ),
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
-                // ── Volunteer toggle ─────────────────────────────────
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
                   child: Row(
@@ -896,7 +875,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             ),
             const SizedBox(height: 8),
 
-            // ── Category chips (wrap) ───────────────────────────────────
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -936,11 +914,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Schedule section ───────────────────────────────────────
             _SectionCard(
               label: 'Schedule',
               children: [
-                // Start & End side by side
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1137,7 +1113,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Location section ───────────────────────────────────────
             _SectionCard(
               label: 'Location',
               children: [
@@ -1269,7 +1244,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Settings section ───────────────────────────────────────
             _SectionCard(
               label: 'Settings',
               children: [
@@ -1367,7 +1341,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Agenda section ─────────────────────────────────────────
             _SectionCard(
               label: 'Agenda  (optional)',
               children: [
@@ -1519,8 +1492,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   }
 }
 
-// ── Type card ─────────────────────────────────────────────────────────────────
-
 class _TypeCard extends StatelessWidget {
   const _TypeCard({
     required this.selected,
@@ -1604,8 +1575,6 @@ class _TypeCard extends StatelessWidget {
   }
 }
 
-// ── Section card ──────────────────────────────────────────────────────────────
-
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.label, required this.children});
 
@@ -1649,8 +1618,6 @@ class _SectionCard extends StatelessWidget {
     );
   }
 }
-
-// ── Date row (inside section card) ────────────────────────────────────────────
 
 class _DateRow extends StatelessWidget {
   const _DateRow({
@@ -1743,8 +1710,6 @@ class _DateRow extends StatelessWidget {
     );
   }
 }
-
-// ── Image picker tile ─────────────────────────────────────────────────────────
 
 class _ImagePickerTile extends StatelessWidget {
   const _ImagePickerTile({
@@ -1847,8 +1812,6 @@ class _ImagePickerTile extends StatelessWidget {
     );
   }
 }
-
-// ── Inline venue tile (inside section card, no outer border) ──────────────────
 
 class _InlineVenueTile extends StatelessWidget {
   const _InlineVenueTile({
@@ -1964,8 +1927,6 @@ class _InlineVenueTile extends StatelessWidget {
   }
 }
 
-// ── Venue picker result ───────────────────────────────────────────────────────
-
 class _VenuePickResult {
   const _VenuePickResult.venue(this.venue) : isOnline = false, isCustom = false;
   const _VenuePickResult.online()
@@ -1981,8 +1942,6 @@ class _VenuePickResult {
   final bool isOnline;
   final bool isCustom;
 }
-
-// ── Venue picker bottom sheet ─────────────────────────────────────────────────
 
 class _VenuePickerSheet extends ConsumerStatefulWidget {
   const _VenuePickerSheet({required this.universityId});

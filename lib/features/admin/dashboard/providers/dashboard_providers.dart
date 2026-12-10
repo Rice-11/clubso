@@ -1,10 +1,3 @@
-/// Dashboard KPI Providers — Optimized with Server-Side RPCs.
-///
-/// Uses Supabase RPC functions for efficient server-side counts
-/// instead of streaming entire tables into memory.
-/// Monthly engagement chart uses a single RPC with SQL JOIN + GROUP BY.
-library;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/audit_log_model.dart';
@@ -12,11 +5,6 @@ import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import 'admin_session_provider.dart';
 
-// ════════════════════════════════════════════════════════════════
-// Dashboard KPIs — Single RPC Call
-// ════════════════════════════════════════════════════════════════
-
-/// Data class for dashboard KPIs.
 class DashboardKpis {
   final int totalClubs;
   final int pendingEvents;
@@ -37,12 +25,6 @@ class DashboardKpis {
   }
 }
 
-/// Fetches all 3 dashboard KPIs in a single RPC call, scoped to the
-/// admin's university.
-///
-/// Replaces the old pattern of streaming 3 entire tables
-/// (club, event, student) and counting rows in Dart.
-/// Now the server returns just 3 integers in one round-trip.
 final dashboardKpisProvider = FutureProvider<DashboardKpis>((ref) async {
   final universityId = await ref.watch(adminUniversityIdProvider.future);
   final response = await SupabaseService.client.rpc(
@@ -52,12 +34,6 @@ final dashboardKpisProvider = FutureProvider<DashboardKpis>((ref) async {
   return DashboardKpis.fromJson(response as Map<String, dynamic>);
 });
 
-
-// ════════════════════════════════════════════════════════════════
-// Monthly Engagement Chart — Single RPC Call
-// ════════════════════════════════════════════════════════════════
-
-/// Data class for a single month's engagement.
 class MonthlyEngagement {
   final String label; // e.g. "Oct"
   final int count;
@@ -65,14 +41,6 @@ class MonthlyEngagement {
   const MonthlyEngagement({required this.label, required this.count});
 }
 
-/// Fetches registration counts aggregated by month using a
-/// server-side SQL JOIN + GROUP BY, scoped to the admin's university.
-///
-/// Replaces the old pattern of:
-///   1. Fetch all events in date range
-///   2. Fetch all registrations for those event IDs
-///   3. Manual join and tally in Dart
-/// Now: one RPC call returns pre-aggregated monthly data.
 final engagementChartProvider = FutureProvider<List<MonthlyEngagement>>((
   ref,
 ) async {
@@ -92,14 +60,6 @@ final engagementChartProvider = FutureProvider<List<MonthlyEngagement>>((
   }).toList();
 });
 
-// ════════════════════════════════════════════════════════════════
-// Recent Audit Activity — Last 5 Entries
-// ════════════════════════════════════════════════════════════════
-
-/// Fetches the 5 most recent audit log entries for the dashboard
-/// activity feed.
-///
-/// Lightweight version of `auditLogsProvider` — only returns 5 items.
 final recentAuditLogsProvider = FutureProvider<List<AuditLogModel>>((
   ref,
 ) async {

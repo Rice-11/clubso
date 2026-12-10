@@ -1,12 +1,7 @@
-/// Preview: Discover Search — static replica.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 import 'preview_club_detail.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 typedef _ClubData = ({
   String name,
@@ -192,8 +187,6 @@ class _PreviewDiscoverSearchState extends State<PreviewDiscoverSearch> {
   }
 }
 
-// ── Club result row ───────────────────────────────────────────────────────────
-
 class _ClubResult extends StatelessWidget {
   const _ClubResult({required this.club});
 
@@ -241,8 +234,6 @@ class _ClubResult extends StatelessWidget {
   }
 }
 
-// ── Event result row ──────────────────────────────────────────────────────────
-
 class _EventResult extends StatelessWidget {
   const _EventResult({required this.event});
 
@@ -285,8 +276,6 @@ class _EventResult extends StatelessWidget {
     );
   }
 }
-
-// ── Status chip ───────────────────────────────────────────────────────────────
 
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.label, required this.color});

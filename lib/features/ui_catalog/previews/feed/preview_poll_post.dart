@@ -1,15 +1,8 @@
-/// Preview: Poll Post — fully interactive mock, zero backend calls.
-///
-/// Shows three scenarios side-by-side:
-///  1. Fresh poll — no votes yet, user can pick an option.
-///  2. Voted poll — user has already voted, results + percentages shown.
-///  3. Close race — tight split to stress-test the progress bar rendering.
+/// Interactive poll preview using mock data to test fresh, voted, and close-race states.
 library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
-
-// ── Mock data ────────────────────────────────────────────────────────────────
 
 class _MockOption {
   const _MockOption(this.text, this.votes);
@@ -32,8 +25,6 @@ class _MockPoll {
   final String timeAgo;
   final String question;
   final List<_MockOption> options;
-
-  /// Non-null → this poll starts in the "already voted" state.
   final int? preVotedIndex;
 }
 
@@ -75,8 +66,6 @@ const _polls = [
   ),
 ];
 
-// ── Screen ────────────────────────────────────────────────────────────────────
-
 class PreviewPollPost extends StatefulWidget {
   const PreviewPollPost({super.key});
 
@@ -85,7 +74,6 @@ class PreviewPollPost extends StatefulWidget {
 }
 
 class _PreviewPollPostState extends State<PreviewPollPost> {
-  // Per-poll voted index — starts from preVotedIndex
   late final List<int?> _votes;
 
   @override
@@ -114,7 +102,6 @@ class _PreviewPollPostState extends State<PreviewPollPost> {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 12),
         children: [
-          // State legend
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Wrap(
@@ -145,8 +132,6 @@ class _PreviewPollPostState extends State<PreviewPollPost> {
   }
 }
 
-// ── Poll card ────────────────────────────────────────────────────────────────
-
 class _PollCard extends StatelessWidget {
   const _PollCard({
     required this.poll,
@@ -165,7 +150,6 @@ class _PollCard extends StatelessWidget {
     final theme = Theme.of(context);
     final hasVoted = votedIndex != null;
 
-    // Compute live vote counts (add 1 to chosen option for "this session")
     final liveCounts = List<int>.from(
       poll.options.map((o) => o.votes),
     );
@@ -180,7 +164,6 @@ class _PollCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header ───────────────────────────────────────────
             Row(
               children: [
                 CircleAvatar(
@@ -214,7 +197,6 @@ class _PollCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Poll badge
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -238,12 +220,10 @@ class _PollCard extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // ── Question ──────────────────────────────────────────
             Text(poll.question, style: theme.textTheme.bodyMedium),
 
             const SizedBox(height: 12),
 
-            // ── Options ───────────────────────────────────────────
             ...List.generate(poll.options.length, (i) {
               final option = poll.options[i];
               final isSelected = votedIndex == i;
@@ -272,7 +252,6 @@ class _PollCard extends StatelessWidget {
                     ),
                     child: Stack(
                       children: [
-                        // Progress bar fill
                         if (hasVoted)
                           Positioned.fill(
                             child: LayoutBuilder(
@@ -295,7 +274,6 @@ class _PollCard extends StatelessWidget {
                                   ),
                             ),
                           ),
-                        // Option text + percentage
                         Row(
                           children: [
                             if (isSelected)
@@ -338,7 +316,6 @@ class _PollCard extends StatelessWidget {
               );
             }),
 
-            // ── Footer: vote count + reset ────────────────────────
             Row(
               children: [
                 Text(
@@ -375,8 +352,6 @@ class _PollCard extends StatelessWidget {
     );
   }
 }
-
-// ── Legend chip ───────────────────────────────────────────────────────────────
 
 class _LegendChip extends StatelessWidget {
   const _LegendChip({required this.color, required this.label});

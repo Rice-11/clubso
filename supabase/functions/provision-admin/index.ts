@@ -108,8 +108,7 @@ serve(async (req: Request) => {
 
     const authUserId = newUserData.user.id;
 
-    // New auth users already get a default profile row from handle_new_user().
-    // Update that row directly to avoid firing BEFORE INSERT role-integrity checks.
+    // New users automatically get a default profile row, so update it instead of inserting to avoid role-check trigger errors.
     const { data: updatedProfile, error: profileUpdateError } = await supabaseAdmin
       .from('profile')
       .update({ full_name, email, role })

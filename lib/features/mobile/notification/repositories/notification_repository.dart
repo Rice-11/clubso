@@ -1,4 +1,3 @@
-/// Notification repository for CLUBSO mobile app.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -10,7 +9,6 @@ import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../models/notification_model.dart';
 
-/// Repository for in-app notifications.
 class NotificationRepository {
   NotificationRepository._();
   static final NotificationRepository instance = NotificationRepository._();
@@ -24,11 +22,6 @@ class NotificationRepository {
     return '${body.substring(0, _maxContentLength - 3)}...';
   }
 
-  // ─────────────────────────────────────────
-  // Read
-  // ─────────────────────────────────────────
-
-  /// Returns all notifications for [profileId], newest first.
   Future<List<NotificationModel>> getNotifications(String profileId) async {
     try {
       final data = await _client
@@ -50,7 +43,6 @@ class NotificationRepository {
     }
   }
 
-  /// Returns the count of unread notifications for [profileId].
   Future<int> getUnreadCount(String profileId) async {
     try {
       final data = await _client
@@ -66,11 +58,6 @@ class NotificationRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Mark as read
-  // ─────────────────────────────────────────
-
-  /// Marks a single notification recipient row as read.
   Future<void> markAsRead(String recipientId) async {
     try {
       await _client
@@ -85,7 +72,6 @@ class NotificationRepository {
     }
   }
 
-  /// Marks all notifications for [profileId] as read.
   Future<void> markAllAsRead(String profileId) async {
     try {
       await _client
@@ -101,13 +87,6 @@ class NotificationRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Send (used internally — normally from Edge Functions)
-  // ─────────────────────────────────────────
-
-  /// Sends a notification to [recipientProfileId].
-  ///
-  /// Creates the notification row and a recipient row in one transaction.
   Future<void> sendNotification({
     required String recipientProfileId,
     required NotificationType type,
@@ -117,7 +96,6 @@ class NotificationRepository {
     String? referenceType,
   }) async {
     try {
-      // Create notification
       final notifData = await _client
           .from(Tables.notification)
           .insert({
@@ -130,7 +108,6 @@ class NotificationRepository {
           .select('id')
           .single();
 
-      // Create recipient
       await _client.from(Tables.notificationRecipient).insert({
         'notification_id': notifData['id'],
         'profile_id': recipientProfileId,
@@ -141,10 +118,7 @@ class NotificationRepository {
     }
   }
 
-  /// Sends one event-scoped notification.
-  ///
-  /// Recipient fan-out is handled by a DB trigger that inserts rows into
-  /// `notification_recipient` for all attendees of [eventId].
+  /// Creates one event notification; a database rule automatically sends it to all attendees.
   Future<void> sendEventNotification({
     required String eventId,
     required NotificationType type,
@@ -180,15 +154,7 @@ class NotificationRepository {
     return slots;
   }
 
-  // ─────────────────────────────────────────
-  // Event reminders (client-side scheduling)
-  // ─────────────────────────────────────────
-
-  /// Checks all registered upcoming events for [profileId] and creates
-  /// reminder notifications for events within 7 days, 24h and 1h.
-  ///
-  /// Uses SharedPreferences to avoid duplicate reminders.
-  /// Called on app start from the mobile shell.
+  /// Sends 7-day, 24-hour, and 1-hour reminders for upcoming events (saved locally so each fires once).
   Future<void> checkAndSendEventReminders(String profileId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -197,7 +163,6 @@ class NotificationRepository {
           prefs.getBool('notif_event_reminders') ?? true;
       if (!eventRemindersEnabled) return;
 
-      // Fetch upcoming registered events
       final data = await _client
           .from(Tables.eventRegistrations)
           .select('''
@@ -219,7 +184,6 @@ class NotificationRepository {
         final diff = startTime.difference(now);
         final slots = reminderSlotsForDiff(diff);
 
-        // 7-day reminder (between 24h and 7 days before)
         if (slots.contains('7d')) {
           final key = 'reminder_7d_$eventId';
           if (prefs.getBool(key) != true) {
@@ -236,7 +200,6 @@ class NotificationRepository {
           }
         }
 
-        // 24h reminder (between 1h and 24h before)
         if (slots.contains('24h')) {
           final key = 'reminder_24h_$eventId';
           if (prefs.getBool(key) != true) {
@@ -252,7 +215,6 @@ class NotificationRepository {
           }
         }
 
-        // 1h reminder (within 1 hour before)
         if (slots.contains('1h')) {
           final key = 'reminder_1h_$eventId';
           if (prefs.getBool(key) != true) {
@@ -269,7 +231,7 @@ class NotificationRepository {
         }
       }
     } catch (_) {
-      // Non-critical — silently fail
+      // Skip reminder errors quietly so app startup isn't interrupted.
     }
   }
 }

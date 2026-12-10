@@ -1,13 +1,4 @@
-/// Provision Admin Screen — FR 1.1 (Admin Provisioning / Access Control).
-///
-/// Allows a Super Admin to create a new admin account (super_admin or
-/// club_admin) without signing out of the current session. The backend
-/// creation is handled by the `provision-admin` Edge Function, which uses
-/// the Supabase service-role key to call auth.admin.createUser().
-///
-/// Access restriction: Super Admin only. Club Admins see an access-denied
-/// state rather than a navigation error — the sidebar item is always
-/// visible, but the form is gated here in the screen.
+/// Lets super admins create new admin accounts without signing out; university admins see an access-denied message.
 library;
 
 import 'dart:async';
@@ -26,10 +17,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../club_registry/providers/providers.dart';
 import '../providers/universities_provider.dart';
 
-// ════════════════════════════════════════════════════════════════
-// Screen
-// ════════════════════════════════════════════════════════════════
-
 class ProvisionAdminScreen extends ConsumerStatefulWidget {
   const ProvisionAdminScreen({super.key});
 
@@ -39,8 +26,7 @@ class ProvisionAdminScreen extends ConsumerStatefulWidget {
 }
 
 class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
-  // ── Password generator constants ─────────────────────────────
-  // Excludes visually ambiguous chars (0/O, 1/l/I) for readability.
+  // Skip look-alike characters (0/O, 1/l/I) so temporary passwords are easy to read.
   static const _kPwChars =
       r'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%^&*';
   static const _kPwLength = 12;
@@ -69,11 +55,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     super.dispose();
   }
 
-  // ── Password Generator ───────────────────────────────────────
-
-  /// Populates [_passwordController] with a cryptographically random
-  /// [_kPwLength]-character password. Uses [Random.secure] so it is
-  /// suitable for temporary credential generation.
   void _generatePassword() {
     final rng = Random.secure();
     _passwordController.text = List.generate(
@@ -81,8 +62,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
       (_) => _kPwChars[rng.nextInt(_kPwChars.length)],
     ).join();
   }
-
-  // ── Submit ───────────────────────────────────────────────────
 
   String? _resolveAccessToken() => SupabaseService.client.auth.currentSession?.accessToken;
 
@@ -130,7 +109,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
 
     setState(() => _isSubmitting = true);
 
-    // Capture BEFORE any async gaps or controller clears below.
+    // Save field values before awaiting and clearing the form.
     final createdEmail = _emailController.text.trim();
     final createdPassword = _passwordController.text;
 
@@ -174,8 +153,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
         throw Exception(message);
       }
 
-      // Success — supabase_flutter 2.x throws FunctionException on non-2xx,
-      // so reaching this line means the function returned 2xx.
+      // Non-2xx responses throw FunctionException, so reaching here means it succeeded.
       if (!mounted) return;
       _formKey.currentState?.reset();
       _nameController.clear();
@@ -184,11 +162,10 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
         _selectedRole = 'club_admin';
         _selectedUniversityId = null;
       });
-      _generatePassword(); // fresh password ready for the next provisioning
+      _generatePassword(); // Prepare a fresh password for the next account.
 
       _showSuccessDialog(email: createdEmail, password: createdPassword);
     } on FunctionException catch (e) {
-      // supabase_flutter 2.x — e.details is the parsed JSON body from the function.
       if (!mounted) return;
       final details = e.details;
       var msg = e.toString();
@@ -216,8 +193,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     } catch (e) {
       if (!mounted) return;
       final raw = e.toString().replaceFirst('Exception: ', '');
-      // On Flutter Web, an unresolvable host or undeployed function surfaces
-      // as an XHR / fetch error — surface that directly instead of masking it.
+      // On web, unreachable or undeployed functions show up as generic fetch/XHR errors.
       if (raw.toLowerCase().contains('failed to fetch') ||
           raw.toLowerCase().contains('xmlhttprequest error') ||
           raw.toLowerCase().contains('clientexception')) {
@@ -262,8 +238,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     );
   }
 
-  // ── Build ────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(adminProfileProvider);
@@ -285,8 +259,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
 
     return _buildForm(theme);
   }
-
-  // ── Access Denied ────────────────────────────────────────────
 
   Widget _buildAccessDenied(ThemeData theme) {
     return Center(
@@ -326,8 +298,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     );
   }
 
-  // ── Form ─────────────────────────────────────────────────────
-
   Widget _buildForm(ThemeData theme) {
     final universitiesAsync = ref.watch(allUniversitiesProvider);
 
@@ -359,7 +329,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ── Full Name ──────────────────────────
                         _buildFieldLabel('Full Name'),
                         const SizedBox(height: 8),
                         TextFormField(
@@ -375,7 +344,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // ── Email ──────────────────────────────
                         _buildFieldLabel('Email Address'),
                         const SizedBox(height: 8),
                         TextFormField(
@@ -397,7 +365,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // ── Temporary Password ─────────────────
                         _buildFieldLabel('Temporary Password'),
                         const SizedBox(height: 8),
                         TextFormField(
@@ -408,7 +375,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                                 hint: 'Auto-generated',
                                 icon: Icons.lock_outline_rounded,
                               ).copyWith(
-                                // Two action buttons: show/hide + regenerate.
                                 suffixIcon: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -453,19 +419,14 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // ── Role ───────────────────────────────
-                        // selectedItemBuilder decouples the CLOSED button
-                        // display (compact single-line) from the OPEN menu
-                        // items (full two-line _RoleOption). Without this,
-                        // the two-line widget is squeezed into the input
-                        // decoration area and overflows by ~14px.
+                        // selectedItemBuilder shows a one-line label when closed so the two-line menu items do not overflow the box.
                         _buildFieldLabel('Role'),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<String>(
                           key: ValueKey(_selectedRole),
                           initialValue: _selectedRole,
                           isExpanded: true,
-                          // null → each menu item sizes to its intrinsic height.
+                          // Let each menu item use its own natural height.
                           itemHeight: null,
                           selectedItemBuilder: (context) => [
                             _buildRoleCompact(
@@ -512,7 +473,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
                         ),
                         const SizedBox(height: 4),
 
-                        // ── University (animated, club_admin only) ─
                         AnimatedSize(
                           duration: const Duration(milliseconds: 250),
                           curve: Curves.easeInOut,
@@ -579,7 +539,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
 
                         const SizedBox(height: 32),
 
-                        // ── Submit ─────────────────────────────
                         SizedBox(
                           width: double.infinity,
                           height: 52,
@@ -633,8 +592,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     );
   }
 
-  // ── Sub-builders ─────────────────────────────────────────────
-
   Widget _buildHeader(ThemeData theme) {
     return Row(
       children: [
@@ -684,10 +641,7 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
     );
   }
 
-  /// Compact single-line widget shown in the CLOSED role dropdown.
-  ///
-  /// [selectedItemBuilder] uses this so the dropdown button area only
-  /// needs to fit one line of text — no overflow possible.
+  /// Single-line label for the closed dropdown so it fits without overflowing.
   Widget _buildRoleCompact(String label, Color color, IconData icon) {
     return Row(
       children: [
@@ -767,16 +721,6 @@ class _ProvisionAdminScreenState extends ConsumerState<ProvisionAdminScreen> {
   }
 }
 
-// ════════════════════════════════════════════════════════════════
-// Credential Success Dialog
-// ════════════════════════════════════════════════════════════════
-
-/// Full-screen dialog shown after a successful provisioning.
-///
-/// Displays the new admin's email and generated password with per-field
-/// copy buttons and a single "Copy All Credentials" action. Dismissed
-/// only via the explicit "Done" button — `barrierDismissible: false` —
-/// so the super admin cannot accidentally close it before copying.
 class _CredentialSuccessDialog extends StatelessWidget {
   const _CredentialSuccessDialog({required this.email, required this.password});
 
@@ -809,14 +753,12 @@ class _CredentialSuccessDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      // Zero content padding — we lay out the card manually for full control.
       contentPadding: EdgeInsets.zero,
       content: SizedBox(
         width: 460,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ── Success header band ────────────────────────────
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 28),
@@ -859,7 +801,6 @@ class _CredentialSuccessDialog extends StatelessWidget {
               ),
             ),
 
-            // ── Credential rows + actions ──────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
               child: Column(
@@ -875,7 +816,6 @@ class _CredentialSuccessDialog extends StatelessWidget {
 
                   const SizedBox(height: 16),
 
-                  // ── Warning note ───────────────────────────
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -911,7 +851,6 @@ class _CredentialSuccessDialog extends StatelessWidget {
 
                   const SizedBox(height: 20),
 
-                  // ── Copy All button ────────────────────────
                   SizedBox(
                     height: 48,
                     child: FilledButton.icon(
@@ -948,12 +887,6 @@ class _CredentialSuccessDialog extends StatelessWidget {
   }
 }
 
-// ════════════════════════════════════════════════════════════════
-// Credential Row
-// ════════════════════════════════════════════════════════════════
-
-/// Single credential field row with an optional reveal toggle and a
-/// per-field copy button.
 class _CredentialRow extends StatefulWidget {
   const _CredentialRow({
     required this.label,
@@ -1004,7 +937,6 @@ class _CredentialRowState extends State<_CredentialRow> {
       ),
       child: Row(
         children: [
-          // Label column (fixed width for alignment)
           SizedBox(
             width: 72,
             child: Text(
@@ -1017,7 +949,6 @@ class _CredentialRowState extends State<_CredentialRow> {
             ),
           ),
 
-          // Value (monospace for password)
           Expanded(
             child: Text(
               display,
@@ -1031,7 +962,6 @@ class _CredentialRowState extends State<_CredentialRow> {
             ),
           ),
 
-          // Reveal toggle (password only)
           if (widget.isPassword)
             IconButton(
               icon: Icon(
@@ -1046,7 +976,6 @@ class _CredentialRowState extends State<_CredentialRow> {
               onPressed: () => setState(() => _obscure = !_obscure),
             ),
 
-          // Copy individual field
           IconButton(
             icon: const Icon(Icons.copy_rounded, size: 16),
             tooltip: 'Copy ${widget.label}',
@@ -1060,15 +989,7 @@ class _CredentialRowState extends State<_CredentialRow> {
   }
 }
 
-// ════════════════════════════════════════════════════════════════
-// Helper widgets
-// ════════════════════════════════════════════════════════════════
-
-/// Two-line role option used inside the OPEN role dropdown menu.
-///
-/// Only rendered in the open menu (via [DropdownMenuItem.child]).
-/// The closed button uses [_buildRoleCompact] via [selectedItemBuilder]
-/// to avoid overflow inside the input decoration's constrained area.
+/// Two-line option for the open dropdown menu; the closed state uses _buildRoleCompact to avoid overflow.
 class _RoleOption extends StatelessWidget {
   const _RoleOption({
     required this.label,
@@ -1117,7 +1038,6 @@ class _RoleOption extends StatelessWidget {
   }
 }
 
-/// Shown when the universities fetch fails.
 class _UniversityErrorTile extends StatelessWidget {
   const _UniversityErrorTile({required this.onRetry});
   final VoidCallback onRetry;

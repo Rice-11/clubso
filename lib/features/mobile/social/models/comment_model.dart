@@ -12,7 +12,6 @@ class CommentModel {
     this.moderationStatus = ModerationStatus.clean,
     this.isHidden = false,
     required this.createdAt,
-    // Joined
     this.authorName,
     this.authorAvatarUrl,
   });
@@ -25,7 +24,6 @@ class CommentModel {
   final bool isHidden;
   final DateTime createdAt;
 
-  // Joined from profile
   final String? authorName;
   final String? authorAvatarUrl;
 

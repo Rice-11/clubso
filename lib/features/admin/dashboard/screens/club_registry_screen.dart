@@ -1,10 +1,3 @@
-/// Club Registry Screen — Admin Dashboard.
-///
-/// Full data table view for admin to manage all clubs.
-/// FR 2.0: Club Registry & Directory.
-/// FR 2.1: Club Creation & Approval Flow.
-library;
-
 import 'dart:async';
 import 'dart:math' show max;
 
@@ -24,7 +17,6 @@ import '../widgets/edit_club_dialog.dart';
 import '../widgets/governance_action_dialog.dart';
 import '../widgets/register_club_dialog.dart';
 
-/// Sort options for the Club Registry table.
 enum _SortOption {
   nameAsc('Name (A–Z)'),
   nameDesc('Name (Z–A)'),
@@ -37,10 +29,6 @@ enum _SortOption {
   const _SortOption(this.label);
 }
 
-/// Admin Club Registry management screen with a data table.
-///
-/// - All admins see the club list (read-only view).
-/// - Super Admins see the "Register New Club" button.
 class ClubRegistryScreen extends ConsumerStatefulWidget {
   const ClubRegistryScreen({super.key});
 
@@ -103,9 +91,7 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
     setState(() => _pageIndex = nextPageIndex);
   }
 
-  // ── Page range computation for pagination ──────────────────────────────────
-
-  /// Returns a list of page indices (0-indexed) with `null` as ellipsis markers.
+  /// Builds visible page numbers with null entries marking "..." gaps.
   List<int?> _computePageWindow(int currentPage, int totalPages) {
     if (totalPages <= 7) {
       return List<int?>.generate(totalPages, (i) => i);
@@ -126,7 +112,7 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
     final List<int?> result = [];
     for (int i = 0; i < sorted.length; i++) {
       if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
-        result.add(null); // ellipsis
+        result.add(null);
       }
       result.add(sorted[i]);
     }
@@ -156,7 +142,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Page header ───────────────────────────────────────────────
               Row(
                 children: [
                   Container(
@@ -194,7 +179,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                     ],
                   ),
                   const Spacer(),
-                  // Refresh
                   OutlinedButton.icon(
                     onPressed: () => _refreshVisibleData(registryQuery),
                     icon: const Icon(Icons.refresh_rounded, size: 16),
@@ -215,7 +199,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
                       ),
                     ),
                   ),
-                  // Register (Super Admin only)
                   if (isSuperAdmin) ...[
                     const SizedBox(width: 10),
                     FilledButton.icon(
@@ -246,7 +229,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
               Divider(height: 1, color: cs.outlineVariant),
               const SizedBox(height: 16),
 
-              // ── Search & Sort bar ─────────────────────────────────────────
               Row(
                 children: [
                   Expanded(
@@ -311,7 +293,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
 
                   const SizedBox(width: 12),
 
-                  // Sort dropdown
                   Container(
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -359,7 +340,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
 
               const SizedBox(height: 12),
 
-              // ── Data Table ────────────────────────────────────────────────
               Expanded(
                 child: clubsPageAsync.when(
                   data: (page) {
@@ -461,7 +441,7 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
 
                                 return Scrollbar(
                                   child: SingleChildScrollView(
-                                    // vertical — lets rows scroll within the bounded Card height
+                                    // Lets rows scroll vertically inside the fixed-height card.
                                     child: SingleChildScrollView(
                                       scrollDirection: Axis.horizontal,
                                       child: SizedBox(
@@ -511,7 +491,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
 
                         const SizedBox(height: 12),
 
-                        // ── Pagination bar ──────────────────────────────────
                         _PaginationBar(
                           showingStart: showingStart,
                           showingEnd: showingEnd,
@@ -639,7 +618,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // View (all admins)
               _RowButton(
                 label: 'View',
                 icon: Icons.open_in_new_rounded,
@@ -689,8 +667,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
       ],
     );
   }
-
-  // ── Action handlers ─────────────────────────────────────────────────────────
 
   Future<void> _confirmDeactivate(BuildContext context, ClubModel club) async {
     final confirmed = await showDialog<bool>(
@@ -832,8 +808,6 @@ class _ClubRegistryScreenState extends ConsumerState<ClubRegistryScreen> {
   }
 }
 
-// ── Row action buttons ────────────────────────────────────────────────────────
-
 class _RowButton extends StatelessWidget {
   const _RowButton({
     required this.label,
@@ -904,8 +878,6 @@ class _IconRowButton extends StatelessWidget {
   }
 }
 
-// ── Pagination bar ────────────────────────────────────────────────────────────
-
 class _PaginationBar extends StatelessWidget {
   const _PaginationBar({
     required this.showingStart,
@@ -934,7 +906,7 @@ class _PaginationBar extends StatelessWidget {
   final List<int> pageSizeOptions;
   final bool canGoPrevious;
   final bool canGoNext;
-  final List<int?> pageWindow; // null = ellipsis
+  final List<int?> pageWindow;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final ValueChanged<int> onPageTap;
@@ -952,7 +924,6 @@ class _PaginationBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Rows per page
           Text(
             'Rows:',
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
@@ -984,7 +955,6 @@ class _PaginationBar extends StatelessWidget {
           ),
           const Spacer(),
 
-          // Previous button
           _NavButton(
             icon: Icons.chevron_left_rounded,
             tooltip: 'Previous page',
@@ -995,7 +965,6 @@ class _PaginationBar extends StatelessWidget {
 
           const SizedBox(width: 4),
 
-          // Page number buttons
           ...pageWindow.map((p) {
             if (p == null) {
               return Padding(
@@ -1020,7 +989,6 @@ class _PaginationBar extends StatelessWidget {
 
           const SizedBox(width: 4),
 
-          // Next button
           _NavButton(
             icon: Icons.chevron_right_rounded,
             tooltip: 'Next page',

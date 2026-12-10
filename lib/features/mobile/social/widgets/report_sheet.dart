@@ -9,7 +9,6 @@ import '../../../../core/widgets/app_toast.dart';
 import '../models/report_model.dart';
 import '../repositories/social_repository.dart';
 
-/// Bottom sheet for reporting a post or comment.
 class ReportSheet extends ConsumerStatefulWidget {
   const ReportSheet({
     required this.reporterId,

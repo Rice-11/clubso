@@ -1,25 +1,11 @@
-/// Impact Tiles — High-Level KPI Cards with Velocity Badges.
-///
-/// Three key performance indicators for the analytics dashboard.
-/// Each numeric tile shows a trend indicator (↑/↓ % vs last month).
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Row of KPI impact tiles.
 class ImpactTiles extends StatelessWidget {
-  /// Total student hours clocked.
   final double totalStudentHours;
-
-  /// Average event success rate (0-100).
   final double avgSuccessRate;
-
-  /// Top performing club name.
   final String topClubName;
-
-  /// Top performing club's health score.
   final int topClubScore;
 
   const ImpactTiles({

@@ -13,7 +13,6 @@ class PreviewBottomCta extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 48),
         children: [
-          // ── The Principle ─────────────────────────────────────────────────
           const DsSection(
             'Intentional Screen Design',
             rules: [
@@ -25,7 +24,6 @@ class PreviewBottomCta extends StatelessWidget {
           const _PrincipleCard(),
           const SizedBox(height: 32),
 
-          // ── Screen → CTA Map ──────────────────────────────────────────────
           const DsSection(
             'Screen → CTA Map',
             rules: [
@@ -36,7 +34,6 @@ class PreviewBottomCta extends StatelessWidget {
           const _CtaMapTable(),
           const SizedBox(height: 32),
 
-          // ── Screen Anatomy ────────────────────────────────────────────────
           const DsSection(
             'Screen Anatomy',
             rules: [
@@ -46,7 +43,6 @@ class PreviewBottomCta extends StatelessWidget {
             ],
           ),
 
-          // 2 × 2 grid of mini screen mocks
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -96,7 +92,6 @@ class PreviewBottomCta extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // ── Button States ─────────────────────────────────────────────────
           const DsSection(
             'Button States',
             rules: [
@@ -215,10 +210,6 @@ class PreviewBottomCta extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Principle card — bold typographic statement of the rule
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _PrincipleCard extends StatelessWidget {
   const _PrincipleCard();
 
@@ -271,10 +262,6 @@ class _PrincipleCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Screen → CTA mapping table
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _CtaMapTable extends StatelessWidget {
   const _CtaMapTable();
 
@@ -299,7 +286,6 @@ class _CtaMapTable extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Header row
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
@@ -353,7 +339,6 @@ class _CtaMapTable extends StatelessWidget {
               ],
             ),
           ),
-          // Data rows
           for (int i = 0; i < _rows.length; i++) ...[
             Container(height: 1, color: AppColors.grey),
             _MapRowWidget(row: _rows[i]),
@@ -435,10 +420,6 @@ class _MapRowWidget extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Mini screen example — labeled mock with CTA bar
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _ScreenExample extends StatelessWidget {
   const _ScreenExample({
     required this.title,
@@ -461,7 +442,6 @@ class _ScreenExample extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Mini screen mock
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Container(
@@ -472,7 +452,6 @@ class _ScreenExample extends StatelessWidget {
             ),
             child: Column(
               children: [
-                // Mock app bar
                 Container(
                   height: 34,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -502,14 +481,12 @@ class _ScreenExample extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Screen content
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: content,
                   ),
                 ),
-                // CTA bar — this is the pattern: always here, always visible
                 Container(
                   decoration: BoxDecoration(
                     color: AppColors.white,
@@ -521,7 +498,6 @@ class _ScreenExample extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: ctaColor,
                       foregroundColor: ctaTextColor,
-                      // ↓ the rule: full width, always
                       minimumSize: const Size(double.infinity, 36),
                       shape: const StadiumBorder(),
                     ),
@@ -541,7 +517,6 @@ class _ScreenExample extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        // Label + intent
         Text(
           title,
           style: const TextStyle(
@@ -566,11 +541,6 @@ class _ScreenExample extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Screen content skeletons — contextual, recognisable
-// ─────────────────────────────────────────────────────────────────────────────
-
-// Generic skeleton helpers
 class _Bone extends StatelessWidget {
   const _Bone({required this.width, this.height = 8, this.dark = false});
   final double width;
@@ -603,7 +573,6 @@ class _WideBone extends StatelessWidget {
       );
 }
 
-// Club Detail — banner + name + category + description + stats
 class _ClubDetailContent extends StatelessWidget {
   const _ClubDetailContent();
 
@@ -612,7 +581,6 @@ class _ClubDetailContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Club banner
         Container(
           height: 44,
           width: double.infinity,
@@ -644,7 +612,6 @@ class _ClubDetailContent extends StatelessWidget {
   }
 }
 
-// Event Detail — date chip + title + location + time + capacity
 class _EventDetailContent extends StatelessWidget {
   const _EventDetailContent();
 
@@ -692,7 +659,6 @@ class _EventDetailContent extends StatelessWidget {
   }
 }
 
-// Apply Form — prompt + text area
 class _ApplyFormContent extends StatelessWidget {
   const _ApplyFormContent();
 
@@ -732,7 +698,6 @@ class _ApplyFormContent extends StatelessWidget {
   }
 }
 
-// Cancel Event — warning state
 class _CancelContent extends StatelessWidget {
   const _CancelContent();
 

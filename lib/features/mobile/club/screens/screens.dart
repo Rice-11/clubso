@@ -1,4 +1,3 @@
-// club screens barrel
 export 'discover_screen.dart';
 export 'discover_search_screen.dart';
 export 'club_detail_screen.dart';

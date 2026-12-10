@@ -1,6 +1,3 @@
-/// Preview: Two-Factor / OTP screen — static replica.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 

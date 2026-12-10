@@ -1,8 +1,4 @@
-/// Club Health Operations Screen.
-///
-/// Enterprise list view of at-risk clubs with filter chips, rich data-density
-/// cards (score ring + current target progress), and quick-action affordances.
-/// The entire card is a clickable InkWell that routes to the club action page.
+/// Filterable grid of at-risk and ghost clubs that need admin attention.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,8 +9,6 @@ import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../edge/health_score/health_score_result.dart';
 import '../providers/club_health_providers.dart';
-
-// ── Filter enum (local state only) ───────────────────────────────────────────
 
 enum _HealthFilter { all, healthy, atRisk, ghost }
 
@@ -34,9 +28,6 @@ extension _HealthFilterExt on _HealthFilter {
   };
 }
 
-// ── Root screen ───────────────────────────────────────────────────────────────
-
-/// Full-screen list of at-risk clubs with filter chips and rich cards.
 class ClubHealthScreen extends ConsumerWidget {
   const ClubHealthScreen({super.key});
 
@@ -98,8 +89,6 @@ class ClubHealthScreen extends ConsumerWidget {
   }
 }
 
-// ── App bar title ─────────────────────────────────────────────────────────────
-
 class _ScreenTitle extends StatelessWidget {
   const _ScreenTitle();
 
@@ -127,8 +116,6 @@ class _ScreenTitle extends StatelessWidget {
     );
   }
 }
-
-// ── List view with filter chips ───────────────────────────────────────────────
 
 class _ClubHealthList extends StatefulWidget {
   final List<AtRiskClubData> clubs;
@@ -179,7 +166,6 @@ class _ClubHealthListState extends State<_ClubHealthList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Sticky header: summary chips + filter chips ─
         Container(
           color: Theme.of(context).colorScheme.surface,
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
@@ -189,7 +175,6 @@ class _ClubHealthListState extends State<_ClubHealthList> {
               _buildSummaryRow(context, ghostCount, atRiskCount),
               const SizedBox(height: 12),
 
-              // ── Search field ────────────────────────────
               TextField(
                 controller: _searchController,
                 onChanged: (v) => setState(() => _searchQuery = v.trim()),
@@ -276,7 +261,6 @@ class _ClubHealthListState extends State<_ClubHealthList> {
           color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.08),
         ),
 
-        // ── Responsive grid: 3-col desktop / 2-col tablet / 1-col mobile ─
         Expanded(
           child: filtered.isEmpty
               ? _buildFilterEmpty(context)
@@ -411,15 +395,6 @@ class _ClubHealthListState extends State<_ClubHealthList> {
   }
 }
 
-// ── Rich club health card ─────────────────────────────────────────────────────
-
-/// Clickable card navigating to the club action page.
-///
-/// Layout (three columns):
-///   Left   — Circular score ring, colour-coded to health status
-///   Middle — Club name + status badge + last active date
-///   Right  — Current semester progress against targets (3/40/10)
-///   Edge   — Static chevron hint (non-interactive)
 class _ClubHealthCard extends StatelessWidget {
   final AtRiskClubData club;
 
@@ -447,7 +422,7 @@ class _ClubHealthCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      clipBehavior: Clip.antiAlias, // InkWell ripple respects border radius
+      clipBehavior: Clip.antiAlias, // Keeps the tap ripple inside the rounded corners.
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: scoreColor.withValues(alpha: 0.22)),
@@ -464,7 +439,6 @@ class _ClubHealthCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // ── Left: score ring ───────────────────────
               _ScoreRing(
                 score: hr.score,
                 displayScore: hr.displayScore,
@@ -473,13 +447,11 @@ class _ClubHealthCard extends StatelessWidget {
 
               const SizedBox(width: 16),
 
-              // ── Middle: identity ───────────────────────
               Expanded(
                 flex: 5,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Club name
                     Text(
                       hr.clubName,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -490,7 +462,6 @@ class _ClubHealthCard extends StatelessWidget {
                       maxLines: 2,
                     ),
                     const SizedBox(height: 5),
-                    // Status badge + last active date
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
@@ -540,7 +511,6 @@ class _ClubHealthCard extends StatelessWidget {
 
               const SizedBox(width: 14),
 
-              // ── Right: current semester targets ─────────
               Expanded(
                 flex: 4,
                 child: Column(
@@ -575,7 +545,6 @@ class _ClubHealthCard extends StatelessWidget {
 
               const SizedBox(width: 4),
 
-              // ── Edge: static chevron hint (non-interactive) ─
               Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
@@ -614,8 +583,6 @@ class _ClubHealthCard extends StatelessWidget {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 }
-
-// ── Score ring ────────────────────────────────────────────────────────────────
 
 class _ScoreRing extends StatelessWidget {
   final double score;
@@ -656,8 +623,6 @@ class _ScoreRing extends StatelessWidget {
     );
   }
 }
-
-// ── Health factor row (label + mini bar + current/target) ─────────────────────
 
 class _HealthFactor extends StatelessWidget {
   final IconData icon;
@@ -725,8 +690,6 @@ class _HealthFactor extends StatelessWidget {
     );
   }
 }
-
-// ── Summary chip ──────────────────────────────────────────────────────────────
 
 class _SummaryChip extends StatelessWidget {
   final String label;

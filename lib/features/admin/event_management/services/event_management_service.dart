@@ -1,17 +1,4 @@
-/// Event Management Service for CLUBSO — FR 3.2.
-///
-/// Handles the adjudication lifecycle for pending events:
-///
-///   [approveEvent]: Calls the `approve_event_and_resolve_conflicts` Supabase
-///     RPC. Within a single atomic DB transaction the RPC:
-///       1. Approves the target event.
-///       2. Auto-rejects all pending events with the same venue and
-///          overlapping time window.
-///       3. Inserts audit_logs rows for every auto-rejection.
-///     The Flutter service then logs the admin's manual decision on top.
-///
-///   [rejectEvent]: Manual rejection by an admin with a typed reason.
-///     Updates status and writes to the audit trail.
+/// Handles approving, rejecting, delaying, and cancelling events, plus audit logs and notifications.
 library;
 
 import 'package:clubso/core/services/audit_service.dart';
@@ -21,17 +8,9 @@ import 'package:clubso/features/mobile/notification/models/notification_model.da
     as mobile_notification;
 import 'package:clubso/features/mobile/notification/repositories/notification_repository.dart';
 
-/// Singleton service for event adjudication actions.
-///
-/// Usage:
-/// ```dart
-/// await EventManagementService.instance.approveEvent(eventId);
-/// await EventManagementService.instance.rejectEvent(eventId, reason);
-/// ```
 class EventManagementService {
   EventManagementService._();
 
-  /// Singleton instance.
   static final EventManagementService instance = EventManagementService._();
 
   Future<List<String>> _resolveClubLeaderProfileIds(String? clubId) async {
@@ -78,7 +57,7 @@ class EventManagementService {
           referenceType: 'event',
         );
       } catch (_) {
-        // Keep admin workflow non-blocking.
+        // Do not block the admin action if sending a notification fails.
       }
     }
   }
@@ -97,27 +76,12 @@ class EventManagementService {
         body: body,
       );
     } catch (_) {
-      // Keep admin workflow non-blocking.
+      // Do not block the admin action if sending a notification fails.
     }
   }
 
-  // ============================================================
-  // Approve — via RPC (atomic + auto-deny)
-  // ============================================================
-
-  /// Approves a pending event via the `approve_event_and_resolve_conflicts`
-  /// RPC.
-  ///
-  /// The RPC runs inside a single Postgres transaction:
-  ///   1. Approves the target event.
-  ///   2. Finds and rejects all pending events that request the same
-  ///      venue at an overlapping time.
-  ///   3. Inserts server-side `audit_logs` rows for each auto-rejection.
-  ///
-  /// After the RPC returns, this method logs the admin's manual decision
-  /// (including how many events were auto-rejected) to the audit trail.
+  /// Approves a pending event and automatically rejects overlapping pending events at the same venue in one database call.
   Future<void> approveEvent(String eventId, {String? eventTitle}) async {
-    // Call the RPC — one round-trip, one transaction.
     final result =
         await SupabaseService.client.rpc(
               'approve_event_and_resolve_conflicts',
@@ -132,8 +96,7 @@ class EventManagementService {
             .toList() ??
         [];
 
-    // FR 1.3 — Flutter-side audit entry for the admin's manual decision.
-    // The server already wrote entries for the automated rejections.
+    // Log the admin's manual approval; the database already logged any automatic rejections.
     AuditService.instance.logAction(
       action: 'EVENT_APPROVAL',
       entity: 'event',
@@ -158,14 +121,6 @@ class EventManagementService {
     );
   }
 
-  // ============================================================
-  // Cancel — admin cancels an already-approved event
-  // ============================================================
-
-  /// Cancels an approved event.
-  ///
-  /// Sets `status = 'cancelled'` and writes to the audit trail so
-  /// every cancellation is traceable to the admin who triggered it.
   Future<void> cancelEvent(String eventId, {String? eventTitle}) async {
     final event = await _getEventCore(eventId);
     final resolvedTitle = eventTitle ?? (event?['title'] as String?) ?? eventId;
@@ -189,14 +144,6 @@ class EventManagementService {
     );
   }
 
-  // ============================================================
-  // Delay — admin marks event as delayed
-  // ============================================================
-
-  /// Delays an event with an optional admin-supplied reason.
-  ///
-  /// Sets `status = 'delayed'`. The [reason] is stored in the audit log
-  /// metadata for traceability.
   Future<void> delayEvent(
     String eventId,
     String reason, {
@@ -209,7 +156,6 @@ class EventManagementService {
       Tables.event,
     ).update({'status': 'delayed'}).eq('id', eventId);
 
-    // FR 1.3 — Audit Trail.
     AuditService.instance.logAction(
       action: 'EVENT_DELAY',
       entity: 'event',
@@ -232,14 +178,7 @@ class EventManagementService {
     );
   }
 
-  // ============================================================
-  // Reject — manual admin decision
-  // ============================================================
-
-  /// Rejects a pending event with a mandatory admin-supplied reason.
-  ///
-  /// Sets `status = 'rejected'`. The [reason] is stored in the audit log
-  /// metadata so it is traceable without requiring a dedicated DB column.
+  /// Rejects a pending event and saves the reason in the audit log.
   Future<void> rejectEvent(
     String eventId,
     String reason, {
@@ -249,7 +188,6 @@ class EventManagementService {
       Tables.event,
     ).update({'status': 'rejected'}).eq('id', eventId);
 
-    // FR 1.3 — Audit Trail.
     AuditService.instance.logAction(
       action: 'EVENT_REJECTION',
       entity: 'event',

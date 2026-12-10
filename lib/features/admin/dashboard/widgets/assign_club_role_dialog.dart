@@ -1,8 +1,3 @@
-/// Assign Club Role Dialog.
-///
-/// Extracted from `user_role_management_screen.dart` to reduce file size.
-library;
-
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,11 +7,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../club_registry/providers/providers.dart';
 import '../providers/user_directory_provider.dart';
 
-/// Dialog for assigning a user a role within a specific club.
-///
-/// Loads the active club list via [adminClubListProvider] and lets the
-/// admin pick a club + role. Upserts a [club_memberships] row, so
-/// existing members get their role updated rather than duplicated.
 class AssignClubRoleDialog extends ConsumerStatefulWidget {
   const AssignClubRoleDialog({super.key, required this.entry});
 
@@ -62,7 +52,6 @@ class _AssignClubRoleDialogState extends ConsumerState<AssignClubRoleDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Error Banner ──────────────────────────────
             if (_errorMessage != null) ...[
               Container(
                 width: double.infinity,
@@ -94,7 +83,6 @@ class _AssignClubRoleDialogState extends ConsumerState<AssignClubRoleDialog> {
               const SizedBox(height: 16),
             ],
 
-            // ── User Summary ──────────────────────────────
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
@@ -150,7 +138,6 @@ class _AssignClubRoleDialogState extends ConsumerState<AssignClubRoleDialog> {
 
             const SizedBox(height: 20),
 
-            // ── Club Dropdown ─────────────────────────────
             clubsAsync.when(
               loading: () => const Center(
                 child: Padding(
@@ -192,7 +179,6 @@ class _AssignClubRoleDialogState extends ConsumerState<AssignClubRoleDialog> {
 
             const SizedBox(height: 16),
 
-            // ── Role Dropdown ─────────────────────────────
             DropdownButtonFormField<String>(
               initialValue: _selectedRole,
               decoration: InputDecoration(
@@ -212,7 +198,6 @@ class _AssignClubRoleDialogState extends ConsumerState<AssignClubRoleDialog> {
 
             const SizedBox(height: 8),
 
-            // ── Info Note ─────────────────────────────────
             Row(
               children: [
                 Icon(

@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/theme.dart';
 import 'ds_helpers.dart';
 
-// ── Standard outlined field style ─────────────────────────────────────────────
-// Matches StudentLoginScreen / RegistrationScreen exactly.
-
 OutlineInputBorder _border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(color: color, width: width),
@@ -21,7 +18,7 @@ const _kBaseStyle = TextStyle(
 const _kHintStyle = TextStyle(
   fontFamily: AppTypography.fontFamily,
   fontSize: 16,
-  color: Color(0xFFADB5BD), // greyDark @ 70%
+  color: Color(0xFFADB5BD),
 );
 
 InputDecoration _dec({
@@ -57,9 +54,6 @@ InputDecoration _dec({
       ),
     );
 
-// ── Pill field style ───────────────────────────────────────────────────────────
-// Used in search bars and chat/comment inputs — no visible border, filled pill.
-
 const _kPillBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(50)),
   borderSide: BorderSide.none,
@@ -87,8 +81,6 @@ InputDecoration _pillDec({
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
     );
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _DsDropdown extends StatelessWidget {
   const _DsDropdown({required this.hint, required this.value, this.onTap});
@@ -132,8 +124,6 @@ class _DsDropdown extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class PreviewTextFields extends StatefulWidget {
   const PreviewTextFields({super.key});
@@ -239,7 +229,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ── Section 1: States ───────────────────────────────────────────────
           const DsSection(
             'States',
             rules: [
@@ -311,7 +300,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
             ),
           ),
 
-          // ── Section 2: Variants ─────────────────────────────────────────────
           const DsSection(
             'Variants',
             rules: [
@@ -329,14 +317,12 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Plain
                 TextFormField(
                   style: _kBaseStyle,
                   decoration: _dec(hint: 'Full name'),
                 ),
                 const SizedBox(height: 16),
 
-                // Proceed arrow
                 TextFormField(
                   style: _kBaseStyle,
                   decoration: _dec(
@@ -353,7 +339,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
                 ),
                 const SizedBox(height: 16),
 
-                // OTP code input (tap arrow to see spinner)
                 TextFormField(
                   controller: _otpCtrl,
                   keyboardType: TextInputType.number,
@@ -388,7 +373,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
                 ),
                 const SizedBox(height: 16),
 
-                // Password toggle
                 TextFormField(
                   obscureText: _obscure,
                   initialValue: 'password123',
@@ -409,7 +393,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
                 ),
                 const SizedBox(height: 16),
 
-                // Prefix icon (URL)
                 TextFormField(
                   style: _kBaseStyle,
                   keyboardType: TextInputType.url,
@@ -424,7 +407,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
                 ),
                 const SizedBox(height: 16),
 
-                // Prefix icon (social handle) + helper text
                 TextFormField(
                   style: _kBaseStyle,
                   decoration: _dec(
@@ -439,7 +421,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
                 ),
                 const SizedBox(height: 16),
 
-                // Multiline + character counter
                 TextFormField(
                   maxLines: 3,
                   maxLength: 200,
@@ -448,7 +429,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
                 ),
                 const SizedBox(height: 16),
 
-                // Dropdown (tappable selector — tap to open picker)
                 _DsDropdown(
                   hint: 'Select faculty',
                   value: _faculty,
@@ -458,7 +438,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
             ),
           ),
 
-          // ── Section 3: Pill Inputs ──────────────────────────────────────────
           const DsSection(
             'Pill Inputs',
             rules: [
@@ -472,7 +451,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Search bar + filter button
                 Row(
                   children: [
                     Expanded(
@@ -517,7 +495,6 @@ class _PreviewTextFieldsState extends State<PreviewTextFields> {
                 ),
                 const SizedBox(height: 16),
 
-                // Chat / comment input
                 TextField(
                   minLines: 1,
                   maxLines: 4,

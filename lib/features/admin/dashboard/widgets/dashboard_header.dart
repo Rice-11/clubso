@@ -1,8 +1,3 @@
-/// Dashboard Header Component.
-///
-/// Displays page title, notification bell, emergency kill-switch, and admin badge.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -13,7 +8,6 @@ import 'package:clubso/core/services/supabase_service.dart';
 import '../models/admin_notification_model.dart';
 import '../providers/notification_providers.dart';
 
-/// Header for the admin dashboard with emergency lockdown.
 class DashboardHeader extends ConsumerStatefulWidget {
   const DashboardHeader({super.key});
 
@@ -25,8 +19,6 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
   final LayerLink _layerLink = LayerLink();
   OverlayEntry? _notificationOverlay;
   final _overlayKey = GlobalKey<_NotificationOverlayState>();
-
-  // ── Overlay management ────────────────────────────────────────────
 
   void _toggleNotifications() {
     if (_notificationOverlay != null) {
@@ -44,7 +36,6 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
     setState(() {});
   }
 
-  /// Plays the exit animation then removes the overlay.
   void _animatedClose() {
     _overlayKey.currentState?.animateClose(_removeOverlay);
   }
@@ -60,8 +51,6 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
     _removeOverlay();
     super.dispose();
   }
-
-  // ── Dialogs ───────────────────────────────────────────────────────
 
   Future<void> _showEmergencyLockdownDialog(
     BuildContext context,
@@ -217,8 +206,6 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
     await SupabaseService.signOut();
   }
 
-  // ── Notification Bell ─────────────────────────────────────────────
-
   Widget _buildNotificationBell() {
     final isOpen = _notificationOverlay != null;
     final count = ref.watch(adminUnreadCountProvider);
@@ -256,8 +243,6 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
     );
   }
 
-  // ── Build ─────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     final navigationState = ref.watch(dashboardNavigationProvider);
@@ -274,7 +259,6 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
       ),
       child: Row(
         children: [
-          // Page Title
           Text(
             navigationState.currentDestination.title,
             style: Theme.of(
@@ -284,7 +268,6 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
 
           const Spacer(),
 
-          // Emergency Kill-Switch
           _EmergencyLockdownButton(
             isActive: navigationState.isEmergencyLockdownActive,
             onTap: () => _showEmergencyLockdownDialog(
@@ -295,12 +278,10 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
           ),
           const SizedBox(width: 16),
 
-          // Notification Bell
           _buildNotificationBell(),
 
           const SizedBox(width: 16),
 
-          // Logout
           IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: 'Sign out',
@@ -313,12 +294,7 @@ class _DashboardHeaderState extends ConsumerState<DashboardHeader> {
   }
 }
 
-// ── Emergency Lockdown Button ──────────────────────────────────────
-
-/// Theme-independent emergency lockdown button.
-///
-/// Uses fixed [AppColors.danger] / [AppColors.white] so it renders
-/// correctly in both light and dark themes without relying on [ColorScheme].
+/// Uses fixed colors so this warning button looks the same in both light and dark mode.
 class _EmergencyLockdownButton extends StatelessWidget {
   const _EmergencyLockdownButton({required this.isActive, required this.onTap});
 
@@ -362,7 +338,7 @@ class _EmergencyLockdownButton extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 14),
-            // Custom pill toggle — no Flutter Switch, no theme dependency
+            // Custom pill toggle instead of Switch so it ignores theme colors.
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeInOut,
@@ -406,10 +382,6 @@ class _EmergencyLockdownButton extends StatelessWidget {
   }
 }
 
-// ── Notification Overlay ───────────────────────────────────────────
-
-/// Full-screen overlay: click-outside barrier + anchored dropdown with
-/// fade + scale animation on enter/exit.
 class _NotificationOverlay extends StatefulWidget {
   const _NotificationOverlay({
     super.key,
@@ -430,7 +402,7 @@ class _NotificationOverlayState extends State<_NotificationOverlay>
   late final Animation<double> _fade;
   late final Animation<double> _scale;
 
-  /// Stored so [dispose] can fire it if animation is interrupted mid-exit.
+  /// Saved so dispose can finish removing the overlay if the exit animation is cut short.
   VoidCallback? _pendingClose;
 
   @override
@@ -448,11 +420,7 @@ class _NotificationOverlayState extends State<_NotificationOverlay>
     _controller.forward();
   }
 
-  /// Reverses the animation then calls [onComplete].
-  ///
-  /// If the widget is disposed before the animation finishes (e.g. due to a
-  /// Flutter error recovery), [onComplete] is still guaranteed to be called
-  /// from [dispose] so the [OverlayEntry] is always cleaned up.
+  /// Plays the exit animation and still calls [onComplete] from dispose if interrupted.
   void animateClose(VoidCallback onComplete) {
     if (!mounted) {
       onComplete();
@@ -467,8 +435,7 @@ class _NotificationOverlayState extends State<_NotificationOverlay>
 
   @override
   void dispose() {
-    // If the animation was still running (e.g. Flutter error recovery removed
-    // the element), fire the pending close so the OverlayEntry is removed.
+    // Run any pending close callback so the overlay entry is never left behind.
     final pending = _pendingClose;
     _pendingClose = null;
     _controller.dispose();
@@ -480,7 +447,6 @@ class _NotificationOverlayState extends State<_NotificationOverlay>
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Barrier — close on outside tap
         Positioned.fill(
           child: GestureDetector(
             onTap: widget.onClose,
@@ -488,7 +454,6 @@ class _NotificationOverlayState extends State<_NotificationOverlay>
             child: const SizedBox.expand(),
           ),
         ),
-        // Dropdown anchored to the bell's bottom-right corner
         CompositedTransformFollower(
           link: widget.layerLink,
           showWhenUnlinked: false,
@@ -509,9 +474,6 @@ class _NotificationOverlayState extends State<_NotificationOverlay>
   }
 }
 
-// ── Notification Dropdown Panel ────────────────────────────────────
-
-/// Vercel-style notification dropdown card.
 class _NotificationDropdownPanel extends ConsumerWidget {
   const _NotificationDropdownPanel({required this.onClose});
 
@@ -554,7 +516,6 @@ class _NotificationDropdownPanel extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Header ──────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
                 child: Row(
@@ -601,7 +562,6 @@ class _NotificationDropdownPanel extends ConsumerWidget {
                 thickness: 1,
                 color: colorScheme.outlineVariant,
               ),
-              // ── List ────────────────────────────────────────────
               Flexible(
                 child: notificationsAsync.when(
                   loading: () => const Padding(
@@ -705,9 +665,6 @@ class _NotificationDropdownPanel extends ConsumerWidget {
   }
 }
 
-// ── Notification Item Tile ─────────────────────────────────────────
-
-/// Individual notification row inside the dropdown.
 class _NotificationItemTile extends ConsumerWidget {
   const _NotificationItemTile({required this.notification});
 
@@ -730,7 +687,6 @@ class _NotificationItemTile extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Unread indicator dot
             SizedBox(
               width: 10,
               child: notification.isRead
@@ -748,10 +704,8 @@ class _NotificationItemTile extends ConsumerWidget {
                     ),
             ),
             const SizedBox(width: 4),
-            // Type icon badge
             _buildIconBadge(notification.type),
             const SizedBox(width: 12),
-            // Text content
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -785,7 +739,6 @@ class _NotificationItemTile extends ConsumerWidget {
                 ],
               ),
             ),
-            // Context menu
             PopupMenuButton<void>(
               icon: Icon(
                 Icons.more_horiz_rounded,

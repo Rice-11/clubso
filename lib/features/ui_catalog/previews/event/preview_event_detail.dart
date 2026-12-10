@@ -1,6 +1,3 @@
-/// Preview: Event Detail — static replica.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -64,7 +61,6 @@ class PreviewEventDetail extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Status badges
                   Wrap(
                     spacing: 6,
                     children: [
@@ -84,7 +80,6 @@ class PreviewEventDetail extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Stats
                   Row(
                     children: [
                       _StatBox(label: 'Registered', value: '54/$_kEventCapacity'),
@@ -98,7 +93,6 @@ class PreviewEventDetail extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // About
                   Text(
                     'About',
                     style: theme.textTheme.titleSmall
@@ -114,7 +108,6 @@ class PreviewEventDetail extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Organiser
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -151,7 +144,6 @@ class PreviewEventDetail extends StatelessWidget {
                   const Divider(height: 1),
                   const SizedBox(height: 16),
 
-                  // Moments row
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Container(
@@ -181,10 +173,6 @@ class PreviewEventDetail extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Shared helpers (private to this file)
-// ─────────────────────────────────────────
 
 class _Badge extends StatelessWidget {
   const _Badge({required this.label, required this.color, this.outlined = false});

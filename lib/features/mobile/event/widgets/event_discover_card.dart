@@ -9,19 +9,14 @@ import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/theme.dart';
 import '../models/event_model.dart';
 
-// ── Layout constants ──────────────────────────────────────────────────────────
 const _kImageHeight = 190.0;
 const _kLogoSize = 52.0;
-const _kImagePadding = 8.0; // white bezel around the photo
+const _kImagePadding = 8.0;
 
-/// How many px of the logo sit INSIDE the image area.
-const _kLogoOverlapAbove = _kLogoSize * 0.25; // 25% in, 75% out
+// 25% of the club logo overlaps the bottom of the event photo.
+const _kLogoOverlapAbove = _kLogoSize * 0.25;
 
-/// Event discovery card.
-///
-/// • With image  — photo fills the top, logo badge overlaps the image/panel
-///                 boundary (identical pattern to the club detail hero section).
-/// • No image    — clean white card, logo badge sits inside the info row.
+/// Event card that overlaps the club logo onto the photo when an image is present.
 class EventDiscoverCard extends StatelessWidget {
   const EventDiscoverCard({super.key, required this.event});
 
@@ -58,8 +53,6 @@ class EventDiscoverCard extends StatelessWidget {
   }
 }
 
-// ── Card variant: has event photo ─────────────────────────────────────────────
-
 class _CardWithImage extends StatelessWidget {
   const _CardWithImage({required this.event, required this.isVolunteer});
 
@@ -76,11 +69,7 @@ class _CardWithImage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Event photo ─────────────────────────────────────────────
-            // 8 px padding on left / right / top creates the white bezel.
-            // Inner radius = outer(16) − inset(8) = 8 px for a smooth
-            // nested-corner look. The outer card's Clip.hardEdge handles
-            // the overall 16 px card corners.
+            // 8px padding gives a white frame; inner 8px radius matches the outer 16px card corner.
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 _kImagePadding, _kImagePadding, _kImagePadding, 0,
@@ -106,14 +95,13 @@ class _CardWithImage extends StatelessWidget {
               ),
             ),
 
-            // ── Info section (sits on the same white card background) ───
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Title row — spacer reserves logo's horizontal footprint
+                  // Leave space on the left for the overlapping club logo.
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -155,10 +143,6 @@ class _CardWithImage extends StatelessWidget {
           ],
         ),
 
-        // ── Logo badge overlapping image / panel boundary ───────────────
-        // 40% of logo sits in the image, 60% hangs into the white panel.
-        // Mirrors: Positioned(top: _kBannerHeight - _kAvatarRadius * 0.4)
-        // in club_detail_screen.dart's _HeroSection.
         Positioned(
           top: _kImagePadding + _kImageHeight - _kLogoOverlapAbove,
           left: 16,
@@ -171,8 +155,6 @@ class _CardWithImage extends StatelessWidget {
     );
   }
 }
-
-// ── Card variant: no event photo ──────────────────────────────────────────────
 
 class _CardNoImage extends StatelessWidget {
   const _CardNoImage({required this.event, required this.isVolunteer});
@@ -236,8 +218,6 @@ class _CardNoImage extends StatelessWidget {
 String _fmtDate(DateTime dt) => DateFormat('EEE, d MMM').format(dt.toLocal());
 String _fmtTime(DateTime dt) => DateFormat('h:mm a').format(dt.toLocal());
 
-// ── Club Logo Badge ────────────────────────────────────────────────────────────
-
 class _ClubLogoBadge extends StatelessWidget {
   const _ClubLogoBadge({this.logoUrl, this.clubName});
 
@@ -299,8 +279,6 @@ class _ClubLogoBadge extends StatelessWidget {
   }
 }
 
-// ── Type Chip ──────────────────────────────────────────────────────────────────
-
 class _TypeChip extends StatelessWidget {
   const _TypeChip({required this.isVolunteer, required this.event});
 
@@ -344,8 +322,6 @@ class _TypeChip extends StatelessWidget {
   }
 }
 
-// ── Info Row ───────────────────────────────────────────────────────────────────
-
 class _InfoRow extends StatelessWidget {
   const _InfoRow({
     required this.icon,
@@ -386,8 +362,6 @@ class _InfoRow extends StatelessWidget {
     );
   }
 }
-
-// ── Dashed Vertical Connector ──────────────────────────────────────────────────
 
 class _DashedConnector extends StatelessWidget {
   const _DashedConnector();

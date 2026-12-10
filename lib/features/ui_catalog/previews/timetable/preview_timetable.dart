@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 import 'preview_timetable_webview.dart';
 
-// Mock timetable entries for the selected day (Wednesday 19 Mar 2025)
 const _kClasses = [
   {
     'subjectCode': 'BACS2023',
@@ -43,7 +42,6 @@ const _kClasses = [
   },
 ];
 
-// Day labels
 const _kDayLabels = ['M', 'T', 'W', 'T', 'F', 'S'];
 
 class PreviewTimetable extends StatefulWidget {
@@ -54,7 +52,6 @@ class PreviewTimetable extends StatefulWidget {
 }
 
 class _PreviewTimetableState extends State<PreviewTimetable> {
-  // Anchor to a fixed week for mock: Mon 17 Mar 2025
   final _weekStart = DateTime(2025, 3, 17);
   int _selectedDayIndex = 2; // Wednesday
   bool _semesterEnded = false;
@@ -62,7 +59,6 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
   List<DateTime> get _weekDays =>
       List.generate(6, (i) => _weekStart.add(Duration(days: i)));
 
-  // Week label with number — mirrors the real screen format
   String get _weekRangeLabel => 'Week 5 of 14 · Mar 17–22, 2025';
 
   bool _isToday(DateTime d) {
@@ -70,7 +66,7 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
     return d.year == now.year && d.month == now.month && d.day == now.day;
   }
 
-  // Only Wednesday has mock classes
+  // Only Wednesday has sample classes in this preview.
   bool _dayHasClasses(int index) => index == 2;
 
   @override
@@ -105,14 +101,12 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
       ),
       body: Column(
         children: [
-          // ── Preview control ──────────────────────────────────────────
           _PreviewToggle(
             label: 'Semester ended',
             value: _semesterEnded,
             onChanged: (v) => setState(() => _semesterEnded = v),
           ),
 
-          // ── Semester / sync row ──────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
@@ -137,7 +131,6 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
             ),
           ),
 
-          // ── Semester ended banner ────────────────────────────────────
           if (_semesterEnded)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -171,7 +164,6 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
               ),
             ),
 
-          // ── Week navigator ───────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Row(
@@ -203,7 +195,6 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
             ),
           ),
 
-          // ── Day tabs ─────────────────────────────────────────────────
           SizedBox(
             height: 60,
             child: ListView.separated(
@@ -278,7 +269,6 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
           ),
           const SizedBox(height: 8),
 
-          // ── Class list ───────────────────────────────────────────────
           Expanded(
             child: _dayHasClasses(_selectedDayIndex)
                 ? ListView.separated(
@@ -315,8 +305,6 @@ class _PreviewTimetableState extends State<PreviewTimetable> {
     );
   }
 }
-
-// ── Preview toggle control ────────────────────────────────────────────────────
 
 class _PreviewToggle extends StatelessWidget {
   const _PreviewToggle({
@@ -374,8 +362,6 @@ class _PreviewToggle extends StatelessWidget {
     );
   }
 }
-
-// ── Class card ───────────────────────────────────────────────────────────────
 
 class _ClassCard extends StatelessWidget {
   const _ClassCard({required this.entry});

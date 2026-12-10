@@ -1,9 +1,3 @@
-/// Preview of the Badge Detail bottom sheet shown when tapping a badge
-/// on the My Badges screen.
-///
-/// Shows badge emoji, name, rarity pill, description, and earn date.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -66,7 +60,6 @@ class _PreviewBadgeDetailSheetState extends State<PreviewBadgeDetailSheet> {
       ),
       body: Stack(
         children: [
-          // Faded badge grid background
           Padding(
             padding: const EdgeInsets.all(16),
             child: Opacity(
@@ -90,7 +83,6 @@ class _PreviewBadgeDetailSheetState extends State<PreviewBadgeDetailSheet> {
             ),
           ),
 
-          // Badge selector chips
           Positioned(
             top: 0,
             left: 0,
@@ -133,7 +125,6 @@ class _PreviewBadgeDetailSheetState extends State<PreviewBadgeDetailSheet> {
             ),
           ),
 
-          // Sheet
           Positioned(
             bottom: 0,
             left: 0,
@@ -182,7 +173,6 @@ class _BadgeDetailContent extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Handle
         Container(
           width: 40,
           height: 4,
@@ -193,11 +183,9 @@ class _BadgeDetailContent extends StatelessWidget {
         ),
         const SizedBox(height: 20),
 
-        // Emoji
         Text(badge.emoji, style: const TextStyle(fontSize: 56)),
         const SizedBox(height: 12),
 
-        // Name
         Text(
           badge.name,
           style: Theme.of(context)
@@ -208,7 +196,6 @@ class _BadgeDetailContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
 
-        // Rarity pill
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
@@ -226,7 +213,6 @@ class _BadgeDetailContent extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Description
         Text(
           badge.description,
           style: Theme.of(context)
@@ -237,7 +223,6 @@ class _BadgeDetailContent extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // Earn date
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

@@ -1,11 +1,6 @@
-/// Static preview of [ClubMembersScreen].
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 typedef _MemberData = ({
   String name,
@@ -109,7 +104,6 @@ class _PreviewClubMembersState extends State<PreviewClubMembers> {
       ),
       body: Column(
         children: [
-          // Search bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: TextField(
@@ -139,7 +133,6 @@ class _PreviewClubMembersState extends State<PreviewClubMembers> {
             ),
           ),
 
-          // Count label
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
             child: Row(
@@ -156,7 +149,6 @@ class _PreviewClubMembersState extends State<PreviewClubMembers> {
             ),
           ),
 
-          // List
           Expanded(
             child: filtered.isEmpty
                 ? Center(

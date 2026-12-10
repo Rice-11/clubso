@@ -1,16 +1,11 @@
-/// Pure recommendation ranking for Discovery clubs/events.
+/// Ranks suggested clubs and events by how well they match a student's interests.
 library;
 
 import '../../core/constants/constants.dart';
 import '../../features/mobile/club/models/club_model.dart';
 import '../../features/mobile/event/models/event_model.dart';
 
-/// Deterministic ranking utility for discovery suggestions.
-///
-/// Notes:
-/// - Pure Dart (no I/O): safe to call from providers/screens.
-/// - Interest match is the primary signal.
-/// - Events additionally favor near-term freshness because the feed changes fast.
+/// Scores and sorts clubs and events, giving upcoming events a boost so fresh feeds show first.
 abstract final class DiscoveryRecommendationEngine {
   static List<ClubModel> rankClubs({
     required List<ClubModel> clubs,
@@ -218,7 +213,7 @@ abstract final class DiscoveryRecommendationEngine {
   }
 
   static double _eventFreshnessScore(int startsInMinutes) {
-    if (startsInMinutes <= 0) return 10.0; // ongoing
+    if (startsInMinutes <= 0) return 10.0; // Already started or happening now.
     if (startsInMinutes <= 24 * 60) return 9.0;
     if (startsInMinutes <= 72 * 60) return 7.0;
     if (startsInMinutes <= 7 * 24 * 60) return 5.0;
@@ -307,7 +302,7 @@ abstract final class DiscoveryRecommendationEngine {
   }) {
     if (seed.trim().isEmpty || maxScore <= 0) return 0.0;
     final hash = _stableHash('$seed|$itemId');
-    final bucket = hash % 97; // deterministic spread
+    final bucket = hash % 97; // Spreads items into 97 repeatable buckets so order stays consistent.
     final normalized = bucket / 96;
     return normalized * maxScore;
   }

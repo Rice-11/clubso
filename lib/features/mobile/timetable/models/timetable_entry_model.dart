@@ -16,21 +16,19 @@ class TimetableEntry {
   });
 
   final String subjectCode;
-  final String subjectName; // Full name, e.g. "Mobile Software Engineering"
-  final String sessionType; // 'T', 'P', 'L', 'W'
+  final String subjectName;
+  final String sessionType;
   final String venue;
   final String lecturer;
-  final String date;       // 'YYYY-MM-DD'
-  final String startTime;  // '9:00 AM'
-  final String endTime;    // '10:00 AM'
+  final String date; // YYYY-MM-DD
+  final String startTime; // e.g. '9:00 AM'
+  final String endTime; // e.g. '10:00 AM'
   final bool isReplacement;
-  final String? replacesDate; // date this replaces, if any
-  final String week;       // 'Week 8 : 2026-03-16 – 2026-03-22'
+  final String? replacesDate;
+  final String week; // e.g. 'Week 8 : 2026-03-16 – 2026-03-22'
 
-  /// Display title — full name when available, otherwise falls back to code.
   String get displayTitle => subjectName.isNotEmpty ? subjectName : subjectCode;
 
-  /// Parses '8:00 AM' / '12:30 PM' → minutes since midnight for sorting.
   int get startMinutes {
     try {
       final parts = startTime.trim().split(' ');

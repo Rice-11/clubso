@@ -1,6 +1,4 @@
-/// Two-factor authentication controller.
-///
-/// Manages OTP verification for 2FA-enabled accounts during login.
+/// Handles sending and checking 6-digit login codes for two-factor authentication.
 library;
 
 import 'dart:async';
@@ -31,20 +29,16 @@ class TwoFactorState {
   final int resendCooldown;
   final bool otpSent;
 
-  /// Number of consecutive failed verification attempts this session.
   final int failedAttempts;
 
-  /// Set when the user exceeds [TwoFactorController._kMaxAttempts].
-  /// Non-null means the verify button is locked.
+  /// Time when the user can try again after too many wrong codes.
   final DateTime? lockedUntil;
 
-  /// Whether the account is currently in brute-force lockout.
   bool get isLockedOut {
     if (lockedUntil == null) return false;
     return DateTime.now().isBefore(lockedUntil!);
   }
 
-  /// Seconds remaining in the lockout period (0 when not locked).
   int get lockoutRemainingSeconds {
     if (lockedUntil == null) return 0;
     final remaining = lockedUntil!.difference(DateTime.now()).inSeconds;
@@ -80,10 +74,7 @@ class TwoFactorState {
 }
 
 class TwoFactorController extends Notifier<TwoFactorState> {
-  /// Maximum consecutive OTP failures before account is locked out.
   static const _kMaxAttempts = 5;
-
-  /// Duration of the lockout period after exceeding [_kMaxAttempts].
   static const _kLockoutDuration = Duration(minutes: 5);
 
   Timer? _cooldownTimer;
@@ -98,16 +89,12 @@ class TwoFactorController extends Notifier<TwoFactorState> {
     return const TwoFactorState();
   }
 
-  /// Initializes with the user's email and sends the OTP.
   Future<void> initialize(String email) async {
     state = TwoFactorState(email: email);
     await sendOtp();
   }
 
-  /// Sets state as if an OTP was just sent, without actually sending one.
-  ///
-  /// Use this when the OTP was already dispatched before navigating here
-  /// (admin 2FA flow — OTP is sent in login_screen.dart before sign-out).
+  /// Marks the code as already sent without sending a new email (used when the login screen already sent it).
   void initializeWithoutSending(String email) {
     state = TwoFactorState(email: email, otpSent: true);
     _startCooldown();
@@ -117,7 +104,6 @@ class TwoFactorController extends Notifier<TwoFactorState> {
     state = state.copyWith(otpCode: value, clearError: true);
   }
 
-  /// Sends OTP to the user's email.
   Future<void> sendOtp() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -135,23 +121,16 @@ class TwoFactorController extends Notifier<TwoFactorState> {
     }
   }
 
-  /// Verifies the OTP. Returns `true` on success (session created).
-  ///
-  /// On [_kMaxAttempts] consecutive failures the pending-email gate is
-  /// cleared, which causes GoRouter to redirect back to /admin/login.
+  /// Checks the 6-digit code. After 5 wrong tries, clears the pending email so the router goes back to login.
   Future<bool> verifyOtp() async {
     if (!state.canVerify) return false;
 
-    // ── Development bypass (debug builds only) ────────────────────────────
-    // Stripped out entirely by the compiler in release/profile mode.
-    // kDebugMode is a compile-time constant — dead code elimination ensures
-    // this block cannot exist in a release build.
+    // Debug-only shortcut for testing the demo admin account; stripped out in release builds.
     if (kDebugMode &&
         state.email == 'admin@tarumt.edu' &&
         state.otpCode == '123456') {
       return true;
     }
-    // ───────────────────────────────────────────────────────────────────────
 
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -172,16 +151,11 @@ class TwoFactorController extends Notifier<TwoFactorState> {
     }
   }
 
-  /// Handles a failed OTP attempt.
-  ///
-  /// Increments the counter. On the 5th failure, clears the pending-2FA
-  /// gate after a short delay so the router redirects to /admin/login.
   void _handleFailedAttempt(String rawMessage) {
     final newCount = state.failedAttempts + 1;
     final remaining = _kMaxAttempts - newCount;
 
     if (newCount >= _kMaxAttempts) {
-      // Lock out: show a message, then redirect to login after 2 seconds.
       final lockUntil = DateTime.now().add(_kLockoutDuration);
       state = state.copyWith(
         isLoading: false,
@@ -204,18 +178,14 @@ class TwoFactorController extends Notifier<TwoFactorState> {
     }
   }
 
-  /// After [_kMaxAttempts] failures, wait 2 s then clear the pending-email
-  /// gate. GoRouter sees pendingEmail == null + isLoggedIn == false and
-  /// navigates to /admin/login automatically.
+  /// Waits 2 seconds so the user can read the error, then clears the pending 2FA email so the router goes back to login.
   void _startLockoutRedirect() {
     _lockoutTimer?.cancel();
     _lockoutTimer = Timer(const Duration(seconds: 2), () {
-      // Clear the 2FA gate — router handles the redirect.
       ref.read(pendingTwoFactorEmailProvider.notifier).set(null);
     });
   }
 
-  /// Resends OTP with cooldown.
   Future<void> resend() async {
     if (!state.canResend) return;
     await sendOtp();

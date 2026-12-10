@@ -1,11 +1,3 @@
-/// Club Health Monitor Screen (Sidebar Variant).
-///
-/// Displays only at-risk and ghost clubs requiring admin attention.
-/// Consumed by [DashboardShell] as inline content for the clubHealth
-/// sidebar destination. Cards are fully clickable — they push the
-/// club action route via GoRouter.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,10 +6,6 @@ import '../../../../edge/health_score/health_score_result.dart';
 import '../../../admin/analytics/providers/club_health_providers.dart';
 import '../widgets/club_health_card.dart';
 
-/// Club health monitoring screen (sidebar / inline variant).
-///
-/// Uses [atRiskClubsProvider] so only flagged clubs (Ghost + At Risk) appear —
-/// healthy clubs are already visible on the Analytics dashboard overview.
 class ClubHealthScreen extends ConsumerWidget {
   const ClubHealthScreen({super.key});
 
@@ -115,7 +103,6 @@ class ClubHealthScreen extends ConsumerWidget {
           final atRiskCount =
               clubs.where((c) => c.healthResult.status == HealthStatus.atRisk).length;
 
-          // Sort worst-first (lowest score at top)
           final sorted = [...clubs]
             ..sort(
               (a, b) => a.healthResult.score.compareTo(b.healthResult.score),
@@ -124,7 +111,6 @@ class ClubHealthScreen extends ConsumerWidget {
           return CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              // ── Header ────────────────────────────────
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
@@ -157,7 +143,6 @@ class ClubHealthScreen extends ConsumerWidget {
                 ),
               ),
 
-              // ── Card list ─────────────────────────────
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 sliver: SliverList.builder(

@@ -1,14 +1,8 @@
-/// Club Table Badge Chips — Category and Status.
-///
-/// Extracted from `club_registry_screen.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 
 import 'package:clubso/core/models/club_model.dart';
 import 'package:clubso/core/theme/app_colors.dart';
 
-/// Category badge chip for the data table.
 class CategoryChip extends StatelessWidget {
   const CategoryChip({super.key, required this.category});
 
@@ -43,7 +37,6 @@ class CategoryChip extends StatelessWidget {
   }
 }
 
-/// Status badge chip for the data table.
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.status});
 

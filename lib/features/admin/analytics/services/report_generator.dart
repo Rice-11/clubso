@@ -1,9 +1,4 @@
-/// Report Generator — Executive PDF Export.
-///
-/// Generates a multi-page PDF with university-agnostic branding,
-/// executive summary, KPI data tables, and club health rankings.
-/// Uses the `pdf` package for document creation and `printing`
-/// for preview/save.
+/// Builds and previews the multi-page PDF executive report.
 library;
 
 import 'dart:typed_data';
@@ -15,9 +10,7 @@ import 'package:printing/printing.dart';
 
 import '../providers/analytics_providers.dart';
 
-/// Service to translate analytics data into a professional PDF.
 abstract final class ReportGenerator {
-  /// Generate and show the PDF preview.
   static Future<void> generateAndPreview(
     BuildContext context,
     AnalyticsData data,
@@ -37,7 +30,6 @@ abstract final class ReportGenerator {
       author: 'University Management System',
     );
 
-    // ── Header style constants ────────────────────────
     final headerStyle = pw.TextStyle(
       fontSize: 22,
       fontWeight: pw.FontWeight.bold,
@@ -65,7 +57,6 @@ abstract final class ReportGenerator {
     final dangerColor = PdfColor.fromHex('#E74C3C');
     final brandColor = PdfColor.fromHex('#3C7853');
 
-    // ── Page 1: Summary ──────────────────────────────
     doc.addPage(
       pw.Page(
         pageFormat: format,
@@ -73,7 +64,6 @@ abstract final class ReportGenerator {
         build: (ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            // Branded Header
             pw.Container(
               width: double.infinity,
               padding: const pw.EdgeInsets.all(20),
@@ -105,7 +95,6 @@ abstract final class ReportGenerator {
             ),
             pw.SizedBox(height: 24),
 
-            // Executive Summary
             pw.Text('Executive Summary', style: headerStyle),
             pw.SizedBox(height: 12),
             pw.Text(
@@ -117,7 +106,6 @@ abstract final class ReportGenerator {
             ),
             pw.SizedBox(height: 20),
 
-            // KPI Row
             pw.Text('Key Performance Indicators', style: subHeaderStyle),
             pw.SizedBox(height: 12),
             pw.Row(
@@ -151,7 +139,6 @@ abstract final class ReportGenerator {
             ),
             pw.SizedBox(height: 24),
 
-            // Event Type Distribution Table
             pw.Text('Event Type Distribution', style: subHeaderStyle),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
@@ -173,7 +160,6 @@ abstract final class ReportGenerator {
               }).toList(),
             ),
 
-            // At-Risk Alert
             if (data.atRiskClubs.isNotEmpty) ...[
               pw.SizedBox(height: 24),
               pw.Container(
@@ -219,7 +205,6 @@ abstract final class ReportGenerator {
       ),
     );
 
-    // ── Page 2: Club Health Rankings ──────────────────
     if (data.allClubResults.isNotEmpty) {
       doc.addPage(
         pw.Page(
@@ -261,7 +246,6 @@ abstract final class ReportGenerator {
               ),
               pw.SizedBox(height: 24),
 
-              // Monthly Engagement Table
               pw.Text('Monthly Registrations', style: subHeaderStyle),
               pw.SizedBox(height: 8),
               pw.TableHelper.fromTextArray(

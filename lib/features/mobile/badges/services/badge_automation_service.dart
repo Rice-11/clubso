@@ -10,10 +10,7 @@ import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
 import '../repositories/badge_repository.dart';
 
-/// Application-level badge automation based on feature actions.
-///
-/// Per spec, badge checks run in app/backend service code after successful
-/// actions (event attendance, membership updates, etc).
+/// Automatically awards badges and sends notifications after key student actions.
 class BadgeAutomationService {
   BadgeAutomationService._();
 
@@ -99,7 +96,6 @@ class BadgeAutomationService {
     await _ensureAndNotifyByName(profileId: profileId, badgeName: badgeName);
   }
 
-  /// Call after a student is marked attended (check-in or manual presence).
   Future<void> onAttendanceMarked({required String registrationId}) async {
     try {
       final reg = await _client
@@ -147,8 +143,7 @@ class BadgeAutomationService {
           badgeName: 'Event Veteran',
         );
       }
-      // User requested "8 events" milestone behaviour. Current DB copy says
-      // Event Legend is 7+, so we honor the stricter threshold in-app.
+      // Use 8+ attended events here even though the database text says 7+.
       if (attendedCount >= 8) {
         await _ensureAndNotifyByName(
           profileId: profileId,
@@ -179,7 +174,6 @@ class BadgeAutomationService {
     }
   }
 
-  /// Call after membership insert/reactivation succeeds.
   Future<void> onMembershipActivated({required String profileId}) async {
     try {
       final memberships = await _client
@@ -215,7 +209,6 @@ class BadgeAutomationService {
     }
   }
 
-  /// Call after a member role update succeeds.
   Future<void> onMemberRoleUpdated({
     required String membershipId,
     required String newRole,
@@ -245,7 +238,6 @@ class BadgeAutomationService {
     }
   }
 
-  /// Call after an event is marked completed.
   Future<void> onEventCompleted({required String eventId}) async {
     try {
       final event = await _client

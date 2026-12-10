@@ -1,6 +1,3 @@
-/// Preview: Post Detail — static replica.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -16,7 +13,6 @@ class PreviewPostDetail extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Post header
           Row(
             children: [
               CircleAvatar(

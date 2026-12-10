@@ -1,15 +1,9 @@
-/// Identity Reveal Service — "God Mode" for CLUBSO.
-///
-/// Allows Super Admins to de-anonymize the author of any post or event.
-///
-/// AUDIT TRAIL IS MANDATORY: [revealIdentity] writes an IDENTITY_REVEAL
-/// record to audit_logs before returning data. There is no code path
-/// where the identity is returned without a trace.
+/// Lets super admins look up the real author of an anonymous post or event.
+/// Every lookup is permanently logged in audit_logs by the database function.
 library;
 
 import 'package:clubso/core/services/supabase_service.dart';
 
-/// Exception thrown when identity reveal validation fails.
 class IdentityRevealException implements Exception {
   final String message;
   IdentityRevealException(this.message);
@@ -18,7 +12,6 @@ class IdentityRevealException implements Exception {
   String toString() => 'IdentityRevealException: $message';
 }
 
-/// Holds the revealed identity returned by the God Mode RPC.
 class RevealedIdentity {
   final String entityId;
   final String sourceTable;
@@ -51,20 +44,11 @@ class RevealedIdentity {
   }
 }
 
-/// Singleton service for the God Mode identity reveal feature.
 class IdentityRevealService {
   IdentityRevealService._();
 
   static final IdentityRevealService instance = IdentityRevealService._();
 
-  // ============================================================
-  // Validation Helpers
-  // ============================================================
-
-  /// Validates that [entityId] is a valid UUID format.
-  ///
-  /// UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
-  /// where x is any hex digit and y is 8, 9, A, or B.
   static bool _isValidUuid(String entityId) {
     final uuidRegex = RegExp(
       r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
@@ -73,7 +57,6 @@ class IdentityRevealService {
     return uuidRegex.hasMatch(entityId.trim());
   }
 
-  /// Validates the response contains all required fields.
   static void _validateResponse(Map<String, dynamic> result) {
     final requiredFields = [
       'entity_id',
@@ -92,26 +75,8 @@ class IdentityRevealService {
     }
   }
 
-  // ============================================================
-  // Reveal — FR God Mode
-  // ============================================================
-
-  /// Reveals the identity of the author behind [entityId].
-  ///
-  /// [entityId] must be a valid UUID format.
-  ///
-  /// The mandatory [IDENTITY_REVEAL] audit entry is written atomically
-  /// inside the SQL function — the reveal and audit log are committed
-  /// in a single transaction. There is no code path where an identity
-  /// is returned without a permanent trace.
-  ///
-  /// Throws [IdentityRevealException] if:
-  /// - entityId is not a valid UUID format
-  /// - the entity is not found
-  /// - the RPC response is malformed
-  /// - the caller is not authorized
+  /// Looks up the author behind [entityId]; the database logs this reveal in the same transaction.
   Future<RevealedIdentity> revealIdentity(String entityId) async {
-    // ── Step 1: Validate input ──────────────────────────────────────
     final trimmedId = entityId.trim();
 
     if (trimmedId.isEmpty) {
@@ -126,7 +91,6 @@ class IdentityRevealService {
       );
     }
 
-    // ── Step 2: Call RPC with error handling ────────────────────────
     Map<String, dynamic> result;
     try {
       result = await SupabaseService.client.rpc(
@@ -134,7 +98,6 @@ class IdentityRevealService {
         params: {'p_entity_id': trimmedId},
       ) as Map<String, dynamic>;
     } on Exception catch (e) {
-      // Check if this is a "not found" error from the RPC
       final errorMsg = e.toString().toLowerCase();
       if (errorMsg.contains('not found') ||
           errorMsg.contains('no rows') ||
@@ -154,13 +117,11 @@ class IdentityRevealService {
         );
       }
 
-      // Generic RPC error
       throw IdentityRevealException(
         'Failed to reveal identity: ${e.toString()}',
       );
     }
 
-    // ── Step 3: Validate response structure ─────────────────────────
     try {
       _validateResponse(result);
     } catch (e) {
@@ -169,9 +130,6 @@ class IdentityRevealService {
       );
     }
 
-    // ── Step 4: Return revealed identity ────────────────────────────
-    // Audit log is written atomically inside the SQL function —
-    // the reveal and its audit record are committed in the same transaction.
     return RevealedIdentity.fromJson(result);
   }
 }

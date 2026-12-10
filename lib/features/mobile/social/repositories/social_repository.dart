@@ -1,4 +1,3 @@
-/// Social repository for CLUBSO mobile app.
 library;
 
 import 'dart:io';
@@ -13,22 +12,13 @@ import '../models/comment_model.dart';
 import '../models/post_model.dart';
 import '../models/report_model.dart';
 
-/// Repository for posts, comments, reports, and social interactions.
 class SocialRepository {
   SocialRepository._();
   static final SocialRepository instance = SocialRepository._();
 
   SupabaseClient get _client => SupabaseService.client;
 
-  // ─────────────────────────────────────────
-  // Feed
-  // ─────────────────────────────────────────
-
-  /// Returns the social feed for [universityId].
-  ///
-  /// Spec: Any student sees all **public** posts. Club members additionally
-  /// see **private** posts from each club they belong to.
-  /// [memberClubIds] — the IDs of clubs the current user is an active member of.
+  /// Returns all public posts for a campus plus private posts from clubs the student joined.
   Future<List<PostModel>> getFeed({
     required String universityId,
     List<String> memberClubIds = const [],
@@ -36,7 +26,6 @@ class SocialRepository {
     int pageSize = 20,
   }) async {
     try {
-      // Build OR filter: public posts OR private posts from joined clubs.
       final orFilter = memberClubIds.isEmpty
           ? 'is_private.eq.false'
           : 'is_private.eq.false,club_id.in.(${memberClubIds.join(',')})';
@@ -62,11 +51,7 @@ class SocialRepository {
     }
   }
 
-  /// Returns university-wide announcements (posts with no club scope).
-  ///
-  /// These are created by admins via [AdminContentService] — they have
-  /// `club_id IS NULL`. Uses a minimal query to avoid referencing optional
-  /// columns (`status`, `is_sticky`) that may not exist on all DB versions.
+  /// Fetches campus-wide admin announcements (posts without a club); skips optional fields so older database schemas still work.
   Future<List<PostModel>> getUniversityAnnouncements() async {
     try {
       final data = await _client
@@ -82,10 +67,7 @@ class SocialRepository {
     }
   }
 
-  /// Returns posts for a specific [clubId].
-  ///
-  /// Spec: Non-members see only **public** posts. Members see all posts.
-  /// Pass [isMember] = true when the viewer has an active membership.
+  /// Fetches a club's posts, hiding private ones unless the viewer is a member.
   Future<List<PostModel>> getClubFeed({
     required String clubId,
     bool isMember = false,
@@ -105,7 +87,6 @@ class SocialRepository {
           .eq('club_id', clubId)
           .neq('moderation_status', ModerationStatus.reviewedHidden.value);
 
-      // Non-members only see public posts.
       if (!isMember) query = query.eq('is_private', false);
 
       final data = await query
@@ -119,7 +100,6 @@ class SocialRepository {
     }
   }
 
-  /// Returns all pinned posts for [clubId], titles only (for the pin dialog).
   Future<List<PostModel>> getPinnedPosts(String clubId) async {
     try {
       final data = await _client
@@ -136,7 +116,6 @@ class SocialRepository {
     }
   }
 
-  /// Returns a single post by [postId].
   Future<PostModel> getPost(String postId) async {
     try {
       final data = await _client
@@ -160,14 +139,6 @@ class SocialRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Create Post
-  // ─────────────────────────────────────────
-
-  /// Creates a new post.
-  ///
-  /// For gallery posts, [contentJson] stores additional image URLs as JSON.
-  /// For poll posts, [contentJson] stores poll options as JSON.
   Future<PostModel> createPost({
     required String clubId,
     required String postedById,
@@ -229,7 +200,6 @@ class SocialRepository {
     }
   }
 
-  /// Uploads an image for a post and returns the public URL.
   Future<String> uploadPostImage({
     required String postId,
     required File file,
@@ -257,7 +227,7 @@ class SocialRepository {
     }
   }
 
-  /// Deletes a post. Only the author can delete within 5 minutes.
+  /// Deletes a post (authors can only delete within 5 minutes).
   Future<void> deletePost(String postId) async {
     try {
       await _client.from(Tables.posts).delete().eq('id', postId);
@@ -266,20 +236,7 @@ class SocialRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Likes
-  // ─────────────────────────────────────────
-
-  // ─────────────────────────────────────────
-  // Poll voting
-  // ─────────────────────────────────────────
-
-  /// Atomically casts a vote on poll post [postId] for [optionIndex].
-  ///
-  /// Calls the `cast_poll_vote` RPC which increments the vote count in the
-  /// post's JSON content and records the vote in `post_votes`.
-  /// Idempotent: re-voting returns current options unchanged.
-  /// Returns the updated [PollOption] list reflecting server-side counts.
+  /// Votes on a poll using the cast_poll_vote database function (repeating a vote leaves counts unchanged).
   Future<List<PollOption>> votePoll({
     required String postId,
     required int optionIndex,
@@ -303,7 +260,6 @@ class SocialRepository {
     }
   }
 
-  /// Returns the option index the user voted for, or `null` if not voted.
   Future<int?> getUserPollVote({
     required String postId,
     required String voterProfileId,
@@ -319,7 +275,6 @@ class SocialRepository {
     }
   }
 
-  /// Increments like count for [postId].
   Future<void> likePost(String postId) async {
     try {
       await _client.rpc('increment_post_likes', params: {'post_id': postId});
@@ -328,7 +283,6 @@ class SocialRepository {
     }
   }
 
-  /// Decrements like count for [postId] (floors at 0).
   Future<void> unlikePost(String postId) async {
     try {
       await _client.rpc('decrement_post_likes', params: {'post_id': postId});
@@ -337,11 +291,6 @@ class SocialRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Comments
-  // ─────────────────────────────────────────
-
-  /// Returns comments for [postId].
   Future<List<CommentModel>> getComments(String postId) async {
     try {
       final data = await _client
@@ -360,14 +309,13 @@ class SocialRepository {
     }
   }
 
-  /// Adds a comment to [postId].
   Future<CommentModel> addComment({
     required String postId,
     required String authorId,
     required String content,
   }) async {
     try {
-      // Resolve profile_id → student.id (required FK)
+      // Look up the student ID since post_comments requires it.
       final studentRow = await _client
           .from(Tables.student)
           .select('id')
@@ -397,7 +345,6 @@ class SocialRepository {
     }
   }
 
-  /// Deletes a comment (author self-deletion within 5 minutes).
   Future<void> deleteComment(String commentId) async {
     try {
       await _client.from(Tables.postComments).delete().eq('id', commentId);
@@ -406,7 +353,6 @@ class SocialRepository {
     }
   }
 
-  /// Hides a comment (moderation action).
   Future<void> hideComment(String commentId) async {
     try {
       await _client
@@ -418,10 +364,9 @@ class SocialRepository {
     }
   }
 
-  /// Returns all comments for a club's posts (leader moderation view).
   Future<List<CommentModel>> getClubComments(String clubId) async {
     try {
-      // post_comments.author_id → profile.id (FK hint needed)
+      // Tell Supabase which foreign key links author_id to the profile table.
       final data = await _client
           .from(Tables.postComments)
           .select('''
@@ -438,11 +383,6 @@ class SocialRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Reports
-  // ─────────────────────────────────────────
-
-  /// Submits a report for a post or comment.
   Future<void> reportContent({
     required String reporterId,
     required ContentType contentType,
@@ -464,7 +404,7 @@ class SocialRepository {
     }
   }
 
-  /// Pins or unpins a post. Only applicable to members-only posts.
+  /// Pins or unpins a post (for members-only posts).
   Future<void> togglePinPost({
     required String postId,
     required bool pin,
@@ -479,7 +419,6 @@ class SocialRepository {
     }
   }
 
-  /// Updates the moderation status of a post (leader or admin).
   Future<void> updatePostModerationStatus({
     required String postId,
     required ModerationStatus status,

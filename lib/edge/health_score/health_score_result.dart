@@ -1,84 +1,47 @@
-/// Output model for the Health Score Engine.
-///
-/// Tier 2 Logic — result of calculation, consumed directly by the UI.
+/// Holds a club's calculated health score, status tier, and trend.
 library;
 
-/// Trend direction for a club's health.
 enum HealthTrend {
-  /// Score is improving.
   up,
-
-  /// Score is declining.
   down,
-
-  /// Score is stable (or no previous data).
   stable,
 }
 
-/// Health status tier derived from the overall score.
-///
-/// Spec FR 2.2 / NFR-6 — three tiers only:
-///   Healthy (≥60) / At Risk (30–59) / Ghost (<30)
+/// Health status based on overall score: Healthy (60+), At Risk (30-59), or Ghost (under 30).
 enum HealthStatus {
-  /// 60–100: Active, engaged club.
   healthy('Healthy'),
-
-  /// 30–59: Club showing signs of decline; requires monitoring.
   atRisk('At Risk'),
-
-  /// 0–29: Effectively inactive; flagged for review (FR 2.3).
   ghost('Ghost');
 
   final String label;
   const HealthStatus(this.label);
 }
 
-/// Complete result of a health score calculation.
 class HealthScoreResult {
   static const int eventsTarget = 3;
   static const int membersTarget = 40;
   static const int postsTarget = 10;
 
-  /// Club identifier.
   final String clubId;
-
-  /// Club display name.
   final String clubName;
-
-  /// Overall health score (0–100).
   final double score;
 
-  /// Rounded integer score for display.
   int get displayScore => score.round();
 
-  /// Previous completed-semester score (official baseline), when provided.
+  /// Last completed semester's official score, if available.
   final double? previousScore;
 
-  /// Current in-semester provisional score, when provided.
+  /// In-progress score for the current semester, if available.
   final double? currentScore;
 
-  /// Previous score rounded for display.
   int get previousDisplayScore => (previousScore ?? score).round();
-
-  /// Current score rounded for display.
   int get currentDisplayScore => (currentScore ?? score).round();
-
-  /// Current minus previous score.
   double get scoreDelta => (currentScore ?? score) - (previousScore ?? score);
-
-  /// Rounded score delta for compact UI.
   int get scoreDeltaDisplay => scoreDelta.round();
 
-  /// Current semester event count from RPC payload.
   final int? eventsCountCurrent;
-
-  /// Total event count (all-time) from RPC payload.
   final int? eventsCountTotal;
-
-  /// Current overall member count from RPC payload.
   final int? membersCount;
-
-  /// Current semester post count from RPC payload.
   final int? postsCountCurrent;
 
   int get displayEventsCount =>
@@ -98,19 +61,12 @@ class HealthScoreResult {
       postsCountCurrent ??
       ((postsScore / 100) * postsTarget).round().clamp(0, postsTarget);
 
-  /// Health status tier.
   final HealthStatus status;
-
-  /// Trend direction.
   final HealthTrend trend;
 
-  /// Pillar 1 — Events (40%): raw score before weighting (0–100).
+  /// Unweighted 0-100 category scores before applying weights.
   final double eventsScore;
-
-  /// Pillar 2 — Members (40%): raw score before weighting (0–100).
   final double membersScore;
-
-  /// Pillar 3 — Posts (20%): raw score before weighting (0–100).
   final double postsScore;
 
   HealthScoreResult({
@@ -130,24 +86,7 @@ class HealthScoreResult {
     required this.postsScore,
   });
 
-  /// Deserializes a row returned by the `calculate_all_club_health` RPC.
-  ///
-  /// Expected JSON shape:
-  /// ```json
-  /// {
-  ///   "club_id": "...",
-  ///   "club_name": "...",
-  ///   "score": 62.0,
-  ///   "previous_score": 62.0,
-  ///   "current_score": 70.0,
-  ///   "score_delta": 8.0,
-  ///   "trend": "up",
-  ///   "status": "At Risk",
-  ///   "events_score": 33.3,
-  ///   "members_score": 60.0,
-  ///   "posts_score": 25.0
-  /// }
-  /// ```
+  /// Builds a result from a database health-score row.
   factory HealthScoreResult.fromRpc(Map<String, dynamic> json) {
     final statusStr = (json['status'] as String? ?? 'Ghost');
     final status = HealthStatus.values.firstWhere(

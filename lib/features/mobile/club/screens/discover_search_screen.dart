@@ -13,10 +13,7 @@ import '../providers/providers.dart';
 import '../../event/models/event_model.dart';
 import '../../event/providers/providers.dart';
 
-/// Full-screen search across clubs and events.
-///
-/// Reads from the already-loaded [discoverClubsProvider] and
-/// [discoverEventsProvider] — no extra network calls.
+/// Searches already-loaded clubs and events without making extra network calls.
 class DiscoverSearchScreen extends ConsumerStatefulWidget {
   const DiscoverSearchScreen({super.key});
 
@@ -141,8 +138,6 @@ class _DiscoverSearchScreenState extends ConsumerState<DiscoverSearchScreen> {
   }
 }
 
-// ── Club result row ───────────────────────────────────────────────────────
-
 class _ClubResult extends StatelessWidget {
   const _ClubResult({required this.club});
 
@@ -191,8 +186,6 @@ class _ClubResult extends StatelessWidget {
     );
   }
 }
-
-// ── Event result row ──────────────────────────────────────────────────────
 
 class _EventResult extends StatelessWidget {
   const _EventResult({required this.event});
@@ -256,8 +249,6 @@ class _EventResult extends StatelessWidget {
     );
   }
 }
-
-// ── Shared status chip ────────────────────────────────────────────────────
 
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.label, required this.color});

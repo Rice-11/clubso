@@ -1,6 +1,3 @@
-/// Club state management for CLUBSO mobile app.
-library;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/errors.dart';
@@ -11,10 +8,6 @@ import '../models/club_application_model.dart';
 import '../models/club_membership_model.dart';
 import '../models/club_model.dart';
 import '../repositories/club_repository.dart';
-
-// ─────────────────────────────────────────
-// Discover — club list
-// ─────────────────────────────────────────
 
 class DiscoverClubsState {
   const DiscoverClubsState({
@@ -98,10 +91,6 @@ class DiscoverClubsNotifier extends Notifier<DiscoverClubsState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Club detail
-// ─────────────────────────────────────────
-
 final clubDetailProvider = FutureProvider.family<ClubModel, String>((
   ref,
   clubId,
@@ -109,21 +98,13 @@ final clubDetailProvider = FutureProvider.family<ClubModel, String>((
   return ClubRepository.instance.getClub(clubId);
 });
 
-/// Returns live health result from analytics RPC for a specific club.
-///
-/// Returns a full [HealthScoreResult] so the mobile dashboard can display
-/// both the official (previous-semester) score and the current provisional
-/// score alongside the pillar breakdown.
+/// Fetches the club's official and current-semester health scores.
 final clubLiveHealthScoreProvider = FutureProvider.family<HealthScoreResult, String>((
   ref,
   clubId,
 ) {
   return ClubRepository.instance.getLiveClubHealth(clubId);
 });
-
-// ─────────────────────────────────────────
-// My clubs (memberships)
-// ─────────────────────────────────────────
 
 class MyClubsState {
   const MyClubsState({
@@ -171,11 +152,7 @@ class MyClubsNotifier extends Notifier<MyClubsState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Active memberships for feed filter tabs
-// ─────────────────────────────────────────
-
-/// Returns only active memberships — used for feed filter tabs (max 3 shown).
+/// Active memberships used to show up to 3 club filter tabs on the feed.
 final myActiveMembershipsProvider =
     FutureProvider.family<List<ClubMembershipModel>, String>((
       ref,
@@ -185,22 +162,13 @@ final myActiveMembershipsProvider =
       return all.where((m) => m.status == MembershipStatus.active).toList();
     });
 
-// ─────────────────────────────────────────
-// My applications
-// ─────────────────────────────────────────
-
 final myApplicationsProvider =
     FutureProvider.family<List<ClubApplicationModel>, String>(
       (ref, profileId) => ClubRepository.instance.getMyApplications(profileId),
     );
 
-// ─────────────────────────────────────────
-// Membership for a specific club
-// ─────────────────────────────────────────
-
-// autoDispose so the role is always re-fetched when entering a screen.
-// Without this, a president demoted via leadership transfer would still see
-// president-only UI until the app is restarted.
+// Re-fetches the user's role each time a screen opens, so a demoted president
+// does not keep seeing president-only buttons.
 final clubMembershipProvider =
     FutureProvider.autoDispose.family<
       ClubMembershipModel?,
@@ -211,10 +179,6 @@ final clubMembershipProvider =
         profileId: args.profileId,
       );
     });
-
-// ─────────────────────────────────────────
-// Membership for a specific club (any status — for suspension/ban checks)
-// ─────────────────────────────────────────
 
 final clubMembershipAnyStatusProvider =
     FutureProvider.family<
@@ -227,18 +191,10 @@ final clubMembershipAnyStatusProvider =
       );
     });
 
-// ─────────────────────────────────────────
-// Club members list (leader view)
-// ─────────────────────────────────────────
-
 final clubMembersProvider =
     FutureProvider.family<List<ClubMembershipModel>, String>((ref, clubId) {
       return ClubRepository.instance.getMembers(clubId);
     });
-
-// ─────────────────────────────────────────
-// Leader: pending applications
-// ─────────────────────────────────────────
 
 class LeaderApplicationsState {
   const LeaderApplicationsState({
@@ -326,12 +282,6 @@ class LeaderApplicationsNotifier extends Notifier<LeaderApplicationsState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Active application for a specific club (C2 check)
-// ─────────────────────────────────────────
-
-/// Returns the pending/approved_pending_student application for [profileId]
-/// in [clubId], or null if none. Used for the C2 "Application Pending" check.
 final clubApplicationForClubProvider =
     FutureProvider.family<
       ClubApplicationModel?,
@@ -343,18 +293,10 @@ final clubApplicationForClubProvider =
       );
     });
 
-// ─────────────────────────────────────────
-// Club documents
-// ─────────────────────────────────────────
-
 final clubDocumentsProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String>(
       (ref, clubId) => ClubRepository.instance.getDocuments(clubId),
     );
-
-// ─────────────────────────────────────────
-// Apply to club
-// ─────────────────────────────────────────
 
 class ClubApplyState {
   const ClubApplyState({
@@ -432,11 +374,6 @@ class ClubApplyNotifier extends Notifier<ClubApplyState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Suspension appeal
-// ─────────────────────────────────────────
-
-/// Check if user already has a pending appeal for a club.
 final pendingAppealProvider =
     FutureProvider.family<
       ClubAppealModel?,

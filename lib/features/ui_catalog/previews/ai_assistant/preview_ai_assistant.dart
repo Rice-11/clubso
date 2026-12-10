@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// Mock messages for the preview
 const _kMessages = [
   {
     'role': 'user',
@@ -77,7 +76,6 @@ class _PreviewAiAssistantState extends State<PreviewAiAssistant> {
     });
     _scrollToBottom();
 
-    // Simulate a short typing delay
     await Future<void>.delayed(const Duration(seconds: 1));
     if (!mounted) return;
 
@@ -155,7 +153,6 @@ class _PreviewAiAssistantState extends State<PreviewAiAssistant> {
       ),
       body: Column(
         children: [
-          // Privacy notice
           Container(
             padding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -176,7 +173,6 @@ class _PreviewAiAssistantState extends State<PreviewAiAssistant> {
             ),
           ),
 
-          // Message list
           Expanded(
             child: _messages.isEmpty
                 ? _EmptyState(
@@ -204,7 +200,6 @@ class _PreviewAiAssistantState extends State<PreviewAiAssistant> {
                   ),
           ),
 
-          // Input bar
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             decoration: BoxDecoration(
@@ -260,8 +255,6 @@ class _PreviewAiAssistantState extends State<PreviewAiAssistant> {
     );
   }
 }
-
-// ── Chat bubble ─────────────────────────────────────────────────────────────
 
 class _ChatBubble extends StatelessWidget {
   const _ChatBubble({required this.content, required this.isUser});
@@ -328,8 +321,6 @@ class _ChatBubble extends StatelessWidget {
   }
 }
 
-// ── Typing indicator ─────────────────────────────────────────────────────────
-
 class _TypingIndicator extends StatelessWidget {
   const _TypingIndicator();
 
@@ -393,8 +384,6 @@ class _Dot extends StatelessWidget {
     );
   }
 }
-
-// ── Empty state ───────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.onChipTap});

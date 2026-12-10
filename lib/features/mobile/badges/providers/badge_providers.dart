@@ -1,4 +1,3 @@
-/// Badge state management for CLUBSO mobile app.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,26 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/badge_model.dart';
 import '../repositories/badge_repository.dart';
 
-// ─────────────────────────────────────────
-// All badge definitions
-// ─────────────────────────────────────────
-
 final allBadgesProvider = FutureProvider<List<BadgeModel>>((ref) {
   return BadgeRepository.instance.getAllBadges();
 });
-
-// ─────────────────────────────────────────
-// Earned badges for a profile
-// ─────────────────────────────────────────
 
 final earnedBadgesProvider =
     FutureProvider.family<List<EarnedBadgeModel>, String>((ref, profileId) {
       return BadgeRepository.instance.getEarnedBadges(profileId);
     });
-
-// ─────────────────────────────────────────
-// Award badge (action provider)
-// ─────────────────────────────────────────
 
 class AwardBadgeState {
   const AwardBadgeState({this.isLoading = false, this.errorMessage});
@@ -56,9 +43,7 @@ class AwardBadgeNotifier extends Notifier<AwardBadgeState> {
   @override
   AwardBadgeState build() => const AwardBadgeState();
 
-  /// Awards a badge by [badgeName] to [profileId].
-  ///
-  /// Silently no-ops if the badge definition is not found or already earned.
+  /// Awards a badge by name, skipping quietly if it isn't found or is already earned.
   Future<void> awardByName({
     required String profileId,
     required String badgeName,
@@ -76,11 +61,10 @@ class AwardBadgeNotifier extends Notifier<AwardBadgeState> {
         awardedForType: awardedForType,
       );
     } catch (_) {
-      // Badge awarding is non-critical; don't propagate errors
+      // Ignore badge errors so they don't block the user's main action.
     }
   }
 
-  /// Awards a badge by [badgeId] directly.
   Future<void> award({
     required String profileId,
     required String badgeId,
@@ -95,7 +79,7 @@ class AwardBadgeNotifier extends Notifier<AwardBadgeState> {
         awardedForType: awardedForType,
       );
     } catch (_) {
-      // Non-critical
+      // Ignore badge errors so they don't block the user's main action.
     }
   }
 }

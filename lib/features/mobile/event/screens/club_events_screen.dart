@@ -24,10 +24,9 @@ class ClubEventsScreen extends ConsumerStatefulWidget {
 class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
   String _searchQuery = '';
 
-  /// Filter by event type: null = all, true = regular, false = volunteer.
   EventType? _typeFilter;
 
-  /// When true, shows the Past Events view (completed / cancelled / rejected).
+  /// Shows completed, cancelled, and rejected events when true.
   bool _pastEventsMode = false;
 
   void _showFilterSheet() {
@@ -88,7 +87,6 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
     final theme = Theme.of(context);
     final eventsAsync = ref.watch(clubEventsProvider(widget.clubId));
 
-    // ── Role check: only committee and above can create events ───────────
     final profile = ref.watch(profileProvider).profile;
     final membershipAsync = profile != null
         ? ref.watch(
@@ -121,7 +119,6 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
           ),
         ],
       ),
-      // ── "Create Event" only for committee and above ──────────────────────
       bottomNavigationBar: canCreate
           ? SafeArea(
               child: Padding(
@@ -146,7 +143,6 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
           : null,
       body: Column(
         children: [
-          // ── Search + filter row ───────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Row(
@@ -183,7 +179,6 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // Filter button — separate from the search bar
                 GestureDetector(
                   onTap: _showFilterSheet,
                   child: Container(
@@ -210,7 +205,6 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
               ],
             ),
           ),
-          // ── Event list ────────────────────────────────────────────────
           Expanded(
             child: RefreshIndicator(
               color: AppColors.brand,
@@ -242,10 +236,6 @@ class _ClubEventsScreenState extends ConsumerState<ClubEventsScreen> {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Filter chip for the bottom sheet
-// ─────────────────────────────────────────
 
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
@@ -284,10 +274,6 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Grouped event list
-// ─────────────────────────────────────────
-
 class _EventList extends StatelessWidget {
   const _EventList({
     required this.clubId,
@@ -307,7 +293,6 @@ class _EventList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Apply search + type filter
     var filtered = events.where((e) {
       final matchesSearch =
           searchQuery.isEmpty ||
@@ -321,8 +306,6 @@ class _EventList extends StatelessWidget {
     }
     return _buildActiveView(context, filtered, canCreate: canCreate);
   }
-
-  // ── Past Events view ──────────────────────────────────────────────────
 
   Widget _buildPastEventsView(BuildContext context, List<EventModel> filtered) {
     final past = filtered.where((e) => e.status.isClosed).toList()
@@ -348,8 +331,6 @@ class _EventList extends StatelessWidget {
       itemBuilder: (_, i) => _EventManagementCard(event: past[i]),
     );
   }
-
-  // ── Active Events view (grouped sections) ─────────────────────────────
 
   Widget _buildActiveView(
     BuildContext context,
@@ -417,10 +398,6 @@ class _EventList extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────
-// Section header (colored left bar)
-// ─────────────────────────────────────────
-
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.label, required this.color});
 
@@ -453,10 +430,6 @@ class _SectionHeader extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Event card (flat, no elevation)
-// ─────────────────────────────────────────
 
 class _EventManagementCard extends StatelessWidget {
   const _EventManagementCard({required this.event});
@@ -495,7 +468,6 @@ class _EventManagementCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Left: title + date + description
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -522,7 +494,6 @@ class _EventManagementCard extends StatelessWidget {
                 ],
               ),
             ),
-            // Right: operational status badge
             if (badge != null) ...[
               const SizedBox(width: 12),
               Padding(
@@ -543,10 +514,6 @@ class _EventManagementCard extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────
-// Empty state
-// ─────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.icon, required this.title, this.subtitle});

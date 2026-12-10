@@ -1,7 +1,4 @@
-/// Venue lockdown providers — Granular Facility Lockdown (FR 1.2b).
-///
-/// Allows Super Admins to individually place venues under maintenance
-/// without triggering a campus-wide emergency. Each mutation is audit-logged.
+/// Lets super admins lock or unlock individual venues for maintenance, with audit logging.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,14 +8,6 @@ import '../../../../core/services/audit_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../mobile/event/models/venue_model.dart';
 
-// ============================================================
-// Data — live venue list
-// ============================================================
-
-/// Fetches all venues from Supabase, ordered by name.
-///
-/// Automatically invalidated after every lockdown / unlock mutation so
-/// both the Safety Center UI and the ConflictEngine always see fresh data.
 final allVenuesProvider = FutureProvider<List<VenueModel>>((ref) async {
   final response = await SupabaseService.from(Tables.venues)
       .select()
@@ -26,14 +15,7 @@ final allVenuesProvider = FutureProvider<List<VenueModel>>((ref) async {
   return (response as List).map((json) => VenueModel.fromJson(json)).toList();
 });
 
-// ============================================================
-// Derived — locked venue IDs consumed by the ConflictEngine
-// ============================================================
-
-/// Set of venue UUIDs currently offline (is_available = false).
-///
-/// Consumed by [pendingEventsWithConflictsProvider] to flag any proposed
-/// event in a locked venue before schedule-overlap checks are run.
+/// Venues currently offline (is_available = false), used to flag conflicting events.
 final lockedVenueIdsProvider = Provider<Set<String>>((ref) {
   return ref.watch(allVenuesProvider).maybeWhen(
     data: (venues) =>
@@ -42,13 +24,6 @@ final lockedVenueIdsProvider = Provider<Set<String>>((ref) {
   );
 });
 
-// ============================================================
-// Mutations
-// ============================================================
-
-/// Places a venue into maintenance lockdown (is_available → false).
-///
-/// Writes a VENUE_LOCKDOWN audit entry and invalidates [allVenuesProvider].
 final lockdownVenueProvider =
     Provider<Future<void> Function(String, String)>((ref) {
   return (String venueId, String venueName) async {
@@ -65,9 +40,6 @@ final lockdownVenueProvider =
   };
 });
 
-/// Restores a venue to active status (is_available → true).
-///
-/// Writes a VENUE_UNLOCK audit entry and invalidates [allVenuesProvider].
 final unlockVenueProvider =
     Provider<Future<void> Function(String, String)>((ref) {
   return (String venueId, String venueName) async {

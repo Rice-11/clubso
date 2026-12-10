@@ -15,9 +15,7 @@ final _myMembershipsForAiProvider =
       return ClubRepository.instance.getMyMemberships(profileId);
     });
 
-/// Selects which AI experience to load:
-/// - President/VP: leader event-planning assistant
-/// - Committee/member/student: student assistant
+/// Shows the event planner for club presidents/VPs, or the student chat for everyone else.
 class RoleAwareAiScreen extends ConsumerWidget {
   const RoleAwareAiScreen({super.key});
 

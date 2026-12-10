@@ -1,9 +1,3 @@
-/// Club Registry Providers for CLUBSO.
-///
-/// Riverpod providers for the Club Registry & Directory (FR 2.0).
-/// Manages reactive state for club listing, filtering, and membership.
-library;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:clubso/core/models/club_model.dart';
@@ -11,25 +5,13 @@ import 'package:clubso/core/models/membership_model.dart';
 import 'package:clubso/core/services/supabase_service.dart';
 import '../repositories/club_registry_service.dart';
 
-// ============================================================
-// Service Provider
-// ============================================================
-
-/// Singleton provider for [ClubRegistryService].
 final clubRegistryServiceProvider = Provider<ClubRegistryService>((ref) {
   return ClubRegistryService();
 });
 
-// ============================================================
-// Filter State
-// ============================================================
-
-/// Filter model for the club directory.
 class ClubFilter {
-  /// Selected category chip: 'All', 'Academic', 'Sports', 'Arts', etc.
   final String category;
 
-  /// Search query text.
   final String searchQuery;
 
   const ClubFilter({this.category = 'All', this.searchQuery = ''});
@@ -42,51 +24,34 @@ class ClubFilter {
   }
 }
 
-/// Notifier for club filter state (Riverpod v3 compatible).
 class ClubFilterNotifier extends Notifier<ClubFilter> {
   @override
   ClubFilter build() => const ClubFilter();
 
-  /// Update the category filter.
   void setCategory(String category) {
     state = state.copyWith(category: category);
   }
 
-  /// Update the search query.
   void setSearchQuery(String query) {
     state = state.copyWith(searchQuery: query);
   }
 
-  /// Reset all filters to default.
   void reset() {
     state = const ClubFilter();
   }
 }
 
-/// Provider for the current filter state.
 final clubFilterProvider = NotifierProvider<ClubFilterNotifier, ClubFilter>(
   ClubFilterNotifier.new,
 );
 
-/// Available category chips for the UI.
 final clubCategories = ['All', ...ClubCategory.values.map((c) => c.label)];
 
-// ============================================================
-// Club List Providers
-// ============================================================
-
-/// Fetches all active clubs from Supabase.
-///
-/// This is the base provider — [filteredClubListProvider] further
-/// filters the results based on [clubFilterProvider].
 final clubListProvider = FutureProvider<List<ClubModel>>((ref) async {
   final service = ref.watch(clubRegistryServiceProvider);
   return service.fetchClubs();
 });
 
-/// Derived provider that applies filter + search to the club list.
-///
-/// Reacts to changes in both [clubListProvider] and [clubFilterProvider].
 final filteredClubListProvider = Provider<AsyncValue<List<ClubModel>>>((ref) {
   final clubsAsync = ref.watch(clubListProvider);
   final filter = ref.watch(clubFilterProvider);
@@ -95,14 +60,12 @@ final filteredClubListProvider = Provider<AsyncValue<List<ClubModel>>>((ref) {
     data: (clubs) {
       var filtered = clubs;
 
-      // Filter by category
       if (filter.category != 'All') {
         filtered = filtered
             .where((c) => c.category == filter.category)
             .toList();
       }
 
-      // Filter by search query
       if (filter.searchQuery.isNotEmpty) {
         final query = filter.searchQuery.toLowerCase();
         filtered = filtered
@@ -117,24 +80,12 @@ final filteredClubListProvider = Provider<AsyncValue<List<ClubModel>>>((ref) {
   );
 });
 
-// ============================================================
-// Membership Providers
-// ============================================================
-
-/// Checks the current user's membership status for a specific club.
-///
-/// Returns `null` if the user is not a member.
-///
-/// Optimised (Phase 2): collapses the previous two-step pattern
-/// (profile lookup → getMembership call) into a single PostgREST
-/// embedded query — halves the network round-trips.
 final membershipStatusProvider = FutureProvider.autoDispose
     .family<MembershipModel?, String>((ref, clubId) async {
       final user = SupabaseService.currentUser;
       if (user == null) return null;
 
-      // Single embedded query: club_memberships ← profile (FK) filtered by
-      // auth user_id. Avoids a separate SELECT on the profile table.
+      // Joins the profile table in one query to avoid an extra lookup.
       final response = await SupabaseService.from('club_memberships')
           .select('*, profile!inner(user_id)')
           .eq('club_id', clubId)
@@ -145,18 +96,13 @@ final membershipStatusProvider = FutureProvider.autoDispose
       return MembershipModel.fromJson(response);
     });
 
-/// Fetches the current student's faculty from the `student` table.
-///
-/// Used for Academic Integrity validation.
-///
-/// Optimised (Phase 2): single embedded query replaces the previous
-/// two-step profile lookup + separate student fetch.
+/// Looks up the current student's faculty so we can check if they can join
+/// faculty-restricted academic clubs.
 final currentStudentFacultyProvider = FutureProvider<String?>((ref) async {
   final user = SupabaseService.currentUser;
   if (user == null) return null;
 
-  // Embedded query: student ← profile (FK) filtered by auth user_id.
-  // Returns faculty_id without a separate profile round-trip.
+  // Joins the profile table in one query to avoid an extra lookup.
   final response = await SupabaseService.from('student')
       .select('faculty_id, profile!inner(user_id)')
       .eq('profile.user_id', user.id)

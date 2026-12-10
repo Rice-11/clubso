@@ -1,8 +1,3 @@
-/// Register Club Dialog — FR 2.1.
-///
-/// Extracted from `club_registry_screen.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,10 +7,6 @@ import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/admin/club_registry/providers/providers.dart';
 import 'package:clubso/features/admin/dashboard/providers/admin_session_provider.dart';
 
-/// Modal form for registering a new club.
-///
-/// Only accessible by Super Admins. Validates for duplicate names,
-/// enforces Academic -> Faculty ID pairing, and fires an audit log.
 class RegisterClubDialog extends StatefulWidget {
   const RegisterClubDialog({super.key, required this.parentRef});
 
@@ -70,7 +61,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Error Banner ──────────────────────
                 if (_errorMessage != null) ...[
                   Container(
                     width: double.infinity,
@@ -102,7 +92,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
                   const SizedBox(height: 16),
                 ],
 
-                // ── Club Name ─────────────────────────
                 TextFormField(
                   controller: _nameController,
                   decoration: InputDecoration(
@@ -126,7 +115,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
 
                 const SizedBox(height: 16),
 
-                // ── Category Dropdown ──────────────────
                 DropdownButtonFormField<String>(
                   initialValue: _category,
                   decoration: InputDecoration(
@@ -146,7 +134,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
                       .toList(),
                   onChanged: (v) => setState(() {
                     _category = v ?? ClubCategory.academic.label;
-                    // Clear faculty if switching away from Academic
                     if (_category != ClubCategory.academic.label) {
                       _facultyController.clear();
                     }
@@ -155,7 +142,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
 
                 const SizedBox(height: 16),
 
-                // ── Faculty ID (Academic only) ─────────
                 if (_category == 'Academic') ...[
                   TextFormField(
                     controller: _facultyController,
@@ -179,7 +165,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
                   const SizedBox(height: 16),
                 ],
 
-                // ── Description ────────────────────────
                 TextFormField(
                   controller: _descriptionController,
                   decoration: InputDecoration(
@@ -195,7 +180,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
 
                 const SizedBox(height: 16),
 
-                // ── Status Dropdown ────────────────────
                 DropdownButtonFormField<String>(
                   initialValue: _status,
                   decoration: InputDecoration(
@@ -244,7 +228,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
   }
 
   Future<void> _handleSubmit() async {
-    // Clear previous error
     setState(() => _errorMessage = null);
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -252,13 +235,11 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
     setState(() => _isSubmitting = true);
 
     try {
-      // Resolve the admin's university and profile IDs before calling the
-      // service — ensures the club is scoped to the correct university.
+      // Load the admin's university and profile ID so the new club belongs to their campus.
       final session = await widget.parentRef.read(adminSessionProvider.future);
       final service = widget.parentRef.read(clubRegistryServiceProvider);
       final name = _nameController.text.trim();
 
-      // Register the club (includes duplicate check)
       final newClub = await service.registerNewClub(
         name: name,
         category: _category,
@@ -271,7 +252,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
         adminProfileId: session.profileId,
       );
 
-      // ── Audit Trail ──────────────────────────
       final adminProfile = widget.parentRef.read(adminProfileProvider).value;
 
       AuditService.instance.logAction(
@@ -289,7 +269,6 @@ class _RegisterClubDialogState extends State<RegisterClubDialog> {
         },
       );
 
-      // Refresh the club list
       widget.parentRef.invalidate(adminClubListProvider);
       widget.parentRef.invalidate(adminClubRegistryPageProvider);
 

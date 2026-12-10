@@ -1,8 +1,4 @@
-/// Club health providers for the Admin Analytics dashboard — Optimized.
-///
-/// Now delegates to [analyticsDataProvider] to avoid duplicate queries.
-/// The health score calculation still happens in Tier 2 (HealthScoreEngine),
-/// but the data is fetched only once.
+/// Provides club health scores, at-risk queues, and follow-up tracking for admins.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,16 +17,12 @@ const _governanceFollowUpActionTypes = {
   'CLUB_MONITORING_ACK',
 };
 
-/// Fetches all club health results by reusing [analyticsDataProvider].
-///
-/// Eliminates the duplicate pattern of fetching the full club + event tables
-/// a second time — the analytics provider already computes health scores.
+/// Reuses [analyticsDataProvider] so we do not fetch club and event data twice.
 final clubHealthProvider = FutureProvider<List<HealthScoreResult>>((ref) async {
   final analyticsData = await ref.watch(analyticsDataProvider.future);
   return analyticsData.allClubResults;
 });
 
-/// Extended result combining HealthScoreResult and ClubModel properties for the dashboard widget.
 class AtRiskClubData {
   final HealthScoreResult healthResult;
   final ClubModel club;
@@ -43,7 +35,6 @@ class AtRiskClubData {
   });
 }
 
-/// Operationally sanctioned clubs where restore belongs.
 class SanctionedClubData {
   final ClubModel club;
   final HealthScoreResult? healthResult;
@@ -56,7 +47,6 @@ class SanctionedClubData {
   });
 }
 
-/// Follow-up tracker row for governance actions.
 class ClubRestoreFollowUpData {
   final String clubId;
   final String clubName;
@@ -169,14 +159,11 @@ _fetchLatestGovernanceFollowUpsByClub() async {
   return followUpsByClub;
 }
 
-/// Fetches low-health active clubs and includes their most recent event date.
 final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
   final healthResults = await ref.watch(clubHealthProvider.future);
   final allClubs = await ref.watch(adminClubListProvider.future);
 
-  // Include both At Risk (30–59) and Ghost (<30) clubs — both require admin
-  // action via the governance modal. At Risk clubs can be proactively marked
-  // as Ghost; Ghost clubs may need Deactivation or Restoration (FR 2.3).
+  // Flag both At Risk (30-59) and Ghost (<30) clubs for admin review.
   final lowScoreIds = healthResults
       .where(
         (r) =>
@@ -185,8 +172,7 @@ final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
       .map((r) => r.clubId)
       .toSet();
 
-  // Clubs with an active governance follow-up window are considered addressed
-  // for now and should not remain in "Action Required".
+  // Hide clubs that already have an active follow-up review scheduled so they stay out of Action Required.
   final followUpsByClub = await _fetchLatestGovernanceFollowUpsByClub();
   final now = DateTime.now().toUtc();
   final deferredClubIds = followUpsByClub.entries
@@ -194,7 +180,6 @@ final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
       .map((entry) => entry.key)
       .toSet();
 
-  // Cross-reference with active clubs in Supabase.
   final activeAtRiskClubs = allClubs
       .where(
         (club) =>
@@ -210,7 +195,7 @@ final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
     activeAtRiskClubs.map((club) => club.id).toList(),
   );
 
-  // Build O(1) lookup map — avoids O(N²) firstWhere scan per club.
+  // Index health scores by club ID for fast lookup.
   final healthByClubId = {for (final r in healthResults) r.clubId: r};
 
   return activeAtRiskClubs.map((club) {
@@ -222,7 +207,6 @@ final atRiskClubsProvider = FutureProvider<List<AtRiskClubData>>((ref) async {
   }).toList();
 });
 
-/// Sanctioned queue where restore actions belong.
 final sanctionedClubsProvider = FutureProvider<List<SanctionedClubData>>((
   ref,
 ) async {
@@ -263,7 +247,6 @@ final sanctionedClubsProvider = FutureProvider<List<SanctionedClubData>>((
   return queue;
 });
 
-/// Governance follow-up tracker sourced from audit metadata.
 final clubRestoreFollowUpsProvider =
     FutureProvider<List<ClubRestoreFollowUpData>>((ref) async {
       final allClubs = await ref.watch(adminClubListProvider.future);

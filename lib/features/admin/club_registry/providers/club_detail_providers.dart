@@ -1,8 +1,3 @@
-/// Club Detail Providers — Admin view for individual clubs.
-///
-/// Fetches club metadata, members, events, and documents.
-library;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/supabase_constants.dart';
@@ -10,7 +5,6 @@ import '../../../../core/models/club_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../dashboard/providers/admin_session_provider.dart';
 
-/// Data class for a club member entry.
 class ClubMemberSummary {
   final String id;
   final String name;
@@ -34,7 +28,6 @@ class ClubMemberSummary {
   }
 }
 
-/// Data class for a club event entry.
 class ClubEventSummary {
   final String id;
   final String title;
@@ -58,7 +51,6 @@ class ClubEventSummary {
   }
 }
 
-/// Fetches detailed club information.
 final clubDetailProvider =
     FutureProvider.autoDispose.family<ClubModel?, String>((ref, clubId) async {
   try {
@@ -74,7 +66,6 @@ final clubDetailProvider =
   }
 });
 
-/// Fetches club members (leaders/officers).
 final clubMembersProvider = FutureProvider.autoDispose
     .family<List<ClubMemberSummary>, String>((ref, clubId) async {
   try {
@@ -102,7 +93,6 @@ final clubMembersProvider = FutureProvider.autoDispose
   }
 });
 
-/// Fetches club events (last 10, newest first).
 final clubEventsProvider = FutureProvider.autoDispose
     .family<List<ClubEventSummary>, String>((ref, clubId) async {
   try {
@@ -120,7 +110,6 @@ final clubEventsProvider = FutureProvider.autoDispose
   }
 });
 
-/// Fetches club documents (constitution, reports, etc.).
 final clubDocumentsProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, String>((ref, clubId) async {
   try {

@@ -1,11 +1,6 @@
-/// Preview: Club Documents — static replica.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 typedef _DocData = ({String id, String name, String date, String type});
 

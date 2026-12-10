@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// Mock photo grid items (coloured containers as stand-ins)
 const _kPhotoColors = [
   Color(0xFF3C7853),
   Color(0xFF5B9279),
@@ -38,7 +37,6 @@ class PreviewMomentBucket extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // Event live banner
           Container(
             width: double.infinity,
             padding:
@@ -63,7 +61,6 @@ class PreviewMomentBucket extends StatelessWidget {
             ),
           ),
 
-          // Photo grid
           Expanded(
             child: GridView.builder(
               padding: const EdgeInsets.all(8),

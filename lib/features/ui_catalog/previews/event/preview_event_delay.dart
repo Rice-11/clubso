@@ -1,6 +1,3 @@
-/// Preview: Event Delay — static replica.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -51,7 +48,6 @@ class _PreviewEventDelayState extends State<PreviewEventDelay> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Delay duration ────────────────────────────────────
             Text(
               'Delay Duration',
               style: theme.textTheme.titleSmall
@@ -76,7 +72,6 @@ class _PreviewEventDelayState extends State<PreviewEventDelay> {
             ),
             const SizedBox(height: 8),
 
-            // ── Slider ────────────────────────────────────────────
             Row(
               children: [
                 const Text('Custom: '),
@@ -105,7 +100,6 @@ class _PreviewEventDelayState extends State<PreviewEventDelay> {
             ),
             const SizedBox(height: 20),
 
-            // ── Reason ────────────────────────────────────────────
             Text(
               'Reason (optional)',
               style: theme.textTheme.titleSmall
@@ -124,7 +118,6 @@ class _PreviewEventDelayState extends State<PreviewEventDelay> {
             ),
             const SizedBox(height: 12),
 
-            // ── Info banner ────────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -150,7 +143,6 @@ class _PreviewEventDelayState extends State<PreviewEventDelay> {
             ),
             const Spacer(),
 
-            // ── Submit button ─────────────────────────────────────
             SizedBox(
               width: double.infinity,
               child: FilledButton(

@@ -12,8 +12,6 @@ import '../../../../core/widgets/app_toast.dart';
 import '../models/club_application_model.dart';
 import '../providers/providers.dart';
 
-// ─── Label helpers ─────────────────────────────────────────────────────────
-
 String _commitmentLabel(String? v) => switch (v) {
   'casual' => 'Casual · 1–2 hrs/wk',
   'moderate' => 'Moderate · 3–5 hrs/wk',
@@ -52,8 +50,6 @@ Color _expiryColor(DateTime expiresAt) {
   if (days <= 2) return AppColors.warning;
   return AppColors.greyDark;
 }
-
-// ─── Main screen ───────────────────────────────────────────────────────────
 
 class LeaderApplicationsScreen extends ConsumerStatefulWidget {
   const LeaderApplicationsScreen({super.key, required this.clubId});
@@ -181,8 +177,6 @@ class _LeaderApplicationsScreenState
     );
   }
 }
-
-// ─── Summary card (list item) ──────────────────────────────────────────────
 
 class _ApplicationSummaryCard extends StatelessWidget {
   const _ApplicationSummaryCard({required this.app, required this.onTap});
@@ -381,13 +375,6 @@ class _MiniChip extends StatelessWidget {
   }
 }
 
-// ─── Detail sheet ──────────────────────────────────────────────────────────
-//
-// Layout: Column(mainAxisSize.min) so height = handle + content + footer.
-// Content is wrapped in ConstrainedBox(maxHeight 75%) + SingleChildScrollView
-// so it never goes taller than 75% of the screen. Footer sits directly below
-// the content — no dead space.
-
 class _ApplicationDetailSheet extends ConsumerStatefulWidget {
   const _ApplicationDetailSheet({required this.app});
 
@@ -532,13 +519,12 @@ class _ApplicationDetailSheetState
     final hasSkillsOrInterests =
         app.skillTags.isNotEmpty || app.applicantInterests.isNotEmpty;
 
-    // Button row height + padding so scroll content gets bottom clearance.
+    // Extra bottom padding so scrolled content clears the floating buttons.
     const double _overlayHeight = 152.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── Drag handle ─────────────────────────────────────
         const SizedBox(height: 20),
         Container(
           width: 36,
@@ -550,19 +536,14 @@ class _ApplicationDetailSheetState
         ),
         const SizedBox(height: 16),
 
-        // ── Scroll + gradient/buttons in a Stack ─────────────
-        // The Stack sizes to the scroll content (non-positioned child).
-        // The gradient+buttons Positioned overlay floats on top so
-        // there is never a hard edge — feathering happens inside the
-        // scroll area itself.
+        // Float the fade and buttons over the scroll area so the bottom edge feathers smoothly.
         ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.80,
           ),
           child: Stack(
             children: [
-              // Scroll content — ShaderMask fades the top edge of the
-              // content itself to transparent, so no colour-matching needed.
+              // Fade the top edge of the scroll content to transparent.
               ShaderMask(
                 blendMode: BlendMode.dstIn,
                 shaderCallback: (bounds) => const LinearGradient(
@@ -576,18 +557,15 @@ class _ApplicationDetailSheetState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Identity header ──────────────────────────
                 _ApplicantHeader(app: app),
                 const SizedBox(height: 14),
 
-                // ── Academic info (compact card) ─────────────
                 _StudentProfileCard(app: app, isDark: isDark),
                 const SizedBox(height: 14),
 
                 const Divider(height: 1),
                 const SizedBox(height: 14),
 
-                // ── Quick facts strip: commitment + role ─────
                 if (app.commitmentLevel != null || app.desiredRole != null) ...[
                   Wrap(
                     spacing: 8,
@@ -614,7 +592,6 @@ class _ApplicationDetailSheetState
                   const SizedBox(height: 14),
                 ],
 
-                // ── Motivation ───────────────────────────────
                 _SectionHeader(
                   icon: Icons.format_quote_rounded,
                   title: 'Motivation',
@@ -643,7 +620,6 @@ class _ApplicationDetailSheetState
                   ),
                 ),
 
-                // ── Skills & Interests (combined) ────────────
                 if (hasSkillsOrInterests) ...[
                   const SizedBox(height: 16),
                   _SectionHeader(
@@ -683,7 +659,6 @@ class _ApplicationDetailSheetState
                   ],
                 ],
 
-                // ── Portfolio ────────────────────────────────
                 if (app.portfolioUrl != null) ...[
                   const SizedBox(height: 16),
                   _SectionHeader(
@@ -745,9 +720,8 @@ class _ApplicationDetailSheetState
               ],
             ),
           ),
-              ), // closes ShaderMask
+              ),
 
-              // ── Bottom gradient + buttons — overlays the scroll area ──
               Positioned(
                 left: 0,
                 right: 0,
@@ -755,7 +729,6 @@ class _ApplicationDetailSheetState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Feathered fade: transparent → solid scaffold colour
                     IgnorePointer(
                       child: Container(
                         height: 56,
@@ -771,7 +744,6 @@ class _ApplicationDetailSheetState
                         ),
                       ),
                     ),
-                    // Solid base for the buttons
                     ColoredBox(
                       color: theme.scaffoldBackgroundColor,
                       child: Padding(
@@ -824,8 +796,6 @@ class _ApplicationDetailSheetState
     );
   }
 }
-
-// ─── Applicant header ──────────────────────────────────────────────────────
 
 class _ApplicantHeader extends StatelessWidget {
   const _ApplicantHeader({required this.app});
@@ -914,8 +884,6 @@ class _ApplicantHeader extends StatelessWidget {
     );
   }
 }
-
-// ─── Student academic card ─────────────────────────────────────────────────
 
 class _StudentProfileCard extends StatelessWidget {
   const _StudentProfileCard({required this.app, required this.isDark});
@@ -1007,8 +975,6 @@ extension<T> on List<T> {
   }
 }
 
-// ─── Fact chip (commitment / role) ────────────────────────────────────────
-
 class _FactChip extends StatelessWidget {
   const _FactChip({
     required this.icon,
@@ -1050,8 +1016,6 @@ class _FactChip extends StatelessWidget {
   }
 }
 
-// ─── Tag chip (skills / interests) ────────────────────────────────────────
-
 class _TagChip extends StatelessWidget {
   const _TagChip({required this.label, required this.color});
   final String label;
@@ -1077,8 +1041,6 @@ class _TagChip extends StatelessWidget {
   }
 }
 
-// ─── Chip group label ──────────────────────────────────────────────────────
-
 class _ChipGroupLabel extends StatelessWidget {
   const _ChipGroupLabel({required this.label, required this.color});
   final String label;
@@ -1097,8 +1059,6 @@ class _ChipGroupLabel extends StatelessWidget {
     );
   }
 }
-
-// ─── Section header ────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.icon, required this.title});

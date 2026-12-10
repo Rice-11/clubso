@@ -1,17 +1,8 @@
-/// Category Chip Bar widget for CLUBSO.
-///
-/// Horizontal scrolling chip bar for filtering clubs by category.
-/// Used in the Club Directory Screen (FR 2.0).
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/club_registry_providers.dart';
 
-/// Horizontal scrollable category chip bar.
-///
-/// Displays category filter chips that update [clubFilterProvider].
 class CategoryChipBar extends ConsumerWidget {
   const CategoryChipBar({super.key});
 

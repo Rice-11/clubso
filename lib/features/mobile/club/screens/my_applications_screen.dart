@@ -15,10 +15,6 @@ import '../providers/providers.dart';
 import '../repositories/club_repository.dart';
 import '../../profile/providers/profile_provider.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Main screen — Active | Accepted | Rejected
-// ─────────────────────────────────────────────────────────────────────────────
-
 enum _Segment { active, accepted, rejected }
 
 class MyApplicationsScreen extends ConsumerStatefulWidget {
@@ -162,10 +158,6 @@ class _MyApplicationsScreenState extends ConsumerState<MyApplicationsScreen> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// History screen — Accepted | Cancelled (push page)
-// ─────────────────────────────────────────────────────────────────────────────
-
 enum _HistSegment { accepted, cancelled }
 
 class _ApplicationHistoryScreen extends ConsumerStatefulWidget {
@@ -282,10 +274,6 @@ class _ApplicationHistoryScreenState
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Shared empty state
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.label, required this.icon});
 
@@ -312,10 +300,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Application card
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _ApplicationCard extends ConsumerStatefulWidget {
   const _ApplicationCard({
     required this.app,
@@ -326,8 +310,7 @@ class _ApplicationCard extends ConsumerStatefulWidget {
   final ClubApplicationModel app;
   final String profileId;
 
-  /// When true, expired/cancelled cards show a Re-apply button instead of
-  /// the usual action set.  Used on the history Cancelled tab.
+  /// Shows a Re-apply button on expired or cancelled cards in the History tab.
   final bool allowReapply;
 
   @override
@@ -474,7 +457,6 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Club name + status badge
             Row(
               children: [
                 Expanded(
@@ -521,9 +503,7 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
               ),
             ],
 
-            // ── Actions ────────────────────────────────────────────────────
             if (!_isLoading) ...[
-              // History cancelled tab — re-apply on both expired & declined
               if (widget.allowReapply &&
                   (status == ApplicationStatus.expired ||
                       status == ApplicationStatus.rejectedByStudent)) ...[
@@ -539,7 +519,6 @@ class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
                   ),
                 ),
               ]
-              // Main screen actions
               else if (status == ApplicationStatus.approvedPendingStudent) ...[
                 const SizedBox(height: 12),
                 Row(

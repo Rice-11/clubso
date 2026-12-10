@@ -1,4 +1,3 @@
-/// Badge repository for CLUBSO mobile app.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,7 +7,6 @@ import '../../../../core/errors/errors.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../models/badge_model.dart';
 
-/// Details about a badge award operation.
 class BadgeAwardResult {
   const BadgeAwardResult({
     required this.profileId,
@@ -29,18 +27,12 @@ class BadgeAwardResult {
   bool get isFirstEarn => previousCount == 0 && newCount > 0;
 }
 
-/// Repository for badge definitions and earned badges.
 class BadgeRepository {
   BadgeRepository._();
   static final BadgeRepository instance = BadgeRepository._();
 
   SupabaseClient get _client => SupabaseService.client;
 
-  // ─────────────────────────────────────────
-  // Badge definitions
-  // ─────────────────────────────────────────
-
-  /// Returns all available badge definitions.
   Future<List<BadgeModel>> getAllBadges() async {
     try {
       final data = await _client
@@ -55,11 +47,6 @@ class BadgeRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Earned badges
-  // ─────────────────────────────────────────
-
-  /// Resolves the student row id for a given [profileId].
   Future<String?> _getStudentId(String profileId) async {
     final row = await _client
         .from(Tables.student)
@@ -69,10 +56,9 @@ class BadgeRepository {
     return row?['id'] as String?;
   }
 
-  /// Returns all badges earned by [profileId].
   Future<List<EarnedBadgeModel>> getEarnedBadges(String profileId) async {
     try {
-      // The earned_badges table uses student_id (seed-script schema).
+      // earned_badges links to student_id instead of profile_id.
       final studentId = await _getStudentId(profileId);
       if (studentId == null) return [];
 
@@ -90,9 +76,6 @@ class BadgeRepository {
     }
   }
 
-  /// Returns earned badge for a specific [badgeId] and [profileId].
-  ///
-  /// Returns null if not yet earned.
   Future<EarnedBadgeModel?> getEarnedBadge({
     required String profileId,
     required String badgeId,
@@ -116,10 +99,6 @@ class BadgeRepository {
       throw NetworkException.serverError(e.message);
     }
   }
-
-  // ─────────────────────────────────────────
-  // Award
-  // ─────────────────────────────────────────
 
   Future<BadgeAwardResult?> _awardBadgeInternal({
     required String profileId,
@@ -190,11 +169,7 @@ class BadgeRepository {
     }
   }
 
-  /// Awards [badgeId] to [profileId].
-  ///
-  /// - Non-stackable badges: silently no-ops if already earned.
-  /// - Stackable badges: increments [count] on the existing row, or inserts
-  ///   a new row with count=1 on first earn.
+  /// Gives a badge to a student; repeatable badges increase their count instead of duplicating.
   Future<void> awardBadge({
     required String profileId,
     required String badgeId,
@@ -208,10 +183,7 @@ class BadgeRepository {
     );
   }
 
-  /// Awards [badgeId] and returns outcome details when a new earn/increment
-  /// happens.
-  ///
-  /// Returns null when no change occurred (e.g. non-stackable already earned).
+  /// Gives a badge and returns what changed, or null if the student already has it.
   Future<BadgeAwardResult?> awardBadgeWithResult({
     required String profileId,
     required String badgeId,
@@ -224,7 +196,6 @@ class BadgeRepository {
     );
   }
 
-  /// Returns a badge by its [name] (used internally for badge lookup by key).
   Future<BadgeModel?> getBadgeByName(String name) async {
     try {
       final data = await _client
@@ -240,7 +211,6 @@ class BadgeRepository {
     }
   }
 
-  /// Awards a badge by [badgeName] and returns award details when changed.
   Future<BadgeAwardResult?> awardBadgeByNameWithResult({
     required String profileId,
     required String badgeName,
@@ -255,7 +225,7 @@ class BadgeRepository {
     );
   }
 
-  /// Ensures a badge exists in earned badges (no stackable increments).
+  /// Gives a badge once without increasing the count if already earned.
   Future<BadgeAwardResult?> ensureBadgeByName({
     required String profileId,
     required String badgeName,

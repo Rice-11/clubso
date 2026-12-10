@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Extended student profile — combines profile + student table data.
+/// Combines a user's general profile and student details in one model.
 @immutable
 class UserProfileModel {
   const UserProfileModel({
@@ -12,7 +12,6 @@ class UserProfileModel {
     this.avatarUrl,
     this.phoneNumber,
     this.bio,
-    // Student-specific
     required this.studentId,
     required this.universityId,
     this.universityName,
@@ -38,58 +37,38 @@ class UserProfileModel {
   final String? avatarUrl;
   final String? phoneNumber;
   final String? bio;
-
-  // From student table
   final String studentId;
   final String universityId;
   final String? universityName;
   final String? faculty;
   final String? programme;
-
-  /// Auto-calculated from enrolment date (trimester: 3 sems/year, 4 months/sem).
   final int? yearOfStudy;
-
-  /// Auto-calculated semester within the current academic year (1–3).
   final int? semester;
-
   final String? portfolioUrl;
-
-  /// Interest tags (profile table).
   final List<String> interests;
-
-  /// Skill tags (student table).
   final List<String> skillTags;
 
-  /// Up to 3 badge IDs shown on public profile (spec: max 3).
+  /// Up to 3 badge IDs pinned to the public profile.
   final List<String> showcaseBadgeIds;
 
   final DateTime createdAt;
   final DateTime? updatedAt;
-
-  /// Whether the account is active.
   final bool isActive;
-
-  /// Whether two-factor authentication is enabled.
   final bool is2FAEnabled;
 
   String get displayName => fullName;
 
-  // ─── Academic year / semester helpers ───────────────────────────────────────
-
-  /// Calculates the academic year from [enrolledAt] using a trimester model:
-  /// 3 semesters per year, ~4 months each.
+  /// Estimates academic year from join date (3 semesters per year, ~4 months each).
   static int _calcYear(DateTime enrolledAt) {
     final months = DateTime.now().difference(enrolledAt).inDays ~/ 30;
     return (months ~/ 12).clamp(0, 9) + 1;
   }
 
-  /// Calculates the semester within the current academic year (1, 2, or 3).
+  /// Estimates the current semester (1 to 3) within the year.
   static int _calcSem(DateTime enrolledAt) {
     final months = DateTime.now().difference(enrolledAt).inDays ~/ 30;
     return ((months % 12) ~/ 4).clamp(0, 2) + 1;
   }
-
-  // ─── fromJson ───────────────────────────────────────────────────────────────
 
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
     dynamic rawStudent = json['student'];
@@ -101,9 +80,7 @@ class UserProfileModel {
 
     final universityMap = student?['university'] as Map<String, dynamic>?;
 
-    // Prefer the stored academic_year / semester columns that the student
-    // entered during registration. Fall back to auto-calculation from the
-    // enrolment date for legacy rows that pre-date the wizard.
+    // Use saved year and semester first; estimate from join date only for older accounts.
     final storedYear = student?['academic_year'] as int?;
     final storedSem = student?['semester'] as int?;
 

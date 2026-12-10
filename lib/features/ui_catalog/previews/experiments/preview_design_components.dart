@@ -1,10 +1,4 @@
-/// Design Components Showcase — CLUBSO UI rulebook live preview.
-///
-/// A scrollable catalogue of every design token and component pattern used
-/// across the app. Use this page to review and tweak the design language.
-/// Hot-reload the app to see changes live.
-///
-/// Companion rulebook: docs/ui_design_rules.md
+/// Live catalog of CLUBSO's design tokens and core UI components.
 library;
 
 import 'package:flutter/material.dart';
@@ -55,10 +49,6 @@ class PreviewDesignComponents extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// Shared helpers
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.title, {this.subtitle});
   final String title;
@@ -108,11 +98,6 @@ class _Label extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 1. Colour Palette
-// 2. Colour Palette
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _ShowcaseColours extends StatelessWidget {
   const _ShowcaseColours();
@@ -177,10 +162,6 @@ class _ShowcaseColours extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 2. Typography
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _ShowcaseTypography extends StatelessWidget {
   const _ShowcaseTypography();
@@ -274,10 +255,6 @@ class _TypeRow extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 3. Spacing
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _ShowcaseSpacing extends StatelessWidget {
   const _ShowcaseSpacing();
 
@@ -354,10 +331,6 @@ class _ShowcaseSpacing extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 4. Buttons
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _ShowcaseButtons extends StatelessWidget {
   const _ShowcaseButtons();
 
@@ -372,7 +345,6 @@ class _ShowcaseButtons extends StatelessWidget {
               'One FilledButton per screen. Never use FAB or ElevatedButton.',
         ),
 
-        // Filled
         const _Label('FilledButton — primary CTA (one per screen)'),
         const SizedBox(height: 6),
         SizedBox(
@@ -394,7 +366,6 @@ class _ShowcaseButtons extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // Outlined
         const _Label('OutlinedButton — secondary choice'),
         const SizedBox(height: 6),
         SizedBox(
@@ -414,7 +385,6 @@ class _ShowcaseButtons extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // TextButton
         const _Label('TextButton — tertiary / ghost'),
         const SizedBox(height: 6),
         Center(
@@ -426,7 +396,6 @@ class _ShowcaseButtons extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // Destructive
         const _Label('OutlinedButton — destructive (red)'),
         const SizedBox(height: 6),
         SizedBox(
@@ -448,19 +417,17 @@ class _ShowcaseButtons extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // Loading
         const _Label('Loading state — pulse expanding & removing fill'),
         const SizedBox(height: 6),
         PulseLoadingButton(
           text: 'Simulate Loading',
           onPressed: () async {
             await Future.delayed(const Duration(seconds: 2));
-            return false; // Returns false to reverse the animation
+            return false;
           },
         ),
         const SizedBox(height: 20),
 
-        // Bottom CTA pill
         const _Label(
           '★ Bottom CTA Pill — the flagship pattern. StadiumBorder, pinned via Scaffold.bottomNavigationBar.',
         ),
@@ -514,10 +481,6 @@ class _ShowcaseButtons extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 5. Inputs
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _ShowcaseInputs extends StatefulWidget {
   const _ShowcaseInputs();
@@ -596,10 +559,6 @@ class _ShowcaseInputsState extends State<_ShowcaseInputs> {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 6. Cards
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _ShowcaseCards extends StatelessWidget {
   const _ShowcaseCards();
@@ -721,10 +680,6 @@ class _ShowcaseCards extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 7. List Tiles
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _ShowcaseListTiles extends StatelessWidget {
   const _ShowcaseListTiles();
@@ -852,10 +807,6 @@ class _ShowcaseListTiles extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 8. Chips
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _ShowcaseChips extends StatefulWidget {
   const _ShowcaseChips();
 
@@ -926,10 +877,6 @@ class _ShowcaseChipsState extends State<_ShowcaseChips> {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 9. Avatars
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _ShowcaseAvatars extends StatelessWidget {
   const _ShowcaseAvatars();
@@ -1033,10 +980,6 @@ class _AvatarItem extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 10. Bottom CTA Bar
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _ShowcaseBottomCtaBar extends StatelessWidget {
   const _ShowcaseBottomCtaBar();
 
@@ -1122,10 +1065,6 @@ class _CtaBarPreview extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 11. States
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _ShowcaseStates extends StatelessWidget {
   const _ShowcaseStates();
 
@@ -1140,7 +1079,6 @@ class _ShowcaseStates extends StatelessWidget {
           subtitle: 'All four must be designed for every screen.',
         ),
 
-        // Empty
         const _Label('Empty state'),
         const SizedBox(height: 6),
         Container(
@@ -1169,7 +1107,6 @@ class _ShowcaseStates extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // Loading skeleton
         const _Label('Loading skeleton — mirrors final content shape'),
         const SizedBox(height: 6),
         Container(
@@ -1205,7 +1142,6 @@ class _ShowcaseStates extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // Error
         const _Label('Error state — positive framing, retry action'),
         const SizedBox(height: 6),
         Container(
@@ -1244,7 +1180,6 @@ class _ShowcaseStates extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // Success
         const _Label('Success state — inline, not a new screen'),
         const SizedBox(height: 6),
         Container(

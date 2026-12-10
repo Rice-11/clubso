@@ -52,10 +52,9 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
       ),
     );
 
-    // Invalidate immediately so the list reflects the change without a manual pull-to-refresh.
+    // Refresh both the member list and club details so role changes and counts update right away.
     if (changed == true) {
       ref.invalidate(clubMembersProvider(widget.clubId));
-      // Also refresh the club detail so the member count updates.
       ref.invalidate(clubDetailProvider(widget.clubId));
     }
   }
@@ -92,7 +91,6 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
           ),
         ),
         data: (members) {
-          // Client-side filter by name or email.
           final filtered = _query.isEmpty
               ? members
               : members.where((m) {
@@ -103,7 +101,6 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
 
           return Column(
             children: [
-              // ── Search bar ────────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -146,7 +143,6 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                 ),
               ),
 
-              // ── Count label ───────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                 child: Row(
@@ -163,7 +159,6 @@ class _ClubMembersScreenState extends ConsumerState<ClubMembersScreen> {
                 ),
               ),
 
-              // ── List ──────────────────────────────────────────────────
               Expanded(
                 child: filtered.isEmpty
                     ? Center(

@@ -16,7 +16,6 @@ class _PreviewCreatePostState extends State<PreviewCreatePost> {
   bool _isPinned = false;
   bool _hasMockImage = false;
 
-  // Poll mock
   final List<TextEditingController> _pollControllers = [
     TextEditingController(text: 'Yes, I\'ll be there'),
     TextEditingController(text: 'Can\'t make it'),
@@ -67,7 +66,6 @@ class _PreviewCreatePostState extends State<PreviewCreatePost> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Post type selector
             Text('Post Type', style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
             Wrap(
@@ -95,7 +93,6 @@ class _PreviewCreatePostState extends State<PreviewCreatePost> {
             ),
             const SizedBox(height: 16),
 
-            // Caption
             TextField(
               controller: _captionController,
               maxLines: 6,
@@ -111,7 +108,6 @@ class _PreviewCreatePostState extends State<PreviewCreatePost> {
             ),
             const SizedBox(height: 16),
 
-            // Type-specific sections
             if (_postType == 'gallery') ...[
               _buildGallerySection(theme),
             ] else if (_postType == 'poll') ...[
@@ -157,7 +153,6 @@ class _PreviewCreatePostState extends State<PreviewCreatePost> {
             ],
             const SizedBox(height: 16),
 
-            // Visibility
             Text('Visibility', style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
             Row(
@@ -238,7 +233,6 @@ class _PreviewCreatePostState extends State<PreviewCreatePost> {
             ),
             const SizedBox(height: 16),
 
-            // Pin toggle
             Container(
               decoration: BoxDecoration(
                 color: _isPinned

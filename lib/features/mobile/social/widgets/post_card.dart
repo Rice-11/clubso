@@ -27,11 +27,8 @@ class PostCard extends ConsumerStatefulWidget {
 
   final PostModel post;
 
-  /// If true, a pin/unpin option appears in the card menu.
-  /// Should only be passed when the viewer has a leadership/management role.
+  /// Shows the pin/unpin option in the menu for club leaders.
   final bool canPin;
-
-  /// Called with the desired [pin] state once the action is confirmed.
   final Future<void> Function(bool pin)? onPinToggle;
 
   @override
@@ -84,8 +81,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 
   Future<void> _loadLikeState() async {
-    // Capture ref-dependent values before the async gap — ref is unsafe
-    // to access after the widget may have been unmounted.
+    // Read ref before awaiting, since the widget could close while loading.
     final prefsKey = _prefsKey;
     final prefs = await SharedPreferences.getInstance();
     final liked = prefs.getStringList(prefsKey) ?? [];
@@ -101,7 +97,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     final newLiked = !_liked;
     setState(() => _liked = newLiked);
 
-    final prefsKey = _prefsKey; // capture before async gap
+    final prefsKey = _prefsKey;
     final prefs = await SharedPreferences.getInstance();
     final list = prefs.getStringList(prefsKey) ?? [];
     if (newLiked) {
@@ -114,7 +110,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     await prefs.setStringList(prefsKey, list);
   }
 
-  /// Delta from the DB count based on local toggle state.
+  /// Change (+1, -1, or 0) from the original like count after tapping.
   int get _likeDelta => (_liked ? 1 : 0) - (_initiallyLiked ? 1 : 0);
 
   @override
@@ -128,7 +124,6 @@ class _PostCardState extends ConsumerState<PostCard> {
     final cardContent = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── University announcement accent banner ─────────────────
         if (isAnnouncement)
           Container(
             width: double.infinity,
@@ -159,11 +154,9 @@ class _PostCardState extends ConsumerState<PostCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Header ───────────────────────────────────────────
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Avatar — shield icon for university announcements
                   if (isAnnouncement)
                     Container(
                       width: 40,
@@ -271,7 +264,6 @@ class _PostCardState extends ConsumerState<PostCard> {
                       ],
                     ),
                   ),
-                  // No three-dot menu for official announcements
                   if (!isAnnouncement)
                     _PostMenuButton(
                       post: post,
@@ -284,7 +276,6 @@ class _PostCardState extends ConsumerState<PostCard> {
 
               const SizedBox(height: 12),
 
-              // ── Media (shown before caption per design) ──────────
               if (widget.post.postType == PostType.gallery &&
                   widget.post.galleryUrls.isNotEmpty) ...[
                 _GalleryCarousel(
@@ -314,7 +305,6 @@ class _PostCardState extends ConsumerState<PostCard> {
                 const SizedBox(height: 10),
               ],
 
-              // ── Caption ──────────────────────────────────────────
               Text(
                 widget.post.caption,
                 style: theme.textTheme.bodyMedium,
@@ -322,14 +312,12 @@ class _PostCardState extends ConsumerState<PostCard> {
                 overflow: TextOverflow.ellipsis,
               ),
 
-              // ── Linked event tile (update posts) ─────────────────
               if (widget.post.postType == PostType.update &&
                   widget.post.eventId != null) ...[
                 const SizedBox(height: 10),
                 _LinkedEventTile(post: widget.post),
               ],
 
-              // ── Poll options ─────────────────────────────────────
               if (widget.post.postType == PostType.poll &&
                   widget.post.pollOptions.isNotEmpty) ...[
                 const SizedBox(height: 10),
@@ -338,10 +326,8 @@ class _PostCardState extends ConsumerState<PostCard> {
 
               const SizedBox(height: 12),
 
-              // ── Footer ───────────────────────────────────────────
               Row(
                 children: [
-                  // Like button
                   GestureDetector(
                     onTap: _toggleLike,
                     child: AnimatedSwitcher(
@@ -366,7 +352,6 @@ class _PostCardState extends ConsumerState<PostCard> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  // Comment button
                   GestureDetector(
                     onTap: () => CommentSheet.show(context, widget.post),
                     child: const Icon(
@@ -394,13 +379,11 @@ class _PostCardState extends ConsumerState<PostCard> {
       ],
     );
 
-    // Every card gets an explicit surface background so it renders correctly in
-    // both light and dark mode regardless of what the parent scaffold provides.
+    // Set a solid card background so posts look right in both light and dark mode.
     if (!isAnnouncement) {
       return ColoredBox(color: theme.colorScheme.surface, child: cardContent);
     }
 
-    // University announcements get a blue left accent border on surface.
     return ColoredBox(
       color: theme.colorScheme.surface,
       child: Container(
@@ -421,15 +404,12 @@ class _PostCardState extends ConsumerState<PostCard> {
   };
 }
 
-// ─── Gallery carousel with dot indicator ──────────────────────────────────────
-
 class _GalleryCarousel extends StatefulWidget {
   const _GalleryCarousel({required this.urls, this.aspectRatio});
 
   final List<String> urls;
 
-  /// When set, the carousel height is driven by this ratio instead of the
-  /// fixed 200 px default. Null preserves backwards-compatible behaviour.
+  /// Optional image shape; defaults to 200px tall when null.
   final PostAspectRatio? aspectRatio;
 
   @override
@@ -499,8 +479,6 @@ class _GalleryCarouselState extends State<_GalleryCarousel> {
     );
   }
 }
-
-// ─── Linked event tile ────────────────────────────────────────────────────────
 
 class _LinkedEventTile extends StatelessWidget {
   const _LinkedEventTile({required this.post});
@@ -583,8 +561,6 @@ class _LinkedEventTile extends StatelessWidget {
     );
   }
 }
-
-// ─── Three-dot menu button ────────────────────────────────────────────────────
 
 class _PostMenuButton extends StatefulWidget {
   const _PostMenuButton({

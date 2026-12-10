@@ -1,13 +1,8 @@
-/// Preview: Discover (Tab) — static replica with mock clubs/events.
-library;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 import 'preview_club_detail.dart';
 import 'preview_discover_search.dart';
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
 
 const _kMockClubs = [
   (
@@ -87,7 +82,6 @@ class PreviewDiscover extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Search bar (tap → search screen)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   child: GestureDetector(
@@ -117,7 +111,6 @@ class PreviewDiscover extends StatelessWidget {
                   ),
                 ),
 
-                // Clubs section
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: Text(
@@ -140,7 +133,6 @@ class PreviewDiscover extends StatelessWidget {
 
                 const SizedBox(height: 28),
 
-                // Events section
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: Text(
@@ -171,8 +163,6 @@ class PreviewDiscover extends StatelessWidget {
   }
 }
 
-// ── Club card ─────────────────────────────────────────────────────────────────
-
 typedef _ClubData = ({String name, String category, int memberCount});
 
 class _ClubCard extends StatelessWidget {
@@ -201,7 +191,6 @@ class _ClubCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Logo placeholder
               SizedBox(
                 height: 100,
                 width: double.infinity,
@@ -218,7 +207,6 @@ class _ClubCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Name + category + member count
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 child: Column(
@@ -270,8 +258,6 @@ class _ClubCard extends StatelessWidget {
   }
 }
 
-// ── Event card ────────────────────────────────────────────────────────────────
-
 typedef _EventData = ({String title, String date, bool isVolunteer});
 
 class _EventCard extends StatelessWidget {
@@ -297,7 +283,6 @@ class _EventCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Event image placeholder
               SizedBox(
                 height: 120,
                 width: double.infinity,
@@ -313,7 +298,6 @@ class _EventCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Info
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
                 child: Column(

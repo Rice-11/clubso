@@ -15,10 +15,8 @@ class PreviewButtons extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 48),
         children: [
-          // ── Principle ────────────────────────────────────────────────────────
           const _PrincipleCard(),
 
-          // ── Visual Hierarchy ─────────────────────────────────────────────────
           const DsSection(
             'Visual Hierarchy',
             rules: [
@@ -29,7 +27,6 @@ class PreviewButtons extends StatelessWidget {
           ),
           const _HierarchyStrip(),
 
-          // ── Primary ──────────────────────────────────────────────────────────
           const DsSection(
             'Primary',
             rules: [
@@ -83,7 +80,6 @@ class PreviewButtons extends StatelessWidget {
             ]),
           ),
 
-          // ── Tonal ────────────────────────────────────────────────────────────
           const DsSection(
             'Tonal',
             rules: [
@@ -129,7 +125,6 @@ class PreviewButtons extends StatelessWidget {
             ]),
           ),
 
-          // ── Secondary ────────────────────────────────────────────────────────
           const DsSection(
             'Secondary',
             rules: [
@@ -199,7 +194,6 @@ class PreviewButtons extends StatelessWidget {
             ]),
           ),
 
-          // ── Ghost ────────────────────────────────────────────────────────────
           const DsSection(
             'Ghost',
             rules: [
@@ -246,7 +240,6 @@ class PreviewButtons extends StatelessWidget {
             ]),
           ),
 
-          // ── Icon Button ──────────────────────────────────────────────────────
           const DsSection(
             'Icon Button',
             rules: [
@@ -310,7 +303,6 @@ class PreviewButtons extends StatelessWidget {
             ]),
           ),
 
-          // ── FAB ──────────────────────────────────────────────────────────────
           const DsSection(
             'FAB',
             rules: [
@@ -381,7 +373,6 @@ class PreviewButtons extends StatelessWidget {
             ),
           ),
 
-          // ── Segmented ─────────────────────────────────────────────────────────
           const DsSection(
             'Segmented',
             rules: [
@@ -394,7 +385,6 @@ class PreviewButtons extends StatelessWidget {
           ),
           const _SegmentedDemo(),
 
-          // ── Destructive ──────────────────────────────────────────────────────
           const DsSection(
             'Destructive',
             rules: [
@@ -433,7 +423,6 @@ class PreviewButtons extends StatelessWidget {
             ]),
           ),
 
-          // ── Pulse CTA ────────────────────────────────────────────────────────
           const DsSection(
             'Pulse CTA',
             rules: [
@@ -488,7 +477,6 @@ class PreviewButtons extends StatelessWidget {
             ),
           ),
 
-          // ── Binary CTA ───────────────────────────────────────────────────────
           const DsSection(
             'Binary CTA',
             rules: [
@@ -504,7 +492,6 @@ class PreviewButtons extends StatelessWidget {
           const _BinaryCtaDemo(),
           const SizedBox(height: 8),
 
-          // ── Transition CTA ───────────────────────────────────────────────────
           const DsSection(
             'Transition CTA',
             rules: [
@@ -519,7 +506,6 @@ class PreviewButtons extends StatelessWidget {
           ),
           const _TransitionCtaDemo(),
 
-          // ── Toggle ────────────────────────────────────────────────────────────
           const DsSection(
             'Toggle',
             rules: [
@@ -538,21 +524,12 @@ class PreviewButtons extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Principle callout
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _PrincipleCard extends StatelessWidget {
   const _PrincipleCard();
 
   @override
   Widget build(BuildContext context) {
-    // ClipRRect provides corner radius — BoxDecoration.borderRadius cannot be
-    // combined with a non-uniform border (different side colors) in Flutter.
+    // ClipRRect rounds the corners because Flutter cannot mix borderRadius with uneven border sides.
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: Container(
@@ -595,10 +572,6 @@ class _PrincipleCard extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Visual hierarchy ranked list
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _HierarchyStrip extends StatelessWidget {
   const _HierarchyStrip();
@@ -727,10 +700,6 @@ class _HRow extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Primary CTA full-width strip
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _PrimaryCtaStrip extends StatelessWidget {
   const _PrimaryCtaStrip();
 
@@ -790,17 +759,6 @@ class _PrimaryCtaStrip extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// _FillButton — filled pill button with Figma inner shadow
-//
-// inline: false (default) → full-width, height 52, fontSize 16.
-// inline: true            → padding-driven natural size, fontSize 14.
-//
-// Inner shadow: X=0.5, Y=0.8, Blur=4, F8F9FA@50%. The shadow source rect sits
-// above the canvas top (Y = -12 to Y = 0.8); MaskFilter.blur bleeds the glow
-// ~12px inward. ClipRRect confines the result to the pill shape.
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _FillButton extends StatelessWidget {
   const _FillButton({
     required this.label,
@@ -846,7 +804,6 @@ class _FillButton extends StatelessWidget {
     final painter = disabled ? null : const _InnerShadowPainter();
 
     if (inline) {
-      // Natural size — ColoredBox sizes to the CustomPaint which sizes to Padding.
       return ClipRRect(
         borderRadius: BorderRadius.circular(26),
         child: ColoredBox(
@@ -862,7 +819,6 @@ class _FillButton extends StatelessWidget {
       );
     }
 
-    // Full-width — Container provides height 52; CustomPaint fills available space.
     return ClipRRect(
       borderRadius: BorderRadius.circular(26),
       child: Container(
@@ -877,11 +833,7 @@ class _FillButton extends StatelessWidget {
   }
 }
 
-/// Paints the Figma inner shadow: X=0.5, Y=0.8, Blur=4, F8F9FA@50%.
-///
-/// The source rect is drawn ABOVE the canvas top (Y = -12 to Y = 0.8).
-/// MaskFilter.blur (sigma=4) bleeds the glow ~12px downward into the button.
-/// The enclosing ClipRRect clips it to the pill shape.
+/// Draws a soft white glow along the top edge by blurring a box placed just above the button.
 class _InnerShadowPainter extends CustomPainter {
   const _InnerShadowPainter();
 
@@ -890,7 +842,7 @@ class _InnerShadowPainter extends CustomPainter {
     canvas.drawRect(
       Rect.fromLTWH(0.5, -12, size.width - 0.5, 12.8),
       Paint()
-        ..color = const Color(0x80F8F9FA) // F8F9FA at 50%
+        ..color = const Color(0x80F8F9FA)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
     );
   }
@@ -898,10 +850,6 @@ class _InnerShadowPainter extends CustomPainter {
   @override
   bool shouldRepaint(_InnerShadowPainter _) => false;
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Generic full-width state strip (Destructive + future variants)
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _FullWidthStates extends StatelessWidget {
   const _FullWidthStates({
@@ -972,19 +920,6 @@ class _FullWidthStates extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Binary CTA demo — two Pulse CTAs side by side with mutual lock
-//
-// _active tracks which button is loading/succeeded:
-//   null          → both idle, both fully interactive
-//   'accept'      → accept is active; decline is locked + dimmed
-//   'decline'     → decline is active; accept is locked + dimmed
-//
-// On success the lock stays permanent (decision made).
-// On failure the button auto-resets after 2.5 s, so we schedule an unlock
-// 2.6 s after onPressed returns false to stay in sync.
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _BinaryCtaDemo extends StatefulWidget {
   const _BinaryCtaDemo();
 
@@ -993,7 +928,8 @@ class _BinaryCtaDemo extends StatefulWidget {
 }
 
 class _BinaryCtaDemoState extends State<_BinaryCtaDemo> {
-  // null = neither active; 'accept' / 'decline' = that button is loading or succeeded.
+  // Tracks which side is busy so the other button locks and dims.
+  // On failure, we unlock right after the button's 2.5s auto-reset finishes.
   String? _active;
 
   bool get _locked => _active != null;
@@ -1031,7 +967,6 @@ class _BinaryCtaDemoState extends State<_BinaryCtaDemo> {
           const SizedBox(height: 16),
           Row(
             children: [
-              // ── Accept ──────────────────────────────────────────────────────
               Expanded(
                 child: AnimatedOpacity(
                   opacity: _active == 'decline' ? 0.4 : 1.0,
@@ -1048,14 +983,13 @@ class _BinaryCtaDemoState extends State<_BinaryCtaDemo> {
                         setState(() => _active = 'accept');
                         await Future.delayed(
                             const Duration(milliseconds: 1400));
-                        return true; // lock stays — decision made
+                        return true;
                       },
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
-              // ── Decline ─────────────────────────────────────────────────────
               Expanded(
                 child: AnimatedOpacity(
                   opacity: _active == 'accept' ? 0.4 : 1.0,
@@ -1072,7 +1006,7 @@ class _BinaryCtaDemoState extends State<_BinaryCtaDemo> {
                         setState(() => _active = 'decline');
                         await Future.delayed(
                             const Duration(milliseconds: 1400));
-                        return true; // lock stays — decision made
+                        return true;
                       },
                     ),
                   ),
@@ -1081,7 +1015,6 @@ class _BinaryCtaDemoState extends State<_BinaryCtaDemo> {
             ],
           ),
           const SizedBox(height: 16),
-          // ── Failure variant ─────────────────────────────────────────────────
           const Text(
             'Failure path — both unlock after auto-reset',
             style: TextStyle(
@@ -1141,10 +1074,6 @@ class _BinaryCtaDemoState extends State<_BinaryCtaDemo> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Segmented demo
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _SegmentedDemo extends StatefulWidget {
   const _SegmentedDemo();
 
@@ -1199,12 +1128,6 @@ class _SegmentedDemoState extends State<_SegmentedDemo> {
   }
 }
 
-// Removed _PillSegmented since it is now in core/widgets/app_segmented_control.dart
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Toggle demo — text toggle + icon toggle + bookmark
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _ToggleDemo extends StatelessWidget {
   const _ToggleDemo();
 
@@ -1221,7 +1144,6 @@ class _ToggleDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Text toggle
           const Text('Text toggle — outlined (idle) → filled (active)', style: _kLabel),
           const SizedBox(height: 10),
           const Row(
@@ -1233,7 +1155,6 @@ class _ToggleDemo extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Icon toggle with count
           const Text('Icon toggle — optimistic count update', style: _kLabel),
           const SizedBox(height: 10),
           const Row(
@@ -1245,7 +1166,6 @@ class _ToggleDemo extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Bookmark toggle
           const Text('Icon-only toggle — bookmark', style: _kLabel),
           const SizedBox(height: 6),
           const Row(
@@ -1261,10 +1181,6 @@ class _ToggleDemo extends StatelessWidget {
   }
 }
 
-// Text toggle — Follow / Following
-// idle: outlined pill · active: filled pill · brief spinner while confirming
-// Size is locked to the widest state ("Following") via an invisible ghost text
-// in the Stack — spinner and "Follow" never cause the container to resize.
 class _TextToggle extends StatefulWidget {
   const _TextToggle({required this.initialActive});
   final bool initialActive;
@@ -1316,8 +1232,7 @@ class _TextToggleState extends State<_TextToggle> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Invisible ghost — always "Following" — reserves the max width
-            // so the container never resizes when content changes.
+            // Hidden "Following" text keeps the pill the same width when switching states.
             Opacity(
               opacity: 0,
               child: Text('Following', style: style),
@@ -1353,7 +1268,6 @@ class _TextToggleState extends State<_TextToggle> {
   }
 }
 
-// Like toggle — heart icon + count, optimistic update
 class _LikeToggle extends StatefulWidget {
   const _LikeToggle({required this.initialCount, required this.initialActive});
   final int initialCount;
@@ -1446,7 +1360,6 @@ class _LikeToggleState extends State<_LikeToggle>
   }
 }
 
-// Bookmark toggle — icon-only
 class _BookmarkToggle extends StatefulWidget {
   const _BookmarkToggle({required this.initialActive});
   final bool initialActive;
@@ -1482,14 +1395,6 @@ class _BookmarkToggleState extends State<_BookmarkToggle> {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Transition CTA demo — live interactive specimen
-//
-// Uses a GlobalKey to capture the button's screen-center position, then fires
-// a PageRouteBuilder with a ShaderMask radial reveal originating from that point.
-// Navigator.push (not replace) so the user can pop back and replay.
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _TransitionCtaDemo extends StatefulWidget {
   const _TransitionCtaDemo();
@@ -1528,7 +1433,6 @@ class _TransitionCtaDemoState extends State<_TransitionCtaDemo> {
               await Future.delayed(const Duration(milliseconds: 1400));
               if (!context.mounted) return false;
 
-              // Derive the button's center in global screen coordinates.
               Offset? buttonCenter;
               final box =
                   _buttonKey.currentContext?.findRenderObject() as RenderBox?;
@@ -1538,7 +1442,7 @@ class _TransitionCtaDemoState extends State<_TransitionCtaDemo> {
                     origin + Offset(box.size.width / 2, box.size.height / 2);
               }
 
-              // Radial reveal from button center to next screen.
+              // Push instead of replace so you can go back and replay the animation.
               Navigator.of(context).push(
                 PageRouteBuilder<void>(
                   pageBuilder: (_, _, _) =>
@@ -1549,8 +1453,7 @@ class _TransitionCtaDemoState extends State<_TransitionCtaDemo> {
                       return FadeTransition(
                           opacity: animation, child: child);
                     }
-                    // Capture as final so the type is Offset (non-null)
-                    // inside nested closures like shaderCallback.
+                    // Save a non-null copy so Dart knows it is safe inside shaderCallback.
                     final bc = buttonCenter;
                     final size = MediaQuery.of(context).size;
                     final maxRadius = math.sqrt(
@@ -1590,7 +1493,7 @@ class _TransitionCtaDemoState extends State<_TransitionCtaDemo> {
                 ),
               );
 
-              return true; // hold the erased success state
+              return true;
             },
           ),
         ],
@@ -1599,8 +1502,6 @@ class _TransitionCtaDemoState extends State<_TransitionCtaDemo> {
   }
 }
 
-// Destination shown by the Transition CTA demo.
-// Has a back button so the catalog remains reachable.
 class _TransitionDestination extends StatelessWidget {
   const _TransitionDestination();
 
@@ -1657,10 +1558,6 @@ class _TransitionDestination extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _Spinner — reusable loading row for outline/ghost button children
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _Spinner extends StatelessWidget {
   const _Spinner({required this.color, required this.label});

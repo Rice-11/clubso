@@ -1,10 +1,3 @@
-/// Create Official Announcement Dialog — FR 3.5.
-///
-/// Vercel-style dialog: minimal chrome, theme-adaptive surface colors,
-/// brand color used sparingly (focus borders + primary CTA only).
-/// Published posts bypass the approval queue (status = 'approved').
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,10 +6,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../providers/admin_session_provider.dart';
 import '../services/admin_content_service.dart';
 
-/// Dialog for composing and publishing an official university announcement.
-///
-/// Returns `true` via `Navigator.pop` on successful publish so the caller
-/// can refresh its state.
+/// Publishes an official announcement without review and returns true on success.
 class CreateAnnouncementDialog extends ConsumerStatefulWidget {
   const CreateAnnouncementDialog({super.key});
 
@@ -81,13 +71,11 @@ class _CreateAnnouncementDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Header ────────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 24, 16, 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Brand-tinted icon
                   Container(
                     width: 40,
                     height: 40,
@@ -157,7 +145,6 @@ class _CreateAnnouncementDialogState
             Divider(height: 1, color: cs.outlineVariant),
             const SizedBox(height: 20),
 
-            // ── Form ──────────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Form(
@@ -165,7 +152,6 @@ class _CreateAnnouncementDialogState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title field
                     _FieldLabel(label: 'Title', cs: cs),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -194,7 +180,6 @@ class _CreateAnnouncementDialogState
 
                     const SizedBox(height: 16),
 
-                    // Content textarea
                     _FieldLabel(label: 'Body', cs: cs),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -224,7 +209,6 @@ class _CreateAnnouncementDialogState
 
                     const SizedBox(height: 16),
 
-                    // Sticky toggle row
                     _StickyToggleTile(
                       value: _isSticky,
                       onChanged: (v) => setState(() => _isSticky = v),
@@ -237,7 +221,6 @@ class _CreateAnnouncementDialogState
               ),
             ),
 
-            // ── Footer ────────────────────────────────────────────────────
             Divider(height: 1, color: cs.outlineVariant),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
@@ -340,8 +323,6 @@ class _CreateAnnouncementDialogState
     );
   }
 }
-
-// ── Sub-widgets ──────────────────────────────────────────────────────────────
 
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel({required this.label, required this.cs});

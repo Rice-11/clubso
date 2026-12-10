@@ -90,7 +90,6 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
           ),
           child: Column(
             children: [
-              // ── Handle + header ─────────────────────────────────
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 child: Column(
@@ -118,7 +117,6 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
                 ),
               ),
 
-              // ── Comments list ────────────────────────────────────
               Expanded(
                 child: commentsState.isLoading
                     ? const Center(child: CircularProgressIndicator())
@@ -135,7 +133,6 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
                       ),
               ),
 
-              // ── Input bar ────────────────────────────────────────
               Container(
                 padding: EdgeInsets.fromLTRB(
                   16,
@@ -202,8 +199,6 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
   }
 }
 
-// ─── Empty state ──────────────────────────────────────────────────────────────
-
 class _EmptyComments extends StatelessWidget {
   const _EmptyComments({required this.theme});
 
@@ -238,8 +233,6 @@ class _EmptyComments extends StatelessWidget {
   }
 }
 
-// ─── Comment tile ─────────────────────────────────────────────────────────────
-
 class _CommentTile extends ConsumerWidget {
   const _CommentTile({
     required this.comment,
@@ -259,7 +252,6 @@ class _CommentTile extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Avatar — tap to view author's public profile
           GestureDetector(
             onTap: () => context.pushNamed(
               RouteNames.publicProfile,
@@ -287,7 +279,6 @@ class _CommentTile extends ConsumerWidget {
           ),
           const SizedBox(width: 10),
 
-          // Name + content
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -321,7 +312,6 @@ class _CommentTile extends ConsumerWidget {
             ),
           ),
 
-          // Action: delete own or report others
           const SizedBox(width: 8),
           if (canDelete)
             GestureDetector(

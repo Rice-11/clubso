@@ -13,7 +13,6 @@ class PreviewDesignBook extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
         children: [
-          // ── Colour ──────────────────────────────────────────────────────────
           const DsSection('Colour'),
           Wrap(
             spacing: 12,
@@ -39,7 +38,6 @@ class PreviewDesignBook extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // ── Typography ───────────────────────────────────────────────────────
           const DsSection('Typography'),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,7 +69,6 @@ class PreviewDesignBook extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // ── Buttons ──────────────────────────────────────────────────────────
           const DsSection('Buttons'),
           Wrap(
             spacing: 12,
@@ -108,7 +105,6 @@ class PreviewDesignBook extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // ── Text field ───────────────────────────────────────────────────────
           const DsSection('Text field'),
           TextFormField(
             decoration: const InputDecoration(
@@ -118,7 +114,6 @@ class PreviewDesignBook extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // ── Card ─────────────────────────────────────────────────────────────
           const DsSection('Card'),
           Card(
             child: Padding(
@@ -140,7 +135,6 @@ class PreviewDesignBook extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // ── Chips ─────────────────────────────────────────────────────────────
           const DsSection('Chips'),
           Wrap(
             spacing: 8,
@@ -164,7 +158,6 @@ class PreviewDesignBook extends StatelessWidget {
           ),
           const SizedBox(height: 32),
 
-          // ── Avatar ────────────────────────────────────────────────────────────
           const DsSection('Avatar'),
           Row(
             children: [

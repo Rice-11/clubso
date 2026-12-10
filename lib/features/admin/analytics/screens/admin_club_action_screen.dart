@@ -1,10 +1,4 @@
-/// Admin Club Action Screen.
-///
-/// Full-page governance view for a specific at-risk or ghost club.
-/// Navigated to from [ClubHealthScreen] (both sidebar and standalone variants)
-/// by clicking any club card. Shows the full health breakdown and the three
-/// governance actions — Mark Ghost, Deactivate, Restore — as large inline
-/// action tiles that execute immediately without a modal.
+/// Full-page review and action screen for a flagged at-risk or ghost club.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,11 +14,7 @@ import '../../club_registry/providers/providers.dart';
 import '../../club_registry/services/club_management_service.dart';
 import '../providers/club_health_providers.dart';
 
-/// Full-page action screen for a flagged club.
-///
-/// Loads its data from [atRiskClubsProvider] by matching [clubId].
-/// If the club has since been restored to healthy status it shows a
-/// "no longer flagged" state rather than crashing.
+/// Shows a "no longer flagged" message if the club was restored or deactivated since the list loaded.
 class AdminClubActionScreen extends ConsumerWidget {
   final String clubId;
 
@@ -133,8 +123,6 @@ class AdminClubActionScreen extends ConsumerWidget {
   }
 }
 
-// ── App bar title ─────────────────────────────────────────────────────────────
-
 class _AppBarTitle extends StatelessWidget {
   const _AppBarTitle();
 
@@ -163,8 +151,6 @@ class _AppBarTitle extends StatelessWidget {
   }
 }
 
-// ── Main body — stateful for per-action loading state ─────────────────────────
-
 class _ClubActionBody extends ConsumerStatefulWidget {
   final AtRiskClubData clubData;
 
@@ -187,8 +173,7 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
     if (_submittingAction != null) return;
     setState(() => _submittingAction = action);
 
-    // Capture navigator & messenger BEFORE any async gap so we never
-    // access BuildContext after the widget might be unmounted.
+    // Save the snackbar helper before waiting on dialogs or network calls, in case the screen closes.
     final messenger = ScaffoldMessenger.of(context);
 
     try {
@@ -251,8 +236,8 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
         _               => '${club.name} updated successfully.',
       };
 
-      // Defer all invalidations + snackbar to the next frame so no
-      // InheritedElement is deactivated while still having dependents.
+      // Wait until the frame finishes drawing before refreshing providers and showing the message,
+      // so Flutter does not complain about widgets still in use.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.invalidate(atRiskClubsProvider);
         ref.invalidate(sanctionedClubsProvider);
@@ -318,7 +303,6 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Identity hero ────────────────────────────
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
@@ -330,7 +314,6 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Large score ring
                 SizedBox(
                   width: 80,
                   height: 80,
@@ -432,7 +415,6 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
 
           const SizedBox(height: 24),
 
-          // ── Health breakdown section ──────────────────
           _SectionLabel('CURRENT SEMESTER BREAKDOWN'),
           const SizedBox(height: 10),
 
@@ -477,7 +459,6 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
 
           const SizedBox(height: 28),
 
-          // ── Governance actions ────────────────────────
           _SectionLabel(
             isSanctionedClub
                 ? 'SANCTIONED RESTORE WORKFLOW'
@@ -560,8 +541,6 @@ class _ClubActionBodyState extends ConsumerState<_ClubActionBody> {
   }
 }
 
-// ── Section label ─────────────────────────────────────────────────────────────
-
 class _SectionLabel extends StatelessWidget {
   final String text;
   const _SectionLabel(this.text);
@@ -579,8 +558,6 @@ class _SectionLabel extends StatelessWidget {
     );
   }
 }
-
-// ── Breakdown row (icon + label + bar + current/target) ───────────────────────
 
 class _BreakdownRow extends StatelessWidget {
   final IconData icon;
@@ -649,8 +626,6 @@ class _BreakdownRow extends StatelessWidget {
   }
 }
 
-// ── Row divider ───────────────────────────────────────────────────────────────
-
 class _RowDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -664,8 +639,6 @@ class _RowDivider extends StatelessWidget {
     );
   }
 }
-
-// ── Large governance action tile ──────────────────────────────────────────────
 
 class _GovernanceActionTile extends StatelessWidget {
   final IconData icon;
@@ -709,7 +682,6 @@ class _GovernanceActionTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Icon circle
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -730,7 +702,6 @@ class _GovernanceActionTile extends StatelessWidget {
 
               const SizedBox(width: 16),
 
-              // Label + description
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

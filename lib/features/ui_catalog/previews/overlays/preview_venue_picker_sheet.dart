@@ -1,9 +1,3 @@
-/// Preview of the Venue Picker bottom sheet used in Create Event.
-///
-/// DraggableScrollableSheet with search, special options (Online / Custom),
-/// and campus venues grouped by building.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -41,7 +35,6 @@ class _PreviewVenuePickerSheetState extends State<PreviewVenuePickerSheet> {
       ),
       body: Stack(
         children: [
-          // Faded create-event form background
           Opacity(
             opacity: 0.15,
             child: Padding(
@@ -67,7 +60,6 @@ class _PreviewVenuePickerSheetState extends State<PreviewVenuePickerSheet> {
               ),
             ),
           ),
-          // Sheet — rendered as non-draggable static mock
           Positioned(
             bottom: 0,
             top: 80,
@@ -87,7 +79,6 @@ class _PreviewVenuePickerSheetState extends State<PreviewVenuePickerSheet> {
               ),
               child: Column(
                 children: [
-                  // Handle
                   Container(
                     margin: const EdgeInsets.only(top: 10, bottom: 6),
                     width: 36,
@@ -97,7 +88,6 @@ class _PreviewVenuePickerSheetState extends State<PreviewVenuePickerSheet> {
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  // Title
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                     child: Text(
@@ -108,7 +98,6 @@ class _PreviewVenuePickerSheetState extends State<PreviewVenuePickerSheet> {
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  // Search field
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: TextField(
@@ -134,12 +123,10 @@ class _PreviewVenuePickerSheetState extends State<PreviewVenuePickerSheet> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  // List
                   Expanded(
                     child: ListView(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       children: [
-                        // Special options
                         _SpecialTile(
                           icon: Icons.videocam_outlined,
                           label: 'Online / Remote',
@@ -151,7 +138,6 @@ class _PreviewVenuePickerSheetState extends State<PreviewVenuePickerSheet> {
                           subtitle: 'Enter venue name manually',
                         ),
                         const Divider(height: 16),
-                        // Grouped venues
                         ..._buildGrouped(context),
                         const SizedBox(height: 16),
                       ],

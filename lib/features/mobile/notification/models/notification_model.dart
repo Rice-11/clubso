@@ -69,13 +69,8 @@ class NotificationModel {
   final NotificationType type;
   final String title;
   final String body;
-
-  /// ID of the related entity (event, club, badge, etc.).
   final String? referenceId;
-
-  /// Type of the related entity (e.g. 'event', 'club', 'badge').
   final String? referenceType;
-
   final bool isRead;
   final DateTime? readAt;
   final DateTime createdAt;
@@ -97,11 +92,7 @@ class NotificationModel {
     );
   }
 
-  /// Parses a joined notification_recipient + notification row.
-  ///
-  /// The [json] is the recipient row; the nested notification data is in
-  /// `json['notification']`. The `id` field is set to the recipient row ID
-  /// so that [NotificationRepository.markAsRead] can update the correct row.
+  /// Uses the recipient row's id so marking it as read updates the right row.
   factory NotificationModel.fromRecipientJson(Map<String, dynamic> json) {
     final notif = json['notification'] as Map<String, dynamic>? ?? json;
     return NotificationModel(

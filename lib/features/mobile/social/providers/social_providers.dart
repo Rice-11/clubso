@@ -1,4 +1,3 @@
-/// Social feature state management for CLUBSO mobile app.
 library;
 
 import 'dart:convert';
@@ -12,10 +11,6 @@ import '../../../../edge/tflite_moderator/moderator.dart';
 import '../models/comment_model.dart';
 import '../models/post_model.dart';
 import '../repositories/social_repository.dart';
-
-// ─────────────────────────────────────────
-// Feed
-// ─────────────────────────────────────────
 
 class FeedState {
   const FeedState({
@@ -35,8 +30,7 @@ class FeedState {
   final int page;
   final bool hasMore;
 
-  /// Club IDs the current user is an active member of. Used to include
-  /// private posts from joined clubs while hiding others.
+  /// Clubs the user belongs to, so their private posts show up in the feed.
   final List<String> memberClubIds;
 
   FeedState copyWith({
@@ -73,10 +67,6 @@ class FeedNotifier extends Notifier<FeedState> {
   @override
   FeedState build() => const FeedState();
 
-  /// Loads the first page of the feed for [universityId].
-  ///
-  /// Fetches club posts and university announcements in parallel, then merges
-  /// them newest-first.
   Future<void> load(
     String universityId, {
     List<String> memberClubIds = const [],
@@ -87,7 +77,6 @@ class FeedNotifier extends Notifier<FeedState> {
       memberClubIds: memberClubIds,
     );
     try {
-      // Club posts are the primary feed — fetch them first.
       final clubPosts = await _repo.getFeed(
         universityId: universityId,
         memberClubIds: memberClubIds,
@@ -95,15 +84,13 @@ class FeedNotifier extends Notifier<FeedState> {
         pageSize: _pageSize,
       );
 
-      // Announcements are fail-open: if they fail for any reason (DB schema
-      // mismatch, RLS, etc.) the main feed still shows normally.
+      // If loading announcements fails, still show the regular club feed.
       List<PostModel> announcements = [];
       try {
         announcements = await _repo.getUniversityAnnouncements();
       } catch (_) {}
 
-      // Main feed must remain purely chronological: pinned/sticky badges may
-      // appear on cards but must not lift posts above newer content.
+      // Keep the main feed sorted newest-first even when posts have pinned badges.
       final merged = [...announcements, ...clubPosts];
       merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -118,7 +105,6 @@ class FeedNotifier extends Notifier<FeedState> {
     }
   }
 
-  /// Appends the next page of posts. Reuses the stored [memberClubIds].
   Future<void> loadMore(String universityId) async {
     if (!state.hasMore || state.isLoadingMore) return;
 
@@ -142,15 +128,12 @@ class FeedNotifier extends Notifier<FeedState> {
     }
   }
 
-  /// Optimistically removes a deleted post from the list.
   void removePost(String postId) {
     state = state.copyWith(
       posts: state.posts.where((p) => p.id != postId).toList(),
     );
   }
 
-  /// Updates the poll options for [postId] after a vote is cast.
-  /// Called by [PollVoteSection] after a successful `cast_poll_vote` RPC.
   void updatePollVote(String postId, List<PollOption> updatedOptions) {
     state = state.copyWith(
       posts: state.posts.map((p) {
@@ -161,20 +144,12 @@ class FeedNotifier extends Notifier<FeedState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Post detail
-// ─────────────────────────────────────────
-
 final postDetailProvider = FutureProvider.family<PostModel, String>((
   ref,
   postId,
 ) {
   return SocialRepository.instance.getPost(postId);
 });
-
-// ─────────────────────────────────────────
-// Comments
-// ─────────────────────────────────────────
 
 class CommentsState {
   const CommentsState({
@@ -269,7 +244,6 @@ class CommentsNotifier extends Notifier<CommentsState> {
     }
   }
 
-  /// Permanently deletes a comment (author self-deletion within 5 min).
   Future<void> deleteComment(String commentId) async {
     try {
       await _repo.deleteComment(commentId);
@@ -281,10 +255,6 @@ class CommentsNotifier extends Notifier<CommentsState> {
     }
   }
 }
-
-// ─────────────────────────────────────────
-// Create post
-// ─────────────────────────────────────────
 
 class CreatePostState {
   const CreatePostState({
@@ -337,8 +307,6 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      // ── Moderation ──────────────────────────────────────────────
-      // Check caption text (+ poll option JSON if present).
       final textToCheck = contentJson != null
           ? '$caption\n$contentJson'
           : caption;
@@ -354,7 +322,6 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
 
       String? imageUrl;
 
-      // For gallery posts, scan each image then upload all.
       if (postType == PostType.gallery &&
           galleryFiles != null &&
           galleryFiles.isNotEmpty) {
@@ -375,7 +342,7 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
           final url = await _repo.uploadPostImage(postId: tempId, file: file);
           urls.add(url);
         }
-        imageUrl = urls.first; // Cover image
+        imageUrl = urls.first;
         contentJson = jsonEncode({'images': urls});
       } else if (imageFile != null) {
         final imgResult = await Moderator.scanImage(imageFile);
@@ -390,10 +357,8 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
         final tempId = const Uuid().v4();
         imageUrl = await _repo.uploadPostImage(postId: tempId, file: imageFile);
       }
-      // ── End moderation ──────────────────────────────────────────
 
-      // Inject aspect_ratio into the content JSON blob when set.
-      // Polls never carry an aspect ratio.
+      // Save the chosen image shape inside the content JSON (polls don't have one).
       if (aspectRatio != null && postType != PostType.poll) {
         if (contentJson != null) {
           final map = jsonDecode(contentJson) as Map<String, dynamic>;
@@ -424,13 +389,7 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
   }
 }
 
-// ─────────────────────────────────────────
-// Club feed (posts for a specific club)
-// ─────────────────────────────────────────
-
-/// Family key: `(clubId, isMember)`.
-/// Pass `isMember: true` when the viewer has an active membership so that
-/// private posts are included. Non-members only see public posts.
+/// Pass isMember: true to include private club posts.
 final clubFeedProvider = FutureProvider.family<List<PostModel>, (String, bool)>(
   (ref, params) {
     final (clubId, isMember) = params;
@@ -440,10 +399,6 @@ final clubFeedProvider = FutureProvider.family<List<PostModel>, (String, bool)>(
     );
   },
 );
-
-// ─────────────────────────────────────────
-// Club comments moderation (leader)
-// ─────────────────────────────────────────
 
 final clubCommentsProvider = FutureProvider.family<List<CommentModel>, String>((
   ref,

@@ -1,8 +1,3 @@
-/// Core models barrel export.
-///
-/// Re-exports all model classes for convenient imports.
-library;
-
 export 'audit_log_model.dart';
 export 'club_model.dart';
 export 'event_model.dart';

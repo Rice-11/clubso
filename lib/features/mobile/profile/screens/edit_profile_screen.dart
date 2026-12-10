@@ -15,8 +15,6 @@ import '../../../../core/widgets/app_chips.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../providers/profile_provider.dart';
 
-// ── Predefined options ────────────────────────────────────────────────────────
-
 const _kSkillTags = [
   'Leadership',
   'Public Speaking',
@@ -38,8 +36,6 @@ const _kSkillTags = [
 
 const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -227,7 +223,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     setState(() => _selectedInterests.add(tag));
   }
 
-  // Borderless InputDecoration for use inside section cards.
   static InputDecoration _inlineDecoration({
     String? hintText,
     String? errorText,
@@ -297,7 +292,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Avatar ──────────────────────────────────────────────────────
             Center(
               child: Column(
                 children: [
@@ -382,7 +376,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             const SizedBox(height: 28),
 
-            // ── Personal ────────────────────────────────────────────────────
             const _SectionLabel('Personal'),
             const SizedBox(height: 8),
             _SectionCard(
@@ -432,7 +425,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ── Academic ────────────────────────────────────────────────────
             const _SectionLabel('Academic'),
             const SizedBox(height: 8),
             _SectionCard(
@@ -509,7 +501,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ],
             const SizedBox(height: 24),
 
-            // ── Interests ───────────────────────────────────────────────────
             const _SectionLabel('Interests'),
             const SizedBox(height: 4),
             Text(
@@ -526,7 +517,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ── Skills ──────────────────────────────────────────────────────
             const _SectionLabel('Skills'),
             const SizedBox(height: 4),
             Text(
@@ -553,9 +543,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 }
 
-// ── Layout Widgets ────────────────────────────────────────────────────────────
-
-/// Uppercase, letter-spaced section header.
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   final String text;
@@ -573,7 +560,6 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// Bordered section container with thin dividers between rows.
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.children, required this.isDark});
   final List<Widget> children;
@@ -603,7 +589,6 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-/// Editable field row: small label above, borderless TextField below.
 class _CardFieldRow extends StatelessWidget {
   const _CardFieldRow({required this.label, required this.child});
   final String label;
@@ -631,7 +616,6 @@ class _CardFieldRow extends StatelessWidget {
   }
 }
 
-/// Tappable picker row: label above, selected value + chevron.
 class _CardPickerRow extends StatelessWidget {
   const _CardPickerRow({
     required this.label,
@@ -683,7 +667,6 @@ class _CardPickerRow extends StatelessWidget {
   }
 }
 
-/// Read-only row for locked fields — muted background, lock icon.
 class _CardReadOnlyRow extends StatelessWidget {
   const _CardReadOnlyRow({
     required this.label,
@@ -726,8 +709,6 @@ class _CardReadOnlyRow extends StatelessWidget {
     );
   }
 }
-
-// ── Chip Selector ─────────────────────────────────────────────────────────────
 
 class _ChipSelector extends StatelessWidget {
   const _ChipSelector({

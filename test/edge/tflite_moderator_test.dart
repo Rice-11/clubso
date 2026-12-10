@@ -1,10 +1,4 @@
-/// Unit tests for the Edge AI Content Moderator.
-///
-/// Tests the TextModerator engine for:
-/// - Direct keyword matching
-/// - Evasion detection (leet-speak, separators)
-/// - False positive prevention
-/// - Edge cases (empty string, whitespace)
+/// Tests text moderation rules, evasion checks, and false-positive safety.
 library;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -55,9 +49,7 @@ void main() {
     });
 
     test('detects leet-speak substitutions', () {
-      // f4ck → normalises to fack...
-      // Note: leet-speak may not perfectly match all words but
-      // should catch common patterns
+      // Checks common leet-speak swaps like 1 for i.
       expect(TextModerator.containsRestricted('sh1t'), isTrue);
       expect(TextModerator.containsRestricted('b1tch'), isTrue);
     });

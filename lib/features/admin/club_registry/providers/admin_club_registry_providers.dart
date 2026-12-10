@@ -1,7 +1,4 @@
-/// Admin Club Registry providers.
-///
-/// Keeps admin-facing club data scoped to the current admin university and
-/// supports server-side windowing for large club registries.
+/// Providers for listing, sorting, and paging clubs in the admin's university.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,14 +10,11 @@ import '../../../../core/services/supabase_service.dart';
 import '../../dashboard/providers/admin_session_provider.dart';
 import '../repositories/repositories.dart';
 
-/// Singleton provider for [ClubRegistryService].
 final clubRegistryServiceProvider = Provider<ClubRegistryService>((ref) {
   return ClubRegistryService();
 });
 
-/// Current admin's profile for RBAC checks.
-///
-/// Used to gate Super Admin actions like club registration.
+/// Loads the signed-in admin's profile so screens can check their permissions.
 final adminProfileProvider = FutureProvider<ProfileModel?>((ref) async {
   final user = SupabaseService.currentUser;
   if (user == null) return null;
@@ -33,17 +27,12 @@ final adminProfileProvider = FutureProvider<ProfileModel?>((ref) async {
   return ProfileModel.fromJson(response);
 });
 
-/// Fetches all clubs in the current admin's university.
-///
-/// This provider is shared by admin workflows that need the full list (role
-/// assignment, health cross-reference, report generation).
 final adminClubListProvider = FutureProvider<List<ClubModel>>((ref) async {
   final universityId = await ref.watch(adminUniversityIdProvider.future);
   final service = ref.watch(clubRegistryServiceProvider);
   return service.fetchAllClubsForUniversity(universityId: universityId);
 });
 
-/// Server-side sort options for the club registry table.
 enum AdminClubRegistrySort {
   nameAsc(sortBy: 'name', ascending: true),
   nameDesc(sortBy: 'name', ascending: false),
@@ -58,7 +47,6 @@ enum AdminClubRegistrySort {
   const AdminClubRegistrySort({required this.sortBy, required this.ascending});
 }
 
-/// Immutable query input for [adminClubRegistryPageProvider].
 class AdminClubRegistryQuery {
   final int pageIndex;
   final int pageSize;
@@ -86,7 +74,6 @@ class AdminClubRegistryQuery {
   int get hashCode => Object.hash(pageIndex, pageSize, searchQuery, sort);
 }
 
-/// Paginated response model for the registry list.
 class AdminClubRegistryPage {
   final List<ClubModel> clubs;
   final int totalCount;
@@ -101,7 +88,6 @@ class AdminClubRegistryPage {
   });
 }
 
-/// Fetch one window of club registry rows from Supabase.
 final adminClubRegistryPageProvider = FutureProvider.autoDispose
     .family<AdminClubRegistryPage, AdminClubRegistryQuery>((ref, query) async {
       final universityId = await ref.watch(adminUniversityIdProvider.future);

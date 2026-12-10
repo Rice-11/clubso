@@ -1,8 +1,4 @@
-/// Analytics & Reports Hub.
-///
-/// Consolidated screen combining analytics dashboard with PDF export functionality.
-/// Three report templates (Executive, Club Health, Event Analytics) available via
-/// sticky export toolbar.
+/// Main analytics dashboard with charts, at-risk clubs, and PDF export buttons.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,7 +16,6 @@ import '../widgets/engagement_bar_chart.dart';
 import '../widgets/impact_tiles.dart';
 import '../widgets/participation_pie_chart.dart';
 
-/// Analytics dashboard assembling all chart widgets.
 class AnalyticsScreen extends ConsumerWidget {
   const AnalyticsScreen({super.key});
 
@@ -63,7 +58,6 @@ class AnalyticsScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Header Row ────────────────────────────────
               Row(
                 children: [
                   Expanded(
@@ -89,7 +83,6 @@ class AnalyticsScreen extends ConsumerWidget {
                     ),
                   ),
 
-                  // Refresh
                   IconButton(
                     onPressed: () => ref.invalidate(analyticsDataProvider),
                     icon: const Icon(Icons.refresh_rounded),
@@ -100,12 +93,10 @@ class AnalyticsScreen extends ConsumerWidget {
 
               const SizedBox(height: 20),
 
-              // ── Export Toolbar ────────────────────────────
               _ExportToolbar(ref: ref),
 
               const SizedBox(height: 24),
 
-              // ── Impact Tiles ──────────────────────────────
               ImpactTiles(
                 totalStudentHours: data.totalStudentHours,
                 avgSuccessRate: data.avgSuccessRate,
@@ -115,11 +106,9 @@ class AnalyticsScreen extends ConsumerWidget {
 
               const SizedBox(height: 20),
 
-              // ── Charts Row ────────────────────────────────
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Donut Chart
                   Expanded(
                     child: ParticipationPieChart(
                       distribution: data.eventTypeDistribution,
@@ -129,7 +118,6 @@ class AnalyticsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 20),
-                  // Spline Line Chart
                   Expanded(
                     child: EngagementBarChart(
                       monthlyAttendance: data.monthlyAttendance,
@@ -141,7 +129,6 @@ class AnalyticsScreen extends ConsumerWidget {
 
               const SizedBox(height: 20),
 
-              // ── At-Risk Clubs Summary (max 5) ─────────────
               if (data.atRiskClubs.isNotEmpty) ...[
                 _buildAtRiskSection(context, data),
               ],
@@ -166,7 +153,6 @@ class AnalyticsScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header with "View All" affordance
           Row(
             children: [
               Icon(
@@ -208,7 +194,6 @@ class AnalyticsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
-          // Show max 5 lowest-scoring clubs
           const _AtRiskClubsTable(limit: 5),
         ],
       ),
@@ -216,12 +201,6 @@ class AnalyticsScreen extends ConsumerWidget {
   }
 }
 
-// ── Export Toolbar ────────────────────────────────────────────────────────────
-
-/// Sticky toolbar for exporting three report templates.
-///
-/// Replaces the old standalone Reporting screen. All three templates are
-/// accessible directly from the Analytics dashboard for better UX.
 class _ExportToolbar extends ConsumerWidget {
   const _ExportToolbar({required this.ref});
 
@@ -265,7 +244,6 @@ class _ExportToolbar extends ConsumerWidget {
   }
 }
 
-/// Individual export button for a report template.
 class _ExportButton extends ConsumerStatefulWidget {
   const _ExportButton({required this.template, required this.ref});
 
@@ -361,14 +339,8 @@ class _ExportButtonState extends ConsumerState<_ExportButton> {
   }
 }
 
-// ── At-Risk Clubs Summary Table ───────────────────────────────────────────────
-
-/// Compact at-risk clubs table for the Analytics dashboard.
-///
-/// Shows up to [limit] clubs sorted by health score ascending (worst first).
-/// Fetches enriched data (including last event date) from [atRiskClubsProvider].
 class _AtRiskClubsTable extends ConsumerWidget {
-  /// Maximum number of rows to display. Null = show all.
+  /// Max rows to show, or null to show every club.
   final int? limit;
 
   const _AtRiskClubsTable({this.limit});
@@ -403,7 +375,7 @@ class _AtRiskClubsTable extends ConsumerWidget {
       );
     }
 
-    // Sort worst-first (lowest score at top)
+    // Show the lowest-scoring clubs first.
     final sorted = [...clubs]
       ..sort((a, b) => a.healthResult.score.compareTo(b.healthResult.score));
     final displayed = limit != null ? sorted.take(limit!).toList() : sorted;
@@ -418,7 +390,6 @@ class _AtRiskClubsTable extends ConsumerWidget {
 
     return Column(
       children: [
-        // Table header
         Padding(
           padding: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
           child: Row(
@@ -440,7 +411,6 @@ class _AtRiskClubsTable extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         ...displayed.map((club) => _buildRow(context, club)),
-        // Footer note when rows are truncated
         if (hiddenCount > 0) ...[
           const SizedBox(height: 8),
           Divider(color: AppColors.danger.withValues(alpha: 0.1), height: 1),
@@ -479,7 +449,6 @@ class _AtRiskClubsTable extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
         child: Row(
           children: [
-            // Club Name
             Expanded(
               flex: 3,
               child: Text(
@@ -491,7 +460,6 @@ class _AtRiskClubsTable extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            // Last Active
             Expanded(
               flex: 2,
               child: Text(
@@ -504,7 +472,6 @@ class _AtRiskClubsTable extends ConsumerWidget {
                 ),
               ),
             ),
-            // Health Score badge
             Expanded(
               flex: 2,
               child: Container(
@@ -529,7 +496,6 @@ class _AtRiskClubsTable extends ConsumerWidget {
                 ),
               ),
             ),
-            // Static chevron hint
             SizedBox(
               width: 44,
               child: Icon(

@@ -1,8 +1,5 @@
-/// UI Component Catalogue — Admin Portal Design System Reference.
-///
-/// All components are rendered with static mock data.
-/// No Supabase calls are made at build time. Dialog/action buttons
-/// may call providers when pressed — errors are handled gracefully.
+/// Admin UI component showcase rendered with static mock data.
+/// Action buttons may still call live providers when pressed.
 library;
 
 import 'package:flutter/material.dart';
@@ -31,8 +28,6 @@ import 'package:clubso/features/admin/dashboard/widgets/moderator_post_card.dart
 import 'package:clubso/features/admin/event_management/widgets/pending_event_card.dart';
 import 'package:clubso/features/admin/moderation/presentation/widgets/post_details_dialog.dart';
 import 'package:clubso/features/mobile/social/models/models.dart';
-
-// ── Mock data ──────────────────────────────────────────────────────────────────
 
 final _eventNoConflict = EventWithConflict(
   event: EventModel(
@@ -165,8 +160,6 @@ const _mockDistribution = {
   'General': 6,
 };
 
-// ── Screen ────────────────────────────────────────────────────────────────────
-
 class UiCatalogueScreen extends StatefulWidget {
   const UiCatalogueScreen({super.key});
 
@@ -175,7 +168,6 @@ class UiCatalogueScreen extends StatefulWidget {
 }
 
 class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
-  // Interactive demo state
   String _segmentValue = 'all';
   bool _selectionChipA = true;
   bool _selectionChipB = false;
@@ -195,62 +187,50 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
               _buildPageHeader(context),
               const SizedBox(height: 40),
 
-              // 1. Buttons & Inputs
               _section('1 — BUTTONS & INPUTS'),
               _buildButtonsSection(),
               const SizedBox(height: 40),
 
-              // 2. Segmented Control
               _section('2 — SEGMENTED CONTROL'),
               _buildSegmentedSection(),
               const SizedBox(height: 40),
 
-              // 3. Chips & Badges
               _section('3 — CHIPS & BADGES'),
               _buildChipsSection(),
               const SizedBox(height: 40),
 
-              // 4. Stat (KPI) Cards
               _section('4 — STAT (KPI) CARDS'),
               _buildStatCardsSection(context),
               const SizedBox(height: 40),
 
-              // 5. Event Cards
               _section('5 — EVENT CARDS'),
               _buildEventCardsSection(),
               const SizedBox(height: 40),
 
-              // 6. Pending Event Cards
               _section('6 — PENDING EVENT CARDS'),
               _buildPendingEventCardsSection(),
               const SizedBox(height: 40),
 
-              // 7. Club Health Cards
               _section('7 — CLUB HEALTH CARDS'),
               _buildClubHealthSection(),
               const SizedBox(height: 40),
 
-              // 8. Moderator Post Cards
               _section('8 — MODERATOR POST CARDS'),
               _buildModeratorPostSection(),
               const SizedBox(height: 40),
 
-              // 9. Conflict Badges
               _section('9 — CONFLICT BADGES'),
               _buildConflictBadgesSection(),
               const SizedBox(height: 40),
 
-              // 10. Charts
               _section('10 — CHARTS & DATA VIZ'),
               _buildChartsSection(),
               const SizedBox(height: 40),
 
-              // 11. Dialogs & Modals
               _section('11 — DIALOGS & MODALS'),
               _buildDialogsSection(context),
               const SizedBox(height: 40),
 
-              // 12. Toast Notifications
               _section('12 — TOAST NOTIFICATIONS'),
               _buildToastSection(context),
               const SizedBox(height: 60),
@@ -260,8 +240,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
       ),
     );
   }
-
-  // ── Page header ──────────────────────────────────────────────────────────────
 
   Widget _buildPageHeader(BuildContext context) {
     return Column(
@@ -285,8 +263,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
       ],
     );
   }
-
-  // ── Section helpers ──────────────────────────────────────────────────────────
 
   Widget _section(String label) {
     return Padding(
@@ -339,8 +315,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
       color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.12),
     ),
   );
-
-  // ── 1. Buttons & Inputs ──────────────────────────────────────────────────────
 
   Widget _buildButtonsSection() {
     return _sectionCard(
@@ -418,8 +392,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
     );
   }
 
-  // ── 2. Segmented Control ─────────────────────────────────────────────────────
-
   Widget _buildSegmentedSection() {
     return _sectionCard(
       child: Column(
@@ -450,8 +422,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
       ),
     );
   }
-
-  // ── 3. Chips & Badges ────────────────────────────────────────────────────────
 
   Widget _buildChipsSection() {
     return _sectionCard(
@@ -515,8 +485,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
     );
   }
 
-  // ── 4. Stat (KPI) Cards ──────────────────────────────────────────────────────
-
   Widget _buildStatCardsSection(BuildContext context) {
     return Row(
       children: [
@@ -550,8 +518,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
     );
   }
 
-  // ── 5. Event Cards ───────────────────────────────────────────────────────────
-
   Widget _buildEventCardsSection() {
     return Column(
       children: [
@@ -579,8 +545,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
     );
   }
 
-  // ── 6. Pending Event Cards ───────────────────────────────────────────────────
-
   Widget _buildPendingEventCardsSection() {
     return Column(
       children: [
@@ -602,8 +566,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
     );
   }
 
-  // ── 7. Club Health Cards ─────────────────────────────────────────────────────
-
   Widget _buildClubHealthSection() {
     return Column(
       children: [
@@ -615,8 +577,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
       ],
     );
   }
-
-  // ── 8. Moderator Post Cards ──────────────────────────────────────────────────
 
   Widget _buildModeratorPostSection() {
     return Column(
@@ -640,8 +600,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
       ],
     );
   }
-
-  // ── 9. Conflict Badges ───────────────────────────────────────────────────────
 
   Widget _buildConflictBadgesSection() {
     return _sectionCard(
@@ -680,8 +638,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
       ),
     );
   }
-
-  // ── 10. Charts ───────────────────────────────────────────────────────────────
 
   Widget _buildChartsSection() {
     return Column(
@@ -725,8 +681,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
     );
   }
 
-  // ── 11. Dialogs & Modals ─────────────────────────────────────────────────────
-
   Widget _buildDialogsSection(BuildContext context) {
     return _sectionCard(
       child: Wrap(
@@ -764,8 +718,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
     );
   }
 
-  // ── 12. Toast Notifications ──────────────────────────────────────────────────
-
   Widget _buildToastSection(BuildContext context) {
     return _sectionCard(
       child: Column(
@@ -802,8 +754,6 @@ class _UiCatalogueScreenState extends State<UiCatalogueScreen> {
   }
 }
 
-// ── Component count constant ──────────────────────────────────────────────────
-
 const _kComponents = [
   'AppFilledButton (full, brand)',
   'AppFilledButton (full, disabled)',
@@ -838,8 +788,6 @@ const _kComponents = [
   'AppToast (success)',
   'AppToast (info)',
 ];
-
-// ── Local helper widgets ──────────────────────────────────────────────────────
 
 class _KpiCardMock extends StatelessWidget {
   const _KpiCardMock({

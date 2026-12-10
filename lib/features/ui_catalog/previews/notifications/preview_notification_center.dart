@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// Mock notification data
 const _kNotifications = [
   {
     'id': '1',

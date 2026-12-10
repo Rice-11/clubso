@@ -1,1 +1,1 @@
-// Notification widgets
+library;

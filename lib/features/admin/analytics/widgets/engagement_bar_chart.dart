@@ -1,20 +1,10 @@
-/// Monthly Engagement Spline Chart.
-///
-/// Smooth curved line chart visualizing monthly engagement trends with
-/// a semi-transparent gradient fill below the line.
-library;
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Smooth spline line chart showing monthly registration counts.
 class EngagementBarChart extends StatelessWidget {
-  /// Map of month name → registration count.
   final Map<String, int> monthlyAttendance;
-
-  /// Rolling analytics window in months.
   final int reportingWindowMonths;
 
   const EngagementBarChart({

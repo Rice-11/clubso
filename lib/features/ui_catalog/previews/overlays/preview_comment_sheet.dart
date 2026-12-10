@@ -1,6 +1,3 @@
-/// "Sheet in context" preview of the Comment Sheet.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -27,7 +24,6 @@ class PreviewCommentSheet extends StatelessWidget {
       ),
       body: Stack(
         children: [
-          // Faded post card background
           Opacity(
             opacity: 0.2,
             child: Padding(
@@ -41,7 +37,6 @@ class PreviewCommentSheet extends StatelessWidget {
               ),
             ),
           ),
-          // Sheet
           const Positioned(
             bottom: 0,
             left: 0,
@@ -73,7 +68,6 @@ class _MockCommentSheet extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -87,7 +81,6 @@ class _MockCommentSheet extends StatelessWidget {
             ),
           ),
           Divider(color: AppColors.grey, height: 1),
-          // Comment list
           Expanded(
             child: ListView.builder(
               itemCount: PreviewCommentSheet._comments.length,
@@ -139,7 +132,6 @@ class _MockCommentSheet extends StatelessWidget {
               },
             ),
           ),
-          // Input bar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(

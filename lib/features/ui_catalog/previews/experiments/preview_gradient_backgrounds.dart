@@ -1,7 +1,4 @@
-/// Preview: Gradient background options for the login screen redesign.
-///
-/// Compare different animated gradient approaches side-by-side using
-/// the app's brand colour palette. Tap any card to see it full-screen.
+/// Side-by-side preview of animated gradient options for the login background.
 library;
 
 import 'dart:math' as math;
@@ -11,10 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:mesh_gradient/mesh_gradient.dart';
 
 import '../../../../core/theme/theme.dart';
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Main preview screen — grid of gradient options
-// ═══════════════════════════════════════════════════════════════════════════
 
 class PreviewGradientBackgrounds extends StatelessWidget {
   const PreviewGradientBackgrounds({super.key});
@@ -77,7 +70,6 @@ class PreviewGradientBackgrounds extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Info banner
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -105,7 +97,6 @@ class PreviewGradientBackgrounds extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Option cards
           for (final opt in _options) ...[
             _GradientCard(option: opt),
             const SizedBox(height: 12),
@@ -117,10 +108,6 @@ class PreviewGradientBackgrounds extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Data class for each gradient option
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _GradientOption {
   const _GradientOption({
@@ -135,10 +122,6 @@ class _GradientOption {
   final String? tag;
   final Widget Function({Key? key}) builder;
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Tappable card that shows a small preview + opens full-screen
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _GradientCard extends StatelessWidget {
   const _GradientCard({required this.option});
@@ -162,7 +145,6 @@ class _GradientCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Mini preview area
             SizedBox(
               height: 180,
               child: ClipRRect(
@@ -172,7 +154,6 @@ class _GradientCard extends StatelessWidget {
                 child: option.builder(),
               ),
             ),
-            // Label area
             Container(
               color: AppColors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -241,10 +222,6 @@ class _GradientCard extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// Full-screen preview wrapper
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _FullScreenPreview extends StatelessWidget {
   const _FullScreenPreview({required this.option});
 
@@ -264,18 +241,12 @@ class _FullScreenPreview extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           option.builder(),
-          // Overlay: simulated login form silhouette so you can see
-          // how the gradient looks *behind* a card.
           Center(child: _MockLoginCard()),
         ],
       ),
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Mock login card overlay (glassmorphic) - Interactive & Stable Layout
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _MockLoginCard extends StatefulWidget {
   @override
@@ -300,12 +271,11 @@ class _MockLoginCardState extends State<_MockLoginCard> {
 
     if (_emailError == null && _passwordError == null) {
       setState(() => _isLoading = true);
-      // Simulate network request
       Future.delayed(const Duration(seconds: 1), () {
         if (mounted) {
           setState(() {
             _isLoading = false;
-            // Deliberately trigger an error to demonstrate layout stability
+            // Always show a fake error to verify the card layout does not jump.
             _emailError = 'Invalid credentials. Please try again.';
           });
         }
@@ -359,7 +329,6 @@ class _MockLoginCardState extends State<_MockLoginCard> {
                 ),
               ),
               const SizedBox(height: 32),
-              // Email Field
               TextFormField(
                 controller: _emailController,
                 decoration: InputDecoration(
@@ -371,7 +340,6 @@ class _MockLoginCardState extends State<_MockLoginCard> {
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 16),
-              // Password Field
               TextFormField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
@@ -395,12 +363,11 @@ class _MockLoginCardState extends State<_MockLoginCard> {
                 onFieldSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: 16),
-              // Centralized Error Message Area
               AnimatedSize(
                 duration: const Duration(milliseconds: 200),
                 child: SizedBox(
                   width: double.infinity,
-                  // Ensure we always reserve a minimum height so the button doesn't jump
+                  // Reserve space for the error text so the button below never jumps.
                   child: (_emailError != null || _passwordError != null)
                       ? Padding(
                           padding: const EdgeInsets.only(bottom: 16),
@@ -415,13 +382,12 @@ class _MockLoginCardState extends State<_MockLoginCard> {
                         )
                       : const SizedBox(
                           height: 32,
-                        ), // 16 min height + 16 bottom padding equivalent
+                        ),
                 ),
               ),
-              // Submit Button
               SizedBox(
                 width: double.infinity,
-                height: 52, // Standard Bottom CTA height
+                height: 52,
                 child: FilledButton(
                   onPressed: _isLoading ? null : _submit,
                   style: FilledButton.styleFrom(
@@ -461,10 +427,6 @@ class _MockLoginCardState extends State<_MockLoginCard> {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 1. Animated Mesh Gradient (mesh_gradient package)
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _AnimatedMeshDemo extends StatelessWidget {
   const _AnimatedMeshDemo({super.key});
 
@@ -472,10 +434,10 @@ class _AnimatedMeshDemo extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedMeshGradient(
       colors: const [
-        AppColors.brand, // sage green
-        AppColors.brandDark, // dark sage
-        AppColors.brandLight, // light sage
-        AppColors.info, // blue accent
+        AppColors.brand,
+        AppColors.brandDark,
+        AppColors.brandLight,
+        AppColors.info,
       ],
       options: AnimatedMeshGradientOptions(
         speed: 3,
@@ -485,10 +447,6 @@ class _AnimatedMeshDemo extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 2. Layered Blob Gradient (no deps — overlapping blurred circles)
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _LayeredBlobDemo extends StatefulWidget {
   const _LayeredBlobDemo({super.key});
@@ -528,7 +486,6 @@ class _LayeredBlobDemoState extends State<_LayeredBlobDemo>
             fit: StackFit.expand,
             children: [
               for (final blob in _blobs(t)) blob,
-              // Frosted overlay
               BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
                 child: const SizedBox.expand(),
@@ -574,10 +531,6 @@ class _LayeredBlobDemoState extends State<_LayeredBlobDemo>
     });
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 3. Animated Linear Gradient (no deps)
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _AnimatedLinearDemo extends StatefulWidget {
   const _AnimatedLinearDemo({super.key});
@@ -633,10 +586,6 @@ class _AnimatedLinearDemoState extends State<_AnimatedLinearDemo>
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 4. Animated Radial Gradient (no deps)
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _AnimatedRadialDemo extends StatefulWidget {
   const _AnimatedRadialDemo({super.key});
@@ -694,10 +643,6 @@ class _AnimatedRadialDemoState extends State<_AnimatedRadialDemo>
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 5. Animated Sweep Gradient (no deps)
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _AnimatedSweepDemo extends StatefulWidget {
   const _AnimatedSweepDemo({super.key});
 
@@ -733,7 +678,6 @@ class _AnimatedSweepDemoState extends State<_AnimatedSweepDemo>
         return Stack(
           fit: StackFit.expand,
           children: [
-            // Base sweep
             Transform.rotate(
               angle: angle,
               child: Container(
@@ -751,7 +695,6 @@ class _AnimatedSweepDemoState extends State<_AnimatedSweepDemo>
                 ),
               ),
             ),
-            // Soft overlay to make it less harsh
             BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
               child: const SizedBox.expand(),
@@ -762,10 +705,6 @@ class _AnimatedSweepDemoState extends State<_AnimatedSweepDemo>
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 6. Aurora / Northern Lights (no deps)
-// ═══════════════════════════════════════════════════════════════════════════
 
 class _AuroraDemo extends StatefulWidget {
   const _AuroraDemo({super.key});
@@ -800,11 +739,10 @@ class _AuroraDemoState extends State<_AuroraDemo>
       builder: (context, _) {
         final t = _ctrl.value * 2 * math.pi;
         return Container(
-          color: const Color(0xFF1A2F28), // very dark green-black
+          color: const Color(0xFF1A2F28),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Layer 1 — wide green band
               _AuroraBand(
                 t: t,
                 color: AppColors.brand.withValues(alpha: 0.4),
@@ -813,7 +751,6 @@ class _AuroraDemoState extends State<_AuroraDemo>
                 frequency: 1.5,
                 thickness: 200,
               ),
-              // Layer 2 — thinner bright brand
               _AuroraBand(
                 t: t + 1,
                 color: AppColors.brandLight.withValues(alpha: 0.35),
@@ -822,7 +759,6 @@ class _AuroraDemoState extends State<_AuroraDemo>
                 frequency: 2.0,
                 thickness: 140,
               ),
-              // Layer 3 — blue accent
               _AuroraBand(
                 t: t + 2.5,
                 color: AppColors.info.withValues(alpha: 0.3),
@@ -831,7 +767,6 @@ class _AuroraDemoState extends State<_AuroraDemo>
                 frequency: 1.2,
                 thickness: 160,
               ),
-              // Layer 4 — subtle dark green
               _AuroraBand(
                 t: t + 4,
                 color: AppColors.brandDark.withValues(alpha: 0.3),
@@ -840,7 +775,6 @@ class _AuroraDemoState extends State<_AuroraDemo>
                 frequency: 1.8,
                 thickness: 120,
               ),
-              // Overall blur to mix
               BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
                 child: const SizedBox.expand(),
@@ -924,7 +858,6 @@ class _AuroraPainter extends CustomPainter {
       path.lineTo(x, y);
     }
 
-    // Close the band with thickness
     for (var x = size.width; x >= 0; x -= 4) {
       final progress = x / size.width;
       final y =
@@ -943,10 +876,6 @@ class _AuroraPainter extends CustomPainter {
   bool shouldRepaint(_AuroraPainter old) => old.t != t;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 7. ShaderGradient.co Replica (mesh_gradient package)
-// ═══════════════════════════════════════════════════════════════════════════
-
 class _ShaderGradientReplicaDemo extends StatelessWidget {
   const _ShaderGradientReplicaDemo({super.key});
 
@@ -962,9 +891,10 @@ class _ShaderGradientReplicaDemo extends StatelessWidget {
           AppColors.white,
         ],
         options: AnimatedMeshGradientOptions(
-          speed: 0.1, // Even slower
-          frequency: 0.5, // Broad sweeping motion
-          amplitude: 5, // Tiny amplitude to prevent distinct 'ball' shapes
+          speed: 0.1,
+          frequency: 0.5,
+          // Keep amplitude tiny so colors blend smoothly instead of forming distinct blobs.
+          amplitude: 5,
         ),
       ),
     );

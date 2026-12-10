@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
 const _kName = 'Ahmad Faiz bin Abdullah';
 const _kBio =
     'Passionate about technology and innovation. Active in CS Society and Drama Club.';
@@ -49,8 +48,6 @@ const _kSkillTags = [
 
 const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 class PreviewEditProfile extends StatefulWidget {
   const PreviewEditProfile({super.key});
@@ -180,7 +177,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Avatar ──────────────────────────────────────────────────────
             Center(
               child: Stack(
                 children: [
@@ -217,7 +213,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 8),
 
-            // ── Name (read-only) ─────────────────────────────────────────────
             Center(
               child: Text(
                 _kName,
@@ -236,7 +231,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 24),
 
-            // ── Username ─────────────────────────────────────────────────────
             TextField(
               controller: _usernameController,
               onChanged: (_) => setState(() {}),
@@ -254,7 +248,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 16),
 
-            // ── Phone ────────────────────────────────────────────────────────
             TextField(
               controller: _phoneController,
               keyboardType: TextInputType.phone,
@@ -268,7 +261,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 16),
 
-            // ── Bio ──────────────────────────────────────────────────────────
             TextField(
               controller: _bioController,
               maxLines: 3,
@@ -283,7 +275,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 16),
 
-            // ── Portfolio URL ────────────────────────────────────────────────
             TextField(
               controller: _portfolioController,
               keyboardType: TextInputType.url,
@@ -297,11 +288,9 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 24),
 
-            // ── Academic Info ────────────────────────────────────────────────
             _SectionLabel('Academic Info'),
             const SizedBox(height: 12),
 
-            // Student ID (editable)
             TextField(
               controller: _studentIdController,
               decoration: InputDecoration(
@@ -314,7 +303,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 12),
 
-            // Year (editable dropdown)
             _DropdownTile(
               label: 'Academic Year',
               value: _selectedYear,
@@ -328,7 +316,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 12),
 
-            // Semester (editable dropdown)
             _DropdownTile(
               label: 'Semester',
               value: _selectedSemester,
@@ -342,7 +329,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 12),
 
-            // Faculty (read-only)
             _ReadOnlyField(
               label: 'Faculty',
               value: _kFaculty,
@@ -350,7 +336,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 12),
 
-            // Programme (read-only)
             _ReadOnlyField(
               label: 'Programme',
               value: _kProgram,
@@ -365,7 +350,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 24),
 
-            // ── Interests ────────────────────────────────────────────────────
             _SectionLabel('Interests'),
             const SizedBox(height: 4),
             Text(
@@ -386,7 +370,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
             ),
             const SizedBox(height: 24),
 
-            // ── Skill Tags ───────────────────────────────────────────────────
             _SectionLabel('Skills'),
             const SizedBox(height: 4),
             Text(
@@ -412,8 +395,6 @@ class _PreviewEditProfileState extends State<PreviewEditProfile> {
     );
   }
 }
-
-// ── Supporting widgets ────────────────────────────────────────────────────────
 
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);

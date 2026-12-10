@@ -1,9 +1,3 @@
-/// Audit Logs Screen — FR 1.3.
-///
-/// Read-only chronological feed of all administrative actions.
-/// No edit or delete functionality — logs are immutable.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,11 +5,6 @@ import '../../../../core/models/audit_log_model.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/audit_providers.dart';
 
-/// System audit logs screen.
-///
-/// Displays a reverse-chronological feed of admin actions.
-/// Each entry shows a color-coded action label, admin name,
-/// description, and relative timestamp.
 class AuditLogsScreen extends ConsumerWidget {
   const AuditLogsScreen({super.key});
 
@@ -106,7 +95,6 @@ class AuditLogsScreen extends ConsumerWidget {
             return CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                // ── Header ──────────────────────────────
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
@@ -133,7 +121,6 @@ class AuditLogsScreen extends ConsumerWidget {
                   ),
                 ),
 
-                // ── Log Entries ─────────────────────────
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   sliver: SliverList.builder(
@@ -151,10 +138,6 @@ class AuditLogsScreen extends ConsumerWidget {
     );
   }
 }
-
-// ============================================================
-// Log Entry Widget
-// ============================================================
 
 class _AuditLogEntry extends StatelessWidget {
   final AuditLogModel log;
@@ -179,10 +162,8 @@ class _AuditLogEntry extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Top Row: Action Chip + Timestamp ───────
           Row(
             children: [
-              // Action label chip
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -215,7 +196,6 @@ class _AuditLogEntry extends StatelessWidget {
 
               const SizedBox(width: 8),
 
-              // Entity badge
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -239,7 +219,6 @@ class _AuditLogEntry extends StatelessWidget {
 
               const Spacer(),
 
-              // Timestamp
               Text(
                 _formatTimestamp(log.createdAt),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -254,7 +233,6 @@ class _AuditLogEntry extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          // ── Description ───────────────────────────
           if (log.description.isNotEmpty)
             Text(
               log.description,
@@ -265,7 +243,6 @@ class _AuditLogEntry extends StatelessWidget {
 
           const SizedBox(height: 6),
 
-          // ── Admin Name ────────────────────────────
           Row(
             children: [
               Icon(
@@ -288,7 +265,6 @@ class _AuditLogEntry extends StatelessWidget {
             ],
           ),
 
-          // ── Metadata (if present) ─────────────────
           if (log.metadata.isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(
@@ -346,7 +322,6 @@ class _AuditLogEntry extends StatelessWidget {
     );
   }
 
-  /// Map action types to color + icon.
   static _ActionStyle _getActionStyle(String actionType) {
     return switch (actionType) {
       'EVENT_APPROVAL' => _ActionStyle(AppColors.success, Icons.check_circle),
@@ -361,7 +336,6 @@ class _AuditLogEntry extends StatelessWidget {
     };
   }
 
-  /// Format timestamp as relative or absolute.
   static String _formatTimestamp(DateTime dt) {
     final diff = DateTime.now().difference(dt);
     if (diff.inMinutes < 1) return 'Just now';
@@ -374,7 +348,6 @@ class _AuditLogEntry extends StatelessWidget {
   }
 }
 
-/// Simple style container for action type visual mapping.
 class _ActionStyle {
   final Color color;
   final IconData icon;

@@ -1,15 +1,5 @@
-/// Multi-step registration wizard for CLUBSO students.
-///
-/// Steps: Email → OTP → Full Name → Username → Password → Academic → Interests
-///
-/// Flow:
-///  - New user     → signInWithOtp(shouldCreateUser:true)  → OtpType.signup
-///  - Returning user (incomplete setup) → signInWithOtp(shouldCreateUser:false) → OtpType.email
-///  - Already registered → show error, redirect to login
-///
-/// After OTP verification a Supabase session is created. navBlockedProvider is
-/// set to true at that point so GoRouter never interrupts the wizard. It is
-/// cleared on the final step (or when the screen is disposed).
+/// Multi-step sign-up wizard for students (email through interests).
+/// Pauses automatic router redirects after OTP verification so the user isn't kicked out mid-wizard.
 library;
 
 import 'package:flutter/material.dart';
@@ -29,33 +19,15 @@ import '../providers/auth_providers.dart';
 import '../repositories/auth_repository.dart';
 import '../../../../features/mobile/profile/providers/profile_provider.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Constants
-// ─────────────────────────────────────────────────────────────────────────────
-
 const _kYears = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 const _kSemesters = ['Semester 1', 'Semester 2', 'Semester 3'];
 
-// Faculty list is fetched dynamically from the universities table after the
-// email domain is validated — see _onEmailNext(). No hardcoded list here.
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Step enum
-// ─────────────────────────────────────────────────────────────────────────────
-
 enum _Step { email, otp, fullName, username, password, academic, interests }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Screen
-// ─────────────────────────────────────────────────────────────────────────────
 
 class RegistrationScreen extends ConsumerStatefulWidget {
   const RegistrationScreen({super.key, this.onExitToLogin});
 
-  /// Optional callback used by the embedded login PageView flow.
-  ///
-  /// When provided, step-1 back exits registration by switching the parent
-  /// PageView to the login page instead of route navigation.
+  /// If provided, pressing back on step 1 switches the login PageView back instead of popping a route.
   final VoidCallback? onExitToLogin;
 
   @override
@@ -67,14 +39,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   _Step _step = _Step.email;
   bool _isLoading = false;
 
-  // Cached setters captured in initState() — ref is invalid during dispose().
   late final void Function(bool) _setNavBlocked;
   late final void Function(bool) _setRegistrationLocked;
 
-  // Which OTP type was issued — set during _onEmailNext based on user status.
+  // Tracks whether this is a new account (signup) or an unfinished one (email).
   OtpType _otpType = OtpType.signup;
 
-  // Collected data
   String _email = '';
   String _firstName = '';
   String _lastName = '';
@@ -87,11 +57,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   List<String> _interests = const [];
   String? _universityId;
 
-  /// Faculty options fetched from the universities table after domain validation.
-  /// Empty when the university has no faculty data — falls back to free-text.
+  /// Loaded from the database; if empty, the user types their faculty instead.
   List<String> _faculties = const [];
 
-  // Text controllers
   final _emailCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
   final _firstNameCtrl = TextEditingController();
@@ -100,11 +68,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   final _facultyCtrl =
-      TextEditingController(); // used when university has no faculty list
+      TextEditingController();
   final _programmeCtrl = TextEditingController();
   final _studentIdCtrl = TextEditingController();
 
-  // Focus nodes (step-to-step and field-to-field keyboard flow).
   final _emailFocus = FocusNode();
   final _otpFocus = FocusNode();
   final _firstNameFocus = FocusNode();
@@ -122,17 +89,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   @override
   void initState() {
     super.initState();
-    // Capture setters while ref is valid — Riverpod forbids ref.read() in dispose().
+    // Save these while ref is still valid because dispose() can't use ref.
     _setNavBlocked = ref.read(navBlockedProvider.notifier).set;
     _setRegistrationLocked = ref.read(registrationLockedProvider.notifier).set;
   }
 
   @override
   void dispose() {
-    // Unblock the router as a safety-net for users who back out mid-wizard.
-    // Must be deferred via microtask — Riverpod forbids modifying providers
-    // during the widget-tree finalization phase (dispose runs inside
-    // BuildOwner.finalizeTree, which is still a "build frame" to Riverpod).
+    // Wait a microtask before clearing these flags because Riverpod forbids changing providers during dispose().
     Future.microtask(() {
       _setNavBlocked(false);
       _setRegistrationLocked(false);
@@ -160,8 +124,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _studentIdFocus.dispose();
     super.dispose();
   }
-
-  // ── Navigation ─────────────────────────────────────────────────────────────
 
   FocusNode? _firstFocusForStep(_Step step) {
     switch (step) {
@@ -192,8 +154,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     if (_step.index >= _Step.values.length - 1) return;
     final next = _Step.values[_step.index + 1];
     FocusScope.of(context).unfocus();
-    // Lock the parent PageView swipe as soon as the user leaves the email step,
-    // preventing an accidental swipe from erasing their registration progress.
+    // Lock swiping back to login once the user moves past the email step.
     if (_step == _Step.email) _setRegistrationLocked(true);
     setState(() => _step = next);
     _pageCtrl
@@ -213,7 +174,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final hasSession = SupabaseService.isAuthenticated;
 
     if (hasSession) {
-      // Keep redirects frozen while revoking the partial registration session.
+      // Pause redirects while signing out a half-finished account.
       _setNavBlocked(true);
       try {
         await AuthRepository.instance.signOut();
@@ -249,8 +210,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     }
     final prev = _Step.values[_step.index - 1];
     FocusScope.of(context).unfocus();
-    // Unlock the parent PageView swipe when returning to the email step so the
-    // user can swipe back to login from there if they change their mind.
+    // Allow swiping back to login again when returning to the email step.
     if (prev == _Step.email) _setRegistrationLocked(false);
     setState(() => _step = prev);
     _pageCtrl
@@ -266,8 +226,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         });
   }
 
-  // ── Step handlers ───────────────────────────────────────────────────────────
-
   Future<void> _onEmailNext() async {
     final email = _emailCtrl.text.trim();
     if (!RegExp(r'^[\w\-\.]+@[\w\-\.]+\.[a-z]{2,}$').hasMatch(email)) {
@@ -277,10 +235,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final domain = email.split('@').last;
     setState(() => _isLoading = true);
     try {
-      // 1. Validate university domain — exact case-insensitive match.
-      //    Previously used ILIKE '%$domain' which matched multiple universities
-      //    sharing a domain suffix (e.g. 'um.edu.my' also matched 'iium.edu.my').
-      //    .maybeSingle() throws when multiple rows are returned.
+      // Match the exact email domain (ignoring case) so similar domains like 'um.edu.my' and 'iium.edu.my' don't collide.
       final row = await SupabaseService.client
           .from(Tables.universities)
           .select('id')
@@ -296,8 +251,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       }
       _universityId = row['id'] as String;
 
-      // 2. Fetch the faculty list for this university from the faculty table.
-      //    Empty result is valid — the academic step falls back to free-text.
+      // Load faculties for this university; an empty list is fine and falls back to typing manually.
       final facultyRows = await SupabaseService.client
           .from(Tables.faculty)
           .select('name')
@@ -309,7 +263,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           .toList();
       _email = email;
 
-      // 2. RBAC gate — block students from registering with an admin email.
+      // Block admin emails from registering as students.
       final eligibility = await AuthRepository.instance
           .checkEmailRegistrationEligibility(email);
       if (!mounted) return;
@@ -321,7 +275,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         return;
       }
 
-      // 3. Check if this email already has an auth account.
       final status = await AuthRepository.instance.checkRegistrationStatus(
         email,
       );
@@ -329,7 +282,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       if (!mounted) return;
 
       if (status.complete) {
-        // Already fully registered — don't allow re-registration.
         AppToast.showError(
           context,
           'An account with this email already exists. Please log in.',
@@ -338,15 +290,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       }
 
       if (status.exists) {
-        // Returning user — incomplete setup. Send a magic-link OTP so they
-        // can re-enter the wizard from the beginning.
+        // Existing unfinished account: send a login code instead of creating a duplicate.
         await AuthRepository.instance.signInWithOtp(
           email: email,
           shouldCreateUser: false,
         );
         _otpType = OtpType.email;
       } else {
-        // Brand new user — send a signup confirmation OTP.
         await AuthRepository.instance.signInWithOtp(
           email: email,
           shouldCreateUser: true,
@@ -380,8 +330,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         type: _otpType,
       );
 
-      // Session is now live. Block GoRouter redirects for the rest of the
-      // wizard so auth-state changes don't kick the user out mid-flow.
+      // Pause router redirects now that the user is signed in, so they stay in the wizard.
       _setNavBlocked(true);
 
       _advance();
@@ -443,7 +392,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   void _onAcademicNext() {
     _programme = _programmeCtrl.text.trim();
-    // When no faculty picker list exists, read from the free-text controller.
+    // Use the typed faculty if this university doesn't have a preset list.
     if (_faculties.isEmpty) _faculty = _facultyCtrl.text.trim();
     if (_academicYear.isEmpty ||
         _semester.isEmpty ||
@@ -477,13 +426,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     try {
       await _completeRegistration();
       if (mounted) {
-        // Force a fresh profile load so the feed/profile screens see the
-        // username, programme, year and semester just written to the DB.
-        // profileProvider loaded during OTP verification when no student
-        // record existed yet — it must be refreshed now.
+        // Reload the profile now because it was empty when the user first verified their email.
         await ref.read(profileProvider.notifier).loadMyProfile();
 
-        // Unblock the router BEFORE navigating so it can handle the /feed route.
+        // Re-enable redirects before navigating so /feed is allowed.
         _setNavBlocked(false);
         if (mounted) context.goNamed(RouteNames.feed);
       }
@@ -502,7 +448,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final client = SupabaseService.client;
     final userId = SupabaseService.currentUser!.id;
 
-    // Get the auto-created profile id (from on_auth_user_created trigger).
+    // The database trigger automatically creates a profile row when the user signs up.
     final profileRow = await client
         .from(Tables.profile)
         .select('id')
@@ -510,9 +456,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         .single();
     final profileId = profileRow['id'] as String;
 
-    // Update profile with name, username, and interests.
-    // username lives in the profile table — also stored in auth metadata below
-    // for any code that reads it from userMetadata.
+    // Save username in both the profile table and auth metadata so any reader finds it.
     await client
         .from(Tables.profile)
         .update({
@@ -522,8 +466,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         })
         .eq('id', profileId);
 
-    // Upsert student record — handles both first-time and returning users who
-    // may already have a partial student row from a previous attempt.
+    // Upsert handles both new students and returning ones who started sign-up earlier.
     final yearNum =
         int.tryParse(_academicYear.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1;
     final semNum =
@@ -539,16 +482,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       'university_id': _universityId,
     }, onConflict: 'profile_id');
 
-    // Set password + mark registration complete in auth metadata.
-    // This is the ONLY place the password is set, so it triggers exactly
-    // one "password changed" email at the very end.
+    // Set the password last so the user only gets one confirmation email at the end.
     await AuthRepository.instance.updateUser(
       password: _password,
       data: {'username': _username, 'registration_complete': true},
     );
   }
-
-  // ── Dropdown picker ─────────────────────────────────────────────────────────
 
   Future<void> _showPicker(
     String title,
@@ -572,8 +511,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       ),
     );
   }
-
-  // ── Build ───────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -636,8 +573,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           : null,
     );
   }
-
-  // ── Step builders ───────────────────────────────────────────────────────────
 
   Widget _buildEmailStep() {
     return _StepLayout(
@@ -825,8 +760,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        // Show a picker when the university has a faculty list, otherwise
-        // fall back to a free-text field (handles universities without data).
         if (_faculties.isNotEmpty)
           _DropdownField(
             hint: 'Faculty',
@@ -918,10 +851,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Shared step layout
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _StepLayout extends StatelessWidget {
   const _StepLayout({
     required this.headline,
@@ -987,10 +916,6 @@ class _StepLayout extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Custom rounded text field
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _RegField extends StatelessWidget {
   const _RegField({
@@ -1075,10 +1000,6 @@ class _RegField extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Dropdown field — looks like _RegField but opens a picker on tap
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _DropdownField extends StatelessWidget {
   const _DropdownField({
     required this.hint,
@@ -1126,10 +1047,6 @@ class _DropdownField extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Suffix icon helpers
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _ArrowIcon extends StatelessWidget {
   const _ArrowIcon({required this.onTap});
   final VoidCallback onTap;
@@ -1161,10 +1078,6 @@ class _LoadingIcon extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Picker bottom sheet
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _PickerSheet extends StatelessWidget {
   const _PickerSheet({

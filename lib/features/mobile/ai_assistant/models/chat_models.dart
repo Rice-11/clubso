@@ -55,8 +55,7 @@ class ChatMessage {
   }
 }
 
-/// A session is the in-memory + locally-persisted conversation.
-/// Sessions are NEVER synced to the cloud (privacy-first per spec).
+/// Holds a chat conversation saved only on this device (never uploaded to the cloud).
 @immutable
 class ChatSession {
   const ChatSession({
@@ -108,7 +107,6 @@ class ChatSession {
     );
   }
 
-  /// Creates a new empty session with a generated ID.
   factory ChatSession.create() {
     final now = DateTime.now();
     return ChatSession(
@@ -119,7 +117,6 @@ class ChatSession {
     );
   }
 
-  /// Returns a new session with [message] appended and updatedAt refreshed.
   ChatSession addMessage(ChatMessage message) {
     return copyWith(
       messages: [...messages, message],

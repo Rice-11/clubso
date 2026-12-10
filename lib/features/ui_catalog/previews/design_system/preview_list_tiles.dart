@@ -14,7 +14,6 @@ class PreviewListTiles extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ── Section 1: Navigational tile ──────────────────────────────
           DsSection(
             'Navigational',
             rules: [
@@ -242,7 +241,6 @@ class PreviewListTiles extends StatelessWidget {
             ),
           ),
 
-          // ── Section 2: Letter avatar tile ─────────────────────────────
           DsSection(
             'Letter avatar',
             rules: [
@@ -331,7 +329,6 @@ class PreviewListTiles extends StatelessWidget {
             ),
           ),
 
-          // ── Section 3: Action-only tile ───────────────────────────────
           DsSection(
             'Action-only',
             rules: [
@@ -399,7 +396,6 @@ class PreviewListTiles extends StatelessWidget {
             ),
           ),
 
-          // ── Section 4: Destructive tile ───────────────────────────────
           DsSection(
             'Destructive',
             rules: [

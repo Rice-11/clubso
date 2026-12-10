@@ -1,26 +1,11 @@
-/// Schedule Conflict Engine for CLUBSO.
-///
-/// Tier 2 Logic — Pure Dart, on-device computation.
-/// Checks whether registering for a new event would create a time overlap
-/// with any of the student's existing active event registrations, or with
-/// a class from their imported timetable.
-///
-/// Overlap condition (standard interval test):
-///   A overlaps B  iff  A.start < B.end  &&  A.end > B.start
-///
-/// Only [RegistrationStatus.registered] and [RegistrationStatus.waitlisted]
-/// are treated as "active" — cancelled / attended entries are ignored.
+/// Checks if a new event overlaps with a student's existing events or classes.
+/// Only active or waitlisted registrations count as conflicts, and entries with missing times are skipped.
 library;
 
 import '../../features/mobile/event/models/event_model.dart';
 import '../../features/mobile/event/models/event_registration_model.dart';
 import '../../features/mobile/timetable/models/timetable_entry_model.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Result
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Result returned by [ScheduleEngine.checkConflict].
 class ScheduleConflictResult {
   const ScheduleConflictResult._({
     required this.hasConflict,
@@ -28,16 +13,10 @@ class ScheduleConflictResult {
     this.conflictingClass,
   });
 
-  /// Whether a time conflict was detected.
   final bool hasConflict;
-
-  /// Set when the conflict is with another registered club event.
   final EventRegistrationModel? conflictingRegistration;
-
-  /// Set when the conflict is with a class from the student's timetable.
   final TimetableEntry? conflictingClass;
 
-  /// True when the conflict is a class clash (not a club-event clash).
   bool get isClassConflict => conflictingClass != null;
 
   factory ScheduleConflictResult.noConflict() =>
@@ -54,42 +33,14 @@ class ScheduleConflictResult {
       ScheduleConflictResult._(hasConflict: true, conflictingClass: entry);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Engine
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Detects student scheduling conflicts before event registration.
-///
-/// Usage:
-/// ```dart
-/// final result = ScheduleEngine.checkConflict(
-///   newEvent,
-///   myRegistrations,
-///   timetableEntries: timetable,
-/// );
-/// if (result.hasConflict) {
-///   if (result.isClassConflict) {
-///     // Warn about class clash — user can still register
-///   } else {
-///     // Offer to cancel the conflicting registration
-///   }
-/// }
-/// ```
 class ScheduleEngine {
-  /// Checks if [newEvent]'s time window overlaps with any active registration
-  /// in [existingRegistrations], or with any class in [timetableEntries].
-  ///
-  /// Event-vs-event conflicts are checked first. Class conflicts are checked
-  /// second — they are soft warnings (user may still choose to register).
-  ///
-  /// Returns the first conflict found, or [ScheduleConflictResult.noConflict].
-  /// Fail-open: entries with missing / unparseable time data are skipped.
+  /// Checks event clashes first, then class timetable clashes (which only warn the student).
+  /// Skips entries with missing or unreadable times instead of blocking registration.
   static ScheduleConflictResult checkConflict(
     EventModel newEvent,
     List<EventRegistrationModel> existingRegistrations, {
     List<TimetableEntry> timetableEntries = const [],
   }) {
-    // ── 1. Club-event conflicts ───────────────────────────────────────────
     for (final reg in existingRegistrations) {
       if (!reg.status.isActive) continue;
       if (reg.eventId == newEvent.id) continue;
@@ -103,7 +54,6 @@ class ScheduleEngine {
       }
     }
 
-    // ── 2. Timetable (class) conflicts ────────────────────────────────────
     for (final entry in timetableEntries) {
       final classStart = _parseEntryTime(entry.date, entry.startTime);
       final classEnd = _parseEntryTime(entry.date, entry.endTime);
@@ -118,12 +68,7 @@ class ScheduleEngine {
     return ScheduleConflictResult.noConflict();
   }
 
-  /// Parses a [TimetableEntry]'s separate date + time strings into [DateTime].
-  ///
-  /// [date]  — ISO date string: `'2026-03-16'`
-  /// [time]  — 12-hour string:  `'9:00 AM'` or `'10:00 AM'`
-  ///
-  /// Returns null on any parse failure (fail-open policy).
+  /// Turns a date like '2026-03-16' and a 12-hour time like '9:00 AM' into a DateTime, or null if unreadable.
   static DateTime? _parseEntryTime(String date, String time) {
     try {
       final d = DateTime.parse(date);

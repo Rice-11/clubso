@@ -1,12 +1,5 @@
-/// Preview: Presence Marking — static replica.
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
-
-// ─────────────────────────────────────────
-// Mock data
-// ─────────────────────────────────────────
 
 class _MockAttendee {
   _MockAttendee({
@@ -30,10 +23,6 @@ final _kAttendees = [
   _MockAttendee(name: 'Kevin Lim', studentId: '24WMR55555'),
   _MockAttendee(name: 'Siti Hajar', studentId: '24WMR66666', marked: true),
 ];
-
-// ─────────────────────────────────────────
-// Screen
-// ─────────────────────────────────────────
 
 class PreviewPresenceMarking extends StatefulWidget {
   const PreviewPresenceMarking({super.key});

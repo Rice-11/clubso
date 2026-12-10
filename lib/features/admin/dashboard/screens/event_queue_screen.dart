@@ -1,9 +1,3 @@
-/// Event Queue Screen.
-///
-/// Admin approval queue for pending events.
-/// Displays each event with conflict detection results from the ConflictEngine.
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -14,11 +8,6 @@ import '../../../admin/event_management/providers/event_providers.dart';
 import '../../../admin/event_management/services/event_management_service.dart';
 import '../widgets/event_card.dart';
 
-/// Event approval queue screen.
-///
-/// Consumes [pendingEventsWithConflictsProvider] to display events enriched
-/// with conflict data. The screen does not know how conflicts are calculated —
-/// it only renders the results from the logic tier.
 class EventQueueScreen extends ConsumerStatefulWidget {
   const EventQueueScreen({super.key});
 
@@ -27,7 +16,6 @@ class EventQueueScreen extends ConsumerStatefulWidget {
 }
 
 class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
-  /// Tracks which event IDs are currently processing an action.
   final Set<String> _processingIds = {};
 
   Future<void> _handleAction(String eventId, String newStatus) async {
@@ -46,7 +34,6 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
       ref.invalidate(approvedEventsProvider);
       ref.invalidate(pendingEventsWithConflictsProvider);
 
-      // FR 1.3 — Audit Trail (fire-and-forget)
       AuditService.instance.logAction(
         action: newStatus == 'approved'
             ? 'EVENT_APPROVAL'
@@ -102,7 +89,6 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(pendingEventsWithConflictsProvider);
-          // Wait for the new data to arrive
           await ref.read(pendingEventsWithConflictsProvider.future);
         },
         child: asyncEvents.when(
@@ -180,13 +166,11 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
               );
             }
 
-            // Count conflicts for the header
             final conflictCount = events.where((e) => e.hasConflict).length;
 
             return CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                // ── Header ──────────────────────────────
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
@@ -260,7 +244,6 @@ class _EventQueueScreenState extends ConsumerState<EventQueueScreen> {
                   ),
                 ),
 
-                // ── Event List ──────────────────────────
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   sliver: SliverList.builder(

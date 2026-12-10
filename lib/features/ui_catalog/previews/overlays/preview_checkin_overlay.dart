@@ -1,6 +1,3 @@
-/// Preview of the Check-In success overlay from [DigitalIdScreen].
-library;
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 
@@ -27,7 +24,6 @@ class _PreviewCheckinOverlayState extends State<PreviewCheckinOverlay> {
       ),
       body: Stack(
         children: [
-          // Mock ID card stub background
           Center(
             child: Opacity(
               opacity: 0.4,
@@ -49,7 +45,6 @@ class _PreviewCheckinOverlayState extends State<PreviewCheckinOverlay> {
               ),
             ),
           ),
-          // Overlay or dismissed state
           if (_showOverlay)
             _CheckedInOverlay(
               onDismiss: () => setState(() => _showOverlay = false),

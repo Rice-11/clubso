@@ -1,10 +1,6 @@
-/// Club model for CLUBSO.
-///
-/// Maps to the `club` table in Supabase.
-/// Used by the Club Registry & Directory (FR 2.0).
+/// Represents a student club.
 library;
 
-/// Club status: 'active', 'pending', 'suspended', 'dissolved', 'ghost', 'inactive'.
 enum ClubStatus {
   active('active', 'Active'),
   pending('pending', 'Pending'),
@@ -25,7 +21,6 @@ enum ClubStatus {
   }
 }
 
-/// Club category: 'Academic', 'Sports', 'Arts', 'Cultural', etc.
 enum ClubCategory {
   academic('Academic'),
   sports('Sports'),
@@ -44,44 +39,27 @@ enum ClubCategory {
   }
 }
 
-/// Club model with category and faculty association.
-///
-/// Usage:
-/// ```dart
-/// final club = ClubModel.fromJson(data);
-/// if (club.isAcademic) {
-///   // Enforce faculty matching before join
-/// }
-/// ```
 class ClubModel {
-  /// Unique club ID (UUID).
   final String id;
 
-  /// Club name.
   final String name;
 
-  /// Club category: 'Academic', 'Sports', 'Arts', 'Cultural', etc.
   final String category;
 
-  /// Club description / about text.
   final String? description;
 
-  /// Faculty ID — non-null for Academic clubs (e.g. FOCS, FOBE).
+  /// Set for Academic clubs so students can be matched by faculty.
   final String? facultyId;
 
-  /// Club status: 'active', 'pending', 'suspended', 'dissolved'.
   final String status;
 
-  /// Club logo / avatar URL.
   final String? logoUrl;
 
-  /// Club creation timestamp.
   final DateTime? createdAt;
 
-  /// University ID (NOT NULL in DB).
   final String? universityId;
 
-  /// Total number of members (maintained by Supabase triggers).
+  /// Updated automatically by the database.
   final int? memberCount;
 
   ClubModel({
@@ -97,7 +75,6 @@ class ClubModel {
     this.memberCount,
   });
 
-  /// Create ClubModel from JSON map.
   factory ClubModel.fromJson(Map<String, dynamic> json) {
     return ClubModel(
       id: json['id'] as String,
@@ -115,7 +92,6 @@ class ClubModel {
     );
   }
 
-  /// Convert ClubModel to JSON map.
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -131,12 +107,9 @@ class ClubModel {
     };
   }
 
-  /// Whether this is an Academic club (requires faculty matching).
   bool get isAcademic => category == 'Academic';
 
-  /// Whether this club is currently active.
   bool get isActive => status == 'active';
 
-  /// Display name with category badge.
   String get displayLabel => '$name ($category)';
 }

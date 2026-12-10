@@ -2,14 +2,7 @@ import 'dart:ui' show Offset;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Holds the global screen position of the login button's centre.
-///
-/// Set by the login screen just before it unblocks GoRouter navigation;
-/// read by [app_router.dart]'s [StatefulShellRoute] pageBuilder to drive
-/// the radial reveal transition.  Cleared once the transition completes.
-///
-/// When null → [NoTransitionPage] (all other navigations to the shell).
-/// When non-null → [CustomTransitionPage] with a [ShaderMask] radial wipe.
+/// Stores the login button's center so the home screen can reveal outward from it (null = no animation).
 final loginTransitionOriginProvider =
     NotifierProvider<_OriginNotifier, Offset?>(_OriginNotifier.new);
 

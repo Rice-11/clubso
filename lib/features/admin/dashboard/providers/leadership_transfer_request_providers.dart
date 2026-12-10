@@ -1,6 +1,3 @@
-/// Providers for leadership transfer request review workflow.
-library;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/leadership_transfer_request_model.dart';

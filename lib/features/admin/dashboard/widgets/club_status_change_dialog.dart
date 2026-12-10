@@ -1,16 +1,7 @@
-/// Club Status Change Confirmation Dialog — FR 2.1.
-///
-/// Extracted from `club_registry_screen.dart` to reduce file size.
-library;
-
 import 'package:flutter/material.dart';
 
 import 'package:clubso/core/theme/app_colors.dart';
 
-/// Generic confirmation dialog for destructive club status changes.
-///
-/// Used for both Deactivate (reversible) and Dissolve (irreversible).
-/// When [isDangerous] is true, an additional red warning banner is shown.
 class ClubStatusChangeDialog extends StatelessWidget {
   const ClubStatusChangeDialog({
     super.key,

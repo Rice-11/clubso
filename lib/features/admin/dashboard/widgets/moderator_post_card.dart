@@ -1,40 +1,23 @@
-/// Moderator Post Card — Admin Live Feed Widget.
-///
-/// Presentational card showing a post's content alongside an elevated
-/// "Admin Controls" action strip for:
-///   - Unpin (pinned posts only)
-///   - Delete / retire (university announcements only — soft delete)
-///   - Trace Identity (God Mode)
-///   - Take Down
-///
-/// Dark theme to match the admin website aesthetic.
-library;
-
 import 'package:flutter/material.dart';
 
 import 'package:clubso/core/theme/app_colors.dart';
 import 'package:clubso/features/mobile/social/models/models.dart';
 
-// ── Design tokens ─────────────────────────────────────────────────────────────
-const _kCardBg       = AppColors.white;            // clean surface
-const _kCardBorder   = AppColors.grey;             // light border
+const _kCardBg       = AppColors.white;
+const _kCardBorder   = AppColors.grey;
 const _kBodyText     = AppColors.black;
 const _kSubText      = AppColors.greyDark;
 const _kMeta         = AppColors.greyDark;
-const _kAdminBg      = AppColors.backgroundLight;  // inset background for actions
+const _kAdminBg      = AppColors.backgroundLight;
 const _kAdminBorder  = AppColors.grey;
-const _kAdminLabel   = Color(0xFFD97706);           // amber-600
-const _kTraceBtn     = AppColors.info;              // info blue
-const _kLikeColor    = Color(0xFFE11D48);           // rose-600
-const _kCommentColor = AppColors.info;              // info blue
+const _kAdminLabel   = Color(0xFFD97706);
+const _kTraceBtn     = AppColors.info;
+const _kLikeColor    = Color(0xFFE11D48);
+const _kCommentColor = AppColors.info;
 const _kEngageBorder = AppColors.grey;
-const _kUnpinColor   = Color(0xFFF59E0B);           // amber-500
+const _kUnpinColor   = Color(0xFFF59E0B);
 const _kDeleteColor  = AppColors.danger;
-// ─────────────────────────────────────────────────────────────────────────────
 
-/// A social-style post card with an admin action strip at the bottom.
-///
-/// Purely presentational — all logic lives in [LiveCampusFeedScreen].
 class ModeratorPostCard extends StatelessWidget {
   const ModeratorPostCard({
     super.key,
@@ -52,12 +35,9 @@ class ModeratorPostCard extends StatelessWidget {
   final PostModel post;
   final VoidCallback onTrace;
   final VoidCallback onTakeDown;
-
-  /// Called when admin unpins the post. Only provided when [post.isPinned].
   final VoidCallback? onUnpin;
 
-  /// Called when admin soft-deletes an announcement. Only provided for
-  /// university announcements ([post.isUniversityAnnouncement]).
+  /// Soft-deletes a university announcement when provided.
   final VoidCallback? onDelete;
 
   final bool isTracing;
@@ -105,8 +85,6 @@ class ModeratorPostCard extends StatelessWidget {
   }
 }
 
-// ── Card Header ───────────────────────────────────────────────────────────────
-
 class _CardHeader extends StatelessWidget {
   const _CardHeader({required this.post});
   final PostModel post;
@@ -124,7 +102,6 @@ class _CardHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Club name row
                 Row(
                   children: [
                     Flexible(
@@ -145,7 +122,6 @@ class _CardHeader extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 3),
-                // Type + timestamp row
                 Row(
                   children: [
                     _PostTypeChip(type: post.postType),
@@ -159,7 +135,6 @@ class _CardHeader extends StatelessWidget {
               ],
             ),
           ),
-          // Right-side badges
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
@@ -176,8 +151,6 @@ class _CardHeader extends StatelessWidget {
     );
   }
 }
-
-// ── Card Content ──────────────────────────────────────────────────────────────
 
 class _CardContent extends StatelessWidget {
   const _CardContent({required this.post});
@@ -240,8 +213,6 @@ class _CardContent extends StatelessWidget {
   }
 }
 
-// ── Admin Actions Strip ───────────────────────────────────────────────────────
-
 class _AdminActionsStrip extends StatelessWidget {
   const _AdminActionsStrip({
     required this.post,
@@ -279,7 +250,6 @@ class _AdminActionsStrip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Row(
         children: [
-          // "ADMIN" pill
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
@@ -313,7 +283,6 @@ class _AdminActionsStrip extends StatelessWidget {
           ),
           const Spacer(),
 
-          // ── Unpin (only for pinned posts) ───────────────────────────────
           if (post.isPinned && onUnpin != null) ...[
             SizedBox(
               height: 32,
@@ -350,7 +319,6 @@ class _AdminActionsStrip extends StatelessWidget {
             const SizedBox(width: 8),
           ],
 
-          // ── Delete / Retire (university announcements only) ─────────────
           if (post.isUniversityAnnouncement && onDelete != null) ...[
             SizedBox(
               height: 32,
@@ -387,7 +355,6 @@ class _AdminActionsStrip extends StatelessWidget {
             const SizedBox(width: 8),
           ],
 
-          // ── Trace Identity ──────────────────────────────────────────────
           SizedBox(
             height: 32,
             child: FilledButton.icon(
@@ -420,7 +387,6 @@ class _AdminActionsStrip extends StatelessWidget {
           ),
           const SizedBox(width: 8),
 
-          // ── Take Down ───────────────────────────────────────────────────
           SizedBox(
             height: 32,
             child: OutlinedButton.icon(
@@ -458,8 +424,6 @@ class _AdminActionsStrip extends StatelessWidget {
     );
   }
 }
-
-// ── Helper Widgets ────────────────────────────────────────────────────────────
 
 class _ClubAvatar extends StatelessWidget {
   const _ClubAvatar({required this.logoUrl, required this.name});
@@ -619,8 +583,6 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-// ── Engagement bar ────────────────────────────────────────────────────────────
-
 class _EngagementBar extends StatelessWidget {
   const _EngagementBar({required this.post});
   final PostModel post;
@@ -684,8 +646,6 @@ class _EngageStat extends StatelessWidget {
   }
 }
 
-// ── Author dialog ─────────────────────────────────────────────────────────────
-
 void _showAuthorDialog(BuildContext context, PostModel post) {
   final name = post.posterName ?? 'Unknown';
   final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
@@ -714,7 +674,6 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Avatar
               CircleAvatar(
                 radius: 26,
                 backgroundColor: AppColors.grey,
@@ -733,7 +692,6 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
                     : null,
               ),
               const SizedBox(width: 14),
-              // Details
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -790,8 +748,6 @@ void _showAuthorDialog(BuildContext context, PostModel post) {
     ),
   );
 }
-
-// ── Time helper ───────────────────────────────────────────────────────────────
 
 String _timeAgo(DateTime dt) {
   final diff = DateTime.now().difference(dt);

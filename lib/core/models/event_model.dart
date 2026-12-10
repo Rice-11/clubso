@@ -1,48 +1,26 @@
-/// Event model for CLUBSO.
-///
-/// Maps to the `event` table in Supabase.
-/// Used by the Conflict Engine for venue scheduling.
+/// Represents a club event and its scheduled venue and time.
 library;
 
-/// Event model with venue conflict support.
-///
-/// Usage:
-/// ```dart
-/// final event = EventModel.fromJson(data);
-/// if (event.isActive) {
-///   // Include in conflict checking
-/// }
-/// ```
 class EventModel {
-  /// Unique event ID.
   final String id;
 
-  /// Event title.
   final String title;
 
-  /// Venue ID for conflict detection (nullable if no venue assigned).
   final String? venueId;
 
-  /// Human-readable venue name (from event.venue_name or joined venues table).
   final String? venueName;
 
-  /// Club ID for club-event association.
   final String? clubId;
 
-  /// Club name — populated when the query joins club!club_id(name).
+  /// Only filled when the query joins the club table.
   final String? clubName;
 
-  /// Event description.
   final String? description;
 
-  /// Event start time.
   final DateTime startTime;
 
-  /// Event end time.
   final DateTime endTime;
 
-  /// Event status: 'draft', 'pending_approval', 'approved', 'published',
-  /// 'delayed', 'cancelled', 'completed', 'rejected'.
   final String status;
 
   EventModel({
@@ -58,24 +36,15 @@ class EventModel {
     required this.status,
   });
 
-  /// Create EventModel from JSON map.
-  ///
-  /// All fields use defensive null handling because the Supabase schema
-  /// may contain NULL values for columns the app treats as required.
-  ///
-  /// Supports the PostgREST nested join for club name:
-  /// ```dart
-  /// SupabaseService.from(Tables.event).select('*, club!club_id(name)')
-  /// ```
+  /// Uses safe defaults because some database columns can be null.
   factory EventModel.fromJson(Map<String, dynamic> json) {
-    // Extract club name from the optional nested Supabase join result.
     String? clubName;
     final clubData = json['club'];
     if (clubData is Map<String, dynamic>) {
       clubName = clubData['name'] as String?;
     }
 
-    // Prefer event.venue_name when present; otherwise use joined venues data.
+    // Use the event's venue_name first; fall back to the joined venue row.
     String? venueName = (json['venue_name'] as String?)?.trim();
     final venueData = json['venue'];
     if ((venueName == null || venueName.isEmpty) &&
@@ -107,7 +76,6 @@ class EventModel {
     );
   }
 
-  /// Convert EventModel to JSON map.
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -147,7 +115,6 @@ class EventModel {
     );
   }
 
-  /// Check if event should be considered for conflict checking.
-  /// Active events are those not cancelled or rejected.
+  /// Active events count as booked when checking for room clashes.
   bool get isActive => status != 'cancelled' && status != 'delayed';
 }

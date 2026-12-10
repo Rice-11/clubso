@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 
-// 3-phase import flow preview (no actual webview)
 enum _ImportPhase { instructions, webview, extracting }
 
 class PreviewTimetableWebview extends StatefulWidget {
@@ -78,8 +77,6 @@ class _PreviewTimetableWebviewState
     );
   }
 }
-
-// ── Instructions view ────────────────────────────────────────────────────────
 
 class _InstructionsView extends StatelessWidget {
   const _InstructionsView({required this.onOpen});
@@ -238,8 +235,6 @@ class _StepTile extends StatelessWidget {
   }
 }
 
-// ── Webview placeholder ───────────────────────────────────────────────────────
-
 class _WebviewPlaceholder extends StatelessWidget {
   const _WebviewPlaceholder({
     required this.timetableDetected,
@@ -257,12 +252,10 @@ class _WebviewPlaceholder extends StatelessWidget {
 
     return Stack(
       children: [
-        // Mock browser content
         Container(
           color: theme.scaffoldBackgroundColor,
           child: Column(
             children: [
-              // Mock browser address bar
               Container(
                 margin: const EdgeInsets.all(12),
                 padding: const EdgeInsets.symmetric(
@@ -335,7 +328,6 @@ class _WebviewPlaceholder extends StatelessWidget {
           ),
         ),
 
-        // Detection banner
         if (timetableDetected)
           Positioned(
             top: 0,
@@ -398,8 +390,6 @@ class _WebviewPlaceholder extends StatelessWidget {
     );
   }
 }
-
-// ── Extraction overlay ────────────────────────────────────────────────────────
 
 class _ExtractionOverlay extends StatelessWidget {
   const _ExtractionOverlay({

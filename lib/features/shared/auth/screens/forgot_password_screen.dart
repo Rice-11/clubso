@@ -1,10 +1,5 @@
-/// Forgot password screen — OTP-based password recovery.
-///
-/// Step 1: Email → sends OTP via signInWithOtp(shouldCreateUser:false).
-/// Step 2: OTP → verifies with OtpType.recovery; router redirects to /reset-password.
-///
-/// Spec rule C7: never reveal whether the email is registered (always advance
-/// to OTP step regardless of whether the email exists).
+/// Password recovery screen using a 6-digit email code.
+/// Always moves to the code step even if the email isn't registered, so attackers can't tell which emails have accounts.
 library;
 
 import 'package:flutter/material.dart';
@@ -15,10 +10,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../repositories/auth_repository.dart';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// State
-// ─────────────────────────────────────────────────────────────────────────────
 
 enum _Step { email, otp }
 
@@ -62,10 +53,6 @@ class _ForgotState {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Controller
-// ─────────────────────────────────────────────────────────────────────────────
-
 final _forgotPasswordProvider =
     NotifierProvider.autoDispose<_ForgotController, _ForgotState>(
       _ForgotController.new,
@@ -82,17 +69,16 @@ class _ForgotController extends Notifier<_ForgotState> {
 
   void setOtp(String v) => state = state.copyWith(otp: v, clearError: true);
 
-  // Step 1 — send OTP
   Future<void> sendOtp() async {
     if (!state.isEmailValid || state.isLoading) return;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       await _repo.signInWithOtp(
         email: state.email,
-        shouldCreateUser: false, // C7: don't create an account
+        shouldCreateUser: false, // Never create a new account during password reset.
       );
     } catch (_) {
-      // C7: swallow — always advance to OTP step regardless
+      // Ignore errors so we don't reveal whether this email exists.
     } finally {
       state = state.copyWith(
         isLoading: false,
@@ -103,21 +89,18 @@ class _ForgotController extends Notifier<_ForgotState> {
     }
   }
 
-  // Resend from OTP step
   Future<void> resendOtp() async {
     if (state.resendCooldown > 0 || state.isLoading) return;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       await _repo.signInWithOtp(email: state.email, shouldCreateUser: false);
     } catch (_) {
-      // ignore
     } finally {
       state = state.copyWith(isLoading: false, resendCooldown: 60);
       _startCooldown();
     }
   }
 
-  // Step 2 — verify OTP with OtpType.recovery
   Future<void> verifyOtp() async {
     if (state.otp.length != 6 || state.isLoading) return;
     state = state.copyWith(isLoading: true, clearError: true);
@@ -130,7 +113,7 @@ class _ForgotController extends Notifier<_ForgotState> {
       try {
         await _repo.updateUser(data: {'pending_password_reset': true});
       } catch (_) {}
-      // Router will redirect to /reset-password via the passwordRecovery event.
+      // The router automatically opens the reset-password screen once recovery succeeds.
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
@@ -149,10 +132,6 @@ class _ForgotController extends Notifier<_ForgotState> {
     });
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Screen
-// ─────────────────────────────────────────────────────────────────────────────
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -177,7 +156,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen<_ForgotState>(_forgotPasswordProvider, (prev, next) {
-      // Clear OTP field when entering the OTP step.
       if ((prev?.step ?? _Step.email) != _Step.otp && next.step == _Step.otp) {
         _otpCtrl.clear();
       }
@@ -354,10 +332,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Shared field widgets (mirrors registration_screen.dart)
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _RegField extends StatelessWidget {
   const _RegField({

@@ -1,6 +1,3 @@
-/// Event repository for CLUBSO mobile app.
-library;
-
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -20,7 +17,6 @@ import '../models/event_model.dart';
 import '../models/event_registration_model.dart';
 import '../models/venue_model.dart';
 
-/// Repository for all event-related Supabase operations.
 class EventRepository {
   EventRepository._();
   static final EventRepository instance = EventRepository._();
@@ -91,13 +87,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Discovery
-  // ─────────────────────────────────────────
-
-  /// Returns published/delayed events for [universityId].
-  ///
-  /// Optionally filter by [clubId] or [eventType].
   Future<List<EventModel>> getEvents({
     required String universityId,
     String? clubId,
@@ -117,7 +106,7 @@ class EventRepository {
       if (clubId != null) query = query.eq('club_id', clubId);
       if (eventType != null) query = query.eq('event_type', eventType.value);
       if (upcomingOnly) {
-        // Filter by end_time (not start_time) so ongoing events remain visible.
+        // Filter by end time (not start time) so events happening right now still show up.
         query = query.gte('end_time', DateTime.now().toUtc().toIso8601String());
       }
 
@@ -128,7 +117,6 @@ class EventRepository {
     }
   }
 
-  /// Returns a single event by [eventId].
   Future<EventModel> getEvent(String eventId) async {
     try {
       final data = await _client
@@ -157,7 +145,6 @@ class EventRepository {
     }
   }
 
-  /// Returns events created by clubs where [profileId] is a leader.
   Future<List<EventModel>> getClubEvents(String clubId) async {
     try {
       final data = await _client
@@ -172,8 +159,7 @@ class EventRepository {
     }
   }
 
-  /// Marks [eventId] as completed, then marks all registrants who did not
-  /// check in as [RegistrationStatus.missing].
+  /// Marks the event done, then marks no-show registrants as missing.
   Future<void> completeEvent(String eventId) async {
     try {
       await _client
@@ -190,12 +176,10 @@ class EventRepository {
     } on PostgrestException catch (e) {
       throw NetworkException.serverError(e.message);
     }
-    // Best-effort — failure is non-fatal.
+    // Don't fail the completion if marking no-shows fails.
     markMissingAttendees(eventId).ignore();
   }
 
-  /// Bulk-marks registered/waitlisted attendees who never checked in as
-  /// [RegistrationStatus.missing]. Called after event completion.
   Future<void> markMissingAttendees(String eventId) async {
     try {
       await _client
@@ -209,8 +193,7 @@ class EventRepository {
     }
   }
 
-  /// Admin: cancels ALL published/approved events on [date] for [universityId]
-  /// and notifies every active registrant with [reason].
+  /// Cancels all upcoming events on this date and notifies everyone registered.
   Future<void> massCancelTodayEvents({
     required String universityId,
     required DateTime date,
@@ -219,7 +202,6 @@ class EventRepository {
     final dayStart = DateTime.utc(date.year, date.month, date.day);
     final dayEnd = dayStart.add(const Duration(days: 1));
 
-    // Fetch all events for the day.
     late final List<Map<String, dynamic>> events;
     try {
       final rows = await _client
@@ -243,8 +225,7 @@ class EventRepository {
     }
   }
 
-  /// Silently auto-completes published/delayed events for [clubId] whose end
-  /// time has passed. Never throws — intended for fire-and-forget calls.
+  /// Quietly marks past events for this club as completed; never throws.
   Future<void> autoCompleteExpiredClubEvents(String clubId) async {
     try {
       await _client
@@ -258,9 +239,7 @@ class EventRepository {
     }
   }
 
-  /// Silently auto-completes all published/delayed events for [universityId]
-  /// whose end time has passed. Never throws — intended for fire-and-forget
-  /// calls.
+  /// Quietly marks past events for this university as completed; never throws.
   Future<void> autoCompleteExpiredEvents(String universityId) async {
     try {
       await _client
@@ -274,11 +253,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // My Events (registered)
-  // ─────────────────────────────────────────
-
-  /// Returns events the student [profileId] has registered for.
   Future<List<EventRegistrationModel>> getMyRegistrations(
     String profileId,
   ) async {
@@ -304,8 +278,7 @@ class EventRepository {
     }
   }
 
-  /// Resolves a university-issued student ID number (e.g. "22WMR13405") to
-  /// the internal profile UUID. Returns null if not found.
+  /// Looks up a profile ID from a student ID number (like "22WMR13405").
   Future<String?> getProfileIdByStudentNumber(String studentIdNumber) async {
     try {
       final data = await _client
@@ -319,7 +292,6 @@ class EventRepository {
     }
   }
 
-  /// Returns the registration for [profileId] in [eventId], or null.
   Future<EventRegistrationModel?> getMyRegistration({
     required String eventId,
     required String profileId,
@@ -339,13 +311,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Registration
-  // ─────────────────────────────────────────
-
-  /// Registers [profileId] for [eventId].
-  ///
-  /// Adds to waitlist if event is at capacity.
   Future<EventRegistrationModel> registerForEvent({
     required String eventId,
     required String profileId,
@@ -367,7 +332,6 @@ class EventRepository {
       );
     }
 
-    // Check existing registration
     final existing = await getMyRegistration(
       eventId: eventId,
       profileId: profileId,
@@ -378,7 +342,6 @@ class EventRepository {
 
     final isAtCapacity = event.registeredCount >= event.capacity;
 
-    // Look up the student row ID (UUID) for this profile
     String? studentUuid;
     try {
       final studentRow = await _client
@@ -388,10 +351,9 @@ class EventRepository {
           .maybeSingle();
       studentUuid = studentRow?['id'] as String?;
     } on PostgrestException {
-      // Non-fatal — student_id will just be null
+      // Optional link — continue even if no student row exists.
     }
 
-    // Compute waitlist position if needed
     int? waitlistPosition;
     if (isAtCapacity) {
       final countResult = await _client
@@ -423,13 +385,8 @@ class EventRepository {
     }
   }
 
-  /// Cancels the registration with [registrationId].
-  ///
-  /// Blocks cancellation if the event has already started (rule E4).
-  /// After cancellation, auto-promotes the next waitlisted registrant (if any)
-  /// and sends them a [NotificationType.waitlistPromotion] notification.
+  /// Cancels a registration, moves the next waitlisted person up, and notifies them.
   Future<void> cancelRegistration(String registrationId) async {
-    // Fetch registration + event data to validate and get context.
     late final String eventId;
     late final String? eventTitle;
     try {
@@ -445,7 +402,7 @@ class EventRepository {
       final eventRow = regData['event'] as Map<String, dynamic>?;
       eventTitle = eventRow?['title'] as String?;
 
-      // Block cancellation after the effective start (factoring in any delay).
+      // Block cancellation once the event (including any delay) has started.
       final startTimeStr = eventRow?['start_time'] as String?;
       if (startTimeStr != null) {
         var effectiveStart = DateTime.parse(startTimeStr);
@@ -470,7 +427,6 @@ class EventRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // Cancel the registration.
     try {
       await _client
           .from(Tables.eventRegistrations)
@@ -480,7 +436,6 @@ class EventRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // Auto-promote the next person on the waitlist.
     try {
       final waitlisted = await _client
           .from(Tables.eventRegistrations)
@@ -496,13 +451,11 @@ class EventRepository {
       final nextRegId = next['id'] as String;
       final nextProfileId = next['profile_id'] as String;
 
-      // Promote to registered.
       await _client
           .from(Tables.eventRegistrations)
           .update({'status': 'registered', 'waitlist_position': null})
           .eq('id', nextRegId);
 
-      // Renumber remaining waitlisted positions sequentially.
       final remaining = await _client
           .from(Tables.eventRegistrations)
           .select('id')
@@ -517,7 +470,6 @@ class EventRepository {
             .eq('id', remaining[i]['id'] as String);
       }
 
-      // Notify the promoted student (best-effort — never blocks the cancel).
       await NotificationRepository.instance.sendNotification(
         recipientProfileId: nextProfileId,
         type: NotificationType.waitlistPromotion,
@@ -529,22 +481,12 @@ class EventRepository {
         referenceType: 'event',
       );
     } catch (e) {
-      // Waitlist promotion / notification failure is non-fatal.
-      // The cancellation itself already succeeded.
+      // Keep the cancellation even if promoting the next waitlisted person fails.
       debugPrint('[EventRepository] Waitlist promotion error: $e');
     }
   }
 
-  // ─────────────────────────────────────────
-  // Check-in (QR scan)
-  // ─────────────────────────────────────────
-
-  /// Records check-in for [registrationId].
-  ///
-  /// Validates the check-in window using the same bounds as
-  /// [EventModel.isWithinCheckInWindow]: [startTime - windowMins] to
-  /// [endTime + windowMins]. Defaults to [AppConstants.checkInBufferBefore]
-  /// minutes on each side when no per-event override is supplied.
+  /// Checks a user in; allowed from checkInWindowMins before start until the event ends (no grace period).
   Future<void> checkIn({
     required String registrationId,
     required DateTime eventStart,
@@ -552,11 +494,10 @@ class EventRepository {
     int checkInWindowMins = AppConstants.checkInBufferBefore,
   }) async {
     final now = DateTime.now().toUtc();
-    // Opens [checkInWindowMins] before start; closes exactly at event end.
     final windowStart = eventStart.subtract(
       Duration(minutes: checkInWindowMins),
     );
-    final windowEnd = eventEnd; // no post-event grace period
+    final windowEnd = eventEnd;
 
     if (now.isBefore(windowStart) || now.isAfter(windowEnd)) {
       throw BusinessRuleException(
@@ -585,7 +526,7 @@ class EventRepository {
     }
   }
 
-  /// DEV ONLY: Force check-in bypassing the time window restriction.
+  /// Dev helper: checks a user in without checking the time window.
   Future<void> devForceCheckIn(String registrationId) async {
     try {
       await _client
@@ -600,7 +541,6 @@ class EventRepository {
     }
   }
 
-  /// Manually marks presence for a volunteer event (leader/volunteer action).
   Future<void> markPresence({required String registrationId}) async {
     try {
       await _client
@@ -622,13 +562,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Waitlist (public — name + position only)
-  // ─────────────────────────────────────────
-
-  /// Returns the waitlisted registrations for [eventId] ordered by position.
-  ///
-  /// Used by students to see who is ahead of them and how long the queue is.
   Future<List<EventRegistrationModel>> getEventWaitlist(String eventId) async {
     try {
       final data = await _client
@@ -649,11 +582,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Event registrations list (leader)
-  // ─────────────────────────────────────────
-
-  /// Returns all registrations for [eventId] (leader view).
   Future<List<EventRegistrationModel>> getEventRegistrations(
     String eventId,
   ) async {
@@ -675,10 +603,6 @@ class EventRepository {
       throw NetworkException.serverError(e.message);
     }
   }
-
-  // ─────────────────────────────────────────
-  // Create / Edit event
-  // ─────────────────────────────────────────
 
   Duration _timeUntil(DateTime target) =>
       target.toUtc().difference(DateTime.now().toUtc());
@@ -705,7 +629,6 @@ class EventRepository {
     _validateEventScheduleWindow(startTime);
   }
 
-  /// Returns whether publishing should be warned/blocked based on lead time.
   ({bool shouldWarn, bool shouldBlock, int daysUntilStart})
   evaluatePublishTiming(DateTime startTime) {
     final untilStart = _timeUntil(startTime);
@@ -719,11 +642,6 @@ class EventRepository {
     );
   }
 
-  // ─────────────────────────────────────────
-  // Venues
-  // ─────────────────────────────────────────
-
-  /// Returns all available venues for [universityId].
   Future<List<VenueModel>> getVenues(String universityId) async {
     try {
       final data = await _client
@@ -739,12 +657,7 @@ class EventRepository {
     }
   }
 
-  /// Returns the titles of events that conflict with [venueId] during
-  /// [startTime]–[endTime].
-  ///
-  /// Conflict semantics:
-  /// - Real interval overlap only (no extra buffer).
-  /// - Back-to-back slots are allowed (`end == next start` is not a conflict).
+  /// Finds other events using this venue at the same time (back-to-back bookings are allowed).
   Future<List<String>> getVenueConflictTitles({
     required String venueId,
     required DateTime startTime,
@@ -767,7 +680,6 @@ class EventRepository {
     try {
       final titles = <String>{};
 
-      // Primary match: canonical venue_id.
       var byIdQuery = _client
           .from(Tables.event)
           .select('title')
@@ -782,8 +694,7 @@ class EventRepository {
       final byId = await byIdQuery;
       titles.addAll((byId as List).map((e) => e['title'] as String));
 
-      // Fallback match: venue_name overlap catches legacy rows and
-      // manually-adjusted rows where venue_id may be inconsistent.
+      // Also match by venue name to catch older rows with missing or mismatched venue IDs.
       final venueRow = await _client
           .from(Tables.venues)
           .select('name, building, room')
@@ -867,9 +778,7 @@ class EventRepository {
     }
   }
 
-  /// Returns the fixed room-booking window in UTC for [date] (local day).
-  ///
-  /// CLUBSO physical venue bookings are checked within 10:00–18:00.
+  /// Returns the 10:00-18:00 local room booking window in UTC for this date.
   ({DateTime windowStartUtc, DateTime windowEndUtc}) buildRoomWindowUtcRange(
     DateTime date,
   ) {
@@ -888,8 +797,7 @@ class EventRepository {
     return (windowStartUtc: localStart.toUtc(), windowEndUtc: localEnd.toUtc());
   }
 
-  /// Returns all occupied venue events for a university on [date], constrained
-  /// to the fixed room-booking window (10:00–18:00).
+  /// Lists events using physical rooms between 10:00 and 18:00 on this date.
   Future<List<EventModel>> getOccupiedVenueEvents({
     required String universityId,
     required DateTime date,
@@ -919,8 +827,7 @@ class EventRepository {
       final occupiedEvents = events.where(_isPhysicalVenueAssigned).toList();
       if (occupiedEvents.isEmpty) return const [];
 
-      // Resolve venue labels for legacy rows where venue_id exists but
-      // venue_name was never populated.
+      // Fill in missing venue names for older rows that only saved venue_id.
       final venueIds = occupiedEvents.map((e) => e.venueId).whereType<String>();
       final uniqueVenueIds = venueIds.toSet().toList();
       final resolvedNamesById = <String, String>{};
@@ -972,9 +879,8 @@ class EventRepository {
     final roomAlreadyInBase =
         roomLower != null && baseName.toLowerCase().contains(roomLower);
 
-    // Avoid broad base-name matches (e.g. "Badminton Court") when a separate
-    // room identifier exists (e.g. room "1"), because that would incorrectly
-    // match sibling rooms.
+    // Skip the plain venue name when a room number exists (e.g. "Court" + "1")
+    // so we don't match other rooms.
     if (!hasRoom || roomAlreadyInBase) {
       candidates.add(baseName);
     }
@@ -1027,7 +933,6 @@ class EventRepository {
     return normalized;
   }
 
-  /// Test hook for fallback venue-name resolution during delay conflict checks.
   String? resolveDelayConflictFallbackVenueNameForTest({
     String? originalVenueName,
     String? newVenueId,
@@ -1038,15 +943,11 @@ class EventRepository {
     );
   }
 
-  /// Test hook for candidate generation from canonical venue rows.
   Set<String> buildVenueNameCandidatesForTest(Map<String, dynamic>? venueRow) {
     return _buildVenueNameCandidates(venueRow);
   }
 
-  /// Enforces physical room booking rules:
-  /// - The event must have a positive duration.
-  /// - Start must be within/after 10:00 local time.
-  /// - End must be within/before 18:00 local time.
+  /// Physical rooms can only be booked between 10:00 and 18:00 local time.
   void validatePhysicalVenueBookingWindow({
     required DateTime startTime,
     required DateTime endTime,
@@ -1075,11 +976,7 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Create / Edit event
-  // ─────────────────────────────────────────
-
-  /// Creates a new event and immediately submits it for admin approval.
+  /// Creates an event and sends it straight to admin approval.
   Future<EventModel> createEvent({
     required String clubId,
     required String createdById,
@@ -1143,7 +1040,6 @@ class EventRepository {
     }
   }
 
-  /// Submits a draft event for admin approval (sets status to pendingApproval).
   Future<void> submitForApproval(String eventId) async {
     await _ensureEventClubIsActiveForActions(eventId);
     try {
@@ -1159,7 +1055,6 @@ class EventRepository {
     }
   }
 
-  /// Publishes an approved event (sets status to published).
   Future<void> publishEvent(String eventId) async {
     await _ensureEventClubIsActiveForActions(eventId);
     try {
@@ -1201,7 +1096,6 @@ class EventRepository {
     }
   }
 
-  /// Updates event details. Only valid for draft/approved events.
   Future<EventModel> updateEvent({
     required String eventId,
     String? title,
@@ -1293,10 +1187,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Event lifecycle (leader)
-  // ─────────────────────────────────────────
-
   void _validateRescheduledStart(DateTime startTime) {
     final untilStart = _timeUntil(startTime);
     if (untilStart.isNegative) {
@@ -1349,7 +1239,6 @@ class EventRepository {
     );
   }
 
-  /// Test hook for delay-time venue conflict validation.
   void validateDelayedVenueConflictForTest({
     required bool isOnline,
     String? venueId,
@@ -1368,12 +1257,7 @@ class EventRepository {
     );
   }
 
-  /// Declares a delay for an event by shifting the schedule forward.
-  ///
-  /// Immediately updates [start_time] and [end_time] by [delayMinutes] and
-  /// sets status to [EventStatus.delayed]. No admin re-approval is needed.
-  /// [delay_minutes] and [delay_reason] are kept on the row for badge display
-  /// and audit purposes.
+  /// Shifts an event forward by delayMinutes and marks it delayed (no admin re-approval needed).
   Future<void> delayEvent({
     required String eventId,
     required int delayMinutes,
@@ -1424,7 +1308,6 @@ class EventRepository {
       final newEnd = currentEnd.toUtc().add(Duration(minutes: delayMinutes));
       _validateRescheduledStart(newStart);
 
-      // Use the override venue for conflict checking when provided.
       final checkVenueId = newVenueId ?? originalVenueId;
       final fallbackVenueNameForCheck = _resolveDelayConflictFallbackVenueName(
         originalVenueName: originalVenueName,
@@ -1458,9 +1341,9 @@ class EventRepository {
         conflictTitles: conflictTitles,
       );
 
-      // Resolve new venue name before the DB write so we can store it.
-      String? newVenueRawName; // stored in venue_name column
-      String? newVenueDisplayName; // used in notifications / social post
+      // Raw name goes in the DB column; name + building goes in alerts and posts.
+      String? newVenueRawName;
+      String? newVenueDisplayName;
       if (newVenueId != null) {
         try {
           final venueRow = await _client
@@ -1476,11 +1359,10 @@ class EventRepository {
                 : newVenueRawName;
           }
         } catch (_) {
-          // Non-fatal — venue_name stays unchanged if lookup fails.
+          // Keep the old venue name if looking up the new one fails.
         }
       }
 
-      // Build the DB update, including venue fields when changed.
       final updateMap = <String, dynamic>{
         'status': EventStatus.delayed.value,
         'start_time': newStart.toIso8601String(),
@@ -1496,7 +1378,6 @@ class EventRepository {
 
       await _client.from(Tables.event).update(updateMap).eq('id', eventId);
 
-      // Alias used below in notification/post copy.
       final newVenueName = newVenueDisplayName;
 
       final fromLabel = currentStart.toLocal().toString().substring(0, 16);
@@ -1546,15 +1427,11 @@ class EventRepository {
     }
   }
 
-  /// Cancels an event and notifies all active registrants.
-  ///
-  /// [reason] is required (spec E15) and stored on the event row so it is
-  /// visible to admins and can be included in notification bodies.
+  /// Cancels an event before it starts and notifies registered attendees (reason is required).
   Future<void> cancelEvent({
     required String eventId,
     required String reason,
   }) async {
-    // Fetch event details and all active registrant profile IDs in one pass.
     late final String eventTitle;
     late final String? clubId;
     late final String universityId;
@@ -1608,7 +1485,6 @@ class EventRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // Persist the cancellation.
     try {
       await _client
           .from(Tables.event)
@@ -1621,7 +1497,6 @@ class EventRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // Notify every active registrant (best-effort — failure is non-fatal).
     if (registrantProfileIds.isNotEmpty) {
       try {
         await NotificationRepository.instance.sendEventNotification(
@@ -1635,7 +1510,6 @@ class EventRepository {
       }
     }
 
-    // Post a feed update so followers see the cancellation (best-effort).
     if (clubId != null &&
         clubId.isNotEmpty &&
         createdById.isNotEmpty &&
@@ -1656,11 +1530,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Event image upload
-  // ─────────────────────────────────────────
-
-  /// Uploads an event banner image and updates the event row.
   Future<String> uploadEventImage({
     required String eventId,
     required File file,
@@ -1697,24 +1566,15 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Check-in dispute + moderation
-  // ─────────────────────────────────────────
-
-  /// Deletes every moment photo uploaded by [uploadedById] in the bucket
-  /// belonging to [eventId]. Returns the number of photos removed.
-  ///
-  /// Storage cleanup is best-effort (non-fatal if it fails).
+  /// Deletes all moment photos uploaded by this user for an event and returns how many were removed.
   Future<int> deleteUserMomentsForEvent({
     required String eventId,
     required String uploadedById,
   }) async {
-    // 1. Resolve the bucket for this event.
     final bucketRow = await getMomentBucket(eventId);
     if (bucketRow == null) return 0;
     final bucketId = bucketRow.id;
 
-    // 2. Fetch the photos we are about to delete (need URLs for storage cleanup).
     final List<dynamic> photos;
     try {
       photos = await _client
@@ -1728,7 +1588,6 @@ class EventRepository {
 
     if (photos.isEmpty) return 0;
 
-    // 3. Delete the DB rows.
     try {
       await _client
           .from(Tables.momentPhotos)
@@ -1739,7 +1598,7 @@ class EventRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // 4. Best-effort storage cleanup.
+    // Ignore storage delete errors after the database rows are removed.
     final marker = '/${AppConstants.momentsBucket}/';
     final paths = photos
         .map((p) {
@@ -1760,14 +1619,7 @@ class EventRepository {
     return photos.length;
   }
 
-  // ─────────────────────────────────────────
-  // Check-in dispute
-  // ─────────────────────────────────────────
-
-  /// Flags [registrationId] as disputed by the student.
-  ///
-  /// The check-in status stays as [RegistrationStatus.attended] — the dispute
-  /// is a separate flag that leaders and admins can review independently.
+  /// Flags a check-in as disputed while keeping their status as attended.
   Future<void> disputeCheckIn({
     required String registrationId,
     required String reason,
@@ -1786,10 +1638,7 @@ class EventRepository {
     }
   }
 
-  /// Clears the dispute flag on [registrationId].
-  ///
-  /// Call this after a leader has reviewed and acted on a dispute — either
-  /// after deleting the student's photos or dismissing without action.
+  /// Marks a check-in dispute as reviewed by a leader.
   Future<void> resolveDispute({required String registrationId}) async {
     try {
       await _client
@@ -1803,11 +1652,6 @@ class EventRepository {
     }
   }
 
-  // ─────────────────────────────────────────
-  // Moment Bucket
-  // ─────────────────────────────────────────
-
-  /// Returns the moment bucket for [eventId], or null if not created.
   Future<MomentBucketModel?> getMomentBucket(String eventId) async {
     try {
       final data = await _client
@@ -1829,7 +1673,6 @@ class EventRepository {
     }
   }
 
-  /// Enables or disables a moment bucket.
   Future<void> toggleMomentBucket(String bucketId, bool isEnabled) async {
     try {
       await _client
@@ -1841,7 +1684,6 @@ class EventRepository {
     }
   }
 
-  /// Creates a moment bucket for [eventId].
   Future<void> createMomentBucket({
     required String eventId,
     required String createdById,
@@ -1857,7 +1699,6 @@ class EventRepository {
     }
   }
 
-  /// Uploads a photo to a moment bucket.
   Future<void> uploadMoment({
     required String momentBucketId,
     required String uploadedById,
@@ -1896,7 +1737,6 @@ class EventRepository {
     }
   }
 
-  /// Returns how many photos [uploadedById] has in [momentBucketId].
   Future<int> getUserMomentCount({
     required String momentBucketId,
     required String uploadedById,
@@ -1914,16 +1754,10 @@ class EventRepository {
     }
   }
 
-  /// Deletes a moment photo by [photoId].
-  ///
-  /// Removes the row from [Tables.momentPhotos] and attempts to delete
-  /// the file from Storage using the path derived from [photoUrl].
   Future<void> deleteMoment({
     required String photoId,
     required String photoUrl,
   }) async {
-    // Derive the storage path from the public URL.
-    // URL format: .../storage/v1/object/public/moments/<path>
     final marker = '/${AppConstants.momentsBucket}/';
     final storagePath = photoUrl.contains(marker)
         ? photoUrl.split(marker).last
@@ -1935,7 +1769,7 @@ class EventRepository {
       throw NetworkException.serverError(e.message);
     }
 
-    // Best-effort storage cleanup — non-fatal if it fails.
+    // Ignore storage delete errors after the database row is removed.
     if (storagePath != null) {
       try {
         await SupabaseService.storage.from(AppConstants.momentsBucket).remove([

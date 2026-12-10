@@ -73,7 +73,6 @@ class ProfileScreen extends ConsumerWidget {
           _ProfileHeader(profile: profile),
           const SizedBox(height: 28),
 
-          // ── Activity ─────────────────────────────────────────────────
           const _SectionLabel('Activity'),
           const SizedBox(height: 6),
           _Panel(
@@ -105,7 +104,6 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
 
-          // ── Tools ─────────────────────────────────────────────────────
           const _SectionLabel('Tools'),
           const SizedBox(height: 6),
           _Panel(
@@ -125,7 +123,6 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
 
-          // ── Account ───────────────────────────────────────────────────
           const _SectionLabel('Account'),
           const SizedBox(height: 6),
           _Panel(
@@ -143,10 +140,6 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════
-// Profile Header — bare layout, no background card
-// ═══════════════════════════════════════════════════════════════════════
 
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({required this.profile});
@@ -179,14 +172,12 @@ class _ProfileHeader extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // ── Avatar + edit badge ─────────────────────────────────
             Stack(
               clipBehavior: Clip.none,
               children: [
                 CircleAvatar(
                   radius: 40,
-                  // Adapts to theme: dark in light mode, light in dark mode,
-                  // so the avatar always contrasts with the scaffold.
+                  // Flip surface/background colors so the avatar always stands out in both light and dark mode.
                   backgroundColor:
                       Theme.of(context).colorScheme.onSurface,
                   child: profile.avatarUrl != null
@@ -227,7 +218,6 @@ class _ProfileHeader extends StatelessWidget {
             ),
             const SizedBox(width: 18),
 
-            // ── Name + meta ─────────────────────────────────────────
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,7 +255,6 @@ class _ProfileHeader extends StatelessWidget {
           ],
         ),
 
-        // ── Bio ────────────────────────────────────────────────────────
         if (profile.bio != null && profile.bio!.trim().isNotEmpty) ...[
           const SizedBox(height: 14),
           Text(
@@ -279,7 +268,6 @@ class _ProfileHeader extends StatelessWidget {
           ),
         ],
 
-        // ── University card ────────────────────────────────────────────
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -328,16 +316,11 @@ class _InitialsText extends StatelessWidget {
       style: TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w700,
-        // Inverts to contrast with the avatar background.
         color: Theme.of(context).colorScheme.surface,
       ),
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════
-// Section label
-// ═══════════════════════════════════════════════════════════════════════
 
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.label);
@@ -355,10 +338,6 @@ class _SectionLabel extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════
-// Panel — tight-radius bordered container (Vercel panel style)
-// ═══════════════════════════════════════════════════════════════════════
 
 class _Panel extends StatelessWidget {
   const _Panel({required this.children});
@@ -379,10 +358,6 @@ class _Panel extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════
-// Nav Row — bare icon + label + chevron, full-width divider
-// ═══════════════════════════════════════════════════════════════════════
 
 class _NavRow extends StatelessWidget {
   const _NavRow({
