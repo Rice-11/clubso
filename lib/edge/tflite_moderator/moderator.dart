@@ -65,10 +65,10 @@ class Moderator {
   ///
   /// Two-pass strategy:
   /// 1. Fast regex check (offline) — catches slurs and explicit phrases.
-  /// 2. OpenAI Moderation API — context-aware, handles nuanced language.
+  /// 2. Gemini Moderation — context-aware, handles nuanced language.
   ///    Correctly passes idioms like "my legs are killing me".
   ///
-  /// Fails gracefully — if the OpenAI API is unavailable, falls back to
+  /// Fails gracefully — if the Gemini API is unavailable, falls back to
   /// regex-only and does not block the user.
   ///
   /// Use this for all user-submitted content that is visible to others:
