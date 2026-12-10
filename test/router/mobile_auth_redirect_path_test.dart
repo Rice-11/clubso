@@ -23,14 +23,6 @@ void main() {
       expect(allowed, isTrue);
     });
 
-    test('allows ui-catalog path', () {
-      final allowed = canStayLoggedOutOnMobilePath(
-        path: RoutePaths.uiCatalog,
-        isMaintenancePath: false,
-      );
-      expect(allowed, isTrue);
-    });
-
     test('allows maintenance when maintenance route is active', () {
       final allowed = canStayLoggedOutOnMobilePath(
         path: RoutePaths.maintenance,

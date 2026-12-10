@@ -15,8 +15,7 @@ enum DashboardDestination {
   analytics('Analytics', 'Analytics & Reports'),
   liveFeed('Live Feed', 'Live Campus Feed'),
   userManagement('User Management', 'Access Control'),
-  provisionAdmin('Provision Admin', 'Admin Provisioning'),
-  uiCatalogue('UI Kit', 'UI Component Catalogue');
+  provisionAdmin('Provision Admin', 'Admin Provisioning');
 
   const DashboardDestination(this.label, this.title);
 

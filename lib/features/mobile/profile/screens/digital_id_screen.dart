@@ -5,7 +5,6 @@ import 'dart:math' show cos, pi, pow;
 import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../../core/dev_tools_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -18,9 +17,6 @@ import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/theme/theme.dart';
-import '../../../../core/widgets/app_toast.dart';
-import '../../notification/models/notification_model.dart';
-import '../../notification/repositories/notification_repository.dart';
 import '../models/user_profile_model.dart';
 import '../providers/profile_provider.dart';
 
@@ -143,24 +139,6 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen>
             color: AppColors.white,
           ),
         ),
-        actions: [
-          if (ref.watch(devToolsEnabledProvider) && profile != null)
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_active_outlined,
-                color: Colors.amber,
-              ),
-              tooltip: 'DEV: Send test notification',
-              onPressed: () => showModalBottomSheet(
-                context: context,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                builder: (_) =>
-                    _DevNotificationSheet(profileId: profile.profileId),
-              ),
-            ),
-        ],
       ),
       body: profile == null
           ? const Center(
@@ -864,146 +842,5 @@ class _BackGlassBar extends StatelessWidget {
       ),
     ),
   );
-  }
-}
-
-class _DevNotificationSheet extends StatefulWidget {
-  const _DevNotificationSheet({required this.profileId});
-
-  final String profileId;
-
-  @override
-  State<_DevNotificationSheet> createState() => _DevNotificationSheetState();
-}
-
-class _DevNotificationSheetState extends State<_DevNotificationSheet> {
-  static const _types = [
-    (
-      NotificationType.eventReminder,
-      '📅',
-      'Event Reminder',
-      'Your event starts in 1 hour.',
-    ),
-    (
-      NotificationType.applicationApproved,
-      '✅',
-      'Application Approved',
-      'Your club application has been approved!',
-    ),
-    (
-      NotificationType.applicationRejected,
-      '❌',
-      'Application Rejected',
-      'Your club application was not successful this time.',
-    ),
-    (
-      NotificationType.badgeEarned,
-      '🏅',
-      'Badge Earned',
-      'You earned the First Steps badge!',
-    ),
-    (
-      NotificationType.announcementPosted,
-      '📣',
-      'Announcement',
-      'Your club just posted a new announcement.',
-    ),
-    (
-      NotificationType.emergencyAlert,
-      '🚨',
-      'Emergency Alert',
-      'This is a test emergency alert.',
-    ),
-  ];
-
-  String? _sendingType;
-
-  Future<void> _send(NotificationType type, String title, String body) async {
-    setState(() => _sendingType = type.value);
-    try {
-      await NotificationRepository.instance.sendNotification(
-        recipientProfileId: widget.profileId,
-        type: type,
-        title: '[DEV] $title',
-        body: body,
-      );
-      if (mounted) {
-        Navigator.pop(context);
-        AppToast.showSuccess(context, 'Notification sent — check the bell');
-      }
-    } catch (e) {
-      if (mounted) {
-        AppToast.showError(context, 'Failed: $e');
-        setState(() => _sendingType = null);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.amber,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.bug_report, size: 16, color: Colors.amber),
-              const SizedBox(width: 6),
-              Text(
-                'DEV — Send Test Notification',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'Delivers directly to your notification centre.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.greyDark,
-            ),
-          ),
-          const SizedBox(height: 14),
-          for (final (type, emoji, title, body) in _types)
-            ListTile(
-              dense: true,
-              leading: Text(emoji, style: const TextStyle(fontSize: 20)),
-              title: Text(title, style: theme.textTheme.bodyMedium),
-              trailing: _sendingType == type.value
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.amber,
-                      ),
-                    )
-                  : const Icon(
-                      Icons.send_outlined,
-                      size: 18,
-                      color: AppColors.brandDark,
-                    ),
-              onTap: _sendingType != null
-                  ? null
-                  : () => _send(type, title, body),
-            ),
-        ],
-      ),
-    );
   }
 }

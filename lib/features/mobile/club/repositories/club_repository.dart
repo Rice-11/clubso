@@ -653,61 +653,6 @@ class ClubRepository {
     }
   }
 
-  Future<void> debugGrantRole({
-    required String clubId,
-    required String profileId,
-    required MembershipRole role,
-  }) async {
-    try {
-      final existing = await _client
-          .from(Tables.clubMemberships)
-          .select('id')
-          .eq('club_id', clubId)
-          .eq('profile_id', profileId)
-          .maybeSingle();
-
-      if (existing != null) {
-        await _client
-            .from(Tables.clubMemberships)
-            .update({'role': role.value, 'status': 'active'})
-            .eq('id', existing['id'] as String);
-      } else {
-        // The memberships table requires student_id as a foreign key.
-        final studentData = await _client
-            .from(Tables.student)
-            .select('id')
-            .eq('profile_id', profileId)
-            .single();
-        final studentId = studentData['id'] as String;
-
-        await _client.from(Tables.clubMemberships).insert({
-          'club_id': clubId,
-          'student_id': studentId,
-          'profile_id': profileId,
-          'role': role.value,
-          'status': 'active',
-        });
-      }
-    } on PostgrestException catch (e) {
-      throw NetworkException.serverError(e.message);
-    }
-  }
-
-  Future<void> debugRemoveMembership({
-    required String clubId,
-    required String profileId,
-  }) async {
-    try {
-      await _client
-          .from(Tables.clubMemberships)
-          .delete()
-          .eq('club_id', clubId)
-          .eq('profile_id', profileId);
-    } on PostgrestException catch (e) {
-      throw NetworkException.serverError(e.message);
-    }
-  }
-
   Future<String> uploadClubImage({
     required String clubId,
     required File file,

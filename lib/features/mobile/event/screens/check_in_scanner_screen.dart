@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../../../../core/dev_tools_provider.dart';
-
-import '../../../../core/dev_tools_bar.dart';
 import '../../../../core/theme/theme.dart';
 import '../../notification/models/notification_model.dart';
 import '../../notification/repositories/notification_repository.dart';
@@ -137,43 +134,6 @@ class _CheckInScannerScreenState extends ConsumerState<CheckInScannerScreen> {
       appBar: AppBar(
         title: const Text('Scan Check-Ins'),
         actions: [
-          Consumer(
-            builder: (_, ref, _) => ref.watch(devToolsEnabledProvider)
-                ? IconButton(
-                    icon: const Icon(
-                      Icons.notifications_active_outlined,
-                      color: Colors.amber,
-                    ),
-                    tooltip: 'DEV: Send notification',
-                    onPressed: () => showModalBottomSheet(
-                      context: context,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(20)),
-                      ),
-                      builder: (_) => const DevNotificationSheet(),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          Consumer(
-            builder: (_, ref, _) => ref.watch(devToolsEnabledProvider)
-                ? IconButton(
-                    icon: const Icon(Icons.list_alt, color: Colors.amber),
-                    tooltip: 'DEV: Pick attendee',
-                    onPressed: () => showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(20)),
-                      ),
-                      builder: (_) =>
-                          DevCheckInSheet(initialEventId: widget.eventId),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
           IconButton(
             icon: const Icon(Icons.flash_on),
             onPressed: () => _controller.toggleTorch(),

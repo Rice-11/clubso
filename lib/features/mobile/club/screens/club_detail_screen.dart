@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../../core/dev_tools_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -465,16 +464,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
                         pathParameters: {'id': widget.clubId},
                       ),
                     ),
-                  if (ref.watch(devToolsEnabledProvider))
-                    IconButton(
-                      icon: const Icon(Icons.build_outlined, size: 20),
-                      tooltip: 'DEV: Set role',
-                      onPressed: () => _showDevSheet(
-                        context,
-                        widget.clubId,
-                        widget.profileId,
-                      ),
-                    ),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
                   collapseMode: CollapseMode.none,
@@ -828,32 +817,6 @@ class _ClubDetailBodyState extends ConsumerState<_ClubDetailBody> {
       if (!mounted) return;
       AppToast.showError(context, e.toString());
     }
-  }
-
-  void _showDevSheet(BuildContext context, String clubId, String? profileId) {
-    if (profileId == null) return;
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _DevRoleSheet(
-        clubId: clubId,
-        profileId: profileId,
-        onDone: () {
-          ref.invalidate(
-            clubMembershipProvider((clubId: clubId, profileId: profileId)),
-          );
-          ref.invalidate(
-            clubApplicationForClubProvider((
-              clubId: clubId,
-              profileId: profileId,
-            )),
-          );
-          ref.invalidate(clubDetailProvider(clubId));
-        },
-      ),
-    );
   }
 }
 
@@ -1790,128 +1753,6 @@ class _ClubPostsTab extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _DevRoleSheet extends ConsumerStatefulWidget {
-  const _DevRoleSheet({
-    required this.clubId,
-    required this.profileId,
-    required this.onDone,
-  });
-
-  final String clubId;
-  final String profileId;
-  final VoidCallback onDone;
-
-  @override
-  ConsumerState<_DevRoleSheet> createState() => _DevRoleSheetState();
-}
-
-class _DevRoleSheetState extends ConsumerState<_DevRoleSheet> {
-  bool _isLoading = false;
-
-  Future<void> _grant(MembershipRole? role) async {
-    setState(() => _isLoading = true);
-    try {
-      if (role == null) {
-        await ClubRepository.instance.debugRemoveMembership(
-          clubId: widget.clubId,
-          profileId: widget.profileId,
-        );
-      } else {
-        await ClubRepository.instance.debugGrantRole(
-          clubId: widget.clubId,
-          profileId: widget.profileId,
-          role: role,
-        );
-      }
-      widget.onDone();
-      if (mounted) {
-        Navigator.pop(context);
-        AppToast.showSuccess(
-          context,
-          role == null
-              ? 'Membership removed'
-              : 'Granted ${role.displayName} role',
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        AppToast.showError(context, 'DEV error: $e');
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.grey,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.build, size: 16, color: AppColors.warning),
-              const SizedBox(width: 6),
-              Text(
-                'DEV — Set Membership Role',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Visible in debug builds only',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.greyDark,
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (_isLoading)
-            const Center(
-              child: CircularProgressIndicator(color: AppColors.brand),
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ...MembershipRole.values.map(
-                  (role) => OutlinedButton(
-                    onPressed: () => _grant(role),
-                    child: Text(role.displayName),
-                  ),
-                ),
-                OutlinedButton(
-                  onPressed: () => _grant(null),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
-                  ),
-                  child: const Text('Remove Membership'),
-                ),
-              ],
-            ),
-        ],
       ),
     );
   }

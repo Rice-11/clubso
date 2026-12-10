@@ -1,7 +1,6 @@
 library;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../../core/dev_tools_provider.dart';
 import '../../../../core/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -138,31 +137,6 @@ class EventDetailScreen extends ConsumerWidget {
                       onPressed: () => context.pushNamed(
                         RouteNames.eventRegistrations,
                         pathParameters: {'id': eventId},
-                      ),
-                    ),
-                  if (ref.watch(devToolsEnabledProvider) &&
-                      isLeader &&
-                      event.eventType == EventType.event)
-                    IconButton(
-                      icon: const Icon(
-                        Icons.qr_code_scanner,
-                        color: Colors.amber,
-                      ),
-                      tooltip: 'DEV: Open scanner',
-                      onPressed: () => context.pushNamed(
-                        RouteNames.eventCheckIn,
-                        pathParameters: {'id': eventId},
-                      ),
-                    ),
-                  if (ref.watch(devToolsEnabledProvider) &&
-                      isLeader &&
-                      event.eventType == EventType.volunteer)
-                    IconButton(
-                      icon: const Icon(Icons.checklist, color: Colors.amber),
-                      tooltip: 'DEV: Mark attendance',
-                      onPressed: () => context.pushNamed(
-                        RouteNames.presenceMarking,
-                        pathParameters: {'id': event.id},
                       ),
                     ),
                 ],
@@ -1855,7 +1829,7 @@ class _SeatsCard extends StatelessWidget {
 }
 
 class _StatBox extends StatelessWidget {
-  const _StatBox({required this.label, required this.value, this.valueColor});
+  const _StatBox({required this.label, required this.value}) : valueColor = null;
 
   final String label;
   final String value;

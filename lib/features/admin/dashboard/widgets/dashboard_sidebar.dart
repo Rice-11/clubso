@@ -2,7 +2,6 @@
 /// Lays items out at full width inside a clipping box so labels reveal smoothly without resizing each item.
 library;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -98,12 +97,6 @@ const _kSecondaryGroup = [
     icon: Icons.person_add_outlined,
     selectedIcon: Icons.person_add,
     label: 'Provision',
-  ),
-  _NavDestData(
-    dest: DashboardDestination.uiCatalogue,
-    icon: Icons.palette_outlined,
-    selectedIcon: Icons.palette,
-    label: 'UI Kit',
   ),
 ];
 
@@ -202,10 +195,7 @@ class _DashboardSidebarState extends ConsumerState<DashboardSidebar> {
                     ),
                   ),
 
-                  for (final data in _kSecondaryGroup)
-                    if (kDebugMode ||
-                        data.dest != DashboardDestination.uiCatalogue)
-                      buildItem(data),
+                  for (final data in _kSecondaryGroup) buildItem(data),
 
                   const Spacer(),
                   Padding(

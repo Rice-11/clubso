@@ -3,7 +3,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +28,6 @@ import '../widgets/create_announcement_dialog.dart';
 import 'live_campus_feed_screen.dart';
 import 'user_role_management_screen.dart';
 import 'provision_admin_screen.dart';
-import 'ui_catalogue_screen.dart';
 
 class DashboardShell extends ConsumerStatefulWidget {
   const DashboardShell({super.key});
@@ -222,8 +220,6 @@ class _DashboardShellState extends ConsumerState<DashboardShell> {
         return const UserRoleManagementScreen();
       case DashboardDestination.provisionAdmin:
         return const ProvisionAdminScreen();
-      case DashboardDestination.uiCatalogue:
-        return kDebugMode ? const UiCatalogueScreen() : const SizedBox.shrink();
     }
   }
 }

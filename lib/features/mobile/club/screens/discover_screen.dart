@@ -510,7 +510,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.subtitle});
+  const _SectionHeader({required this.title}) : subtitle = null;
 
   final String title;
   final String? subtitle;

@@ -4,7 +4,6 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
-import '../../../../core/dev_tools_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -165,8 +164,6 @@ class _LoginController extends Notifier<_LoginState> {
     }
   }
 
-  void resetLockout() => state = const _LoginState();
-
   String _mapError(String raw) {
     final lower = raw.toLowerCase();
     if (lower.contains('invalid') ||
@@ -200,8 +197,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
-  double _pullStartY = 0;
-  double _pullCurrentY = 0;
 
   late final PageController _pageController;
   late final AnimationController _arrowController;
@@ -387,144 +382,95 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
       // Keep the background still when the keyboard opens; we scroll the form manually.
       resizeToAvoidBottomInset: false,
       backgroundColor: AppColors.white,
-      floatingActionButton: ref.watch(devToolsEnabledProvider)
-          ? FloatingActionButton.small(
-              heroTag: 'dev-panel',
-              backgroundColor: AppColors.info,
-              foregroundColor: AppColors.white,
-              tooltip: 'Dev Console',
-              onPressed: () => _showDevPanel(context, ref),
-              child: const Text(
-                'DEV',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-              ),
-            )
-          : null,
-      body: Listener(
-        // Pull down at least 80px at the top of the login page to toggle the hidden dev panel.
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (e) {
-          _pullStartY = e.localPosition.dy;
-          _pullCurrentY = e.localPosition.dy;
-        },
-        onPointerMove: (e) => _pullCurrentY = e.localPosition.dy,
-        onPointerUp: (_) {
-          if (_pullCurrentY - _pullStartY > 80 &&
-              (_pageController.page ?? 0) < 0.5 &&
-              (!_scrollCtrl.hasClients || _scrollCtrl.offset < 5)) {
-            final wasEnabled = ref.read(devToolsEnabledProvider);
-            ref.read(devToolsEnabledProvider.notifier).toggle();
-            AppToast.showInfo(
-              context,
-              wasEnabled ? 'Dev mode disabled' : 'Dev mode enabled',
-            );
+      body: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop &&
+              (_pageController.page ?? 0) > 0.5 &&
+              !registrationLocked) {
+            _goToLoginPage();
           }
-          _pullStartY = 0;
-          _pullCurrentY = 0;
         },
-        child: PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop &&
-                (_pageController.page ?? 0) > 0.5 &&
-                !registrationLocked) {
-              _goToLoginPage();
-            }
-          },
-          child: PageView(
-            controller: _pageController,
-            // Close the keyboard when swiping between login and registration.
-            onPageChanged: (_) => FocusScope.of(context).unfocus(),
-            // Lock swiping once registration passes the email step so users don't lose progress.
-            physics: registrationLocked
-                ? const NeverScrollableScrollPhysics()
-                : const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-            children: [
-              Stack(
-                children: [
-                  const _ClubsoBackground(),
+        child: PageView(
+          controller: _pageController,
+          // Close the keyboard when swiping between login and registration.
+          onPageChanged: (_) => FocusScope.of(context).unfocus(),
+          // Lock swiping once registration passes the email step so users don't lose progress.
+          physics: registrationLocked
+              ? const NeverScrollableScrollPhysics()
+              : const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+          children: [
+            Stack(
+              children: [
+                const _ClubsoBackground(),
 
-                  _buildFormPage(loginState, headlinePad, bottomInset),
+                _buildFormPage(loginState, headlinePad, bottomInset),
 
-                  // Move the mascot up faster than the scroll view as the keyboard opens.
-                  ListenableBuilder(
-                    listenable: _scrollCtrl,
-                    builder: (_, _) {
-                      final offset = _scrollCtrl.hasClients
-                          ? _scrollCtrl.offset
-                          : 0.0;
-                      return Positioned(
-                        left: 286,
-                        top: (safeTop - 22) - offset * 1.5,
-                        width: 70,
-                        height: 732,
-                        child: Image.asset(
-                          'assets/mascot_waving.png',
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        ),
-                      );
-                    },
-                  ),
+                // Move the mascot up faster than the scroll view as the keyboard opens.
+                ListenableBuilder(
+                  listenable: _scrollCtrl,
+                  builder: (_, _) {
+                    final offset = _scrollCtrl.hasClients
+                        ? _scrollCtrl.offset
+                        : 0.0;
+                    return Positioned(
+                      left: 286,
+                      top: (safeTop - 22) - offset * 1.5,
+                      width: 70,
+                      height: 732,
+                      child: Image.asset(
+                        'assets/mascot_waving.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    );
+                  },
+                ),
 
-                  if (!keyboardOpen)
-                    Positioned(
-                      left: 274,
-                      top: 112,
-                      child: GestureDetector(
-                        onTap: _goToRegister,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'Swipe left\nto register',
-                              textAlign: TextAlign.right,
-                              style: TextStyle(
-                                fontFamily: 'Pretendard',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                if (!keyboardOpen)
+                  Positioned(
+                    left: 274,
+                    top: 112,
+                    child: GestureDetector(
+                      onTap: _goToRegister,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Swipe left\nto register',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontFamily: 'Pretendard',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.black,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          AnimatedBuilder(
+                            animation: _arrowAnim,
+                            builder: (_, _) => Transform.translate(
+                              offset: Offset(_arrowAnim.value, 0),
+                              child: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 16,
                                 color: AppColors.black,
-                                height: 1.25,
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            AnimatedBuilder(
-                              animation: _arrowAnim,
-                              builder: (_, _) => Transform.translate(
-                                offset: Offset(_arrowAnim.value, 0),
-                                child: const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 16,
-                                  color: AppColors.black,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
+                  ),
+              ],
+            ),
 
-                  if (ref.watch(devToolsEnabledProvider))
-                    SafeArea(
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: IconButton(
-                          icon: const Icon(Icons.palette_outlined),
-                          tooltip: 'UI Preview Catalog',
-                          onPressed: () =>
-                              context.pushNamed(RouteNames.uiCatalog),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-
-              // Registration page sits right beside login; the router takes over once sign-up finishes.
-              RegistrationScreen(onExitToLogin: _goToLoginPage),
-            ],
-          ),
+            // Registration page sits right beside login; the router takes over once sign-up finishes.
+            RegistrationScreen(onExitToLogin: _goToLoginPage),
+          ],
         ),
       ),
     );
@@ -714,18 +660,6 @@ class _StudentLoginScreenState extends ConsumerState<StudentLoginScreen>
                     ),
                   ),
 
-                  if (ref.watch(devToolsEnabledProvider)) ...[
-                    const SizedBox(height: 4),
-                    _DevQuickLoginList(
-                      enabled: !loginState.isLoading && !loginState.isLocked,
-                      onSelect: (email, password) async {
-                        _emailCtrl.text = email;
-                        _passwordCtrl.text = password;
-                        await _submit();
-                      },
-                    ),
-                  ],
-
                   const Spacer(),
 
                   Padding(
@@ -777,177 +711,6 @@ class _ClubsoBackground extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-void _showDevPanel(BuildContext context, WidgetRef ref) {
-  final state = ref.read(_loginControllerProvider);
-  showModalBottomSheet<void>(
-    context: context,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (ctx) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.grey,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Icon(Icons.developer_mode, color: AppColors.info),
-                const SizedBox(width: 8),
-                Text(
-                  'Developer Console',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.info,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Debug build only — not visible in production',
-              style: Theme.of(
-                ctx,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
-            ),
-            const Divider(height: 24),
-            _DevRow(
-              label: 'Failed attempts',
-              value: '${state.failedAttempts} / 5',
-            ),
-            _DevRow(
-              label: 'Lockout active',
-              value: state.isLocked
-                  ? 'YES — until ${state.lockedUntil!.toLocal().toString().substring(11, 19)}'
-                  : 'No',
-              valueColor: state.isLocked ? AppColors.danger : AppColors.success,
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.lock_open, color: AppColors.info),
-                label: const Text(
-                  'Reset Lockout & Attempt Counter',
-                  style: TextStyle(color: AppColors.info),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.info),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: () {
-                  ref.read(_loginControllerProvider.notifier).resetLockout();
-                  Navigator.of(ctx).pop();
-                },
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-class _DevQuickLoginList extends StatelessWidget {
-  const _DevQuickLoginList({required this.enabled, required this.onSelect});
-
-  final bool enabled;
-  final Future<void> Function(String email, String password) onSelect;
-
-  static const _password = 'TestPassword123!';
-
-  static const _accounts = [
-    ('tane-wp23@student.tarc.edu.my', 'Tane (You)', 'Password123@'),
-    ('choosh-jh24@student.tarc.edu.my', 'Choo Swee Hong', _password),
-    ('adamh2-lm24@student.tarc.edu.my', 'Adam Harith', _password),
-    ('hengck-pg24@student.tarc.edu.my', 'Heng Chee Keong', _password),
-    ('gancw-lm24@student.tarc.edu.my', 'Gan Chee Wei', _password),
-    ('wongjw-jh24@student.tarc.edu.my', 'Wong Jun Wei', _password),
-    ('chinsh-lm24@student.tarc.edu.my', 'Chin Swee Hong', _password),
-    ('laujh-wk24@student.tarc.edu.my', 'Lau Jia Hui', _password),
-    ('nurula3-lm24@student.tarc.edu.my', 'Nurul Atiqah', _password),
-    ('thirunavukarasu2-pk24@student.tarc.edu.my', 'Thirunavukarasu', _password),
-    ('ashwin4-jh24@student.tarc.edu.my', 'Ashwin', _password),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _accounts.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, index) {
-          final (email, name, pw) = _accounts[index];
-          return OutlinedButton.icon(
-            onPressed: enabled ? () => onSelect(email, pw) : null,
-            icon: Icon(
-              index == 0 ? Icons.bolt : Icons.person_outline,
-              size: 14,
-              color: Colors.deepPurple,
-            ),
-            label: Text(
-              name,
-              style: const TextStyle(color: Colors.deepPurple, fontSize: 12),
-            ),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              side: const BorderSide(color: Colors.deepPurple),
-              shape: const StadiumBorder(),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _DevRow extends StatelessWidget {
-  const _DevRow({required this.label, required this.value, this.valueColor});
-  final String label;
-  final String value;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: AppColors.greyDark),
-          ),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: valueColor ?? Colors.black87,
-            ),
-          ),
-        ],
       ),
     );
   }

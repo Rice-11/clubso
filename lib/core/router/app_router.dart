@@ -79,8 +79,6 @@ import 'package:clubso/features/mobile/ai_assistant/screens/role_aware_ai_screen
 
 import 'package:clubso/features/mobile/timetable/screens/screens.dart';
 
-import 'package:clubso/features/ui_catalog/ui_catalog_screen.dart';
-
 import 'package:clubso/features/admin/analytics/screens/club_health_screen.dart';
 import 'package:clubso/features/admin/analytics/screens/admin_club_action_screen.dart';
 import 'package:clubso/features/shared/auth/screens/login_screen.dart';
@@ -111,7 +109,6 @@ bool canStayLoggedOutOnMobilePath({
 }) {
   return path == RoutePaths.login ||
       path == RoutePaths.forgotPassword ||
-      path == RoutePaths.uiCatalog ||
       isMaintenancePath;
 }
 
@@ -175,8 +172,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == RoutePaths.login ||
           path == RoutePaths.register ||
           path == RoutePaths.verifyOtp ||
-          path == RoutePaths.forgotPassword ||
-          path == RoutePaths.uiCatalog;
+          path == RoutePaths.forgotPassword;
 
       // Emergency lockdown applies to students only, not admins.
       final systemStatus = ref.read(governanceServiceProvider).currentStatus;
@@ -335,11 +331,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.forgotPassword,
         name: RouteNames.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
-      ),
-      GoRoute(
-        path: RoutePaths.uiCatalog,
-        name: RouteNames.uiCatalog,
-        builder: (context, state) => const UiCatalogScreen(),
       ),
 
       StatefulShellRoute.indexedStack(

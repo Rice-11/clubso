@@ -17,8 +17,6 @@ abstract final class RouteNames {
 
   static const String maintenance = 'maintenance';
 
-  static const String uiCatalog = 'ui-catalog';
-
   static const String home = 'home';
 
   static const String feed = 'feed';
@@ -176,8 +174,6 @@ abstract final class RoutePaths {
 
   static const String timetable = '/timetable';
   static const String timetableImport = '/timetable/import';
-
-  static const String uiCatalog = '/ui-catalog';
 
   static const String adminDashboard = '/admin';
   static const String adminClubs = '/admin/clubs';

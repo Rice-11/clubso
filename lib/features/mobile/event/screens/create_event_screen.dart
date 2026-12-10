@@ -1627,9 +1627,8 @@ class _DateRow extends StatelessWidget {
     required this.hint,
     this.onTap,
     this.dimmed = false,
-    this.error,
     this.trailing,
-  });
+  }) : error = null;
 
   final IconData icon;
   final String label;

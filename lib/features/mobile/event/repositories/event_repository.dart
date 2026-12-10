@@ -526,21 +526,6 @@ class EventRepository {
     }
   }
 
-  /// Dev helper: checks a user in without checking the time window.
-  Future<void> devForceCheckIn(String registrationId) async {
-    try {
-      await _client
-          .from(Tables.eventRegistrations)
-          .update({
-            'status': 'attended',
-            'checked_in_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', registrationId);
-    } on PostgrestException catch (e) {
-      throw NetworkException.serverError(e.message);
-    }
-  }
-
   Future<void> markPresence({required String registrationId}) async {
     try {
       await _client

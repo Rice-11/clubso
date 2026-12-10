@@ -856,8 +856,7 @@ class _StepLayout extends StatelessWidget {
     required this.headline,
     required this.subtitleParts,
     required this.children,
-    this.bottomPadding = 48,
-  });
+  }) : bottomPadding = 48;
 
   final String headline;
   final List<(String, bool)> subtitleParts;
